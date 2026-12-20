@@ -24,6 +24,7 @@ import {
   type Platform,
   type SettingsView,
   type UpdateState,
+  type ManualCheck,
   type SetSteamKeyResult,
   type SteamStatus,
   type ThemeChoice
@@ -50,7 +51,7 @@ export interface IpcDeps {
   openLogin?(provider: AccountProvider): Promise<string | null>
   providers?: Record<AccountId, AccountProvider>
   /** atualização automática (só na versão instalada) */
-  updates?: { state(): UpdateState | null; install(): void }
+  updates?: { state(): UpdateState | null; install(): void; check(): Promise<ManualCheck> }
   /** versão instalada da app */
   appVersion?: string
 }
@@ -262,6 +263,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async installUpdate() {
       deps.updates?.install()
+    },
+    async checkForUpdates() {
+      return deps.updates ? deps.updates.check() : { status: 'unavailable', reason: 'dev' }
     },
     async setProfileLook(look) {
       const level = levelFromXp(repo.getProfile(db).xpTotal).level

@@ -8,7 +8,8 @@ export const EXTERNAL_HOSTS = [
   'www.epicgames.com',
   'account.live.com',
   'account.ubisoft.com',
-  'myaccount.ea.com'
+  'myaccount.ea.com',
+  'github.com'
 ]
 
 export function isAllowedExternal(url: string): boolean {

@@ -170,6 +170,8 @@ export interface GambitApi {
   dismissWhatsNew(): Promise<void>
   /** fecha a app, instala a atualização e volta a abrir */
   installUpdate(): Promise<void>
+  /** botão "Procurar atualizações": procura e, se houver, descarrega e instala logo */
+  checkForUpdates(): Promise<ManualCheck>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
 }
@@ -181,6 +183,13 @@ export interface UpdateState {
   percent: number
   ready: boolean
 }
+
+export type ManualCheck =
+  | { status: 'latest' }
+  | { status: 'downloading'; version: string }
+  | { status: 'installing'; version: string }
+  | { status: 'unavailable'; reason: 'dev' | 'portable' }
+  | { status: 'error' }
 
 export interface WhatsNew {
   version: string
@@ -208,7 +217,8 @@ export const INVOKE_METHODS = [
   'getUpdateState',
   'getWhatsNew',
   'dismissWhatsNew',
-  'installUpdate'
+  'installUpdate',
+  'checkForUpdates'
 ] as const
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]

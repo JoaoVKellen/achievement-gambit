@@ -20,7 +20,7 @@ import { winRegistry } from './platform/winRegistry'
 import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
-import { installUpdate, startUpdates, updateState } from './updates'
+import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
 import type { Fetch } from './accounts/types'
@@ -230,7 +230,7 @@ if (!app.requestSingleInstanceLock()) {
           now: Date.now,
           http: storeFetch,
           openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
-          updates: { state: updateState, install: installUpdate },
+          updates: { state: updateState, install: installUpdate, check: () => checkNow() },
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),
         ipcMain

@@ -27,4 +27,33 @@ describe('Settings', () => {
     done()
     await waitFor(() => expect((screen.getByRole('button', { name: 'Atualizar' }) as HTMLButtonElement).disabled).toBe(false))
   })
+
+  it('Procurar atualizações: diz quando já está na versão mais recente', async () => {
+    const checkForUpdates = vi.fn(async () => ({ status: 'latest' as const }))
+    installFakeApi({ checkForUpdates })
+    render(<Settings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Procurar atualizações' }))
+    expect(await screen.findByText('Já tens a versão mais recente.')).toBeTruthy()
+    expect(checkForUpdates).toHaveBeenCalledTimes(1)
+  })
+
+  it('Procurar atualizações: com versão nova avisa que descarrega e instala sozinha', async () => {
+    let done!: (v: { status: 'downloading'; version: string }) => void
+    const checkForUpdates = vi.fn(() => new Promise<{ status: 'downloading'; version: string }>((r) => (done = r)))
+    installFakeApi({ checkForUpdates })
+    render(<Settings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Procurar atualizações' }))
+    const busy = (await screen.findByRole('button', { name: 'A procurar…' })) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    done({ status: 'downloading', version: '0.6.0' })
+    expect(await screen.findByText(/Encontrei a versão 0\.6\.0\. Está a descarregar/)).toBeTruthy()
+  })
+
+  it('Procurar atualizações na versão Portátil aponta para a página de transferências', async () => {
+    installFakeApi({ checkForUpdates: async () => ({ status: 'unavailable' as const, reason: 'portable' as const }) })
+    render(<Settings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Procurar atualizações' }))
+    const link = (await screen.findByRole('link', { name: 'github.com › Releases' })) as HTMLAnchorElement
+    expect(link.href).toBe('https://github.com/JoaoVKellen/achievement-gambit/releases/latest')
+  })
 })
