@@ -1,6 +1,10 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.7.2',
+    items: ['A barra de cima deixa de ter fundo e linha por baixo: a janela corre de ponta a ponta, sem separação.']
+  },
+  {
     version: '0.7.1',
     items: [
       'Jogos sem loja: a app procura as pastas Games e Jogos na raiz de todos os discos (C:, D:, E:…), e as pastas que juntares em Definições › Pastas de jogos.',
