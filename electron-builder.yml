@@ -7,6 +7,12 @@ asar: true
 files:
   - out/**
   - package.json
+# biblioteca do Discord Social SDK, posta pelo workflow (não está no repositório)
+extraResources:
+  - from: build/discord
+    to: discord
+    filter:
+      - '*.dll'
 win:
   icon: build/icon.ico
   target:

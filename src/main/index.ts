@@ -10,7 +10,7 @@ import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
-import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc, NATIVE_IGNORED_KEY } from './ipc'
+import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
@@ -32,7 +32,7 @@ import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
 import { createSpotifyOpener } from './music/spotifyApp'
-import { electronCipher, fileSecretStore, forgetItadKey, loadPriceKey, loadSteamKey } from './secrets'
+import { electronCipher, fileSecretStore, forgetItadKey, loadPriceKey, loadSteamKey, type SecretStore } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
 import { takeNewlyCompleted } from './challenges'
 import { detectSteamId } from './steam/account'
@@ -44,6 +44,13 @@ import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import type { Fetch } from './accounts/types'
 import { DATA_CHANGED_CHANNEL, type Appearance } from '../shared/api'
+import { DiscordService } from './discord/service'
+import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
+import { unavailableSocial } from './discord/social'
+import { createProfileServer } from './discord/profileServer'
+import { buildProfilePayload } from './discord/profilePayload'
+import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
+import { cards } from './views'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
@@ -83,6 +90,36 @@ async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra'
   return { data: new Uint8Array(img.resize({ width: 48, quality: 'good' }).toBitmap()), order: 'bgra' }
 }
 let watcher: SessionWatcher
+let discord: DiscordService | null = null
+/** Discord (0.11.0): carrega o Social SDK em segundo plano; sem configuração fica "indisponível" */
+async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) => void): Promise<void> {
+  const social = await createNativeSocial({
+    appId: DISCORD_APP_ID,
+    libraryPath: sdkLibraryPath(app.isPackaged ? process.resourcesPath : undefined, process.cwd(), SDK_DLL),
+    fs: nodeFileSystem,
+    store,
+    cipher: electronCipher,
+    log: console.warn
+  }).catch((e) => unavailableSocial(`O Discord não arrancou (${String(e)}).`))
+  const svc = new DiscordService({
+    db,
+    social,
+    server: PROFILE_SERVER_URL ? createProfileServer(PROFILE_SERVER_URL, storeFetch) : null,
+    now: Date.now,
+    buildProfile: () => buildProfilePayload(db, Date.now()),
+    log: console.warn,
+    changed: () => notifyDataChanged()
+  })
+  discord = svc
+  onReady(svc)
+  await svc.start()
+  setInterval(() => void svc.tick().catch((e) => console.warn('Discord: atualização falhou', e)), 60_000)
+}
+function discordPlaying(gameId: number | null): void {
+  if (!discord) return
+  const c = gameId === null ? null : cards(db).find((x) => x.id === gameId)
+  void discord.setPlaying(c ? { name: c.name, unlocked: c.achievementsUnlocked, total: c.achievementsTotal } : null).catch(() => undefined)
+}
 let activities: ActivityTracker
 
 /** Bibliotecas da Steam, guardadas 1 minuto (o progresso da instalação lê-se a cada 1,5 s). */
@@ -321,8 +358,13 @@ function startBackground(): void {
     installedDirs: () => repo.installedGameDirs(db),
     // sem caminho legível (anti-batota) ou por outro caminho, o jogo reconhece-se pelos executáveis da pasta
     exesOf: (dir) => exeIndex.get(dir),
-    onSessionStarted: () => notifyDataChanged(),
+    onSessionStarted: (gameId) => {
+      notifyDataChanged()
+      discordPlaying(gameId)
+    },
     onGameClosed: (gameId) => {
+      const still = watcher.runningGames().find((id) => id !== gameId)
+      discordPlaying(still ?? null)
       pendingCloseSyncs++
       void (async () => {
         try {
@@ -418,6 +460,7 @@ function applyAppearance(a: Appearance): void {
 }
 
 let mainWindow: BrowserWindow | null = null
+let ipcDeps: IpcDeps | null = null
 
 /** Janela principal. A página escondida do Social Club e o overlay escondido não podem manter a app viva sem ela. */
 function openMainWindow(): BrowserWindow {
@@ -449,7 +492,7 @@ if (!app.requestSingleInstanceLock()) {
       const store = fileSecretStore(app.getPath('userData'))
       forgetItadKey(store)
       registerIpc(
-        createHandlers({
+        createHandlers((ipcDeps = {
           db,
           opener: electronOpener,
           watcher,
@@ -507,9 +550,12 @@ if (!app.requestSingleInstanceLock()) {
           musicApp: createSpotifyOpener({ reg: winRegistry, openExternal: (u) => electronOpener.openExternal(u) }),
           spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined
-        }),
+        })),
         ipcMain
       )
+      void startDiscord(store, (svc) => {
+        if (ipcDeps) ipcDeps.discord = svc
+      }).catch((e) => console.warn('Discord falhou', e))
       mainWindow = openMainWindow()
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       hotkey = overlayHotkey(overlay, readOverlayHotkey(db))

@@ -51,6 +51,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Biblioteca do Discord (repositório privado gambit-discord-sdk)
+        # O Discord não deixa pôr o Social SDK num repositório público: só vai dentro do instalador.
+        # Sem o segredo DISCORD_SDK_TOKEN, a versão sai sem ele e o Discord fica "indisponível" na app.
+        shell: bash
+        run: |
+          mkdir -p build/discord
+          if [ -n "$SDK_TOKEN" ]; then
+            curl -fsSL -H "Authorization: Bearer $SDK_TOKEN" -H "Accept: application/vnd.github.raw" \
+              -o build/discord/discord_partner_sdk.dll \
+              "https://api.github.com/repos/${{ github.repository_owner }}/gambit-discord-sdk/contents/discord_partner_sdk.dll"
+            ls -l build/discord
+          else
+            echo "Sem DISCORD_SDK_TOKEN: a versão sai sem o Discord."
+          fi
+        env:
+          SDK_TOKEN: ${{ secrets.DISCORD_SDK_TOKEN }}
+
       - name: Gerar e publicar
         run: npx electron-vite build && npx electron-builder --win nsis portable --x64 --publish always
         env:
