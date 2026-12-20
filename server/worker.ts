@@ -37,7 +37,11 @@ export interface SharedProfile {
   updatedAt: number
 }
 
-const DISCORD_ME = 'https://discord.com/api/v10/users/@me'
+/**
+ * Onde perguntar quem é o dono de um acesso. O acesso do Social SDK traz os âmbitos openid e
+ * sdk.social_layer; conforme o que o Discord aceitar, um destes três responde com o ID.
+ */
+const WHO_URLS = ['https://discord.com/api/v10/users/@me', 'https://discord.com/api/v10/oauth2/@me', 'https://discord.com/api/oauth2/userinfo']
 const MAX_BODY = 16 * 1024
 const MAX_IDS = 100
 const TOKEN_TTL = 600
@@ -75,10 +79,21 @@ async function whoIs(req: Request, env: Env, deps: Deps): Promise<DiscordUser | 
   const key = `tok:${await sha256(m[1])}`
   const cached = await env.PERFIS.get(key)
   if (cached) return JSON.parse(cached) as DiscordUser
-  const r = await deps.fetch(DISCORD_ME, { headers: { authorization: `Bearer ${m[1]}` } })
-  if (!r.ok) return null
-  const me = (await r.json()) as { id?: unknown; username?: unknown; global_name?: unknown; avatar?: unknown }
-  if (!isId(me.id)) return null
+  let me: { id?: unknown; username?: unknown; global_name?: unknown; avatar?: unknown } | null = null
+  for (const url of WHO_URLS) {
+    const r = await deps.fetch(url, { headers: { authorization: `Bearer ${m[1]}` } })
+    if (r.status === 401) return null
+    if (!r.ok) continue
+    const body = (await r.json()) as Record<string, unknown>
+    // /users/@me: o utilizador; /oauth2/@me: { user }; userinfo (OpenID): { sub, preferred_username, picture }
+    const u = (body.user ?? body) as Record<string, unknown>
+    const id = u.id ?? u.sub
+    if (isId(id)) {
+      me = { id, username: u.username ?? u.preferred_username, global_name: u.global_name ?? u.nickname, avatar: u.avatar }
+      break
+    }
+  }
+  if (!me || !isId(me.id)) return null
   const avatar = typeof me.avatar === 'string' && /^(a_)?[0-9a-f]{32}$/.test(me.avatar) ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : null
   const user: DiscordUser = { id: me.id, name: str(me.global_name, 64) ?? str(me.username, 64) ?? 'Discord', avatarUrl: avatar }
   await env.PERFIS.put(key, JSON.stringify(user), { expirationTtl: TOKEN_TTL })

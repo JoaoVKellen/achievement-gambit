@@ -13,7 +13,8 @@ function memKv(): Kv & { data: Map<string, string> } {
 
 const USERS: Record<string, { id: string; username: string; global_name: string | null; avatar: string | null }> = {
   'token-do-joao-123': { id: '111111111111', username: 'joao', global_name: 'João', avatar: 'a'.repeat(32) },
-  'token-do-amigo-456': { id: '222222222222', username: 'amigo', global_name: null, avatar: null }
+  'token-do-amigo-456': { id: '222222222222', username: 'amigo', global_name: null, avatar: null },
+  'token-so-openid-789': { id: '333333333333', username: 'terceiro', global_name: null, avatar: null }
 }
 
 let env: Env & { PERFIS: ReturnType<typeof memKv> }
@@ -27,11 +28,17 @@ beforeEach(() => {
   discordCalls = 0
   deps = {
     now: () => now,
-    fetch: async (_url, init) => {
+    fetch: async (url, init) => {
       discordCalls++
       const tok = (init?.headers?.authorization ?? '').replace('Bearer ', '')
       const u = USERS[tok]
-      return { ok: !!u, status: u ? 200 : 401, json: async () => u ?? {} }
+      if (!u) return { ok: false, status: 401, json: async () => ({}) }
+      // como se o acesso do Social SDK não abrisse /users/@me: só o OpenID responde
+      if (tok === 'token-so-openid-789') {
+        if (!url.endsWith('/oauth2/userinfo')) return { ok: false, status: 403, json: async () => ({}) }
+        return { ok: true, status: 200, json: async () => ({ sub: u.id, preferred_username: u.username }) }
+      }
+      return { ok: true, status: 200, json: async () => u }
     }
   }
 })
@@ -77,6 +84,11 @@ describe('servidor de perfis', () => {
     const body = (await ok.json()) as { perfis: Record<string, { level: number }> }
     expect(Object.keys(body.perfis)).toEqual(['111111111111'])
     expect(body.perfis['111111111111'].level).toBe(12)
+  })
+
+  it('se o Discord só responder pelo OpenID, o ID vem do sub', async () => {
+    expect((await handle(req('PUT', '/v1/perfil', 'token-so-openid-789', PERFIL), env, deps)).status).toBe(200)
+    expect(JSON.parse(env.PERFIS.data.get('perfil:333333333333') as string).discordName).toBe('terceiro')
   })
 
   it('pergunta ao Discord uma vez por acesso a cada 10 minutos', async () => {
