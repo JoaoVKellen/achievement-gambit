@@ -105,13 +105,14 @@ export function listGames(db: Db): GameWithPlatforms[] {
               install_dir AS installDir FROM game_platforms ORDER BY rowid`
     )
     .all() as (PlatformLink & { gameId: number })[]
-  return games.map((g) => ({
-    ...g,
-    installed: g.installed === 1,
-    platforms: links
-      .filter((l) => l.gameId === g.id)
-      .map(({ platform, platformGameId, installDir }) => ({ platform, platformGameId, installDir }))
-  }))
+  // agrupadas por jogo de uma vez (antes, cada jogo percorria todas as ligações)
+  const byGame = new Map<number, PlatformLink[]>()
+  for (const { gameId, platform, platformGameId, installDir } of links) {
+    const list = byGame.get(gameId)
+    if (list) list.push({ platform, platformGameId, installDir })
+    else byGame.set(gameId, [{ platform, platformGameId, installDir }])
+  }
+  return games.map((g) => ({ ...g, installed: g.installed === 1, platforms: byGame.get(g.id) ?? [] }))
 }
 
 export function isInstalled(db: Db, gameId: number): boolean {
@@ -376,6 +377,34 @@ export function playTime(db: Db, gameId: number): PlayTime {
   const official = rows.reduce((n, r) => n + r.m * 60, 0)
   if (official > measured) return { seconds: official, source: rows[0].platform }
   return { seconds: measured, source: 'app' }
+}
+
+/** O mesmo que playTime, para todos os jogos de uma vez (duas leituras em vez de duas por jogo). */
+export function playTimes(db: Db): Map<number, PlayTime> {
+  const measured = new Map(
+    (db.prepare('SELECT game_id AS id, SUM(ended_at - started_at) AS s FROM sessions WHERE ended_at IS NOT NULL GROUP BY game_id').all() as { id: number; s: number }[]).map((r) => [r.id, r.s ?? 0])
+  )
+  const official = new Map<number, { seconds: number; top: Platform; topM: number }>()
+  for (const r of db
+    .prepare('SELECT game_id AS id, platform, playtime_minutes AS m FROM game_platforms WHERE playtime_minutes IS NOT NULL AND playtime_minutes > 0')
+    .all() as { id: number; platform: Platform; m: number }[]) {
+    const o = official.get(r.id)
+    if (!o) official.set(r.id, { seconds: r.m * 60, top: r.platform, topM: r.m })
+    else {
+      o.seconds += r.m * 60
+      if (r.m > o.topM) {
+        o.top = r.platform
+        o.topM = r.m
+      }
+    }
+  }
+  const out = new Map<number, PlayTime>()
+  for (const id of new Set([...measured.keys(), ...official.keys()])) {
+    const m = measured.get(id) ?? 0
+    const o = official.get(id)
+    out.set(id, o && o.seconds > m ? { seconds: o.seconds, source: o.top } : { seconds: m, source: 'app' })
+  }
+  return out
 }
 
 export interface LinkAccountState {
