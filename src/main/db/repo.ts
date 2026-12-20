@@ -1,0 +1,199 @@
+import type { Db } from './database'
+
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'native'
+export type Origin = 'platform' | 'save' | 'app'
+
+export interface PlatformLink {
+  platform: Platform
+  platformGameId: string
+  installDir: string | null
+}
+
+export interface GameRow {
+  name: string
+  coverUrl: string | null
+  preferredPlatform: Platform | null
+  exePath: string | null
+  installed: boolean
+}
+
+export interface GameWithPlatforms extends GameRow {
+  id: number
+  platforms: PlatformLink[]
+}
+
+export interface AchievementRow {
+  gameId: number
+  origin: Origin
+  platform: Platform | null
+  apiName: string
+  name: string
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  xp: number
+}
+
+export interface AchievementWithUnlock extends AchievementRow {
+  id: number
+  unlockedAt: number | null
+  progressCurrent: number | null
+  progressTotal: number | null
+}
+
+export interface Profile {
+  name: string | null
+  avatarUrl: string | null
+  title: string | null
+  featuredBadges: string | null
+  steamId: string | null
+}
+
+export function upsertGame(db: Db, g: GameRow): number {
+  const existing = db.prepare('SELECT id FROM games WHERE name = ?').get(g.name) as
+    | { id: number }
+    | undefined
+  const params = {
+    name: g.name,
+    coverUrl: g.coverUrl,
+    preferredPlatform: g.preferredPlatform,
+    exePath: g.exePath,
+    installed: g.installed ? 1 : 0
+  }
+  if (existing) {
+    db.prepare(
+      `UPDATE games SET cover_url=@coverUrl, preferred_platform=@preferredPlatform,
+       exe_path=@exePath, installed=@installed WHERE id=@id`
+    ).run({ ...params, id: existing.id })
+    return existing.id
+  }
+  const r = db
+    .prepare(
+      `INSERT INTO games (name, cover_url, preferred_platform, exe_path, installed)
+       VALUES (@name, @coverUrl, @preferredPlatform, @exePath, @installed)`
+    )
+    .run(params)
+  return Number(r.lastInsertRowid)
+}
+
+export function addPlatformLink(db: Db, gameId: number, link: PlatformLink): void {
+  db.prepare(
+    `INSERT INTO game_platforms (game_id, platform, platform_game_id, install_dir)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(platform, platform_game_id) DO UPDATE SET
+       game_id = excluded.game_id, install_dir = excluded.install_dir`
+  ).run(gameId, link.platform, link.platformGameId, link.installDir)
+}
+
+export function listGames(db: Db): GameWithPlatforms[] {
+  const games = db
+    .prepare(
+      `SELECT id, name, cover_url AS coverUrl, preferred_platform AS preferredPlatform,
+              exe_path AS exePath, installed FROM games ORDER BY name COLLATE NOCASE, id`
+    )
+    .all() as (Omit<GameWithPlatforms, 'installed' | 'platforms'> & { installed: number })[]
+  const links = db
+    .prepare(
+      `SELECT game_id AS gameId, platform, platform_game_id AS platformGameId,
+              install_dir AS installDir FROM game_platforms ORDER BY rowid`
+    )
+    .all() as (PlatformLink & { gameId: number })[]
+  return games.map((g) => ({
+    ...g,
+    installed: g.installed === 1,
+    platforms: links
+      .filter((l) => l.gameId === g.id)
+      .map(({ platform, platformGameId, installDir }) => ({ platform, platformGameId, installDir }))
+  }))
+}
+
+export function startSession(db: Db, gameId: number, startedAt: number): number {
+  const r = db
+    .prepare('INSERT INTO sessions (game_id, started_at) VALUES (?, ?)')
+    .run(gameId, startedAt)
+  return Number(r.lastInsertRowid)
+}
+
+export function endSession(db: Db, sessionId: number, endedAt: number): void {
+  db.prepare('UPDATE sessions SET ended_at = ? WHERE id = ?').run(endedAt, sessionId)
+}
+
+export function totalSeconds(db: Db, gameId: number): number {
+  const r = db
+    .prepare(
+      `SELECT COALESCE(SUM(ended_at - started_at), 0) AS total
+       FROM sessions WHERE game_id = ? AND ended_at IS NOT NULL`
+    )
+    .get(gameId) as { total: number }
+  return r.total
+}
+
+export function upsertAchievement(db: Db, a: AchievementRow): number {
+  db.prepare(
+    `INSERT INTO achievements
+       (game_id, origin, platform, api_name, name, description, icon_url, rarity_pct, xp)
+     VALUES (@gameId, @origin, @platform, @apiName, @name, @description, @iconUrl, @rarityPct, @xp)
+     ON CONFLICT(game_id, origin, api_name) DO UPDATE SET
+       platform=excluded.platform, name=excluded.name, description=excluded.description,
+       icon_url=excluded.icon_url, rarity_pct=excluded.rarity_pct, xp=excluded.xp`
+  ).run(a)
+  const row = db
+    .prepare('SELECT id FROM achievements WHERE game_id=? AND origin=? AND api_name=?')
+    .get(a.gameId, a.origin, a.apiName) as { id: number }
+  return row.id
+}
+
+export function unlock(
+  db: Db,
+  achievementId: number,
+  at: number,
+  progress?: { current: number; total: number }
+): void {
+  db.prepare(
+    `INSERT INTO unlocks (achievement_id, unlocked_at, progress_current, progress_total)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(achievement_id) DO UPDATE SET
+       progress_current = COALESCE(excluded.progress_current, progress_current),
+       progress_total = COALESCE(excluded.progress_total, progress_total)`
+  ).run(achievementId, at, progress?.current ?? null, progress?.total ?? null)
+}
+
+export function listAchievements(db: Db, gameId: number): AchievementWithUnlock[] {
+  return db
+    .prepare(
+      `SELECT a.id, a.game_id AS gameId, a.origin, a.platform, a.api_name AS apiName, a.name,
+              a.description, a.icon_url AS iconUrl, a.rarity_pct AS rarityPct, a.xp,
+              u.unlocked_at AS unlockedAt, u.progress_current AS progressCurrent,
+              u.progress_total AS progressTotal
+       FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+       WHERE a.game_id = ? ORDER BY a.id`
+    )
+    .all(gameId) as AchievementWithUnlock[]
+}
+
+export function getProfile(db: Db): Profile {
+  const row = db
+    .prepare(
+      `SELECT name, avatar_url AS avatarUrl, title, featured_badges AS featuredBadges,
+              steam_id AS steamId FROM profile WHERE id = 1`
+    )
+    .get() as Profile | undefined
+  return row ?? { name: null, avatarUrl: null, title: null, featuredBadges: null, steamId: null }
+}
+
+export function saveProfile(db: Db, p: Partial<Profile>): void {
+  const merged = { ...getProfile(db), ...p }
+  db.prepare(
+    `INSERT INTO profile (id, name, avatar_url, title, featured_badges, steam_id)
+     VALUES (1, @name, @avatarUrl, @title, @featuredBadges, @steamId)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name, avatar_url=excluded.avatar_url,
+       title=excluded.title, featured_badges=excluded.featured_badges, steam_id=excluded.steam_id`
+  ).run(merged)
+}
+
+export function setBadge(db: Db, badgeId: string, tier: 0 | 1 | 2 | 3 | 4, progress: number): void {
+  db.prepare(
+    `INSERT INTO badges (id, tier, progress) VALUES (?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET tier=excluded.tier, progress=excluded.progress`
+  ).run(badgeId, tier, progress)
+}
