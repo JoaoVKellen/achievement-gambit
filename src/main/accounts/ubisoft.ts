@@ -1,4 +1,5 @@
-import { getJson, AccountExpiredError, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
+import { achievementsDue, isoToSec, markAchievementsSeen } from './due'
+import { getJson, AccountExpiredError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
 
 /**
  * Ubisoft Connect: a mesma página de login e os mesmos serviços que a integração Ubisoft do GOG Galaxy
@@ -154,7 +155,7 @@ export const ubisoftProvider: AccountProvider = {
     return c.extra?.name || 'Ubisoft'
   },
 
-  async listGames(c, http) {
+  async listGames(c, http, cache) {
     const data = (await getJson(http, ENTITLEMENTS, { headers: auth(c) })) as { entitlements?: Entitlement[] | { nodes?: Entitlement[] } }
     const raw = Array.isArray(data?.entitlements) ? data.entitlements : data?.entitlements?.nodes ?? []
     // por espaço de jogo: o identificador do produto (o mesmo do Ubisoft Connect instalado) e se é só subscrição
@@ -167,6 +168,8 @@ export const ubisoftProvider: AccountProvider = {
       const prev = bySpace.get(e.spaceId)
       if (!prev || (owned && prev.subscription)) bySpace.set(e.spaceId, { productId: String(e.productId), subscription: !owned })
     }
+    // as conquistas pedem o espaço de jogo de cada produto
+    for (const [space, e] of bySpace) cache.set(`space_${e.productId}`, space)
     const spaces = [...bySpace.keys()]
     const out: AccountGame[] = []
     for (let i = 0; i < spaces.length; i += 50) {
@@ -184,7 +187,105 @@ export const ubisoftProvider: AccountProvider = {
       }
     }
     return out
+  },
+
+  /** Conquistas do Ubisoft Connect (a mesma consulta que a app Ubisoft Connect usa). Sem raridade. */
+  async achievements(c, http, cache, games) {
+    const out = new Map<string, AccountAchievement[]>()
+    const now = Math.floor(Date.now() / 1000)
+    for (const g of achievementsDue(games, cache, now)) {
+      const spaceId = cache.get(`space_${g.platformGameId}`)
+      const productId = Number(g.platformGameId)
+      if (!spaceId || !Number.isInteger(productId)) {
+        markAchievementsSeen(cache, g, now, true)
+        continue
+      }
+      try {
+        const r = (await getJson(http, GRAPHQL, {
+          method: 'POST',
+          headers: auth(c),
+          body: JSON.stringify({ operationName: 'GetAchievements', variables: { spaceId, productId }, query: ACHIEVEMENTS_QUERY })
+        })) as UbiAchievementsResponse
+        const errors = r?.errors ?? []
+        if (errors.length) {
+          // NOT_FOUND = jogo sem conquistas no Ubisoft Connect; outros erros: tenta no próximo ciclo
+          if (errors.every((e) => String(e?.extensions?.code ?? '').toUpperCase() === 'NOT_FOUND')) markAchievementsSeen(cache, g, now, true)
+          continue
+        }
+        const nodes = (r?.data?.game?.viewer?.meta?.achievements?.nodes ?? []).filter((a) => (a.achievementId || a.id) && a.title)
+        if (!nodes.length) {
+          markAchievementsSeen(cache, g, now, true)
+          continue
+        }
+        out.set(
+          g.platformGameId,
+          nodes.map((a) => {
+            const meta = a.viewer?.meta
+            const done = meta?.isCompleted === true
+            return {
+              apiName: String(a.achievementId ?? a.id),
+              name: (a.title as string).trim(),
+              description: a.description?.trim() || null,
+              iconUrl: a.icon || null,
+              rarityPct: null,
+              unlockedAt: done ? (meta?.completionDate ? isoToSec(meta.completionDate) ?? 0 : 0) : null
+            }
+          })
+        )
+        markAchievementsSeen(cache, g, now)
+      } catch (e) {
+        // conquistas recusadas (401/403) não invalidam a conta: pára este ciclo e tenta no próximo
+        if (e instanceof AccountExpiredError) break
+      }
+    }
+    return out
   }
+}
+
+const ACHIEVEMENTS_QUERY = `query GetAchievements($spaceId: String!, $productId: Int) {
+  game(spaceId: $spaceId) {
+    id
+    name
+    viewer {
+      meta {
+        id
+        achievements(productId: $productId) {
+          totalCount
+          completedCount
+          nodes {
+            id
+            achievementId
+            title
+            description
+            icon
+            viewer { meta { id completionDate isCompleted } }
+          }
+        }
+      }
+    }
+  }
+}`
+
+interface UbiAchievementsResponse {
+  data?: {
+    game?: {
+      viewer?: {
+        meta?: {
+          achievements?: {
+            nodes?: {
+              id?: string
+              achievementId?: string | number
+              title?: string
+              description?: string
+              icon?: string
+              viewer?: { meta?: { completionDate?: string | null; isCompleted?: boolean } }
+            }[]
+          }
+        }
+      }
+    } | null
+  }
+  errors?: { message?: string; extensions?: { code?: string } }[]
 }
 
 export const ubisoftForTests = { APP_ID, READ_SESSION }

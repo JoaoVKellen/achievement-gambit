@@ -32,8 +32,8 @@ interface Guide {
 function guides(link: (href: string, label: string) => ReactNode): Record<AccountId, Guide> {
   return {
     gog: {
-      gives: 'A biblioteca completa da conta GOG (jogos instalados e não instalados), com as capas.',
-      missing: 'As horas da GOG ainda não chegam: ficam as medidas pela app. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".',
+      gives: 'A biblioteca completa da conta GOG (jogos instalados e não instalados), com as capas e as conquistas da GOG (ícones, raridade e os teus desbloqueios).',
+      missing: 'As horas da GOG ainda não chegam: ficam as medidas pela app. Jogos sem conquistas na GOG usam a lista da Steam do mesmo jogo, marcada "Por confirmar".',
       steps: [
         <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da GOG (auth.gog.com).</>,
         <>Entra com o teu e-mail e palavra-passe da GOG, como no site. A app nunca vê a palavra-passe.</>,
@@ -43,8 +43,8 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para terminar também a sessão do lado da GOG, muda a palavra-passe em {link('https://www.gog.com/account/settings/security', 'gog.com › Definições › Segurança')}.</>
     },
     epic: {
-      gives: 'A biblioteca completa da conta Epic (incluindo os jogos grátis que resgataste), com as capas e as horas oficiais da Epic.',
-      missing: 'As conquistas da Epic não chegam por esta ligação: vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".',
+      gives: 'A biblioteca completa da conta Epic (incluindo os jogos grátis que resgataste), com as capas, as horas oficiais e as conquistas da Epic (ícones, raridade e os teus desbloqueios).',
+      missing: 'Jogos sem conquistas na Epic usam a lista da Steam do mesmo jogo, marcada "Por confirmar".',
       steps: [
         <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Epic Games (epicgames.com).</>,
         <>Entra como no site: e-mail e palavra-passe, ou o botão da conta que usas (Google, Xbox, PlayStation, Steam…). A app nunca vê a palavra-passe.</>,
@@ -65,8 +65,8 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para retirar também o acesso do lado da Microsoft, vai a {link('https://account.live.com/consent/Manage', 'account.live.com › Aplicações com acesso')}.</>
     },
     ubisoft: {
-      gives: 'A biblioteca da conta Ubisoft (jogos de PC). Os jogos do Ubisoft+ aparecem com a etiqueta "Subscrição".',
-      missing: 'As horas da Ubisoft ainda não chegam: ficam as medidas pela app. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar". As capas aparecem quando o jogo está instalado ou também existe noutra loja.',
+      gives: 'A biblioteca da conta Ubisoft (jogos de PC) e as conquistas do Ubisoft Connect, com os teus desbloqueios. Os jogos do Ubisoft+ aparecem com a etiqueta "Subscrição".',
+      missing: 'As horas da Ubisoft ainda não chegam: ficam as medidas pela app. Jogos sem conquistas no Ubisoft Connect usam a lista da Steam do mesmo jogo, marcada "Por confirmar". As capas aparecem quando o jogo está instalado ou também existe noutra loja.',
       steps: [
         <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Ubisoft (connect.ubisoft.com).</>,
         <>Entra com o e-mail e a palavra-passe da Ubisoft. A app nunca vê a palavra-passe.</>,
@@ -77,7 +77,7 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
     },
     ea: {
       gives: 'A biblioteca da conta EA (jogos de PC comprados na EA app), com as horas oficiais. Os jogos do EA Play aparecem com a etiqueta "Subscrição".',
-      missing: 'Os jogos EA comprados na Steam ou na Epic aparecem pelas contas dessas lojas. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".',
+      missing: 'Os jogos EA comprados na Steam ou na Epic aparecem pelas contas dessas lojas. Jogos sem conquistas na EA usam a lista da Steam do mesmo jogo, marcada "Por confirmar".',
       steps: [
         <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da EA (accounts.ea.com), a mesma da EA app.</>,
         <>Entra com o e-mail e a palavra-passe da EA, ou com a conta que usas para entrar (Google, Xbox, PlayStation, Steam…). A app nunca vê a palavra-passe.</>,

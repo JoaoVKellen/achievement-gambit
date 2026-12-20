@@ -56,7 +56,9 @@ Para retirar também o acesso do lado da Microsoft, vai a account.live.com › A
 
 **O que traz:** a biblioteca da conta Ubisoft (jogos de PC). Os jogos do Ubisoft+ aparecem com a etiqueta "Subscrição".
 
-**O que ainda não traz:** as horas (ficam as medidas pela app) e as conquistas, que vêm do plano de recurso.
+**O que traz também:** as conquistas do Ubisoft Connect, com os teus desbloqueios (sem raridade; os ícones e a raridade vêm da lista da Steam do mesmo jogo quando os nomes coincidem).
+
+**O que ainda não traz:** as horas (ficam as medidas pela app). Jogos sem conquistas no Ubisoft Connect usam o plano de recurso.
 
 1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da Ubisoft (connect.ubisoft.com).
 2. Entra com o e-mail e a palavra-passe da Ubisoft.
@@ -82,7 +84,7 @@ Para terminar também as sessões do lado da EA, usa myaccount.ea.com › Segura
 
 ## Plano de recurso de conquistas
 
-Para jogos cuja loja não dá conquistas (Ubisoft, Battle.net, Rockstar, ou jogos da GOG, Epic e EA sem conquistas na loja), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
+Para jogos cuja loja não dá conquistas (Battle.net, Rockstar, jogos antigos sem loja, ou jogos da GOG, Epic, Ubisoft e EA sem conquistas na loja), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
 
 - Essas conquistas aparecem com a etiqueta **Por confirmar** e o filtro com o mesmo nome no ecrã Conquistas.
 - Dão XP (pela raridade na Steam) quando uma fonte confirma o desbloqueio.

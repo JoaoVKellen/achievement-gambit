@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.3',
+    items: [
+      'Ubisoft Connect: as conquistas passam a vir da própria Ubisoft, com os teus desbloqueios, em vez da lista da Steam "Por confirmar".'
+    ]
+  },
+  {
     version: '0.5.2',
     items: [
       'Design novo: tema escuro suave, aparência Vidro ou Sólido e vista em Blocos ou Contínua, em Definições › Aparência.',
