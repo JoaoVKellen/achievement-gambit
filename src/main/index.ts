@@ -13,7 +13,11 @@ import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
 import { detectGog } from './platform/gog'
 import { nodeFileSystem } from './platform/nodeFileSystem'
-import { detectSteam, steamPath } from './platform/steam'
+import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
+import { ActivityTracker } from './activities'
+import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
+import { createToaster } from './notify/toaster'
+import { refreshLibrary } from './library/refresh'
 import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
@@ -31,6 +35,10 @@ import { DATA_CHANGED_CHANNEL, type Appearance } from '../shared/api'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
+const ACTIVITY_INTERVAL_MS = 1500
+/** Durante o jogo, as conquistas da Steam (e as regras de save) são lidas de 2 em 2 minutos. */
+const LIVE_SYNC_INTERVAL_MS = 2 * 60 * 1000
+const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar]
 
 let db: Db
 
@@ -38,6 +46,17 @@ let db: Db
 const storeFetch: Fetch = (url, init) =>
   fetch(url, { ...init, headers: { 'User-Agent': 'AchievementGambit', ...(init?.headers ?? {}) } })
 let watcher: SessionWatcher
+let activities: ActivityTracker
+
+/** Bibliotecas da Steam, guardadas 1 minuto (o progresso da instalação lê-se a cada 1,5 s). */
+let steamLibCache: { at: number; libs: string[] } | null = null
+async function cachedSteamLibraries(): Promise<string[]> {
+  if (steamLibCache && Date.now() - steamLibCache.at < 60_000) return steamLibCache.libs
+  const main = await steamPath(winRegistry)
+  const libs = main ? await steamLibraries(nodeFileSystem, main, console.warn) : []
+  steamLibCache = { at: Date.now(), libs }
+  return libs
+}
 
 function isOwnOrigin(url: string): boolean {
   const dev = process.env['ELECTRON_RENDERER_URL']
@@ -143,7 +162,7 @@ async function cycle(): Promise<void> {
   const steam = await resolveSteam()
   const { errors } = await runSyncCycle({
     db,
-    detectors: [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar],
+    detectors: DETECTORS,
     fs: nodeFileSystem,
     reg: winRegistry,
     log: console.warn,
@@ -161,11 +180,28 @@ async function cycle(): Promise<void> {
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
 
+const toaster = createToaster({ position: () => readNotificationSettings(db).position })
+
+/**
+ * Pop-ups das conquistas desbloqueadas desde a última vez. prime: a primeira recolha completa
+ * só marca o que já existe como visto (a biblioteca inteira não vira centenas de pop-ups).
+ */
+function flushNotifications(prime = false): void {
+  try {
+    const items = takeNewUnlocks(db, Math.floor(Date.now() / 1000), { prime })
+    if (items.length === 0 || !readNotificationSettings(db).enabled) return
+    toaster.show(toastsFor(items, readAppearance(db).mode !== 'claro'))
+  } catch (e) {
+    console.warn('Notificações falharam', e)
+  }
+}
+
 /** Um ciclo de cada vez; pedidos durante um ciclo dão um único ciclo seguinte (partilhado). */
 const cycleRunner = createCoalescingRunner(
   async () => {
     try {
       await cycle()
+      flushNotifications(true)
     } finally {
       notifyDataChanged()
     }
@@ -204,12 +240,58 @@ function startBackground(): void {
           console.warn('Recolha ao fechar o jogo falhou', e)
         } finally {
           pendingCloseSyncs--
+          flushNotifications()
           notifyDataChanged()
           quitIfIdle()
         }
       })()
     }
   })
+  activities = new ActivityTracker({
+    now: Date.now,
+    readSteamManifest: async (appId) => {
+      const libs = await cachedSteamLibraries()
+      const m = await readSteamManifest(nodeFileSystem, libs, appId)
+      // jogo instalado numa biblioteca nova: volta a ler a lista na próxima vez
+      if (!m) steamLibCache = null
+      return m
+    },
+    refreshInstalled: async () => {
+      try {
+        await refreshLibrary(db, DETECTORS, { fs: nodeFileSystem, reg: winRegistry, log: console.warn })
+      } catch (e) {
+        console.warn('Leitura dos jogos instalados falhou', e)
+      }
+    },
+    isInstalled: (gameId) => repo.isInstalled(db, gameId),
+    playStatus: (gameId) => watcher.status(gameId),
+    onInstalled: notifyDataChanged
+  })
+  setInterval(() => {
+    if (activities.hasActive()) void activities.tick()
+  }, ACTIVITY_INTERVAL_MS)
+
+  // conquistas em direto: com um jogo aberto, lê as dele de 2 em 2 minutos e mostra o pop-up
+  let liveSyncing = false
+  setInterval(() => {
+    const running = watcher.runningGames()
+    if (liveSyncing || running.length === 0) return
+    liveSyncing = true
+    void (async () => {
+      try {
+        const steam = (await resolveSteam()).access
+        for (const gameId of running) {
+          await syncAfterClose({ db, now: Date.now, steam, fs: nodeFileSystem, log: console.warn, saves: savesConfig() }, gameId)
+        }
+        flushNotifications()
+      } catch (e) {
+        console.warn('Recolha durante o jogo falhou', e)
+      } finally {
+        liveSyncing = false
+      }
+    })()
+  }, LIVE_SYNC_INTERVAL_MS)
+
   // powershell é caro: nunca sobrepor ticks
   let ticking = false
   setInterval(() => {
@@ -285,6 +367,8 @@ if (!app.requestSingleInstanceLock()) {
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
+          notifications: { test: () => toaster.show([testToast(readAppearance(db).mode !== 'claro')]) },
+          activities: { start: (a) => activities.start(a), list: () => activities.list(), dismiss: (id) => activities.dismiss(id), wake: () => void activities.tick() },
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),
         ipcMain

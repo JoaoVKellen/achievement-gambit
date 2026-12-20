@@ -55,6 +55,20 @@ describe('SessionWatcher', () => {
     expect(w.hasActive()).toBe(false)
   })
 
+  it('status e runningGames: à espera → a correr → sem vigia', async () => {
+    expect(w.status(gameId)).toBeNull()
+    w.watch(gameId, 'C:\\Games\\DS')
+    expect(w.status(gameId)).toBe('waiting')
+    expect(w.runningGames()).toEqual([])
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    expect(w.status(gameId)).toBe('running')
+    expect(w.runningGames()).toEqual([gameId])
+    procs = []
+    await w.tick()
+    expect(w.status(gameId)).toBeNull()
+  })
+
   it('hasActive volta a falso quando o arranque expira', async () => {
     w.watch(gameId, 'C:\\Games\\DS')
     nowMs += 121_000

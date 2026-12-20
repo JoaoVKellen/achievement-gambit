@@ -2,7 +2,8 @@ import { RecentRow } from '../components/AchievementRow'
 import { GameCard } from '../components/GameCard'
 import { ProgressBar } from '../components/ProgressBar'
 import { Empty, Panel, Screen, SectionTitle } from '../components/ui'
-import { useData, useLaunch } from '../data'
+import { useData } from '../data'
+import { useLauncher } from '../launch'
 import { badgeCaption } from '../components/BadgeTile'
 import { fmtLongDate, greeting } from '../format'
 import { TIER_NAMES, useTheme } from '../theme'
@@ -13,7 +14,7 @@ export function Home({ onOpenGame, onNavigate }: {
 }): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getHome(), [])
-  const launch = useLaunch()
+  const launch = useLauncher()
   const now = new Date()
   if (!data) return <Screen>{null}</Screen>
   return (
@@ -32,7 +33,6 @@ export function Home({ onOpenGame, onNavigate }: {
           <SectionTitle>Continuar a jogar</SectionTitle>
           <button type="button" onClick={() => onNavigate('library')} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>Ver biblioteca</button>
         </div>
-        {launch.message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{launch.message}</p>}
         {data.recentGames.length === 0 ? (
           <Panel><Empty>Ainda não há jogos jogados. Abre um jogo da biblioteca para começar.</Empty></Panel>
         ) : (
@@ -40,7 +40,7 @@ export function Home({ onOpenGame, onNavigate }: {
             {data.recentGames.map((g) => (
               <GameCard
                 key={g.id} game={g} onOpen={onOpenGame}
-                onPlay={(id, p) => void (g.installed ? launch.play(id, p) : p ? launch.install(id, p) : Promise.resolve())}
+                onPlay={(game) => void launch.start(game)}
               />
             ))}
           </div>

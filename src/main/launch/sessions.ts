@@ -57,6 +57,18 @@ export class SessionWatcher {
     })
   }
 
+  /** Estado de um jogo: à espera que abra, a correr, ou não vigiado. */
+  status(gameId: number): 'waiting' | 'running' | null {
+    const w = this.watched.get(gameId)
+    if (!w) return null
+    return w.sessionId === null ? 'waiting' : 'running'
+  }
+
+  /** Jogos com sessão aberta neste momento. */
+  runningGames(): number[] {
+    return [...this.watched].filter(([, w]) => w.sessionId !== null).map(([id]) => id)
+  }
+
   /** Há algum jogo à espera de arrancar ou com sessão aberta. */
   hasActive(): boolean {
     return this.watched.size > 0

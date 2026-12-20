@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { detectSteam, steamPath } from '../../src/main/platform/steam'
+import { detectSteam, readSteamManifest, steamPath } from '../../src/main/platform/steam'
 import type { FileSystem, RegistryReader } from '../../src/main/platform/types'
 
 const fx = (n: string): string => readFileSync(join(__dirname, '../fixtures/steam', n), 'utf8')
@@ -123,5 +123,24 @@ describe('detectSteam', () => {
     })
     expect(games).toEqual([])
     expect(logs).toEqual([])
+  })
+})
+
+describe('readSteamManifest', () => {
+  const acf = (flags: number, extra = ''): string =>
+    `"AppState"\n{\n\t"appid"\t\t"620"\n\t"StateFlags"\t\t"${flags}"\n${extra}}\n`
+  it('lê o estado e os bytes da biblioteca onde está o jogo', async () => {
+    const fs = fakeFs(
+      { 'D:\\Jogos\\steamapps\\appmanifest_620.acf': acf(1026, '\t"BytesToDownload"\t\t"4000"\n\t"BytesDownloaded"\t\t"1000"\n') },
+      {}
+    )
+    expect(await readSteamManifest(fs, [MAIN, 'D:\\Jogos'], '620')).toEqual({
+      flags: 1026, bytesToDownload: 4000, bytesDownloaded: 1000, bytesToStage: 0, bytesStaged: 0
+    })
+  })
+  it('sem manifesto ou appid estranho: null', async () => {
+    const fs = fakeFs({}, {})
+    expect(await readSteamManifest(fs, [MAIN], '620')).toBeNull()
+    expect(await readSteamManifest(fs, [MAIN], '../x')).toBeNull()
   })
 })

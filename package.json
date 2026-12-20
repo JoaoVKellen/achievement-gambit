@@ -1,6 +1,6 @@
 {
   "name": "achievement-gambit",
-  "version": "0.5.6",
+  "version": "0.6.0",
   "description": "Achievement Gambit",
   "main": "./out/main/index.js",
   "private": true,

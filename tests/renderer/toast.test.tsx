@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { ToastView, readToast } from '../../src/renderer/src/Toast'
+import type { ToastPayload } from '../../src/shared/api'
+
+const unlock: ToastPayload = {
+  kind: 'unlock', gameName: 'Hades', name: 'Fuga do Tártaro', description: 'Foge pela primeira vez.', iconUrl: null,
+  xp: 150, rarityTier: 'epica', rarityPct: 3.2, dark: true
+}
+
+describe('readToast', () => {
+  it('lê o pop-up do endereço e ignora lixo', () => {
+    expect(readToast(`?toast=${encodeURIComponent(JSON.stringify(unlock))}`)).toEqual(unlock)
+    expect(readToast('?toast=%7Bx')).toBeNull()
+    expect(readToast('?toast=' + encodeURIComponent('{"kind":"outro"}'))).toBeNull()
+    expect(readToast('')).toBeNull()
+  })
+})
+
+describe('ToastView', () => {
+  it('conquista: jogo, nome, XP e raridade', () => {
+    render(<ToastView toast={unlock} />)
+    const s = screen.getByRole('status').textContent ?? ''
+    expect(s).toContain('Conquista desbloqueada · Hades')
+    expect(s).toContain('Fuga do Tártaro')
+    expect(s).toContain('+150 XP')
+    expect(s).toContain('Épica · 3,2%')
+  })
+  it('teste e resumo', () => {
+    const { rerender } = render(<ToastView toast={{ ...unlock, test: true }} />)
+    expect(screen.getByRole('status').textContent).toContain('Notificação de teste')
+    rerender(<ToastView toast={{ kind: 'summary', count: 4, xp: 320, dark: false }} />)
+    expect(screen.getByRole('status').textContent).toContain('E mais 4 conquistas')
+    expect(screen.getByRole('status').textContent).toContain('+320 XP')
+  })
+})

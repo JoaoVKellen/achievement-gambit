@@ -1,0 +1,304 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { ActivityView, GameCard, Platform } from '../../shared/api'
+import { ProgressBar } from './components/ProgressBar'
+import { api, launchMessage } from './data'
+import { glass } from './glass'
+import { PLATFORM_NAMES, PLATFORM_SHORT, solidFor, useTheme } from './theme'
+
+export type LaunchKind = 'play' | 'install'
+export type LaunchGame = Pick<
+  GameCard,
+  'id' | 'name' | 'platforms' | 'preferredPlatform' | 'chosenPlatform' | 'installedPlatforms' | 'installed'
+>
+
+/** Lojas por onde dá para jogar (onde está instalado) ou para instalar este jogo. */
+export function launchChoices(g: LaunchGame, kind: LaunchKind): Platform[] {
+  if (kind === 'play') {
+    if (g.installedPlatforms.length > 0) return g.installedPlatforms
+    const p = g.preferredPlatform ?? g.platforms[0]
+    return p ? [p] : []
+  }
+  return g.platforms.filter((p) => p !== 'native')
+}
+
+/** A loja a usar sem perguntar, 'perguntar' quando há várias e nenhuma lembrada, ou null se não há nenhuma. */
+export function pickPlatform(g: LaunchGame, kind: LaunchKind): Platform | 'perguntar' | null {
+  const c = launchChoices(g, kind)
+  if (c.length === 0) return null
+  if (g.chosenPlatform && c.includes(g.chosenPlatform)) return g.chosenPlatform
+  if (c.length === 1) return c[0]
+  return 'perguntar'
+}
+
+/** Loja que aparece no cartão e no botão principal. */
+export function mainPlatform(g: LaunchGame): Platform | null {
+  const c = launchChoices(g, g.installed ? 'play' : 'install')
+  if (g.chosenPlatform && c.includes(g.chosenPlatform)) return g.chosenPlatform
+  if (g.preferredPlatform && c.includes(g.preferredPlatform)) return g.preferredPlatform
+  return c[0] ?? g.preferredPlatform ?? g.platforms[0] ?? null
+}
+
+interface LaunchApi {
+  /** Jogar (se instalado) ou Instalar; pergunta a loja quando há várias e nenhuma foi lembrada. */
+  start(g: LaunchGame, kind?: LaunchKind, platform?: Platform): Promise<void>
+}
+
+const LaunchContext = createContext<LaunchApi | null>(null)
+
+export function useLauncher(): LaunchApi {
+  const ctx = useContext(LaunchContext)
+  if (!ctx) throw new Error('useLauncher fora do LaunchProvider')
+  return ctx
+}
+
+interface Pending {
+  game: LaunchGame
+  kind: LaunchKind
+  choices: Platform[]
+}
+
+export function LaunchProvider({ children }: { children: ReactNode }): JSX.Element {
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [poke, setPoke] = useState(0)
+
+  useEffect(() => {
+    if (!error) return
+    const t = setTimeout(() => setError(null), 7000)
+    return () => clearTimeout(t)
+  }, [error])
+
+  const run = useCallback(async (g: LaunchGame, kind: LaunchKind, p?: Platform): Promise<void> => {
+    setError(null)
+    try {
+      const r = kind === 'play' ? await api().play(g.id, p) : await api().install(g.id, p as Platform)
+      setError(launchMessage(r))
+    } catch {
+      setError('Não foi possível abrir o jogo.')
+    }
+    setPoke((n) => n + 1)
+  }, [])
+
+  const start = useCallback(
+    async (g: LaunchGame, kind: LaunchKind = g.installed ? 'play' : 'install', platform?: Platform): Promise<void> => {
+      if (platform) return run(g, kind, platform)
+      const pick = pickPlatform(g, kind)
+      if (pick === 'perguntar') {
+        setPending({ game: g, kind, choices: launchChoices(g, kind) })
+        return
+      }
+      if (pick === null) {
+        if (kind === 'play') return run(g, kind)
+        setError('Este jogo não tem nenhuma loja onde o instalar.')
+        return
+      }
+      return run(g, kind, pick)
+    },
+    [run]
+  )
+
+  const value = useMemo(() => ({ start }), [start])
+
+  return (
+    <LaunchContext.Provider value={value}>
+      {children}
+      {pending && (
+        <StoreChoice
+          pending={pending}
+          onCancel={() => setPending(null)}
+          onChoose={(p, remember) => {
+            const { game, kind } = pending
+            setPending(null)
+            if (remember) void api().setChosenPlatform(game.id, p).catch(() => undefined)
+            void run(game, kind, p)
+          }}
+        />
+      )}
+      <ActivityToasts poke={poke} error={error} onCloseError={() => setError(null)} />
+    </LaunchContext.Provider>
+  )
+}
+
+/** Pop-up a perguntar a loja quando o jogo está em várias. */
+export function StoreChoice({
+  pending, onChoose, onCancel
+}: { pending: Pending; onChoose: (p: Platform, remember: boolean) => void; onCancel: () => void }): JSX.Element {
+  const t = useTheme()
+  const [remember, setRemember] = useState(false)
+  const { game, kind, choices } = pending
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  const verb = kind === 'play' ? 'jogar' : 'instalar'
+  return (
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
+      style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}
+    >
+      <div
+        role="dialog" aria-modal="true" aria-label={`Escolher a loja para ${verb} ${game.name}`}
+        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+      >
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>Onde queres {verb}?</div>
+          <div style={{ marginTop: 4, fontSize: 13, color: t.sub }}>{game.name} está em {choices.length} lojas.</div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {choices.map((p, i) => (
+            <button
+              key={p} type="button" autoFocus={i === 0} onClick={() => onChoose(p, remember)} className="ag-chip"
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: 12,
+                border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer'
+              }}
+            >
+              <span>{PLATFORM_NAMES[p]}</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: t.sub }}>
+                {kind === 'play' ? 'Jogar' : 'Instalar'}
+              </span>
+            </button>
+          ))}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: t.sub, cursor: 'pointer' }}>
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          Lembrar a escolha para este jogo
+        </label>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button" onClick={onCancel}
+            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function fmtGb(bytes: number): string {
+  return `${(bytes / 1024 ** 3).toLocaleString('pt-PT', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`
+}
+
+/** Texto do pop-up para cada fase. */
+export function activityText(a: ActivityView): { title: string; detail: string | null } {
+  const store = PLATFORM_SHORT[a.platform]
+  switch (a.phase) {
+    case 'a-abrir':
+      return { title: `A abrir a ${store}…`, detail: a.platform === 'steam' ? 'Confirma a instalação na janela da Steam.' : null }
+    case 'a-instalar':
+      return {
+        title: `A instalar na ${store}…`,
+        detail: a.percent !== null
+          ? `${a.percent}%${a.bytesDone !== null && a.bytesTotal !== null ? ` · ${fmtGb(a.bytesDone)} de ${fmtGb(a.bytesTotal)}` : ''}`
+          : 'Podes continuar a usar a app. Avisamos quando acabar.'
+      }
+    case 'instalado':
+      return { title: 'Instalado', detail: 'Pronto a jogar.' }
+    case 'a-iniciar':
+      return { title: `A iniciar pela ${store}…`, detail: null }
+    case 'a-jogar':
+      return { title: 'Bom jogo!', detail: 'A sessão está a ser contada.' }
+    case 'sem-sinal':
+      return { title: 'O jogo não abriu', detail: `Vê se a ${store} está à espera de alguma coisa (login, atualização).` }
+  }
+}
+
+/** Pop-ups discretos no canto: instalações e arranques em curso, e erros ao abrir. */
+export function ActivityToasts({
+  poke, error, onCloseError
+}: { poke: number; error: string | null; onCloseError: () => void }): JSX.Element | null {
+  const t = useTheme()
+  const [items, setItems] = useState<ActivityView[]>([])
+  const launcher = useContext(LaunchContext)
+  const seq = useRef(0)
+
+  const load = useCallback(() => {
+    const n = ++seq.current
+    api().getActivities().then((a) => { if (n === seq.current) setItems(a) }, () => undefined)
+  }, [])
+
+  useEffect(load, [load, poke])
+  useEffect(() => api().onDataChanged(load), [load])
+  // só pergunta ao núcleo enquanto há alguma coisa a decorrer
+  useEffect(() => {
+    if (items.length === 0) return
+    const id = setInterval(load, 1000)
+    return () => clearInterval(id)
+  }, [items.length, load])
+
+  if (items.length === 0 && !error) return null
+  const close = (id: number): void => {
+    setItems((xs) => xs.filter((x) => x.id !== id))
+    void api().dismissActivity(id).catch(() => undefined)
+  }
+  return (
+    <div style={{ position: 'fixed', top: 48, right: 20, zIndex: 55, display: 'flex', flexDirection: 'column', gap: 10, width: 340, maxWidth: 'calc(100vw - 40px)' }}>
+      {error && (
+        <div style={{ ...glass(t, true), borderRadius: 16, padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'flex-start', color: t.text }}>
+          <span role="alert" style={{ flex: 1, fontSize: 13 }}>{error}</span>
+          <CloseButton onClick={onCloseError} />
+        </div>
+      )}
+      {items.map((a) => {
+        const { title, detail } = activityText(a)
+        const art = a.steamAppId !== null ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${a.steamAppId}/header.jpg` : a.coverUrl
+        const busy = a.phase === 'a-abrir' || a.phase === 'a-instalar' || a.phase === 'a-iniciar'
+        return (
+          <div
+            key={a.id} role="status" aria-label={`${title} ${a.gameName}`}
+            style={{ ...glass(t, true), borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: t.text }}
+          >
+            <div style={{ display: 'flex', gap: 12, padding: 12, alignItems: 'center' }}>
+              <div
+                aria-hidden="true"
+                style={{ flex: '0 0 auto', width: 72, height: 34, borderRadius: 8, background: art ? `center / cover url("${art}") ${solidFor(a.gameId)}` : solidFor(a.gameId) }}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>{title}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.gameName}</div>
+                {detail && <div style={{ fontSize: 12, color: t.sub, marginTop: 2 }}>{detail}</div>}
+              </div>
+              {a.phase === 'instalado' && launcher ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close(a.id)
+                    void launcher.start(
+                      { id: a.gameId, name: a.gameName, platforms: [a.platform], preferredPlatform: a.platform, chosenPlatform: null, installedPlatforms: [a.platform], installed: true },
+                      'play', a.platform
+                    )
+                  }}
+                  style={{ height: 30, padding: '0 12px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Jogar
+                </button>
+              ) : (
+                <CloseButton onClick={() => close(a.id)} />
+              )}
+            </div>
+            {busy && (
+              a.percent !== null
+                ? <div style={{ display: 'flex' }}><ProgressBar value={a.percent} max={100} height={3} /></div>
+                : <div className="ag-indeterminate" aria-hidden="true" style={{ height: 3 }} />
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function CloseButton({ onClick }: { onClick: () => void }): JSX.Element {
+  const t = useTheme()
+  return (
+    <button
+      type="button" aria-label="Fechar" onClick={onClick}
+      style={{ flex: '0 0 auto', width: 24, height: 24, borderRadius: 999, border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}
+    >
+      ×
+    </button>
+  )
+}

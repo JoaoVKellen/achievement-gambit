@@ -71,8 +71,11 @@ export const GLASS_CSS = `
 [data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
 [data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
 [data-theme=light] .ag-fx-brasa{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
+.ag-indeterminate{position:relative;overflow:hidden;background:rgba(127,127,150,.18)}
+.ag-indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:#3D63D6;animation:agIndet 1.4s ease-in-out infinite}
+@keyframes agIndet{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 @media (prefers-reduced-motion: reduce){
-.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa{animation:none!important}
+.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa,.ag-indeterminate::after{animation:none!important}
 .ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-play,.ag-shine::after{transition:none!important}
 .ag-lift:hover,.ag-lift:focus-within,.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop,.ag-chip:hover,.ag-nav:hover,.ag-btn:hover:not(:disabled){transform:none!important}
 .ag-shine:hover::after{transform:translateX(-130%)}

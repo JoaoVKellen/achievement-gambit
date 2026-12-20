@@ -21,6 +21,8 @@ export interface GameRow {
 export interface GameWithPlatforms extends GameRow {
   id: number
   platforms: PlatformLink[]
+  /** loja escolhida com "Lembrar a escolha" (null = perguntar quando houver várias) */
+  chosenPlatform: Platform | null
 }
 
 export interface AchievementRow {
@@ -93,7 +95,8 @@ export function listGames(db: Db): GameWithPlatforms[] {
   const games = db
     .prepare(
       `SELECT id, name, cover_url AS coverUrl, preferred_platform AS preferredPlatform,
-              exe_path AS exePath, installed FROM games ORDER BY name COLLATE NOCASE, id`
+              chosen_platform AS chosenPlatform, exe_path AS exePath, installed
+       FROM games ORDER BY name COLLATE NOCASE, id`
     )
     .all() as (Omit<GameWithPlatforms, 'installed' | 'platforms'> & { installed: number })[]
   const links = db
@@ -109,6 +112,16 @@ export function listGames(db: Db): GameWithPlatforms[] {
       .filter((l) => l.gameId === g.id)
       .map(({ platform, platformGameId, installDir }) => ({ platform, platformGameId, installDir }))
   }))
+}
+
+export function isInstalled(db: Db, gameId: number): boolean {
+  const r = db.prepare('SELECT installed FROM games WHERE id = ?').get(gameId) as { installed: number } | undefined
+  return r?.installed === 1
+}
+
+/** Guarda (ou esquece, com null) a loja escolhida para jogar e instalar este jogo. */
+export function setChosenPlatform(db: Db, gameId: number, platform: Platform | null): void {
+  db.prepare('UPDATE games SET chosen_platform = ? WHERE id = ?').run(platform, gameId)
 }
 
 export function startSession(db: Db, gameId: number, startedAt: number): number {

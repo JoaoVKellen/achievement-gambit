@@ -1,0 +1,76 @@
+import { BrowserWindow, screen } from 'electron'
+import { join } from 'path'
+import type { ToastPayload, ToastPosition } from '../../shared/api'
+import { toastBounds } from './feed'
+
+const SIZE = { width: 400, height: 96 }
+const SHOW_MS = 6000
+
+/**
+ * Mostra os pop-ups de conquista um a um, numa janela pequena sem moldura, sempre por cima
+ * (também de jogos em ecrã inteiro sem bordas), que não rouba o foco nem os cliques ao jogo.
+ */
+export function createToaster(opts: { position(): ToastPosition }): { show(items: ToastPayload[]): void } {
+  const queue: ToastPayload[] = []
+  let busy = false
+
+  function next(): void {
+    if (busy) return
+    const payload = queue.shift()
+    if (!payload) return
+    busy = true
+    let win: BrowserWindow
+    try {
+      const bounds = toastBounds(opts.position(), screen.getPrimaryDisplay().workArea, SIZE)
+      win = new BrowserWindow({
+        ...bounds,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        focusable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        hasShadow: false,
+        show: false,
+        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+      })
+      win.setAlwaysOnTop(true, 'screen-saver')
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+      win.setIgnoreMouseEvents(true)
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+      win.webContents.on('will-navigate', (e) => e.preventDefault())
+      const search = `toast=${encodeURIComponent(JSON.stringify(payload))}`
+      const dev = process.env['ELECTRON_RENDERER_URL']
+      if (dev) void win.loadURL(`${dev}?${search}`)
+      else void win.loadFile(join(__dirname, '../renderer/index.html'), { search })
+      win.once('ready-to-show', () => {
+        if (!win.isDestroyed()) win.showInactive()
+      })
+    } catch (e) {
+      console.warn('Pop-up de conquista falhou', e)
+      busy = false
+      setTimeout(next, 250)
+      return
+    }
+    const timer = setTimeout(() => {
+      if (!win.isDestroyed()) win.close()
+    }, SHOW_MS)
+    win.on('closed', () => {
+      clearTimeout(timer)
+      busy = false
+      setTimeout(next, 300)
+    })
+  }
+
+  return {
+    show(items) {
+      queue.push(...items)
+      next()
+    }
+  }
+}

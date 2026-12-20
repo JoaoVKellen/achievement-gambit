@@ -19,6 +19,7 @@ import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme } from './theme'
 import { TitleBar } from './components/TitleBar'
 import { api } from './data'
+import { LaunchProvider } from './launch'
 
 export function App(): JSX.Element {
   const [screen, setScreen] = useState<ScreenName>('home')
@@ -56,6 +57,7 @@ export function App(): JSX.Element {
         style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
       >
         <style>{GLASS_CSS}</style>
+        <LaunchProvider>
         <TitleBar
           onSearch={(q) => { setSearch(q); setScreen('library') }}
           onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
@@ -78,6 +80,7 @@ export function App(): JSX.Element {
         </div>
         <UpdateBanner />
         <WhatsNew />
+        </LaunchProvider>
       </div>
     </ThemeContext.Provider>
   )

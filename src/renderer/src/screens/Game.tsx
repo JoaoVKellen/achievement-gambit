@@ -4,7 +4,8 @@ import { AchievementRow } from '../components/AchievementRow'
 import { IconBack, IconPlay } from '../components/Icons'
 import { OriginBadge } from '../components/OriginBadge'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
-import { useData, useLaunch } from '../data'
+import { api, useData } from '../data'
+import { launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
@@ -42,7 +43,7 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id])
   const [filter, setFilter] = useState<Filter>('todas')
-  const launch = useLaunch()
+  const launch = useLauncher()
 
   if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
   if (!game) return <Screen>{null}</Screen>
@@ -51,8 +52,10 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
   const official = game.official.filter((a) => keep(a.unlockedAt !== null))
   const app = game.app.filter((a) => keep(a.unlockedAt !== null))
   const xp = [...game.official, ...game.app].reduce((n, a) => n + (a.unlockedAt !== null ? a.xp : 0), 0)
-  const primary: Platform | null = game.preferredPlatform ?? game.platforms[0] ?? null
-  const others = game.platforms.filter((p) => p !== primary)
+  const primary: Platform | null = mainPlatform(game)
+  const choices = launchChoices(game, game.installed ? 'play' : 'install')
+  // com uma loja lembrada, as outras ficam como "Jogar na X"; sem ela, o botão principal pergunta
+  const others = game.installed && game.chosenPlatform ? choices.filter((p) => p !== primary) : []
   const chip = { padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', fontSize: 12, fontWeight: 600 } as const
 
   return (
@@ -70,18 +73,18 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
         <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
         <div style={{ position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {game.installed ? (
-            <button type="button" onClick={() => void launch.play(game.id, primary ?? undefined)}
+            <button type="button" onClick={() => void launch.start(game, 'play')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
               <IconPlay />Jogar
             </button>
-          ) : primary ? (
-            <button type="button" onClick={() => void launch.install(game.id, primary)}
+          ) : choices.length > 0 ? (
+            <button type="button" onClick={() => void launch.start(game, 'install')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
               Instalar
             </button>
           ) : null}
           {game.installed && others.map((p) => (
-            <button key={p} type="button" onClick={() => void launch.play(game.id, p)}
+            <button key={p} type="button" onClick={() => void launch.start(game, 'play', p)}
               style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
               Jogar na {PLATFORM_NAMES[p]}
             </button>
@@ -93,8 +96,16 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
             </a>
           )}
         </div>
-        {launch.message && (
-          <p role="alert" style={{ position: 'relative', margin: 0, alignSelf: 'flex-start', padding: '6px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#FFFFFF', fontSize: 13 }}>{launch.message}</p>
+        {game.chosenPlatform && choices.length > 1 && (
+          <p style={{ position: 'relative', margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
+            Loja lembrada: {PLATFORM_NAMES[game.chosenPlatform]} ·{' '}
+            <button
+              type="button" onClick={() => void api().setChosenPlatform(game.id, null).catch(() => undefined)}
+              style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: '#FFFFFF', textDecoration: 'underline', cursor: 'pointer' }}
+            >
+              Perguntar sempre
+            </button>
+          </p>
         )}
       </section>
 

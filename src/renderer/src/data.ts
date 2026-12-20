@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GambitApi, LaunchResult, Platform } from '../../shared/api'
+import type { GambitApi, LaunchResult } from '../../shared/api'
 
 export const api = (): GambitApi => (window as unknown as { gambit: GambitApi }).gambit
 
@@ -38,21 +38,4 @@ const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {
 export function launchMessage(r: LaunchResult): string | null {
   if (r.ok) return null
   return r.error ? LAUNCH_ERRORS[r.error] : 'Não foi possível abrir o jogo.'
-}
-
-/** Jogar / instalar com mensagem de erro em português. */
-export function useLaunch(): {
-  message: string | null
-  play: (gameId: number, platform?: Platform) => Promise<void>
-  install: (gameId: number, platform: Platform) => Promise<void>
-} {
-  const [message, setMessage] = useState<string | null>(null)
-  const handle = async (p: Promise<LaunchResult>): Promise<void> => {
-    try { setMessage(launchMessage(await p)) } catch { setMessage('Não foi possível abrir o jogo.') }
-  }
-  return {
-    message,
-    play: (id, platform) => handle(api().play(id, platform)),
-    install: (id, platform) => handle(api().install(id, platform))
-  }
 }

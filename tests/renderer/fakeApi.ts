@@ -18,7 +18,7 @@ export function ach(p: Partial<AchievementView> & { id: number; name: string }):
 }
 
 export const game: GameView = {
-  id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', installed: true,
+  id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', chosenPlatform: null, installedPlatforms: ['steam'], installed: true,
   hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false, subscription: false,
   official: [
     ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
@@ -29,7 +29,8 @@ export const game: GameView = {
 
 export const settings: SettingsView = {
   appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
-  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0'
+  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
+  notifications: { enabled: true, position: 'inferior-direito' }
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
@@ -43,6 +44,9 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getAllAchievements: vi.fn(async () => []),
     play: vi.fn(async () => ({ ok: true })),
     install: vi.fn(async () => ({ ok: true })),
+    setChosenPlatform: vi.fn(async () => undefined),
+    getActivities: vi.fn(async () => []),
+    dismissActivity: vi.fn(async () => undefined),
     refresh: vi.fn(async () => undefined),
     getSettings: vi.fn(async () => settings),
     setSteamKey: vi.fn(async () => ({ ok: true })),
@@ -60,6 +64,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     dismissWhatsNew: vi.fn(async () => undefined),
     installUpdate: vi.fn(async () => undefined),
     checkForUpdates: vi.fn(async () => ({ status: 'latest' as const })),
+    setNotifications: vi.fn(async () => undefined),
+    testNotification: vi.fn(async () => undefined),
     onDataChanged: vi.fn(() => () => undefined),
     ...over
   }

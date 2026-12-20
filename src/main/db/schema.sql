@@ -63,3 +63,16 @@ CREATE TABLE IF NOT EXISTS sync_state (
   key TEXT PRIMARY KEY,
   value TEXT
 );
+
+-- desbloqueios novos, pela ordem em que a app os viu (pop-up de conquista)
+CREATE TABLE IF NOT EXISTS unlock_feed (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  achievement_id INTEGER NOT NULL REFERENCES achievements(id) ON DELETE CASCADE,
+  detected_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS unlock_feed_on_insert AFTER INSERT ON unlocks
+BEGIN
+  INSERT INTO unlock_feed (achievement_id, detected_at)
+  VALUES (NEW.achievement_id, CAST(strftime('%s', 'now') AS INTEGER));
+END;

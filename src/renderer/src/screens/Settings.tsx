@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Appearance, LayoutChoice, LookChoice, ManualCheck, ModeChoice, SteamStatus } from '../../../shared/api'
+import { TOAST_POSITIONS, type Appearance, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
@@ -74,6 +74,8 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
         <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={appearance.lightTone} onChange={(lightTone) => change({ ...appearance, lightTone, mode: 'claro' })} />
       </section>
 
+      <NotificationsSection value={data.notifications} />
+
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Steam</SectionTitle>
         <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t), ...(bad ? { background: t.warnSoft } : {}) }}>
@@ -106,6 +108,87 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
 
       <UpdatesSection appVersion={data.appVersion} />
     </Screen>
+  )
+}
+
+export const POSITION_LABELS: Record<ToastPosition, string> = {
+  'superior-esquerdo': 'Em cima, à esquerda',
+  'superior-centro': 'Em cima, ao centro',
+  'superior-direito': 'Em cima, à direita',
+  'inferior-esquerdo': 'Em baixo, à esquerda',
+  'inferior-centro': 'Em baixo, ao centro',
+  'inferior-direito': 'Em baixo, à direita'
+}
+
+/** Pop-up de conquista desbloqueada: ligar/desligar, canto do ecrã e notificação de teste. */
+export function NotificationsSection({ value }: { value: NotificationSettings }): JSX.Element {
+  const t = useTheme()
+  const [n, setN] = useState(value)
+  const [sent, setSent] = useState(false)
+  useEffect(() => setN(value), [value.enabled, value.position])
+  useEffect(() => {
+    if (!sent) return
+    const id = setTimeout(() => setSent(false), 6000)
+    return () => clearTimeout(id)
+  }, [sent])
+  const save = (next: NotificationSettings): void => {
+    setN(next)
+    void api().setNotifications(next).catch(() => setN(value))
+  }
+  return (
+    <section id="notificacoes" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Notificações</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14, ...pane(t) }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+          <input type="checkbox" checked={n.enabled} onChange={(e) => save({ ...n, enabled: e.target.checked })} />
+          Mostrar um pop-up quando desbloqueio uma conquista
+        </label>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+          Aparece por cima do jogo, em janela ou em ecrã inteiro sem bordas, com o XP ganho. Nos jogos da Steam aparece enquanto jogas.
+          Nas outras lojas aparece quando fechas o jogo.
+        </p>
+        <div style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap', opacity: n.enabled ? 1 : 0.5 }}>
+          <div
+            role="radiogroup" aria-label="Posição do pop-up"
+            style={{
+              position: 'relative', width: 200, height: 112, borderRadius: 10, boxSizing: 'border-box', padding: 8,
+              border: `2px solid ${t.edge}`, background: t.fill, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: '1fr 1fr', gap: 8
+            }}
+          >
+            {TOAST_POSITIONS.map((p) => {
+              const on = n.position === p
+              const [v, h] = p.split('-')
+              return (
+                <button
+                  key={p} type="button" role="radio" aria-checked={on} aria-label={POSITION_LABELS[p]} disabled={!n.enabled}
+                  onClick={() => save({ ...n, position: p })}
+                  style={{
+                    display: 'flex', alignItems: v === 'superior' ? 'flex-start' : 'flex-end',
+                    justifyContent: h === 'esquerdo' ? 'flex-start' : h === 'direito' ? 'flex-end' : 'center',
+                    padding: 0, border: 0, background: 'transparent', cursor: n.enabled ? 'pointer' : 'default'
+                  }}
+                >
+                  <span style={{ width: 34, height: 12, borderRadius: 4, background: on ? t.accentBtn : t.sep, border: `1px solid ${on ? t.accentBtn : t.edge}` }} />
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span style={{ fontSize: 13 }}>Posição: <strong>{POSITION_LABELS[n.position]}</strong></span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button" className="ag-btn"
+                onClick={() => { setSent(true); void api().testNotification().catch(() => setSent(false)) }}
+                style={{ height: 36, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+              >
+                Enviar notificação de teste
+              </button>
+              {sent && <span role="status" style={{ fontSize: 13, color: t.sub }}>Enviada. Olha para o canto escolhido.</span>}
+            </div>
+          </div>
+        </div>
+      </Panel>
+    </section>
   )
 }
 

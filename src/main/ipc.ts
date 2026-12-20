@@ -1,4 +1,6 @@
 import type { Db } from './db/database'
+import type { ActivityTracker } from './activities'
+import { readNotificationSettings, saveNotificationSettings } from './notify/feed'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
@@ -63,6 +65,10 @@ export interface IpcDeps {
   updates?: { state(): UpdateState | null; install(): void; check(): Promise<ManualCheck> }
   /** versão instalada da app */
   appVersion?: string
+  /** pop-up de conquista: mostra um exemplo na posição escolhida */
+  notifications?: { test(): void }
+  /** pop-up discreto de Instalar e Jogar */
+  activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
 }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged'>
@@ -153,7 +159,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const id = requireId(gameId)
       const game = repo.listGames(db).find((g) => g.id === id)
       if (!game) return { ok: false, error: 'nao-encontrado' }
-      const wanted = platform !== undefined ? requirePlatform(platform) : (game.preferredPlatform ?? game.platforms[0]?.platform)
+      const has = (p: Platform | null): p is Platform => p !== null && game.platforms.some((l) => l.platform === p)
+      const wanted = platform !== undefined
+        ? requirePlatform(platform)
+        : has(game.chosenPlatform) ? game.chosenPlatform : (game.preferredPlatform ?? game.platforms[0]?.platform)
       const link = game.platforms.find((p) => p.platform === wanted)
       if (!link) return { ok: false, error: 'nao-encontrado' }
       let target
@@ -175,6 +184,20 @@ export function createHandlers(deps: IpcDeps): Handlers {
         return { ok: false, error: 'launcher' }
       }
       if (kind === 'play' && link.installDir) deps.watcher.watch(id, link.installDir)
+      try {
+        deps.activities?.start({
+          gameId: id,
+          gameName: game.name,
+          steamAppId: repo.steamAppIdOf(db, id),
+          coverUrl: game.coverUrl,
+          platform: link.platform,
+          platformGameId: link.platformGameId,
+          kind
+        })
+        deps.activities?.wake?.()
+      } catch (e) {
+        console.warn('Pop-up de atividade falhou', e)
+      }
       return { ok: true }
     } catch (e) {
       console.warn('Pedido de arranque inválido', e)
@@ -193,6 +216,22 @@ export function createHandlers(deps: IpcDeps): Handlers {
     play: (gameId, platform) => runLaunch(gameId, platform, 'play'),
     install: (gameId, platform) => runLaunch(gameId, platform, 'install'),
 
+    getActivities: async () => deps.activities?.list() ?? [],
+
+    async dismissActivity(id) {
+      deps.activities?.dismiss(requireId(id))
+    },
+
+    async setChosenPlatform(gameId, platform) {
+      const id = requireId(gameId)
+      const p = platform === null ? null : requirePlatform(platform)
+      if (p !== null && !repo.listGames(db).some((g) => g.id === id && g.platforms.some((l) => l.platform === p))) {
+        throw new Error('Esse jogo não está nessa loja')
+      }
+      repo.setChosenPlatform(db, id, p)
+      deps.onChanged?.()
+    },
+
     async refresh() {
       await deps.triggerCycle()
     },
@@ -207,8 +246,18 @@ export function createHandlers(deps: IpcDeps): Handlers {
         steamName: repo.getProfile(db).name,
         accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null)),
         autoDetected: (['battlenet'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
-        appVersion: deps.appVersion ?? null
+        appVersion: deps.appVersion ?? null,
+        notifications: readNotificationSettings(db)
       }
+    },
+
+    async setNotifications(n) {
+      saveNotificationSettings(db, n)
+      deps.onChanged?.()
+    },
+
+    async testNotification() {
+      deps.notifications?.test()
     },
 
     async setSteamKey(raw): Promise<SetSteamKeyResult> {

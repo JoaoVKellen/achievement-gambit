@@ -182,6 +182,10 @@ function cards(db: Db): GameCard[] {
       steamAppId: steamAppIds.get(g.id) ?? null,
       platforms: g.platforms.map((p) => p.platform),
       preferredPlatform: g.preferredPlatform,
+      chosenPlatform: g.chosenPlatform,
+      installedPlatforms: g.installed
+        ? [...new Set(g.platforms.filter((p) => p.installDir !== null && p.platform !== 'native').map((p) => p.platform))]
+        : [],
       installed: g.installed,
       hoursPlayed: Math.round((time.seconds / 3600) * 10) / 10,
       hoursSource: time.source,

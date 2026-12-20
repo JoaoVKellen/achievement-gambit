@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { GameCard as GameCardData, Platform } from '../../../shared/api'
+import type { GameCard as GameCardData } from '../../../shared/api'
 import { fmtHours } from '../format'
 import { glass } from '../glass'
+import { mainPlatform } from '../launch'
 import { PLATFORM_NAMES, PLATFORM_SHORT, solidFor, useTheme } from '../theme'
 import { IconPlay } from './Icons'
 import { ProgressBar } from './ProgressBar'
@@ -15,7 +16,7 @@ export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>)
 /** Cartão de jogo em vidro: sobe e brilha ao passar o cursor e mostra o botão Jogar em vidro. */
 export function GameCard({
   game, onOpen, onPlay
-}: { game: GameCardData; onOpen: (id: number) => void; onPlay?: (id: number, platform?: Platform) => void }): JSX.Element {
+}: { game: GameCardData; onOpen: (id: number) => void; onPlay?: (game: GameCardData) => void }): JSX.Element {
   const t = useTheme()
   const [artFailed, setArtFailed] = useState(false)
   useEffect(() => setArtFailed(false), [game.steamAppId])
@@ -23,7 +24,7 @@ export function GameCard({
     ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.steamAppId}/header.jpg`
     : null
   const full = game.achievementsTotal > 0 && game.achievementsUnlocked >= game.achievementsTotal
-  const platform = game.preferredPlatform ?? game.platforms[0] ?? null
+  const platform = mainPlatform(game)
   const action = game.installed ? 'Jogar' : 'Instalar'
   return (
     <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t) }}>
@@ -54,7 +55,7 @@ export function GameCard({
         {onPlay && (
           <button
             type="button" className="ag-play" tabIndex={-1} aria-hidden="true"
-            onClick={() => onPlay(game.id, platform ?? undefined)}
+            onClick={() => onPlay(game)}
             style={{
               position: 'absolute', right: 12, bottom: 12, display: 'flex', alignItems: 'center', gap: 6, height: 36, padding: '0 16px',
               borderRadius: 999, border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.22)',
@@ -73,7 +74,7 @@ export function GameCard({
         <ProgressBar value={game.achievementsUnlocked} max={game.achievementsTotal} color={full ? t.green : undefined} />
         {onPlay && (
           <button
-            type="button" className="ag-btn" onClick={() => onPlay(game.id, platform ?? undefined)}
+            type="button" className="ag-btn" onClick={() => onPlay(game)}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 38, border: 0, borderRadius: 999,
               background: game.installed && !full ? t.accentBtn : t.fill, color: game.installed && !full ? '#FFFFFF' : t.text,

@@ -3,7 +3,8 @@ import type { Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
-import { useData, useLaunch } from '../data'
+import { useData } from '../data'
+import { useLauncher } from '../launch'
 import { PLATFORM_SHORT, useTheme } from '../theme'
 
 const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'native']
@@ -14,7 +15,7 @@ export function Library({ onOpenGame, initialSearch = '' }: { onOpenGame: (id: n
   const [search, setSearch] = useState(initialSearch)
   const [platform, setPlatform] = useState<Platform | 'todas'>('todas')
   const [state, setState] = useState<State>('todos')
-  const launch = useLaunch()
+  const launch = useLauncher()
   const { data } = useData(
     (a) => a.getLibrary({ search: search || undefined, platform: platform === 'todas' ? undefined : platform, installedOnly: state === 'instalados' || undefined, notInstalledOnly: state === 'nao-instalados' || undefined }),
     [search, platform, state]
@@ -38,7 +39,6 @@ export function Library({ onOpenGame, initialSearch = '' }: { onOpenGame: (id: n
           options={[{ value: 'todas', label: 'Todas' }, ...PLATFORMS.map((p) => ({ value: p, label: PLATFORM_SHORT[p] }))]}
         />
       </div>
-      {launch.message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{launch.message}</p>}
       {!data ? null : data.length === 0 ? (
         <Panel><Empty>Nenhum jogo encontrado.</Empty></Panel>
       ) : (
@@ -46,7 +46,7 @@ export function Library({ onOpenGame, initialSearch = '' }: { onOpenGame: (id: n
           {data.map((g) => (
             <GameCard
               key={g.id} game={g} onOpen={onOpenGame}
-              onPlay={(id, p) => void (g.installed ? launch.play(id, p) : p ? launch.install(id, p) : Promise.resolve())}
+              onPlay={(game) => void launch.start(game)}
             />
           ))}
         </div>

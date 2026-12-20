@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.6.0',
+    items: [
+      'Pop-up de conquista desbloqueada, por cima do jogo, com o XP ganho. Nos jogos da Steam aparece enquanto jogas; nas outras lojas, quando fechas o jogo.',
+      'Definições › Notificações: liga ou desliga o pop-up, escolhe um dos seis cantos do ecrã e envia uma notificação de teste.',
+      'Instalar e Jogar mostram um pop-up discreto no canto enquanto o launcher trabalha. Na Steam vês a percentagem e os GB, e no fim há um botão Jogar.',
+      'Jogo em várias lojas: a app pergunta em qual queres jogar ou instalar, com "Lembrar a escolha".'
+    ]
+  },
+  {
     version: '0.5.6',
     items: [
       'Cinco tons para o tema escuro e cinco para o claro, à escolha em Definições › Aparência.',

@@ -36,5 +36,10 @@ export function openDatabase(path: string): Db {
   if (!achCols.includes('save_state')) {
     db.exec('ALTER TABLE achievements ADD COLUMN save_state TEXT')
   }
+  // migração: loja escolhida pelo jogador com "Lembrar a escolha" (não é tocada pelas recolhas)
+  const gameCols = (db.prepare('PRAGMA table_info(games)').all() as { name: string }[]).map((c) => c.name)
+  if (!gameCols.includes('chosen_platform')) {
+    db.exec('ALTER TABLE games ADD COLUMN chosen_platform TEXT')
+  }
   return db
 }

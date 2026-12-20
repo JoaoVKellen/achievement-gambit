@@ -36,7 +36,7 @@ describe('OriginBadge', () => {
 describe('GameCard arte', () => {
   const card: GameCardData = {
     id: 1, name: 'Dark Souls', coverUrl: null, steamAppId: 570, platforms: ['steam'], preferredPlatform: 'steam',
-    installed: true, hoursPlayed: 1, lastPlayedAt: null, achievementsUnlocked: 0, achievementsTotal: 0,
+    chosenPlatform: null, installedPlatforms: ['steam'], installed: true, hoursPlayed: 1, lastPlayedAt: null, achievementsUnlocked: 0, achievementsTotal: 0,
     hoursSource: 'app', accountLost: false, subscription: false
   }
   it('usa o header.jpg da Steam e cai para a cor sólida se falhar', () => {

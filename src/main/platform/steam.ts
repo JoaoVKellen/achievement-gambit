@@ -1,5 +1,6 @@
 import { win32 } from 'node:path'
 import { parse } from '@node-steam/vdf'
+import type { SteamManifestState } from '../activities'
 import type { Detector, DetectedGame, RegistryReader } from './types'
 
 const STEAM_KEY = 'HKCU\\Software\\Valve\\Steam'
@@ -32,16 +33,17 @@ function libraryPaths(vdfText: string): string[] {
   return paths
 }
 
-export const detectSteam: Detector = async ({ fs, reg, log }) => {
-  const main = await steamPath(reg)
-  if (main === null) return []
-
+/** Pastas de bibliotecas da Steam (libraryfolders.vdf + a pasta principal). */
+export async function steamLibraries(
+  fs: Parameters<Detector>[0]['fs'],
+  main: string,
+  log: (m: string) => void
+): Promise<string[]> {
   const libraries: string[] = []
   const add = (p: string): void => {
     const trimmed = p.replace(/\\+$/, '')
     if (!libraries.some((l) => l.toLowerCase() === trimmed.toLowerCase())) libraries.push(trimmed)
   }
-
   const vdfPath = win32.join(main, 'steamapps', 'libraryfolders.vdf')
   try {
     if (await fs.exists(vdfPath)) libraryPaths(await fs.readText(vdfPath)).forEach(add)
@@ -49,6 +51,41 @@ export const detectSteam: Detector = async ({ fs, reg, log }) => {
     log(`Steam: libraryfolders.vdf ilegível (${vdfPath}): ${String(e)}`)
   }
   add(main)
+  return libraries
+}
+
+function num(v: unknown): number {
+  const n = Number(typeof v === 'string' || typeof v === 'number' ? v : 0)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/** Estado da instalação de um jogo na Steam, lido do appmanifest (null se ainda não existe). */
+export async function readSteamManifest(
+  fs: Parameters<Detector>[0]['fs'],
+  libraries: string[],
+  appId: string
+): Promise<SteamManifestState | null> {
+  if (!/^\d+$/.test(appId)) return null
+  for (const lib of libraries) {
+    const file = win32.join(lib, 'steamapps', `appmanifest_${appId}.acf`)
+    if (!(await fs.exists(file))) continue
+    const state = (parse(await fs.readText(file)) as Vdf).AppState
+    if (!isObject(state)) continue
+    return {
+      flags: num(state.StateFlags),
+      bytesToDownload: num(state.BytesToDownload),
+      bytesDownloaded: num(state.BytesDownloaded),
+      bytesToStage: num(state.BytesToStage),
+      bytesStaged: num(state.BytesStaged)
+    }
+  }
+  return null
+}
+
+export const detectSteam: Detector = async ({ fs, reg, log }) => {
+  const main = await steamPath(reg)
+  if (main === null) return []
+  const libraries = await steamLibraries(fs, main, log)
 
   const games: DetectedGame[] = []
   for (const lib of libraries) {

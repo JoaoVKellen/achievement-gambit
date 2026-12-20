@@ -69,3 +69,21 @@ describe('Settings', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Notificações', () => {
+  it('liga/desliga, escolhe a posição e envia a notificação de teste', async () => {
+    const api = installFakeApi()
+    render(<Settings />)
+    const box = await screen.findByRole('checkbox', { name: /pop-up quando desbloqueio/ })
+    expect((box as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('radio', { name: 'Em baixo, à direita' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Em cima, ao centro' }))
+    await waitFor(() => expect(api.setNotifications).toHaveBeenCalledWith({ enabled: true, position: 'superior-centro' }))
+    expect(screen.getByText('Em cima, ao centro', { selector: 'strong' })).toBeTruthy()
+    fireEvent.click(box)
+    await waitFor(() => expect(api.setNotifications).toHaveBeenLastCalledWith({ enabled: false, position: 'superior-centro' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar notificação de teste' }))
+    expect(api.testNotification).toHaveBeenCalled()
+    expect(screen.getByText('Enviada. Olha para o canto escolhido.')).toBeTruthy()
+  })
+})

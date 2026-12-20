@@ -52,6 +52,10 @@ export interface GameCard {
   steamAppId: number | null
   platforms: Platform[]
   preferredPlatform: Platform | null
+  /** loja guardada com "Lembrar a escolha" */
+  chosenPlatform: Platform | null
+  /** lojas onde o jogo está instalado neste PC (vazio se não estiver instalado) */
+  installedPlatforms: Platform[]
   installed: boolean
   hoursPlayed: number
   /** segundos desde epoch da última sessão */
@@ -167,7 +171,36 @@ export interface SettingsView {
   autoDetected: AutoDetectView[]
   /** versão instalada (null em desenvolvimento) */
   appVersion: string | null
+  /** pop-up de conquista desbloqueada */
+  notifications: NotificationSettings
 }
+
+export const TOAST_POSITIONS = [
+  'superior-esquerdo', 'superior-centro', 'superior-direito',
+  'inferior-esquerdo', 'inferior-centro', 'inferior-direito'
+] as const
+export type ToastPosition = (typeof TOAST_POSITIONS)[number]
+
+export interface NotificationSettings {
+  enabled: boolean
+  position: ToastPosition
+}
+
+/** Conteúdo de um pop-up de conquista (janela própria, por cima do jogo). */
+export type ToastPayload =
+  | {
+      kind: 'unlock'
+      gameName: string
+      name: string
+      description: string | null
+      iconUrl: string | null
+      xp: number
+      rarityTier: RarityTier
+      rarityPct: number | null
+      dark: boolean
+      test?: boolean
+    }
+  | { kind: 'summary'; count: number; xp: number; dark: boolean }
 
 export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
 
@@ -186,6 +219,11 @@ export interface GambitApi {
   getAllAchievements(filter: AchievementFilter): Promise<AchievementView[]>
   play(gameId: number, platform?: Platform): Promise<LaunchResult>
   install(gameId: number, platform: Platform): Promise<LaunchResult>
+  /** "Lembrar a escolha" da loja (null volta a perguntar) */
+  setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
+  /** instalações e arranques em curso (pop-up discreto) */
+  getActivities(): Promise<ActivityView[]>
+  dismissActivity(id: number): Promise<void>
   refresh(): Promise<void>
   getSettings(): Promise<SettingsView>
   setSteamKey(key: string): Promise<SetSteamKeyResult>
@@ -211,8 +249,35 @@ export interface GambitApi {
   installUpdate(): Promise<void>
   /** botão "Procurar atualizações": procura e, se houver, descarrega e instala logo */
   checkForUpdates(): Promise<ManualCheck>
+  setNotifications(n: NotificationSettings): Promise<void>
+  /** mostra já um pop-up de exemplo, na posição escolhida */
+  testNotification(): Promise<void>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
+}
+
+/**
+ * a-abrir: o launcher está a abrir (na Steam, à espera de confirmares a instalação)
+ * a-instalar: a instalar (com percentagem quando a loja a dá: só a Steam)
+ * instalado: acabou, pronto a jogar
+ * a-iniciar: o jogo está a arrancar; a-jogar: o jogo abriu
+ * sem-sinal: o jogo não abriu no tempo esperado
+ */
+export type ActivityPhase = 'a-abrir' | 'a-instalar' | 'instalado' | 'a-iniciar' | 'a-jogar' | 'sem-sinal'
+
+export interface ActivityView {
+  id: number
+  gameId: number
+  gameName: string
+  steamAppId: number | null
+  coverUrl: string | null
+  platform: Platform
+  kind: 'install' | 'play'
+  phase: ActivityPhase
+  /** 0 a 100, só quando a loja diz quanto falta */
+  percent: number | null
+  bytesDone: number | null
+  bytesTotal: number | null
 }
 
 /** Métodos que passam por ipcRenderer.invoke (todos menos onDataChanged). */
@@ -244,6 +309,9 @@ export const INVOKE_METHODS = [
   'getAllAchievements',
   'play',
   'install',
+  'setChosenPlatform',
+  'getActivities',
+  'dismissActivity',
   'refresh',
   'getSettings',
   'setSteamKey',
@@ -260,7 +328,9 @@ export const INVOKE_METHODS = [
   'getWhatsNew',
   'dismissWhatsNew',
   'installUpdate',
-  'checkForUpdates'
+  'checkForUpdates',
+  'setNotifications',
+  'testNotification'
 ] as const
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]

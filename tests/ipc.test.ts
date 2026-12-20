@@ -232,7 +232,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -274,6 +274,50 @@ describe('play e install', () => {
   })
 })
 
+describe('escolha da loja', () => {
+  it('a loja lembrada passa à frente da preferida', async () => {
+    await h.setChosenPlatform(gameId, 'epic')
+    expect(changed).toBe(1)
+    expect(await h.play(gameId)).toEqual({ ok: true })
+    expect(opened[0]).toContain('com.epicgames.launcher')
+    const g = await h.getGame(gameId)
+    expect(g.chosenPlatform).toBe('epic')
+    await h.setChosenPlatform(gameId, null)
+    expect((await h.getGame(gameId)).chosenPlatform).toBeNull()
+  })
+  it('rejeita lojas onde o jogo não está e valores estranhos', async () => {
+    await expect(h.setChosenPlatform(gameId, 'gog')).rejects.toThrow()
+    await expect(h.setChosenPlatform(gameId, 'x' as never)).rejects.toThrow()
+    await expect(h.setChosenPlatform('1' as never, 'steam')).rejects.toThrow()
+  })
+  it('installedPlatforms: só as lojas com pasta de instalação, e vazio se não está instalado', async () => {
+    expect((await h.getGame(gameId)).installedPlatforms).toEqual(['steam'])
+    repo.setInstalled(db, gameId, false)
+    expect((await h.getGame(gameId)).installedPlatforms).toEqual([])
+  })
+})
+
+describe('pop-up de instalar e jogar', () => {
+  it('cada arranque com sucesso abre um pop-up com a loja usada', async () => {
+    const started: unknown[] = []
+    h = createHandlers({ ...deps, activities: { start: (a) => void started.push(a), list: () => [], dismiss: () => undefined } })
+    await h.install(gameId, 'steam')
+    await h.play(gameId, 'epic')
+    expect(started).toEqual([
+      expect.objectContaining({ gameId, kind: 'install', platform: 'steam', platformGameId: '374320', steamAppId: 374320, gameName: 'DS3' }),
+      expect.objectContaining({ gameId, kind: 'play', platform: 'epic', platformGameId: 'abc' })
+    ])
+  })
+  it('arranque falhado não abre pop-up; sem tracker devolve lista vazia', async () => {
+    const started: unknown[] = []
+    deps.opener.openExternal = async () => { throw new Error('x') }
+    h = createHandlers({ ...deps, activities: { start: (a) => void started.push(a), list: () => [], dismiss: () => undefined } })
+    await h.play(gameId)
+    expect(started).toEqual([])
+    expect(await createHandlers(deps).getActivities()).toEqual([])
+  })
+})
+
 describe('refresh e registo', () => {
   it('refresh dispara o ciclo', async () => {
     await h.refresh()
@@ -299,5 +343,19 @@ describe('onChanged', () => {
     await expect(h.setTitle('Fénix')).rejects.toThrow()
     await expect(h.setAppearance({ mode: 'rosa' } as never)).rejects.toThrow()
     expect(changed).toBe(3)
+  })
+})
+
+describe('notificações', () => {
+  it('guarda as definições, avisa a interface e o teste chama o pop-up', async () => {
+    let tests = 0
+    h = createHandlers({ ...deps, notifications: { test: () => void tests++ } })
+    expect((await h.getSettings()).notifications).toEqual({ enabled: true, position: 'inferior-direito' })
+    await h.setNotifications({ enabled: false, position: 'superior-esquerdo' })
+    expect(changed).toBe(1)
+    expect((await h.getSettings()).notifications).toEqual({ enabled: false, position: 'superior-esquerdo' })
+    await expect(h.setNotifications({ enabled: true, position: 'x' as never })).rejects.toThrow()
+    await h.testNotification()
+    expect(tests).toBe(1)
   })
 })
