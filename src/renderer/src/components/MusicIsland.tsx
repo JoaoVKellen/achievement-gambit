@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { MediaCommand, MediaState } from '../../../shared/api'
 import { api } from '../data'
+import { glass } from '../glass'
+import { useTheme } from '../theme'
 
 /** Lê a música a tocar (Windows ou Spotify, conforme Definições) enquanto a janela está à vista. */
 export function useMedia(intervalMs = 1500): { media: MediaState | null; control: (cmd: MediaCommand) => void } {
@@ -45,43 +47,64 @@ export function Eq({ height = 16 }: { height?: number }): JSX.Element {
   return <span className="ag-eq" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', height }}><span /><span /><span /><span /></span>
 }
 
-export function Cover({ src, size, radius }: { src: string | null; size: number; radius: number }): JSX.Element {
+export function Cover({ src, size, radius, shadow = false }: { src: string | null; size: number; radius: number; shadow?: boolean }): JSX.Element {
+  const box: CSSProperties = { width: size, height: size, borderRadius: radius, flex: '0 0 auto', display: 'block', boxShadow: shadow ? '0 8px 20px rgba(0,0,0,0.35)' : undefined }
   return src
-    ? <img src={src} alt="" width={size} height={size} style={{ borderRadius: radius, objectFit: 'cover', flex: '0 0 auto', display: 'block' }} />
-    : <div aria-hidden="true" style={{ width: size, height: size, borderRadius: radius, flex: '0 0 auto', background: 'linear-gradient(135deg, var(--ag-btn, #3D63D6), var(--ag-eq, #8CA9FF))' }} />
+    ? <img src={src} alt="" width={size} height={size} style={{ ...box, objectFit: 'cover' }} />
+    : <div aria-hidden="true" style={{ ...box, background: 'linear-gradient(135deg, var(--ag-btn, #3D63D6), var(--ag-eq, #8CA9FF))' }} />
 }
 
-/** Conteúdo da ilha aberta: capa, música, progresso e comandos. */
-export function IslandPanel({ media, onControl }: { media: MediaState | null; onControl: (cmd: MediaCommand) => void }): JSX.Element {
+/** Ícones desenhados dos comandos (os símbolos de texto mudam de fonte para fonte). */
+const ICON_PATHS: Record<'previous' | 'next' | 'play' | 'pause', string> = {
+  previous: 'M6 5h2v14H6zM20 5v14L9 12z',
+  next: 'M18 5h-2v14h2zM4 5v14l11-7z',
+  play: 'M8 5v14l11-7z',
+  pause: 'M7 5h4v14H7zM13 5h4v14h-4z'
+}
+
+function MediaIcon({ name, size = 16 }: { name: keyof typeof ICON_PATHS; size?: number }): JSX.Element {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: 'block' }}><path d={ICON_PATHS[name]} /></svg>
+}
+
+/** Cores do painel: claras sobre o vidro escuro por defeito (overlay); a barra de cima passa as do tema. */
+export interface IslandColors { text: string; sub: string; track: string; ctl: string; play: string; onPlay: string }
+const ON_DARK: IslandColors = { text: '#F2F4F8', sub: '#A3A8B5', track: 'rgba(255,255,255,0.15)', ctl: 'rgba(255,255,255,0.08)', play: '#FFFFFF', onPlay: '#06070A' }
+
+/**
+ * Ilha aberta (proposta v7 B): capa à esquerda; título, artista, progresso e comandos à direita.
+ * O título só aparece aqui (a pílula aberta fica só com a capa e as ondas) e não há linha da fonte.
+ */
+export function IslandPanel({ media, onControl, colors = ON_DARK }: { media: MediaState | null; onControl: (cmd: MediaCommand) => void; colors?: IslandColors }): JSX.Element {
   const [, tick] = useState(0)
   useEffect(() => { const h = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(h) }, [])
   const pos = livePosition(media)
   const pct = media && media.duration > 0 ? Math.min(100, (pos / media.duration) * 100) : 0
   const click = (cmd: MediaCommand) => (e: MouseEvent): void => { e.stopPropagation(); onControl(cmd) }
+  const ctl: CSSProperties = { width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', background: colors.ctl }
+  const ellipsis: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
   return (
-    <div style={{ padding: '18px 20px', color: '#F2F4F8' }}>
-      <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-        <Cover src={media?.cover ?? null} size={58} radius={14} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{media?.title ?? 'Nada a tocar'}</div>
-          <div style={{ fontSize: 13, color: '#A3A8B5', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{media ? media.artist || media.album : 'Põe música no Spotify ou noutra app'}</div>
+    <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: 14, color: colors.text }}>
+      <Cover src={media?.cover ?? null} size={84} radius={14} shadow />
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, ...ellipsis }}>{media?.title ?? 'Nada a tocar'}</span>
+          <span style={{ fontSize: 12, color: colors.sub, ...ellipsis }}>{media ? media.artist || media.album : 'Põe música a tocar no Spotify ou noutra app'}</span>
         </div>
-        {media && <Eq height={18} />}
-      </div>
-      <div style={{ marginTop: 14, height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.15)' }}>
-        <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: '#fff' }} />
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#A3A8B5', marginTop: 5 }}>
-        <span>{media ? mmss(pos) : '0:00'}</span><span>{media && media.duration ? `-${mmss(Math.max(0, media.duration - pos))}` : ''}</span>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 34, fontSize: 22, marginTop: 4 }}>
-        <button type="button" className="ag-island-btn" aria-label="Anterior" disabled={!media} onClick={click('previous')}>⏮</button>
-        <button type="button" className="ag-island-btn" aria-label={media?.playing ? 'Pausa' : 'Tocar'} disabled={!media} onClick={click('toggle')}
-          style={{ width: 42, height: 42, background: '#fff', color: '#06070A', fontSize: 16 }}>{media?.playing ? '❚❚' : '▶'}</button>
-        <button type="button" className="ag-island-btn" aria-label="Seguinte" disabled={!media} onClick={click('next')}>⏭</button>
-      </div>
-      <div style={{ textAlign: 'center', fontSize: 11, color: '#7D8391', marginTop: 8 }}>
-        {media ? (media.source === 'spotify' ? 'Spotify · conta ligada' : `${media.app} · música do Windows`) : 'Música do Windows ou Spotify (Definições › Música)'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10, color: colors.sub, fontVariantNumeric: 'tabular-nums' }}>
+          <span>{media ? mmss(pos) : '0:00'}</span>
+          <div style={{ flex: 1, height: 3, borderRadius: 3, background: colors.track }}>
+            <div style={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: 'var(--ag-eq, #FFFFFF)' }} />
+          </div>
+          <span>{media && media.duration ? `-${mmss(Math.max(0, media.duration - pos))}` : ''}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button type="button" className="ag-island-btn" aria-label="Anterior" disabled={!media} onClick={click('previous')} style={ctl}><MediaIcon name="previous" /></button>
+          <button type="button" className="ag-island-btn" aria-label={media?.playing ? 'Pausa' : 'Tocar'} disabled={!media} onClick={click('toggle')}
+            style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: colors.play, color: colors.onPlay }}>
+            <MediaIcon name={media?.playing ? 'pause' : 'play'} />
+          </button>
+          <button type="button" className="ag-island-btn" aria-label="Seguinte" disabled={!media} onClick={click('next')} style={ctl}><MediaIcon name="next" /></button>
+        </div>
       </div>
     </div>
   )
@@ -92,6 +115,7 @@ export function IslandPanel({ media, onControl }: { media: MediaState | null; on
  * por baixo. Esc ou um clique fora fecham.
  */
 export function TitleBarIsland({ accent, button }: { accent: string; button: string }): JSX.Element {
+  const t = useTheme()
   const { media, control } = useMedia()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -104,25 +128,35 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
     return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc) }
   }, [open])
   const vars = { '--ag-eq': accent, '--ag-btn': button, WebkitAppRegion: 'no-drag' } as CSSProperties
+  // pílula e painel no mesmo vidro dos cartões (proposta v7 B); aberta, a pílula fica só com a capa e as ondas
+  const material = glass(t, true)
+  const colors: IslandColors = {
+    text: t.text, sub: t.sub, ctl: t.fill,
+    track: t.dark ? 'rgba(255,255,255,0.15)' : 'rgba(20,26,40,0.14)',
+    play: t.dark ? '#FFFFFF' : t.text, onPlay: t.dark ? '#06070A' : '#FFFFFF'
+  }
+  const width = !media ? 150 : open ? 64 : 250
   return (
     <div ref={box} data-testid="music-island" className={media?.playing ? '' : 'ag-paused'}
-      style={{ ...vars, position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', zIndex: 30 }}>
+      style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
       <style>{ISLAND_CSS}</style>
       <button
         type="button" aria-expanded={open} aria-label={media ? `${media.title}, ${media.artist}` : 'Nada a tocar'}
         onClick={() => setOpen((o) => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 9, height: 28, width: media ? 250 : 150, padding: '0 12px 0 6px', boxSizing: 'border-box', borderRadius: 14, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(5,5,6,0.92)', color: '#F2F4F8', font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'width .35s cubic-bezier(.34,1.3,.64,1)' }}
+        style={{ ...material, display: 'flex', alignItems: 'center', justifyContent: open ? 'center' : 'flex-start', gap: 8, height: 26, width, padding: open ? '0 8px' : '0 10px 0 4px', boxSizing: 'border-box', borderRadius: 13, color: t.text, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', transition: 'width .35s cubic-bezier(.34,1.3,.64,1)' }}
       >
-        {media ? <Cover src={media.cover} size={18} radius={5} /> : <span aria-hidden="true" style={{ width: 18, textAlign: 'center', color: '#7D8391' }}>♪</span>}
-        <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? '#F2F4F8' : '#7D8391' }}>
-          {media ? `${media.title}${media.artist ? ` · ${media.artist}` : ''}` : 'Nada a tocar'}
-        </span>
+        {media ? <Cover src={media.cover} size={18} radius={9} /> : <span aria-hidden="true" style={{ width: 18, textAlign: 'center', color: t.sub }}>♪</span>}
+        {!open && (
+          <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? t.text : t.sub }}>
+            {media ? <>{media.title}{media.artist && <span style={{ color: t.sub, fontWeight: 500 }}> · {media.artist}</span>}</> : 'Nada a tocar'}
+          </span>
+        )}
         {media && <Eq height={14} />}
       </button>
       {open && (
         <div className="ag-drop" role="dialog" aria-label="Música"
-          style={{ position: 'absolute', top: 34, left: '50%', marginLeft: -190, width: 380, borderRadius: 28, background: 'rgba(5,5,6,0.95)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 18px 40px rgba(0,0,0,0.45)' }}>
-          <IslandPanel media={media} onControl={control} />
+          style={{ ...material, position: 'absolute', top: 33, left: '50%', marginLeft: -200, width: 400, borderRadius: 20, boxShadow: `${t.hi}, 0 18px 40px rgba(0,0,0,${t.dark ? 0.35 : 0.14})` }}>
+          <IslandPanel media={media} onControl={control} colors={colors} />
         </div>
       )}
     </div>

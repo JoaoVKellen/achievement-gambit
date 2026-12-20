@@ -65,3 +65,12 @@ export function fmtAgo(seconds: number, nowMs: number = Date.now()): string {
   const d = Math.floor(s / 86_400)
   return `há ${d} ${d === 1 ? 'dia' : 'dias'}`
 }
+
+/** Segundos → "45 min", "2h 14m", "3 h". */
+export function fmtDuration(seconds: number): string {
+  const m = Math.max(0, Math.round(seconds / 60))
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  return r === 0 ? `${h} h` : `${h}h ${String(r).padStart(2, '0')}m`
+}

@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { AccountId, MediaKind, ProfileView, SettingsView } from '../../../shared/api'
-import { IconChat, IconImage, IconLock } from '../components/Icons'
+import type { AccountId, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
+import { MAX_BIO } from '../../../shared/api'
+import { IconImage, IconLock } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
-import { Screen, StatTile } from '../components/ui'
+import { Screen } from '../components/ui'
+import type { ScreenName } from '../components/Sidebar'
+import {
+  ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
+} from '../components/ProfileSections'
+import { useAmbientArt } from '../ambient'
 import {
   BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_MEDIA_BYTES, MAX_TAGS, TAGS, TITLE_EFFECTS, recentMedals
 } from '../../../shared/profileLook'
-import { glass, pane } from '../glass'
+import { pane } from '../glass'
 import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc } from '../look'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
 import { useTheme, type Theme } from '../theme'
-
 
 /** Gradientes dos banners pré-definidos (o "montanhas" é uma imagem). */
 const BANNER_GRADIENTS: Record<string, string> = {
@@ -28,7 +33,8 @@ const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; co
   { id: 'gog', name: 'GOG', short: 'GOG', color: '#B57BE6' },
   { id: 'xbox', name: 'Xbox', short: 'XB', color: '#5DC21E' },
   { id: 'ubisoft', name: 'Ubisoft Connect', short: 'UB', color: '#6FA8FF' },
-  { id: 'ea', name: 'EA app', short: 'EA', color: '#FF6B6B' }
+  { id: 'ea', name: 'EA app', short: 'EA', color: '#FF6B6B' },
+  { id: 'psn', name: 'PlayStation', short: 'PS', color: '#4C9BFF' }
 ]
 
 function readAsBase64(file: File): Promise<string> {
@@ -60,10 +66,13 @@ function Block({ title, hint, children }: { title: string; hint?: string; childr
   )
 }
 
-function FileButton({ label, onFile }: { label: string; onFile: (f: File) => void }): JSX.Element {
+function FileButton({ label, onFile, onImage = false }: { label: string; onFile: (f: File) => void; onImage?: boolean }): JSX.Element {
   const t = useTheme()
+  const look: CSSProperties = onImage
+    ? { height: 30, padding: '0 12px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(8,9,12,0.55)', color: '#FFFFFF', fontSize: 12 }
+    : { height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${t.sep}`, color: t.text, fontSize: 13 }
   return (
-    <label style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${t.sep}`, fontSize: 13, fontWeight: 600, cursor: 'pointer', color: t.text }}>
+    <label style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', ...look }}>
       <IconImage size={15} />{label}
       <input
         type="file" accept="image/png,image/jpeg,image/webp,image/gif"
@@ -74,9 +83,10 @@ function FileButton({ label, onFile }: { label: string; onFile: (f: File) => voi
   )
 }
 
-export function Profile(): JSX.Element {
+export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getProfile(), [])
+  const page = useData((a) => a.getProfilePage(), [])
   const settings = useData((a) => a.getSettings(), [])
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -91,6 +101,8 @@ export function Profile(): JSX.Element {
   }, [data])
   // ao abrir a edição, leva a vista até ao painel
   useEffect(() => { if (editing) document.getElementById('personalizar')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [editing])
+  const featured = page.data ? page.data.playing?.game ?? page.data.favorite : null
+  useAmbientArt(featured ? artOf(featured) : null)
   if (!data) return <Screen>{null}</Screen>
 
   const fail = (what: string) => (e: unknown): void => {
@@ -123,60 +135,60 @@ export function Profile(): JSX.Element {
   const name = data.name ?? 'Jogador'
   const medals = recentMedals(data.level)
   const shownTitle = data.title ?? ''
+  const gap = t.flow ? 0 : 18
 
   return (
-    <Screen gap={20} top={28}>
+    <Screen gap={gap} top={24}>
+      <style>{PROFILE_CSS}</style>
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
-      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
+      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 22, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
           <Banner data={data} />
-          <button
-            type="button" aria-expanded={editing} aria-controls="personalizar"
-            onClick={() => { setEditing((e) => !e); setMessage(null) }}
-            style={{ position: 'absolute', top: 14, right: 14, display: 'flex', alignItems: 'center', gap: 6, height: 34, padding: '0 14px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.25)', background: editing ? t.accentBtn : 'rgba(10,12,18,0.55)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}
-          >
-            {editing ? 'Concluir' : 'Editar perfil'}
-          </button>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, padding: '0 24px 22px', marginTop: -52, position: 'relative', flexWrap: 'wrap' }}>
-          <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={108} />
-          <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em' }}>{name}</h1>
-              {tags.map((k) => <Tag key={k} k={k} />)}
-            </div>
-            {shownTitle && <TitleText text={shownTitle} effect={data.titleEffect} />}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>Nível {data.level}</span>
-              <ProgressBar value={data.xpIntoLevel} max={data.xpForNext} height={6} />
-              <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap' }}>{fmtNum(data.xpIntoLevel)} / {fmtNum(data.xpForNext)} XP</span>
-            </div>
-            <Platforms settings={settings.data} />
-          </div>
           {medals.length > 0 && (
-            <div role="group" aria-label="Medalhas de nível" style={{ display: 'flex', alignItems: 'flex-end', gap: 10, padding: '10px 12px 8px', borderRadius: 14, border: `1px solid ${t.sep}`, background: t.dark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.35)' }}>
+            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
-                <div key={m.level} title={`${m.title} · nível ${m.level}`} style={{ width: 56, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                  <img className="ag-pop" src={medalSrc(m.medal as string)} alt={`Medalha de nível ${m.level}, ${m.material}`} width={48} height={48} style={{ display: 'block', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.35))' }} />
-                  <span style={{ fontSize: 11, fontWeight: 600, color: t.sub }}>Nv. {m.level}</span>
-                </div>
+                <img key={m.level} className="ag-pop" src={medalSrc(m.medal as string)} alt={`Medalha de nível ${m.level}, ${m.material}`} title={`${m.title} · nível ${m.level}`} width={30} height={30} style={{ display: 'block', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))' }} />
               ))}
             </div>
           )}
+          {editing && (
+            <div style={{ position: 'absolute', left: 16, top: 14 }}>
+              <FileButton label="Mudar banner (imagem ou GIF)" onFile={(f) => upload('banner', f)} onImage />
+            </div>
+          )}
+        </div>
+        <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+          <div style={{ marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', background: `linear-gradient(140deg, ${t.accentText}, rgba(255,255,255,0.15))` }}>
+            <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={96} />
+          </div>
+          <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>{name}</h1>
+              {shownTitle && <TitleText text={shownTitle} effect={data.titleEffect} size={15} />}
+              <span style={{ fontSize: 13, color: t.sub }}>Nível {data.level}</span>
+            </div>
+            {tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map((k) => <Tag key={k} k={k} />)}</div>}
+            {page.data && <BioAndStatus page={page.data} editing={editing} />}
+          </div>
+          <div style={{ paddingTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, marginLeft: 'auto' }}>
+            <button
+              type="button" aria-expanded={editing} aria-controls="personalizar"
+              onClick={() => { setEditing((e) => !e); setMessage(null) }}
+              style={{ height: 36, padding: '0 16px', borderRadius: 10, border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+            >
+              {editing ? 'Concluir' : 'Editar perfil'}
+            </button>
+            <Platforms settings={settings.data} />
+          </div>
+        </div>
+        <div style={{ padding: '0 22px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <ProgressBar value={data.xpIntoLevel} max={data.xpForNext} height={6} />
+          <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{fmtNum(data.xpIntoLevel)} / {fmtNum(data.xpForNext)} XP para o nível {data.level + 1}</span>
         </div>
       </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: t.flow ? 0 : 20, alignItems: 'start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 0 : 20, minWidth: 0, gridColumn: 'span 2' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: t.flow ? 0 : 12 }}>
-            <StatTile label="Jogos" value={fmtNum(data.stats.games)} />
-            <StatTile label="Horas jogadas" value={fmtNum(Math.round(data.stats.hoursPlayed))} />
-            <StatTile label="Conquistas" value={fmtNum(data.stats.achievements)} />
-            <StatTile label="Lendárias" value={fmtNum(data.stats.legendary)} color={t.goldText} />
-          </div>
-
-          {editing && (
-          <section id="personalizar" aria-labelledby="pers-h" style={{ borderRadius: 20, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 22, ...pane(t) }}>
+      {editing && (
+      <section id="personalizar" aria-labelledby="pers-h" style={{ borderRadius: 20, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 22, ...pane(t) }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <h2 id="pers-h" style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
               <span style={{ fontSize: 13, color: t.sub }}>O que estiver bloqueado abre com o nível.</span>
@@ -322,24 +334,77 @@ export function Profile(): JSX.Element {
                 })}
               </div>
             </Block>
-          </section>
-          )}
-        </div>
+      </section>
+      )}
 
-        <aside style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 0 : 20, minWidth: 0 }}>
-          <section aria-labelledby="discord-h" style={{ borderRadius: 20, padding: '18px 18px', display: 'flex', flexDirection: 'column', gap: 10, ...pane(t) }}>
-            <h2 id="discord-h" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Amigos no Discord</h2>
-            <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-              Quando ligares o Discord vês aqui os amigos online e o que estão a jogar, e conversas com eles sem sair da app.
-            </p>
-            <button type="button" disabled
-              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'not-allowed' }}>
-              <IconChat size={15} />Ligar o Discord (em breve)
-            </button>
-          </section>
-        </aside>
-      </div>
+      {page.data && (
+        <>
+          <NumbersRow n={page.data.numbers} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap }}>
+            <div style={{ gridColumn: 'span 2', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <Featured page={page.data} editing={editing} onOpenGame={onOpenGame} />
+            </div>
+            <Rarest a={page.data.rarest} />
+          </div>
+          <Showcase page={page.data} editing={editing} onOpenGame={onOpenGame} />
+          <ActivityMap activity={page.data.activity} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap }}>
+            <StoreHours stores={page.data.stores} />
+            <RecentFeed items={page.data.recent} onSeeAll={onNavigate ? () => onNavigate('timeline') : undefined} />
+          </div>
+          <CompletedGames items={page.data.completed} onOpenGame={onOpenGame} />
+        </>
+      )}
+      {page.error && !page.data && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Não foi possível carregar as estatísticas do perfil.</p>}
     </Screen>
+  )
+}
+
+const STATUS_LABEL: Record<ProfileStatus, string> = { auto: 'Automático', ocupado: 'Ocupado', invisivel: 'Invisível' }
+
+/** Bio (texto livre, até 120 caracteres) e estado: automático (disponível ou a jogar), ocupado ou invisível. */
+function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boolean }): JSX.Element {
+  const t = useTheme()
+  const [bio, setBio] = useState(page.bio)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => setBio(page.bio), [page.bio])
+  const saveBio = (): void => {
+    if (bio.trim() === page.bio) return
+    setError(null)
+    api().setProfileBio(bio).catch(() => setError('Não foi possível guardar a bio.'))
+  }
+  const setStatus = (s: ProfileStatus): void => {
+    setError(null)
+    api().setProfileStatus(s).catch(() => setError('Não foi possível guardar o estado.'))
+  }
+  const live = page.status === 'auto' && page.playing
+  const text = page.status === 'ocupado' ? 'Ocupado' : page.status === 'invisivel' ? 'Invisível para os amigos'
+    : live ? `A jogar ${live.game.name}` : 'Disponível'
+  const dot = page.status === 'ocupado' ? t.warn : page.status === 'invisivel' ? t.sub : t.green
+  return (
+    <>
+      {editing ? (
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: t.sub, maxWidth: 520 }}>
+          Bio ({bio.length} de {MAX_BIO} caracteres)
+          <input type="text" maxLength={MAX_BIO} value={bio} placeholder="Uma frase sobre ti" onChange={(e) => setBio(e.target.value)} onBlur={saveBio}
+            onKeyDown={(e) => { if (e.key === 'Enter') saveBio() }}
+            style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
+        </label>
+      ) : page.bio ? (
+        <p style={{ margin: 0, fontSize: 14, color: t.text, opacity: 0.85, lineHeight: 1.45 }}>{page.bio}</p>
+      ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: 999, background: t.fill, fontSize: 12, fontWeight: 600 }}>
+          {live ? <span className="ag-live" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: dot }} />}
+          {text}
+        </span>
+        {editing && (
+          <Pills label="Estado" value={page.status} onChange={setStatus}
+            options={(['auto', 'ocupado', 'invisivel'] as ProfileStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))} />
+        )}
+        {error && <span role="alert" style={{ fontSize: 12, color: t.warn }}>{error}</span>}
+      </div>
+    </>
   )
 }
 
@@ -347,11 +412,11 @@ function Banner({ data }: { data: ProfileView }): JSX.Element {
   const t = useTheme()
   const key = data.banner.kind === 'preset' ? data.banner.key : null
   const img = data.banner.kind === 'file' ? data.banner.url : key ? bannerSrc(key) : undefined
-  const fade = t.dark ? 'rgba(30,33,42,0.85)' : 'rgba(228,231,237,0.85)'
+  const fade = t.dark ? 'rgba(14,15,20,0.85)' : 'rgba(228,231,237,0.85)'
   return (
-    <div data-testid="profile-banner" style={{ position: 'relative', height: 190, background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A' }}>
+    <div data-testid="profile-banner" style={{ position: 'relative', height: 170, background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A' }}>
       {img && <img src={img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 35%', display: 'block' }} />}
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(0,0,0,0) 45%, ${fade} 100%)` }} />
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
     </div>
   )
 }
@@ -363,19 +428,18 @@ function Platforms({ settings }: { settings: SettingsView | null }): JSX.Element
     id === 'steam' ? settings.hasKey : settings.accounts.some((a) => a.id === id && a.status === 'ligado')
   const count = PLATFORM_CHIPS.filter((p) => linked(p.id)).length
   return (
-    <div role="group" aria-label="Plataformas ligadas à conta" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+    <div role="group" aria-label={`Plataformas ligadas à conta: ${count} de ${PLATFORM_CHIPS.length}`} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
       {PLATFORM_CHIPS.map((p) => {
         const on = linked(p.id)
         const label = `${p.name}, ${on ? 'ligada' : 'por ligar'}`
         const fg = on ? (t.dark ? p.color : `color-mix(in srgb, ${p.color} 45%, #1E2128)`) : t.sub
         return (
-          <span key={p.id} role="img" aria-label={label} title={label}
-            style={{ width: 30, height: 30, borderRadius: 8, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: p.short.length > 2 ? 9 : 11, fontWeight: 800, letterSpacing: '-0.02em', color: fg, ...(on ? { ...glass(t), boxShadow: 'none' } : { border: `1px dashed ${t.sep}`, background: 'transparent', opacity: 0.8 }) }}>
+          <span key={p.id} role="img" aria-label={label} data-tip={label} className="ag-tip ag-tip-below"
+            style={{ width: 28, height: 28, borderRadius: 8, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: p.short.length > 2 ? 9 : 11, fontWeight: 800, letterSpacing: '-0.02em', color: fg, ...(on ? { background: t.fill, border: `1px solid ${t.edge}` } : { border: `1px dashed ${t.sep}`, background: 'transparent', opacity: 0.75 }) }}>
             {p.short}
           </span>
         )
       })}
-      <span style={{ fontSize: 12, color: t.sub, marginLeft: 4 }}>{count} de {PLATFORM_CHIPS.length} ligadas</span>
     </div>
   )
 }

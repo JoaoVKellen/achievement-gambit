@@ -33,6 +33,23 @@ describe('dynamic island da barra de cima', () => {
     expect(screen.queryByRole('dialog', { name: 'Música' })).toBeNull()
   })
 
+  it('aberta: o título fica só no painel, sem a linha da fonte e com ícones desenhados', async () => {
+    installFakeApi({ getMedia: async () => ({ source: 'spotify' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: 'Night', playing: true, position: 92, duration: 216, updatedAt: Date.now(), cover: null }) })
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    const pill = await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' })
+    expect(pill.textContent).toContain('Midnight Drive')
+    fireEvent.click(pill)
+    expect(pill.textContent).not.toContain('Midnight Drive')
+    const panel = screen.getByRole('dialog', { name: 'Música' })
+    expect(panel.textContent).toContain('Midnight Drive')
+    expect(panel.textContent).not.toMatch(/conta ligada|música do Windows/)
+    const pause = screen.getByRole('button', { name: 'Pausa' })
+    expect(pause.querySelector('svg')).toBeTruthy()
+    expect(pause.textContent).toBe('')
+    // vidro dos cartões, não o preto de antes
+    expect(panel.style.background).not.toContain('rgba(5, 5, 6')
+  })
+
   it('sem música fica pequena com "Nada a tocar"', async () => {
     installFakeApi({ getMedia: async () => null })
     render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)

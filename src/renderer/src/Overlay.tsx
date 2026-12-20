@@ -95,11 +95,11 @@ export function OverlayView(): JSX.Element {
       <div style={{ position: 'absolute', left: 0, right: 0, top: 36, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
         <div
           role="button" tabIndex={0} aria-label={media ? `${media.title}, ${media.artist}` : 'Nada a tocar'} aria-expanded={open}
-          className={`ov-island ov-in${media?.playing ? '' : ' ag-paused'}`}
+          className={`ov-island ov-w ov-in${media?.playing ? '' : ' ag-paused'}`}
           onClick={(e) => { stop(e); setOpen((o) => !o) }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o) } }}
-          style={{ pointerEvents: 'auto', cursor: 'pointer', background: 'rgba(6,7,10,0.92)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 12px 34px rgba(0,0,0,0.45)', overflow: 'hidden',
-            width: open ? 380 : 280, height: open ? 222 : 40, borderRadius: open ? 30 : 20 }}
+          style={{ pointerEvents: 'auto', cursor: 'pointer', overflow: 'hidden',
+            width: open ? 400 : 280, height: open ? 112 : 40, borderRadius: open ? 24 : 20 }}
         >
           {!open ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px' }}>

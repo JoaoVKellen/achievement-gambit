@@ -27,7 +27,7 @@ export function TitleBar({ onToggleMode }: { onToggleMode: () => void }): JSX.El
     >
       <img src={appIcon} alt="" width={18} height={18} style={{ display: 'block', borderRadius: 5 }} />
       <div style={{ flex: 1 }} />
-      <TitleBarIsland accent={t.accentBright} button={t.accentBtn} />
+      <TitleBarIsland accent={t.dark ? t.accentBright : t.accentText} button={t.accentBtn} />
       <button
         type="button" onClick={onToggleMode}
         aria-label={t.dark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} title={t.dark ? 'Tema claro' : 'Tema escuro'}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { installFakeApi, profile } from './fakeApi'
 
@@ -109,5 +109,92 @@ describe('Profile v2', () => {
     render(<Profile />)
     const header = await screen.findByRole('region', { name: 'Cabeçalho do perfil' })
     expect(header.textContent).toContain('Perfeccionista')
+  })
+})
+
+describe('Profile v6', () => {
+  it('mostra números, destaque, mais rara, vitrine, lojas, atividade e jogos a 100%', async () => {
+    installFakeApi()
+    render(<Profile />)
+    const numbers = await screen.findByRole('region', { name: 'Números' })
+    expect(numbers.textContent).toContain('120')
+    expect(numbers.textContent).toContain('41%')
+    expect(numbers.textContent).toContain('1 jogo a 100%')
+    expect(screen.getByRole('region', { name: 'Jogo favorito' }).textContent).toContain('Dark Souls')
+    expect(screen.getByRole('region', { name: 'CONQUISTA MAIS RARA' }).textContent).toContain('Sem um arranhão')
+    expect(screen.getByRole('region', { name: 'Vitrine' }).textContent).toContain('Fim da saga')
+    expect(screen.getByRole('region', { name: 'Horas por loja' }).textContent).toContain('Epic Games')
+    const recent = screen.getByRole('region', { name: 'Atividade recente' })
+    expect(recent.textContent).toContain('Desbloqueaste «Sem um arranhão» em')
+    expect(recent.textContent).toContain('Sessão de 2h 14m em')
+    expect(screen.getByRole('region', { name: 'Jogos a 100%' }).textContent).toContain('Hades')
+    expect(screen.getByText('Disponível')).toBeTruthy()
+    expect(screen.getByText('Caçador de platinas.')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'PlayStation, por ligar' })).toBeTruthy()
+    expect(screen.queryByText(/Discord/)).toBeNull()
+  })
+
+  it('a jogar agora: o cartão mostra o jogo aberto e o estado diz o que estás a jogar', async () => {
+    const { profilePage, card } = await import('./fakeApi')
+    installFakeApi({ getProfilePage: async () => ({ ...profilePage, playing: { game: card({ id: 7, name: 'Elden Ring' }), startedAt: Math.floor(Date.now() / 1000) - 4320 } }) })
+    render(<Profile />)
+    const feat = await screen.findByRole('region', { name: 'A jogar agora' })
+    expect(feat.textContent).toContain('Elden Ring')
+    expect(feat.textContent).toContain('1h 12m')
+    expect(screen.getByRole('status').textContent).toContain('A jogar Elden Ring')
+  })
+
+  it('mapa de atividade: células com nível e dica, e a vista Tabela', async () => {
+    installFakeApi()
+    render(<Profile />)
+    await screen.findByRole('region', { name: 'Mapa de atividade' })
+    const cells = screen.getAllByTestId('hm-cell')
+    const busy = cells.find((c) => c.getAttribute('data-tip')?.startsWith('18 dez 2026'))
+    expect(busy?.getAttribute('data-tip')).toBe('18 dez 2026: 2 h · 2 conquistas')
+    expect(busy?.getAttribute('data-level')).toBe('3')
+    expect(cells[cells.length - 1].getAttribute('data-tip')).toBe('20 dez 2026: 30 min')
+    fireEvent.click(screen.getByRole('button', { name: 'Tabela' }))
+    const table = screen.getByRole('table')
+    expect(table.textContent).toContain('Dias com jogo')
+    expect(table.textContent).toContain('2,5')
+  })
+
+  it('editar: bio, estado e jogo favorito são guardados', async () => {
+    const { card } = await import('./fakeApi')
+    const api = installFakeApi({ getLibrary: async () => [card({ id: 1, name: 'Dark Souls', hoursPlayed: 46 }), card({ id: 2, name: 'Hades', hoursPlayed: 80 })] })
+    render(<Profile />)
+    await openEditor()
+    const bio = await screen.findByLabelText(/Bio/)
+    fireEvent.change(bio, { target: { value: 'Só platinas.' } })
+    fireEvent.blur(bio)
+    expect(api.setProfileBio).toHaveBeenCalledWith('Só platinas.')
+    fireEvent.click(screen.getByRole('button', { name: 'Ocupado' }))
+    expect(api.setProfileStatus).toHaveBeenCalledWith('ocupado')
+    const select = await screen.findByRole('combobox', { name: 'Jogo favorito' })
+    await screen.findByRole('option', { name: 'Hades' })
+    fireEvent.change(select, { target: { value: '2' } })
+    expect(api.setFavoriteGame).toHaveBeenCalledWith(2)
+    fireEvent.change(select, { target: { value: '' } })
+    expect(api.setFavoriteGame).toHaveBeenCalledWith(null)
+  })
+
+  it('editar: trocar, tirar e acrescentar peças da vitrine', async () => {
+    const { ach, card } = await import('./fakeApi')
+    const api = installFakeApi({
+      getLibrary: async () => [card({ id: 2, name: 'Hades', hoursPlayed: 80 })],
+      getAllAchievements: async () => [ach({ id: 5, name: 'Rei da pista', gameName: 'Forza', rarityPct: 1.9, unlockedAt: 1_765_000_000 })]
+    })
+    render(<Profile />)
+    await openEditor()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar Fim da saga da vitrine' }))
+    expect(api.setShowcase).toHaveBeenLastCalledWith([{ kind: 'game', id: 1 }])
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar Dark Souls' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Hades/ }))
+    expect(api.setShowcase).toHaveBeenLastCalledWith([{ kind: 'game', id: 2 }, { kind: 'achievement', id: 1 }])
+    fireEvent.click(screen.getByRole('button', { name: '+ Acrescentar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Escolher para a vitrine' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Conquistas' }))
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Rei da pista/ }))
+    expect(api.setShowcase).toHaveBeenLastCalledWith([{ kind: 'game', id: 1 }, { kind: 'achievement', id: 1 }, { kind: 'achievement', id: 5 }])
   })
 })

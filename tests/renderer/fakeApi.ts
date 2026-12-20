@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type {
-  AchievementView, GambitApi, GameView, HomeView, ProfileView, SettingsView
+  AchievementView, GambitApi, GameCard, GameView, HomeView, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -27,6 +27,35 @@ export const game: GameView = {
   app: [ach({ id: 3, name: 'Primeira sessão', origin: 'app', platform: null, unlockedAt: 1_766_000_000, rarityPct: null, rarityTier: 'sem-dados', xp: 25 })]
 }
 
+export function card(p: Partial<GameCard> & { id: number; name: string }): GameCard {
+  return {
+    steamAppId: null, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', chosenPlatform: null, installedPlatforms: [], installed: false,
+    hoursPlayed: 10, lastPlayedAt: null, achievementsUnlocked: 5, achievementsTotal: 10, hoursSource: 'steam', accountLost: false, subscription: false, ...p
+  }
+}
+
+export const profilePage: ProfilePageView = {
+  bio: 'Caçador de platinas.',
+  status: 'auto',
+  playing: null,
+  favorite: card({ id: 1, name: 'Dark Souls', steamAppId: 570, hoursPlayed: 46, achievementsUnlocked: 30, achievementsTotal: 41 }),
+  favoriteChosen: false,
+  numbers: { games: 3, stores: 2, hours: 120, hoursThisMonth: 6.5, achievements: 10, achievementsThisMonth: 2, completionPct: 41, complete: 1 },
+  rarest: ach({ id: 9, name: 'Sem um arranhão', gameName: 'Dark Souls', rarityPct: 0.4, rarityTier: 'lendaria', unlockedAt: 1_766_000_000 }),
+  showcase: [
+    { kind: 'game', game: card({ id: 1, name: 'Dark Souls', steamAppId: 570, hoursPlayed: 46 }) },
+    { kind: 'achievement', achievement: ach({ id: 1, name: 'Fim da saga', gameName: 'Dark Souls', rarityPct: 3.2, unlockedAt: 1_766_000_000 }) }
+  ],
+  showcaseChosen: false,
+  activity: { today: '2026-12-20', days: [{ day: '2026-12-18', seconds: 7200, unlocks: 2 }, { day: '2026-12-20', seconds: 1800, unlocks: 0 }] },
+  stores: [{ platform: 'steam', hours: 100, achievements: 8 }, { platform: 'epic', hours: 20, achievements: 2 }],
+  recent: [
+    { kind: 'unlock', at: 1_766_000_000, achievement: ach({ id: 9, name: 'Sem um arranhão', gameName: 'Dark Souls', unlockedAt: 1_766_000_000 }) },
+    { kind: 'session', at: 1_765_990_000, gameId: 1, gameName: 'Dark Souls', seconds: 8040 }
+  ],
+  completed: [{ game: card({ id: 2, name: 'Hades', achievementsUnlocked: 49, achievementsTotal: 49 }), at: 1_765_000_000 }]
+}
+
 export const settings: SettingsView = {
   appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
@@ -42,6 +71,11 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
   const api: GambitApi = {
     getHome: vi.fn(async () => home),
     getNews: vi.fn(async () => []),
+    getProfilePage: vi.fn(async () => profilePage),
+    setProfileBio: vi.fn(async () => undefined),
+    setProfileStatus: vi.fn(async () => undefined),
+    setFavoriteGame: vi.fn(async () => undefined),
+    setShowcase: vi.fn(async () => undefined),
     getOverlay: vi.fn(async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null }, running: true, sessionStartedAt: Math.floor(Date.now() / 1000) - 6120, sessionUnlocks: 2, sessionXp: 150, next: { name: 'Lenda nórdica', description: 'Vence o boss final', iconUrl: null, rarityPct: 4.2, progress: null }, hotkey: 'Ctrl+Shift+G' })),
     getMedia: vi.fn(async () => ({ source: 'windows' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: 'Night', playing: true, position: 92, duration: 216, updatedAt: Date.now(), cover: null })),
     mediaControl: vi.fn(async () => undefined),

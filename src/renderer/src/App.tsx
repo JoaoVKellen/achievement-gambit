@@ -113,7 +113,7 @@ export function App(): JSX.Element {
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements />}
           {screen === 'timeline' && <Timeline />}
-          {screen === 'profile' && <Profile />}
+          {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} />}
           </div>
         </div>

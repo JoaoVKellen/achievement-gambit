@@ -57,8 +57,11 @@ import {
   type MusicSource,
   type OverlayView,
   type ProfileView,
+  PROFILE_STATUSES,
   type SetSoundFileResult
 } from '../shared/api'
+
+import { checkShowcase, cleanBio, profilePageView } from './profilePage'
 
 export interface IpcDeps {
   db: Db
@@ -419,6 +422,33 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
     },
     getProfile: async () => fullProfile(),
+    async getProfilePage() {
+      const ov = deps.overlay?.data()
+      const running = ov?.running && ov.game && ov.sessionStartedAt !== null ? { gameId: ov.game.id, startedAt: ov.sessionStartedAt } : null
+      return profilePageView(db, { now: Math.floor(deps.now() / 1000), running })
+    },
+    async setProfileBio(bio) {
+      repo.setSyncState(db, 'profile_bio', cleanBio(bio))
+      deps.onChanged?.()
+    },
+    async setProfileStatus(status) {
+      if (!PROFILE_STATUSES.includes(status)) throw new Error('Estado inválido')
+      repo.setSyncState(db, 'profile_status', status)
+      deps.onChanged?.()
+    },
+    async setFavoriteGame(gameId) {
+      if (gameId === null) repo.setSyncState(db, 'profile_favorite', '')
+      else {
+        const id = requireId(gameId)
+        if (!db.prepare('SELECT 1 FROM games WHERE id = ?').get(id)) throw new Error('Jogo não encontrado')
+        repo.setSyncState(db, 'profile_favorite', String(id))
+      }
+      deps.onChanged?.()
+    },
+    async setShowcase(items) {
+      repo.setSyncState(db, 'profile_showcase', items === null ? '' : JSON.stringify(checkShowcase(db, items)))
+      deps.onChanged?.()
+    },
     getTimeline: async (limit) => timelineView(db, limit),
     getAllAchievements: async (filter) => allAchievementsView(db, filter ?? {}),
 

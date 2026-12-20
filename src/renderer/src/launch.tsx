@@ -55,6 +55,11 @@ interface LaunchApi {
 
 const LaunchContext = createContext<LaunchApi | null>(null)
 
+/** Como useLauncher, mas sem erro fora do LaunchProvider (ecrãs testados sozinhos). */
+export function useLauncherOptional(): LaunchApi | null {
+  return useContext(LaunchContext)
+}
+
 export function useLauncher(): LaunchApi {
   const ctx = useContext(LaunchContext)
   if (!ctx) throw new Error('useLauncher fora do LaunchProvider')

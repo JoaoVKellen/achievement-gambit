@@ -155,6 +155,59 @@ export interface ProfileView {
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
+/** Estado mostrado no perfil: automático (diz o jogo aberto ou "Disponível"), ocupado ou invisível. */
+export type ProfileStatus = 'auto' | 'ocupado' | 'invisivel'
+export const PROFILE_STATUSES: ProfileStatus[] = ['auto', 'ocupado', 'invisivel']
+export const MAX_BIO = 120
+export const MAX_SHOWCASE = 5
+
+/** Peça da vitrine, como se guarda (g = jogo, a = conquista desbloqueada). */
+export interface ShowcaseRef { kind: 'game' | 'achievement'; id: number }
+export type ShowcaseEntry = { kind: 'game'; game: GameCard } | { kind: 'achievement'; achievement: AchievementView }
+
+export type RecentActivity =
+  | { kind: 'unlock'; at: number; achievement: AchievementView }
+  | { kind: 'session'; at: number; gameId: number; gameName: string; seconds: number }
+  | { kind: 'complete'; at: number; gameId: number; gameName: string }
+  | { kind: 'start'; at: number; gameId: number; gameName: string }
+
+/** Página do perfil (v6): tudo o que não é o cabeçalho (que vem de ProfileView). */
+export interface ProfilePageView {
+  bio: string
+  status: ProfileStatus
+  /** jogo com sessão aberta agora (segundo o vigia de processos) */
+  playing: { game: GameCard; startedAt: number } | null
+  /** favorito escolhido; sem escolha, o mais jogado */
+  favorite: GameCard | null
+  favoriteChosen: boolean
+  numbers: {
+    games: number
+    /** lojas com pelo menos um jogo */
+    stores: number
+    hours: number
+    /** horas medidas pela app desde o dia 1 deste mês */
+    hoursThisMonth: number
+    achievements: number
+    achievementsThisMonth: number
+    /** média da percentagem feita nos jogos com pelo menos uma conquista (0 a 100) */
+    completionPct: number
+    /** jogos com todas as conquistas oficiais */
+    complete: number
+  }
+  /** conquista desbloqueada com menos jogadores */
+  rarest: AchievementView | null
+  showcase: ShowcaseEntry[]
+  /** false: a vitrine foi montada pela app (mais jogados e conquistas mais raras) */
+  showcaseChosen: boolean
+  /** dias com jogo ou desbloqueios no último ano; dia = AAAA-MM-DD na hora local */
+  activity: { today: string; days: { day: string; seconds: number; unlocks: number }[] }
+  /** da loja com mais horas para a com menos */
+  stores: { platform: Platform; hours: number; achievements: number }[]
+  recent: RecentActivity[]
+  /** do mais recente para o mais antigo */
+  completed: { game: GameCard; at: number | null }[]
+}
+
 /** Quick overlay (Ctrl+Shift+G por cima do jogo). */
 export interface OverlayView {
   /** jogo aberto pelo Gambit; se nenhum estiver aberto, o último jogado */
@@ -420,6 +473,13 @@ export interface GambitApi {
   setPriceKey(source: PriceSourceId, key: string): Promise<SetPriceKeyResult>
   clearPriceKey(source: PriceSourceId): Promise<void>
   getProfile(): Promise<ProfileView>
+  getProfilePage(): Promise<ProfilePageView>
+  setProfileBio(bio: string): Promise<void>
+  setProfileStatus(status: ProfileStatus): Promise<void>
+  /** null volta ao automático (o mais jogado) */
+  setFavoriteGame(gameId: number | null): Promise<void>
+  /** null volta à vitrine automática */
+  setShowcase(items: ShowcaseRef[] | null): Promise<void>
   getTimeline(limit: number): Promise<TimelineItem[]>
   getAllAchievements(filter: AchievementFilter): Promise<AchievementView[]>
   play(gameId: number, platform?: Platform): Promise<LaunchResult>
@@ -535,6 +595,11 @@ export const INVOKE_METHODS = [
   'setPriceKey',
   'clearPriceKey',
   'getProfile',
+  'getProfilePage',
+  'setProfileBio',
+  'setProfileStatus',
+  'setFavoriteGame',
+  'setShowcase',
   'getTimeline',
   'getAllAchievements',
   'play',

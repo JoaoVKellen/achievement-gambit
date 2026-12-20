@@ -124,13 +124,13 @@ function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
   }
 }
 
-function achievements(db: Db, where = '', params: unknown[] = [], tail = 'ORDER BY a.id'): AchievementView[] {
+export function achievements(db: Db, where = '', params: unknown[] = [], tail = 'ORDER BY a.id'): AchievementView[] {
   const map = makeAchievementMapper(db)
   const rows = db.prepare(`${ACH_SELECT} ${where} ${tail}`).all(...params) as AchRow[]
   return rows.map(map)
 }
 
-function cards(db: Db): GameCard[] {
+export function cards(db: Db): GameCard[] {
   const last = new Map(
     (
       db.prepare('SELECT game_id AS id, MAX(started_at) AS t FROM sessions GROUP BY game_id').all() as {
