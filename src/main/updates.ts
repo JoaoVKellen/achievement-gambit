@@ -27,7 +27,24 @@ interface Updater {
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void
 }
 
+/**
+ * O electron-updater é CommonJS: num import() dinâmico o autoUpdater só existe em `default`
+ * (até à 0.5.4 lia-se só o nome direto, que vinha vazio, e as atualizações automáticas nunca arrancavam).
+ */
+export function pickAutoUpdater(mod: unknown): Updater {
+  const m = mod as { autoUpdater?: Updater; default?: { autoUpdater?: Updater } } | null
+  const u = m?.autoUpdater ?? m?.default?.autoUpdater
+  if (!u || typeof u.checkForUpdates !== 'function') throw new Error('electron-updater sem autoUpdater')
+  return u
+}
+
+async function loadElectronUpdater(): Promise<Updater> {
+  return pickAutoUpdater(await import('electron-updater'))
+}
+
 let readyVersion: string | null = null
+/** a app instalada devia ter atualizações (para distinguir "desenvolvimento" de "falhou a arrancar") */
+let enabled = false
 let found: { version: string; percent: number } | null = null
 let updater: Updater | null = null
 /** pedido pelo botão "Procurar atualizações": instala logo que acabar de descarregar */
@@ -49,6 +66,7 @@ export function resetUpdatesForTests(): void {
   found = null
   updater = null
   installWhenReady = false
+  enabled = false
 }
 
 /** A versão Portátil (electron-builder define esta variável) não se atualiza sozinha. */
@@ -66,7 +84,7 @@ export const RELEASES_URL = `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/r
 export async function checkNow(portable = isPortable(), log: (...a: unknown[]) => void = console.warn): Promise<ManualCheck> {
   if (portable) return { status: 'unavailable', reason: 'portable' }
   const u = updater
-  if (!u) return { status: 'unavailable', reason: 'dev' }
+  if (!u) return enabled ? { status: 'error' } : { status: 'unavailable', reason: 'dev' }
   if (readyVersion) {
     u.quitAndInstall(true, true)
     return { status: 'installing', version: readyVersion }
@@ -99,10 +117,11 @@ export async function startUpdates(
   isPackaged: boolean,
   onReady: (version: string) => void,
   log: (...a: unknown[]) => void = console.warn,
-  load: () => Promise<Updater> = async () => (await import('electron-updater')).autoUpdater as unknown as Updater,
+  load: () => Promise<Updater> = loadElectronUpdater,
   every: (fn: () => void, ms: number) => unknown = (fn, ms) => setInterval(fn, ms)
 ): Promise<void> {
   if (!shouldCheckForUpdates({ isPackaged, owner: UPDATE_OWNER, repo: UPDATE_REPO })) return
+  enabled = true
   try {
     const u = await load()
     updater = u

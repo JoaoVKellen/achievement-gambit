@@ -144,3 +144,21 @@ describe('Procurar atualizações (botão)', () => {
     expect(await s.mod.checkNow(false, () => undefined)).toEqual({ status: 'error' })
   })
 })
+
+describe('arranque do electron-updater', () => {
+  const fake = { checkForUpdates: async () => null }
+  it('encontra o autoUpdater no import de um módulo CommonJS (em default) ou direto', async () => {
+    const { pickAutoUpdater } = await import('../../src/main/updates')
+    expect(pickAutoUpdater({ default: { autoUpdater: fake } })).toBe(fake)
+    expect(pickAutoUpdater({ autoUpdater: fake, default: {} })).toBe(fake)
+    expect(() => pickAutoUpdater({ default: {} })).toThrow()
+    expect(() => pickAutoUpdater(null)).toThrow()
+  })
+
+  it('na app instalada, se o atualizador não arrancar o botão diz erro (não "desenvolvimento")', async () => {
+    const mod = await import('../../src/main/updates')
+    mod.resetUpdatesForTests()
+    await mod.startUpdates(true, () => undefined, () => undefined, async () => { throw new Error('sem módulo') }, () => undefined)
+    expect(await mod.checkNow(false, () => undefined)).toEqual({ status: 'error' })
+  })
+})

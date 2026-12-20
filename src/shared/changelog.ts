@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.5',
+    items: [
+      'As atualizações automáticas e o botão "Procurar atualizações" passam a funcionar. A partir desta versão, as versões novas chegam sozinhas.'
+    ]
+  },
+  {
     version: '0.5.4',
     items: [
       'Rockstar Games: liga a conta do Social Club em Definições › Contas das lojas para teres as conquistas oficiais de GTA V, Red Dead Redemption 2, GTA IV, Max Payne 3 e L.A. Noire.'
