@@ -215,11 +215,13 @@ describe('perfil v2', () => {
 
 describe('tema e definições', () => {
   it('setAppearance guarda e aplica; valores estranhos são recusados', async () => {
-    expect(readAppearance(db)).toEqual({ mode: 'escuro', look: 'vidro', layout: 'blocos' })
-    await h.setAppearance({ mode: 'claro', look: 'solido', layout: 'continuo' })
-    expect(readAppearance(db)).toEqual({ mode: 'claro', look: 'solido', layout: 'continuo' })
-    expect(themes).toEqual([{ mode: 'claro', look: 'solido', layout: 'continuo' }])
-    await expect(h.setAppearance({ mode: 'rosa', look: 'vidro', layout: 'blocos' } as never)).rejects.toThrow()
+    expect(readAppearance(db)).toEqual({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
+    await h.setAppearance({ mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' })
+    expect(readAppearance(db)).toEqual({ mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' })
+    expect(themes).toEqual([{ mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' }])
+    await expect(h.setAppearance({ mode: 'rosa', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' } as never)).rejects.toThrow()
+    await expect(h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'branco', lightTone: 'nevoa' })).rejects.toThrow()
+    await expect(h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'neve' })).rejects.toThrow()
   })
 
   it('a definição antiga "claro" passa para o claro novo', async () => {
@@ -230,7 +232,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -288,7 +290,7 @@ describe('refresh e registo', () => {
 
 describe('onChanged', () => {
   it('é chamado depois de guardar aparência, título e distintivos, e não quando falha', async () => {
-    await h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos' })
+    await h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
     expect(changed).toBe(1)
     await h.setTitle(null)
     expect(changed).toBe(2)

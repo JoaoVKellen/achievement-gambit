@@ -1,21 +1,18 @@
-import { useState } from 'react'
 import { RecentRow } from '../components/AchievementRow'
 import { GameCard } from '../components/GameCard'
 import { ProgressBar } from '../components/ProgressBar'
-import { Empty, Panel, Screen, SearchBox, SectionTitle } from '../components/ui'
+import { Empty, Panel, Screen, SectionTitle } from '../components/ui'
 import { useData, useLaunch } from '../data'
 import { badgeCaption } from '../components/BadgeTile'
 import { fmtLongDate, greeting } from '../format'
 import { TIER_NAMES, useTheme } from '../theme'
 
-export function Home({ onOpenGame, onSearch, onNavigate }: {
+export function Home({ onOpenGame, onNavigate }: {
   onOpenGame: (id: number) => void
-  onSearch: (q: string) => void
   onNavigate: (s: 'library') => void
 }): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getHome(), [])
-  const [q, setQ] = useState('')
   const launch = useLaunch()
   const now = new Date()
   if (!data) return <Screen>{null}</Screen>
@@ -28,9 +25,6 @@ export function Home({ onOpenGame, onSearch, onNavigate }: {
             {greeting(now)}{data.profile.name ? `, ${data.profile.name}` : ''}
           </h1>
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); onSearch(q) }}>
-          <SearchBox value={q} onChange={setQ} />
-        </form>
       </div>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

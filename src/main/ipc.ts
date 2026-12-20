@@ -1,4 +1,5 @@
 import type { Db } from './db/database'
+import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
 import { installTarget, launch, playTarget, type Opener } from './launch/launcher'
@@ -83,7 +84,9 @@ export function readAppearance(db: Db): Appearance {
   return {
     mode: pick('appearance_mode', MODES, legacy),
     look: pick('appearance_look', LOOKS, 'vidro'),
-    layout: pick('appearance_layout', LAYOUTS, 'blocos')
+    layout: pick('appearance_layout', LAYOUTS, 'blocos'),
+    darkTone: pick('appearance_dark_tone', DARK_TONES.map((t) => t.key), DEFAULT_DARK_TONE),
+    lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE)
   }
 }
 
@@ -323,11 +326,14 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
 
     async setAppearance(a) {
-      if (!a || !MODES.includes(a.mode) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout)) throw new Error('Aparência inválida')
+      if (!a || !MODES.includes(a.mode) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout) ||
+        !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone)) throw new Error('Aparência inválida')
       repo.setSyncState(db, 'appearance_mode', a.mode)
       repo.setSyncState(db, 'appearance_look', a.look)
       repo.setSyncState(db, 'appearance_layout', a.layout)
-      deps.applyAppearance({ mode: a.mode, look: a.look, layout: a.layout })
+      repo.setSyncState(db, 'appearance_dark_tone', a.darkTone)
+      repo.setSyncState(db, 'appearance_light_tone', a.lightTone)
+      deps.applyAppearance({ mode: a.mode, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone })
       deps.onChanged?.()
     },
 

@@ -13,6 +13,10 @@ export interface Appearance {
   mode: ModeChoice
   look: LookChoice
   layout: LayoutChoice
+  /** tom do tema escuro (chave de DARK_TONES) */
+  darkTone: string
+  /** tom do tema claro (chave de LIGHT_TONES) */
+  lightTone: string
 }
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }

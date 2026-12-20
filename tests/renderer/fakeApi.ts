@@ -28,7 +28,7 @@ export const game: GameView = {
 }
 
 export const settings: SettingsView = {
-  appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
+  appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0'
 }
 

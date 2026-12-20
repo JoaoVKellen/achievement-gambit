@@ -27,6 +27,17 @@ export function pane(t: Theme): CSSProperties {
  */
 export const GLASS_CSS = `
 
+.ag-scroll{scrollbar-gutter:stable}
+.ag-scroll::-webkit-scrollbar{width:10px;height:10px}
+.ag-scroll::-webkit-scrollbar-track{background:transparent}
+.ag-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.14);border-radius:999px;border:3px solid transparent;background-clip:padding-box}
+.ag-scroll::-webkit-scrollbar-thumb:hover{background-color:rgba(255,255,255,0.26)}
+[data-theme=light] .ag-scroll::-webkit-scrollbar-thumb{background-color:rgba(20,26,40,0.20)}
+[data-theme=light] .ag-scroll::-webkit-scrollbar-thumb:hover{background-color:rgba(20,26,40,0.34)}
+.ag-search{transition:border-color .15s ease,box-shadow .15s ease,background-color .15s ease}
+.ag-search input::placeholder{color:inherit;opacity:.85}
+.ag-search input::-webkit-search-cancel-button{display:none}
+
 .ag-flow .ag-lift:hover,.ag-flow .ag-lift:focus-within{transform:none;box-shadow:none!important}
 .ag-lift{transition:transform .4s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
 .ag-lift:hover,.ag-lift:focus-within{transform:translateY(-6px) scale(1.025);box-shadow:0 26px 54px rgba(10,14,40,.32),inset 0 1px 0 rgba(255,255,255,.55)!important}

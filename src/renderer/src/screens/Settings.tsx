@@ -7,6 +7,7 @@ import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { AccountRow, AutoDetectRow } from './Accounts'
 import { glass, pane } from '../glass'
+import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -68,6 +69,9 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
             <span style={{ fontSize: 12, color: t.sub }}>Painéis separados, ou tudo num só painel com linhas.</span>
           </div>
         </div>
+        <div style={{ height: 4 }} />
+        <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={appearance.darkTone} onChange={(darkTone) => change({ ...appearance, darkTone, mode: 'escuro' })} />
+        <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={appearance.lightTone} onChange={(lightTone) => change({ ...appearance, lightTone, mode: 'claro' })} />
       </section>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -174,5 +178,35 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
       </div>
       {message && <p role="status" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: t.text }}>{message}</p>}
     </section>
+  )
+}
+
+/** Escolha do tom: cada amostra mostra o fundo, a barra lateral e um cartão desse tom. */
+function ToneSwatches({ label, tones, value, onChange }: { label: string; tones: readonly Tone[]; value: string; onChange: (key: string) => void }): JSX.Element {
+  const t = useTheme()
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
+      <div role="radiogroup" aria-label={label} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 12 }}>
+        {tones.map((x) => {
+          const on = x.key === value
+          return (
+            <button
+              key={x.key} type="button" role="radio" aria-checked={on} aria-label={`${label}: ${x.name}`} onClick={() => onChange(x.key)}
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 0, border: 0, background: 'transparent', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+            >
+              <span aria-hidden style={{ display: 'flex', height: 56, borderRadius: 12, overflow: 'hidden', background: x.bg, outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>
+                <span style={{ width: '28%', background: x.side }} />
+                <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 10px' }}>
+                  <span style={{ flex: 1, height: 24, borderRadius: 6, background: x.surface, boxShadow: `inset 0 0 0 1px ${x.field}` }} />
+                </span>
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>{x.name}</span>
+              <span style={{ fontSize: 12, color: t.sub }}>{x.bg}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
