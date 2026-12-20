@@ -82,9 +82,22 @@ Para terminar também as sessões do lado da Ubisoft, muda a palavra-passe em ac
 
 Para terminar também as sessões do lado da EA, usa myaccount.ea.com › Segurança.
 
+## Rockstar Games (Social Club)
+
+**O que traz:** as conquistas oficiais do Social Club de GTA V, Red Dead Redemption 2, GTA IV, Max Payne 3 e L.A. Noire, com os teus desbloqueios. Os jogos em que já jogaste entram na Biblioteca.
+
+**O que fica de fora:** as horas e a lista de jogos comprados (a Rockstar não as dá). Os jogos da Rockstar comprados na Steam ou na Epic usam as conquistas dessas lojas. Os jogos instalados pelo Rockstar Games Launcher aparecem sempre, mesmo sem ligar a conta.
+
+1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial do Social Club (socialclub.rockstargames.com).
+2. Carrega em **Sign In** e entra com a conta Rockstar.
+3. Marca **Keep me signed in** (manter a sessão iniciada). Sem isto, a Rockstar pede o login outra vez sempre que a app reinicia.
+4. Se tiveres a verificação em dois passos, escreve o código. A janela fecha-se sozinha e a linha passa a **Ligado como &lt;nickname&gt;**.
+
+A sessão fica guardada só nesta app. **Desligar** apaga-a. Os pedidos ao Social Club correm numa página escondida do próprio Social Club, que renova a sessão sozinha (não oficial: a Rockstar pode mudar isto).
+
 ## Plano de recurso de conquistas
 
-Para jogos cuja loja não dá conquistas (Battle.net, Rockstar, jogos antigos sem loja, ou jogos da GOG, Epic, Ubisoft e EA sem conquistas na loja), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
+Para jogos cuja loja não dá conquistas (Battle.net, Rockstar sem conta ligada, jogos antigos sem loja, ou jogos da GOG, Epic, Ubisoft e EA sem conquistas na loja), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
 
 - Essas conquistas aparecem com a etiqueta **Por confirmar** e o filtro com o mesmo nome no ecrã Conquistas.
 - Dão XP (pela raridade na Steam) quando uma fonte confirma o desbloqueio.
@@ -102,6 +115,6 @@ Com a chave da Steam registada (ver [guia-chave-steam.md](guia-chave-steam.md)),
 - "Ligação expirada": a loja deixou de aceitar a autorização. Carrega em **Ligar outra vez**.
 - "Erro na última recolha": a loja pode ter mudado o serviço. Os jogos já conhecidos continuam na biblioteca.
 
-## Battle.net e Rockstar Games
+## Battle.net e jogos instalados da Rockstar
 
-Não é preciso ligar conta: os jogos instalados aparecem sozinhos na biblioteca. **Jogar** abre o jogo pela Battle.net ou pelo Rockstar Games Launcher. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".
+Não é preciso ligar conta: os jogos instalados aparecem sozinhos na biblioteca. **Jogar** abre o jogo pela Battle.net ou pelo Rockstar Games Launcher. Na Battle.net, as conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar". Na Rockstar, liga a conta do Social Club (acima) para teres as conquistas oficiais.

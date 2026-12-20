@@ -50,7 +50,8 @@ describe('contas pela interface', () => {
       { id: 'epic', status: 'desligado', userName: null, gameCount: null },
       { id: 'xbox', status: 'desligado', userName: null, gameCount: null },
       { id: 'ubisoft', status: 'desligado', userName: null, gameCount: null },
-      { id: 'ea', status: 'desligado', userName: null, gameCount: null }
+      { id: 'ea', status: 'desligado', userName: null, gameCount: null },
+      { id: 'rockstar', status: 'desligado', userName: null, gameCount: null }
     ])
     await h.disconnectAccount('gog')
     expect((await h.getSettings()).accounts[0].status).toBe('desligado')
@@ -61,6 +62,14 @@ describe('contas pela interface', () => {
     const h = createHandlers(deps)
     expect(await h.connectAccount('gog')).toEqual({ ok: false, error: 'cancelado' })
     expect((await h.getSettings()).accounts[0].status).toBe('desligado')
+  })
+  it('desligar a Rockstar apaga também a sessão do Social Club guardada na app', async () => {
+    const cleared: string[] = []
+    const h = createHandlers({ ...deps, clearSession: async (p) => void cleared.push(p) })
+    await h.disconnectAccount('rockstar')
+    expect(cleared).toEqual(['persist:rockstar-socialclub'])
+    await h.disconnectAccount('gog')
+    expect(cleared).toHaveLength(1)
   })
   it('recusa contas desconhecidas', async () => {
     const h = createHandlers(deps)

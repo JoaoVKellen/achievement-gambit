@@ -117,14 +117,15 @@ export async function syncAccount(provider: AccountProvider, deps: AccountDeps):
   const set = (k: string, v: string): void => repo.setSyncState(db, key(provider.id, k), v)
   const stored = loadCredentials(provider.id, deps.store, deps.cipher)
   if (!stored) return accountView(db, provider.id, false).status
+  const http = provider.http ?? deps.http
   try {
-    const c = await fresh(provider, stored, deps)
+    const c = await fresh(provider, stored, { ...deps, http })
     const cache = providerCache(db, provider.id)
-    const games = await provider.listGames(c, deps.http, cache)
+    const games = await provider.listGames(c, http, cache)
     mergeAccountGames(db, provider, games)
     if (provider.achievements) {
       try {
-        const byGame = await provider.achievements(c, deps.http, cache, games)
+        const byGame = await provider.achievements(c, http, cache, games)
         mergeAccountAchievements(db, provider, byGame, deps.nowSec())
       } catch (e) {
         // as conquistas falharem não estraga a biblioteca já recolhida
@@ -154,10 +155,11 @@ export async function syncAccount(provider: AccountProvider, deps: AccountDeps):
 
 /** Depois do login: troca o código pela autorização, guarda-a cifrada e vai buscar a biblioteca. */
 export async function completeLogin(provider: AccountProvider, code: string, deps: AccountDeps): Promise<string> {
-  const c = await provider.exchange(code, deps.http, deps.nowSec())
+  const http = provider.http ?? deps.http
+  const c = await provider.exchange(code, http, deps.nowSec())
   let name = provider.id.toUpperCase()
   try {
-    name = await provider.userName(c, deps.http)
+    name = await provider.userName(c, http)
   } catch (e) {
     deps.log(`${provider.id}: nome da conta indisponível (${String(e)})`)
   }

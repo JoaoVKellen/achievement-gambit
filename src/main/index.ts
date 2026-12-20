@@ -23,6 +23,8 @@ import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
+import { setRockstarFetch } from './accounts/rockstar'
+import { createRockstarPage } from './accounts/rockstarPage'
 import type { Fetch } from './accounts/types'
 import { DATA_CHANGED_CHANNEL, type Appearance } from '../shared/api'
 
@@ -99,6 +101,10 @@ interface SteamResolution {
   /** Porquê não há acesso (quando access é null). */
   status: 'sem-chave' | 'sem-conta'
 }
+
+/** Página escondida do Social Club, por onde passam os pedidos da conta Rockstar. */
+const rockstarPage = createRockstarPage()
+setRockstarFetch(rockstarPage.fetch)
 
 /** Pastas do Windows para as regras de save, e a pasta com pacotes extra do utilizador. */
 function savesConfig(): SavesConfig {
@@ -236,6 +242,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
     if (needsWindow(mainWindow) || !mainWindow) {
       mainWindow = createWindow()
+      // a página escondida do Social Club não pode manter a app viva sem janela
+      mainWindow.on('closed', () => rockstarPage.close())
       return
     }
     if (mainWindow.isMinimized()) mainWindow.restore()
@@ -270,12 +278,19 @@ if (!app.requestSingleInstanceLock()) {
           now: Date.now,
           http: storeFetch,
           openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
+          clearSession: async (partition) => {
+            rockstarPage.close()
+            const { session } = await import('electron')
+            await session.fromPartition(partition).clearStorageData()
+          },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),
         ipcMain
       )
       mainWindow = createWindow()
+      // a página escondida do Social Club não pode manter a app viva sem janela
+      mainWindow.on('closed', () => rockstarPage.close())
       void startUpdates(app.isPackaged, () => notifyDataChanged())
     })
     .catch((e) => {

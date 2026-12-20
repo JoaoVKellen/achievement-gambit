@@ -8,7 +8,9 @@ import { hostAllowed, type AccountProvider } from './types'
  */
 export async function openLoginWindow(provider: AccountProvider, parent?: unknown): Promise<string | null> {
   const { BrowserWindow, session } = await import('electron')
-  const partition = `login-${provider.id}-${Date.now()}`
+  // Rockstar: sessão guardada (a página do Social Club renova o token sozinha); as outras: temporária
+  const keep = provider.partition !== undefined
+  const partition = provider.partition ?? `login-${provider.id}-${Date.now()}`
   const ses = session.fromPartition(partition)
   const win = new BrowserWindow({
     width: 520,
@@ -26,7 +28,7 @@ export async function openLoginWindow(provider: AccountProvider, parent?: unknow
     const finish = (code: string | null): void => {
       if (done) return
       done = true
-      void ses.clearStorageData().catch(() => undefined)
+      if (!keep) void ses.clearStorageData().catch(() => undefined)
       if (!win.isDestroyed()) win.close()
       resolve(code)
     }

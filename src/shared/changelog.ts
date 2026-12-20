@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.4',
+    items: [
+      'Rockstar Games: liga a conta do Social Club em Definições › Contas das lojas para teres as conquistas oficiais de GTA V, Red Dead Redemption 2, GTA IV, Max Payne 3 e L.A. Noire.'
+    ]
+  },
+  {
     version: '0.5.3',
     items: [
       'Ubisoft Connect: as conquistas passam a vir da própria Ubisoft, com os teus desbloqueios, em vez da lista da Steam "Por confirmar".'

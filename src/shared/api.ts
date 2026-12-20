@@ -131,8 +131,8 @@ export interface AchievementFilter {
 }
 
 /** Lojas que se ligam por login na página oficial (a Steam continua com a chave pessoal). */
-export type AccountId = 'gog' | 'epic' | 'xbox' | 'ubisoft' | 'ea'
-export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox', 'ubisoft', 'ea']
+export type AccountId = 'gog' | 'epic' | 'xbox' | 'ubisoft' | 'ea' | 'rockstar'
+export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar']
 export type AccountStatus = 'desligado' | 'ligado' | 'expirada' | 'erro'
 
 export interface AccountView {
@@ -147,7 +147,7 @@ export interface AccountView {
 export type ConnectAccountResult = { ok: boolean; name?: string; error?: 'cancelado' | 'cifra' | 'offline' | 'erro' }
 
 export interface AutoDetectView {
-  platform: 'battlenet' | 'rockstar'
+  platform: 'battlenet'
   installed: number
 }
 

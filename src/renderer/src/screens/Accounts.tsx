@@ -4,7 +4,7 @@ import { api } from '../data'
 import { glass, pane } from '../glass'
 import { useTheme } from '../theme'
 
-export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app' }
+export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games' }
 
 const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
   cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
@@ -85,6 +85,17 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
         <>A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nome&gt;</strong>.</>
       ],
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para terminar também as sessões do lado da EA, usa {link('https://myaccount.ea.com/cp-ui/security/index', 'myaccount.ea.com › Segurança')}.</>
+    },
+    rockstar: {
+      gives: 'As conquistas oficiais do Social Club de GTA V, Red Dead Redemption 2, GTA IV, Max Payne 3 e L.A. Noire, com os teus desbloqueios. Os jogos em que já jogaste entram na Biblioteca.',
+      missing: 'A Rockstar não dá as horas nem a lista de jogos comprados. Os jogos da Rockstar comprados na Steam ou na Epic usam as conquistas dessas lojas. Os jogos instalados pelo Rockstar Games Launcher aparecem sempre, mesmo sem ligar a conta.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial do Social Club (socialclub.rockstargames.com).</>,
+        <>Carrega em <strong>Sign In</strong> e entra com a conta Rockstar. A app nunca vê a palavra-passe.</>,
+        <>Marca <strong>Keep me signed in</strong> (manter a sessão iniciada). Sem isto, a Rockstar pede o login outra vez sempre que a app reinicia.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código. A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nickname&gt;</strong>.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a sessão do Social Club guardada neste PC. Para terminar também as sessões do lado da Rockstar, muda a palavra-passe em {link('https://socialclub.rockstargames.com/settings', 'socialclub.rockstargames.com › Definições')}.</>
     }
   }
 }
@@ -165,7 +176,7 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
   )
 }
 
-const AUTO_NAMES: Record<AutoDetectView['platform'], string> = { battlenet: 'Battle.net', rockstar: 'Rockstar Games' }
+const AUTO_NAMES: Record<AutoDetectView['platform'], string> = { battlenet: 'Battle.net' }
 
 export function autoDetectText(a: AutoDetectView): string {
   if (a.installed === 0) return 'Deteção automática: nenhum jogo instalado encontrado'

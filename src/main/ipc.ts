@@ -55,6 +55,8 @@ export interface IpcDeps {
   http?: Fetch
   /** abre a janela de login oficial e devolve o código, ou null se fechada */
   openLogin?(provider: AccountProvider): Promise<string | null>
+  /** apaga a sessão de navegador guardada de uma loja (Rockstar) */
+  clearSession?(partition: string): Promise<void>
   providers?: Record<AccountId, AccountProvider>
   /** atualização automática (só na versão instalada) */
   updates?: { state(): UpdateState | null; install(): void; check(): Promise<ManualCheck> }
@@ -201,7 +203,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         hasKey: loadSteamKey(deps.store, deps.cipher) !== null,
         steamName: repo.getProfile(db).name,
         accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null)),
-        autoDetected: (['battlenet', 'rockstar'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
+        autoDetected: (['battlenet'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
         appVersion: deps.appVersion ?? null
       }
     },
@@ -279,7 +281,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
 
     async disconnectAccount(raw) {
-      disconnect(providers[requireAccount(raw)], { db, store: deps.store })
+      const provider = providers[requireAccount(raw)]
+      disconnect(provider, { db, store: deps.store })
+      // Rockstar: termina também a sessão do Social Club guardada na app
+      if (provider.partition) await deps.clearSession?.(provider.partition).catch(() => undefined)
       deps.onChanged?.()
     },
 

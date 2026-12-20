@@ -58,6 +58,13 @@ export interface AccountProvider {
   loginUrl: string
   /** Domínios onde a janela de login pode navegar. */
   allowedHosts: string[]
+  /**
+   * Sessão do navegador guardada entre arranques (Rockstar): o login fica nela em vez de ser apagado no fim.
+   * Por omissão a janela de login usa uma sessão temporária e apaga-a.
+   */
+  partition?: string
+  /** Pedidos próprios desta loja (Rockstar: correm dentro da página do Social Club); por omissão, o fetch da app. */
+  readonly http?: Fetch
   /** Lê o código de autorização do endereço final do login. */
   captureCode(url: string): string | null
   /**
