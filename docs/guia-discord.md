@@ -2,7 +2,9 @@
 
 Isto faz-se uma vez e demora uns 15 minutos. Quem só usa a app (como o teu amigo) não faz nada disto: carrega em "Entrar com o Discord" em Contas.
 
-No fim, manda-me o **Application ID** (passo 5). Os tokens e as chaves vão só para os segredos do GitHub e nunca para uma mensagem.
+**Já feito (20 dez):** a aplicação no Discord (passos 1 a 5) e o ID da conta da Cloudflare (passo 13, já está no código). Falta o SDK (passos 6 a 11) e o token da Cloudflare (passos 12, 12a, 14 e 15).
+
+Os tokens e as chaves vão só para os segredos do GitHub e nunca para uma mensagem.
 
 ## 1. Aplicação no Discord (5 min)
 
@@ -36,14 +38,13 @@ O Discord não deixa pôr o SDK num repositório público, por isso ele fica num
 ## 4. Cloudflare, para o servidor de perfis (5 min)
 
 12. Cria a conta grátis em <https://dash.cloudflare.com/sign-up>.
-13. Copia o **Account ID**: na página inicial da conta, no menu **⋯** ao lado do nome da conta, **Copy account ID**.
+12a. Abre **Workers & Pages** uma vez e, se pedir, escolhe o nome do subdomínio `workers.dev` (por exemplo o teu nome de utilizador). É lá que o servidor de perfis vai ficar.
+13. (Já feito) Copia o **Account ID**: na página inicial da conta, no menu **⋯** ao lado do nome da conta, **Copy account ID**.
 14. Abre <https://dash.cloudflare.com/profile/api-tokens>, carrega em **Create Token**, escolhe o modelo **Edit Cloudflare Workers**, **Continue to summary** e **Create Token**. Copia o token.
-15. Em <https://github.com/JoaoVKellen/achievement-gambit/settings/secrets/actions> junta mais dois segredos:
-    - `CLOUDFLARE_API_TOKEN` com o token do passo 14;
-    - `CLOUDFLARE_ACCOUNT_ID` com o ID do passo 13.
+15. Em <https://github.com/JoaoVKellen/achievement-gambit/settings/secrets/actions> junta o segredo `CLOUDFLARE_API_TOKEN` com o token do passo 14.
 
 ## Depois
 
-Diz-me "feito" e manda o Application ID. Eu publico o servidor de perfis e lanço a 0.11.0. A partir daí, cada pessoa só tem de ir a **Contas › Discord** e carregar em **Entrar com o Discord**.
+Diz-me "feito". Eu publico o servidor de perfis e lanço a 0.11.0. A partir daí, cada pessoa só tem de ir a **Contas › Discord** e carregar em **Entrar com o Discord**.
 
 Para subir o limite de mensagens (100 a cada 2 horas no total da app), há um formulário **Comms Access** no portal do Discord. Só vale a pena se mais pessoas usarem o chat.
