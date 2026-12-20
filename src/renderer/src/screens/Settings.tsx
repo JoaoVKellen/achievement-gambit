@@ -101,6 +101,8 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
         {data.autoDetected.map((a) => <AutoDetectRow key={a.platform} a={a} />)}
       </section>
 
+      <GameFoldersSection folders={data.gameFolders} />
+
       <section id="steam-key" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Chave da Steam</SectionTitle>
         <SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} />
@@ -108,6 +110,52 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
 
       <UpdatesSection appVersion={data.appVersion} />
     </Screen>
+  )
+}
+
+/** Pastas onde a app procura jogos sem loja, em qualquer disco. */
+export function GameFoldersSection({ folders }: { folders: { auto: string[]; custom: string[] } }): JSX.Element {
+  const t = useTheme()
+  const [busy, setBusy] = useState(false)
+  const row = (p: string, removable: boolean): JSX.Element => (
+    <li key={p} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${t.sep}` }}>
+      <span style={{ flex: 1, fontSize: 14, fontFamily: 'ui-monospace, Consolas, monospace' }}>{p}</span>
+      {removable ? (
+        <button
+          type="button" aria-label={`Tirar ${p}`} onClick={() => void api().removeGameFolder(p).catch(() => undefined)}
+          style={{ height: 28, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
+        >
+          Tirar
+        </button>
+      ) : (
+        <span style={{ fontSize: 12, color: t.sub }}>Encontrada sozinha</span>
+      )}
+    </li>
+  )
+  return (
+    <section id="pastas" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Pastas de jogos</SectionTitle>
+      <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+        Os jogos das lojas aparecem em qualquer disco, porque cada launcher diz onde os instalou. Para jogos sem loja, a app procura as pastas
+        Games e Jogos na raiz de cada disco (C:, D:, E:…). Se guardas jogos noutra pasta, junta-a aqui: cada subpasta com um jogo passa a aparecer na biblioteca.
+      </p>
+      <Panel style={{ padding: '6px 16px 12px', ...pane(t) }}>
+        <ul aria-label="Pastas de jogos" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {folders.auto.map((p) => row(p, false))}
+          {folders.custom.map((p) => row(p, true))}
+          {folders.auto.length + folders.custom.length === 0 && (
+            <li style={{ padding: '10px 0', fontSize: 13, color: t.sub }}>Ainda não há pastas de jogos sem loja.</li>
+          )}
+        </ul>
+        <button
+          type="button" className="ag-btn" disabled={busy}
+          onClick={() => { setBusy(true); void api().addGameFolder().catch(() => null).finally(() => setBusy(false)) }}
+          style={{ marginTop: 10, height: 36, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+        >
+          Juntar pasta
+        </button>
+      </Panel>
+    </section>
   )
 }
 

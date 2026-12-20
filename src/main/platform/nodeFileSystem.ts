@@ -19,5 +19,8 @@ export const nodeFileSystem: FileSystem = {
   },
   async list(dir) {
     return readdir(dir)
+  },
+  async listEntries(dir) {
+    return (await readdir(dir, { withFileTypes: true })).map((e) => ({ name: e.name, dir: e.isDirectory() }))
   }
 }

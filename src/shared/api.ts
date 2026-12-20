@@ -222,6 +222,8 @@ export interface SettingsView {
   appVersion: string | null
   /** pop-up de conquista desbloqueada */
   notifications: NotificationSettings
+  /** pastas onde a app procura jogos sem loja: as encontradas sozinha (D:\Games…) e as juntadas */
+  gameFolders: { auto: string[]; custom: string[] }
 }
 
 export const TOAST_POSITIONS = [
@@ -305,6 +307,9 @@ export interface GambitApi {
   /** botão "Procurar atualizações": procura e, se houver, descarrega e instala logo */
   checkForUpdates(): Promise<ManualCheck>
   setNotifications(n: NotificationSettings): Promise<void>
+  /** abre a janela do Windows para escolher uma pasta de jogos; devolve a pasta juntada ou null */
+  addGameFolder(): Promise<string | null>
+  removeGameFolder(path: string): Promise<void>
   /** mostra já um pop-up de exemplo, na posição escolhida */
   testNotification(): Promise<void>
   /** Devolve a função que cancela a subscrição. */
@@ -388,6 +393,8 @@ export const INVOKE_METHODS = [
   'installUpdate',
   'checkForUpdates',
   'setNotifications',
+  'addGameFolder',
+  'removeGameFolder',
   'testNotification'
 ] as const
 

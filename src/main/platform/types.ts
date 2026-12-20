@@ -18,6 +18,8 @@ export interface FileSystem {
   /** ficheiro binário lido byte a byte (latin1), para as regras de save */
   readBinary?(p: string): Promise<string>
   list(dir: string): Promise<string[]>
+  /** conteúdo de uma pasta a dizer o que é pasta (procura de jogos sem loja) */
+  listEntries?(dir: string): Promise<{ name: string; dir: boolean }[]>
 }
 
 export interface RegistryReader {

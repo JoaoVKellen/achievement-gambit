@@ -67,6 +67,8 @@ export interface IpcDeps {
   updates?: { state(): UpdateState | null; install(): void; check(): Promise<ManualCheck> }
   /** versão instalada da app */
   appVersion?: string
+  /** janela do Windows para escolher uma pasta (Pastas de jogos) */
+  pickFolder?(): Promise<string | null>
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
   /** pop-up discreto de Instalar e Jogar */
@@ -121,6 +123,11 @@ function requireAccount(id: unknown): AccountId {
 function requirePlatform(p: unknown): Platform {
   if (typeof p !== 'string' || !PLATFORMS.includes(p as Platform)) throw new Error('Plataforma inválida')
   return p as Platform
+}
+
+/** Lista de pastas guardada em JSON (Pastas de jogos). */
+export function readFolders(db: Db, key: string): string[] {
+  return parseStringArray(repo.getSyncState(db, key))
 }
 
 export function createHandlers(deps: IpcDeps): Handlers {
@@ -278,8 +285,31 @@ export function createHandlers(deps: IpcDeps): Handlers {
         accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null)),
         autoDetected: (['battlenet'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
         appVersion: deps.appVersion ?? null,
-        notifications: readNotificationSettings(db)
+        notifications: readNotificationSettings(db),
+        gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') }
       }
+    },
+
+    async addGameFolder() {
+      const picked = await deps.pickFolder?.()
+      if (!picked) return null
+      const path = picked.replace(/[\\/]+$/, '')
+      if (!/^[A-Za-z]:\\/.test(path + '\\')) throw new Error('Pasta inválida')
+      const list = readFolders(db, 'game_folders')
+      if (!list.some((p) => p.toLowerCase() === path.toLowerCase())) {
+        repo.setSyncState(db, 'game_folders', JSON.stringify([...list, path]))
+        deps.onChanged?.()
+        fireCycle()
+      }
+      return path
+    },
+
+    async removeGameFolder(path) {
+      if (typeof path !== 'string') throw new Error('Pasta inválida')
+      const list = readFolders(db, 'game_folders')
+      repo.setSyncState(db, 'game_folders', JSON.stringify(list.filter((p) => p.toLowerCase() !== path.toLowerCase())))
+      deps.onChanged?.()
+      fireCycle()
     },
 
     async setNotifications(n) {

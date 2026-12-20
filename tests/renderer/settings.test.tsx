@@ -68,6 +68,24 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Procurar agora' }))
     expect(refresh).toHaveBeenCalledTimes(1)
   })
+  it('Pastas de jogos: mostra as encontradas sozinhas, junta e tira pastas', async () => {
+    const addGameFolder = vi.fn(async () => 'E:\\Jogos antigos')
+    const removeGameFolder = vi.fn(async () => undefined)
+    installFakeApi({
+      addGameFolder,
+      removeGameFolder,
+      getSettings: async () => ({ ...settings, gameFolders: { auto: ['D:\\Games'], custom: ['E:\\Jogos antigos'] } })
+    })
+    render(<Settings />)
+    const list = await screen.findByRole('list', { name: 'Pastas de jogos' })
+    expect(list.textContent).toContain('D:\\Games')
+    expect(list.textContent).toContain('Encontrada sozinha')
+    expect(screen.queryByRole('button', { name: 'Tirar D:\\Games' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar E:\\Jogos antigos' }))
+    expect(removeGameFolder).toHaveBeenCalledWith('E:\\Jogos antigos')
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar pasta' }))
+    await waitFor(() => expect(addGameFolder).toHaveBeenCalledTimes(1))
+  })
 })
 
 describe('Notificações', () => {

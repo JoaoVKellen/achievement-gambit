@@ -1,7 +1,8 @@
 import { win32 } from 'node:path'
 import type { DetectedGame, Detector } from './types'
 
-const MANIFESTS = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests'
+// a ProgramData fica no disco do Windows (nem sempre o C:)
+const MANIFESTS = win32.join(process.env['PROGRAMDATA'] || 'C:\\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests')
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
 

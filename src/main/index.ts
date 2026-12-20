@@ -6,7 +6,9 @@ import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
 import { isAllowedExternal } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
-import { createHandlers, readAppearance, registerIpc } from './ipc'
+import { createHandlers, readAppearance, readFolders, registerIpc } from './ipc'
+import { createNativeDetector } from './platform/native'
+import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses } from './launch/sessions'
 import { detectEa } from './platform/ea'
@@ -38,7 +40,15 @@ const WATCH_INTERVAL_MS = 5000
 const ACTIVITY_INTERVAL_MS = 1500
 /** Durante o jogo, as conquistas da Steam (e as regras de save) são lidas de 2 em 2 minutos. */
 const LIVE_SYNC_INTERVAL_MS = 2 * 60 * 1000
-const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar]
+/** Jogos sem loja: D:\Games, E:\Jogos… e as pastas juntadas em Definições. */
+const detectNative = createNativeDetector({
+  customRoots: () => (db ? readFolders(db, 'game_folders') : []),
+  onRoots: (roots) => {
+    if (db) repo.setSyncState(db, 'game_folders_auto', JSON.stringify(roots))
+  },
+  now: Date.now
+})
+const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative]
 
 let db: Db
 
@@ -367,6 +377,11 @@ if (!app.requestSingleInstanceLock()) {
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
+          pickFolder: async () => {
+            const opts = { title: 'Escolher uma pasta de jogos', properties: ['openDirectory' as const] }
+            const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
+            return r.canceled ? null : (r.filePaths[0] ?? null)
+          },
           notifications: { test: () => toaster.show([testToast(readAppearance(db).mode !== 'claro')]) },
           activities: { start: (a) => activities.start(a), list: () => activities.list(), dismiss: (id) => activities.dismiss(id), wake: () => void activities.tick() },
           appVersion: app.isPackaged ? app.getVersion() : undefined

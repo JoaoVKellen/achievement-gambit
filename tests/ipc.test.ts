@@ -255,7 +255,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -338,6 +338,29 @@ describe('pop-up de instalar e jogar', () => {
     await h.play(gameId)
     expect(started).toEqual([])
     expect(await createHandlers(deps).getActivities()).toEqual([])
+  })
+})
+
+describe('pastas de jogos', () => {
+  it('junta uma pasta escolhida, sem repetir, e pede uma recolha', async () => {
+    let picked: string | null = 'E:\\Jogos antigos\\'
+    h = createHandlers({ ...deps, pickFolder: async () => picked })
+    expect(await h.addGameFolder()).toBe('E:\\Jogos antigos')
+    picked = 'e:\\jogos antigos'
+    await h.addGameFolder()
+    expect((await h.getSettings()).gameFolders.custom).toEqual(['E:\\Jogos antigos'])
+    expect(triggered).toBe(1)
+    picked = null
+    expect(await h.addGameFolder()).toBeNull()
+  })
+  it('recusa caminhos que não são de um disco e tira pastas', async () => {
+    h = createHandlers({ ...deps, pickFolder: async () => '\\\\servidor\\jogos' })
+    await expect(h.addGameFolder()).rejects.toThrow('Pasta inválida')
+    h = createHandlers({ ...deps, pickFolder: async () => 'D:\\Retro' })
+    await h.addGameFolder()
+    await h.removeGameFolder('d:\\retro')
+    expect((await h.getSettings()).gameFolders.custom).toEqual([])
+    await expect(h.removeGameFolder(3 as unknown as string)).rejects.toThrow('Pasta inválida')
   })
 })
 

@@ -1,3 +1,4 @@
+import { dropNativeInsideStores } from '../platform/native'
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type { Detector, DetectedGame, FileSystem, RegistryReader } from '../platform/types'
@@ -22,7 +23,7 @@ export async function refreshLibrary(
       deps.log(`Detetor falhou: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
-  const merged = mergeDetected(detected)
+  const merged = mergeDetected(dropNativeInsideStores(detected))
 
   let added = 0
   const run = db.transaction(() => {

@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.7.1',
+    items: [
+      'Jogos sem loja: a app procura as pastas Games e Jogos na raiz de todos os discos (C:, D:, E:…), e as pastas que juntares em Definições › Pastas de jogos.',
+      'Jogos da app Xbox instalados em qualquer disco passam a aparecer como instalados.',
+      'A Epic lê os jogos instalados mesmo quando o Windows guarda os dados dos programas noutro disco.',
+      'Pastas com ficheiros de cracks ou emuladores ficam de fora.'
+    ]
+  },
+  {
     version: '0.7.0',
     items: [
       'Página do jogo com separadores: Conquistas, Acerca de, Galeria e Requisitos, com os dados da loja da Steam (em português quando existem).',
