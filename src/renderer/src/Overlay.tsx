@@ -3,10 +3,11 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
-import type { AmbientPalette, MediaState, OverlayView } from '../../shared/api'
+import type { AmbientPalette, OverlayView } from '../../shared/api'
 import { api } from './data'
 import { IconChat, IconTrophy } from './components/Icons'
 import { fmtLongDate, fmtNum, fmtPct } from './format'
+import { Cover, Eq, ISLAND_CSS, IslandPanel, useMedia } from './components/MusicIsland'
 
 /** Lê ?overlay=1 do endereço da janela. */
 export const isOverlay = (search: string): boolean => new URLSearchParams(search).get('overlay') === '1'
@@ -20,20 +21,15 @@ html,body{margin:0;background:transparent;overflow:hidden}
 .ov-in.d1{animation-delay:.04s}.ov-in.d2{animation-delay:.08s}.ov-in.d3{animation-delay:.12s}
 @keyframes ovIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
 .ov-island{transition:width .4s cubic-bezier(.34,1.3,.64,1),height .4s cubic-bezier(.34,1.3,.64,1),border-radius .4s ease}
-.ov-eq span{display:inline-block;width:3px;margin:0 1px;border-radius:2px;background:var(--acc);animation:ovEq 1s ease-in-out infinite alternate}
-.ov-eq span:nth-child(2){animation-delay:.2s}.ov-eq span:nth-child(3){animation-delay:.4s}.ov-eq span:nth-child(4){animation-delay:.1s}
-@keyframes ovEq{from{height:4px}to{height:14px}}
-.ov-paused .ov-eq span{animation:none;height:4px}
 .ov-btn{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:999px}
 .ov-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media (prefers-reduced-motion: reduce){.ov-in,.ov-island,.ov-eq span{animation:none;transition:none}}
+@media (prefers-reduced-motion: reduce){.ov-in,.ov-island{animation:none;transition:none}}
 `
 
 const rgba = (hex: string, a: number): string => {
   const n = parseInt(hex.slice(1), 16)
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
-const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const duration = (secs: number): string => {
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60)
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`
@@ -42,7 +38,7 @@ const duration = (secs: number): string => {
 /** Quick overlay por cima do jogo: hora, música, sessão, próxima conquista e Discord. */
 export function OverlayView(): JSX.Element {
   const [view, setView] = useState<OverlayView | null>(null)
-  const [media, setMedia] = useState<MediaState | null>(null)
+  const { media, control } = useMedia(1000)
   const [palette, setPalette] = useState<AmbientPalette | null>(null)
   const [open, setOpen] = useState(false)
   const [now, setNow] = useState(() => new Date())
@@ -61,11 +57,7 @@ export function OverlayView(): JSX.Element {
 
   useEffect(() => {
     const tick = setInterval(() => setNow(new Date()), 1000)
-    let live = true
-    const poll = (): void => { void api().getMedia().then((m) => { if (live) setMedia(m) }).catch(() => undefined) }
-    poll()
-    const h = setInterval(() => { if (document.visibilityState !== 'hidden') poll() }, 1000)
-    return () => { live = false; clearInterval(tick); clearInterval(h) }
+    return () => clearInterval(tick)
   }, [])
 
   const art = view?.game ? (view.game.steamAppId !== null ? steamHeader(view.game.steamAppId) : view.game.coverUrl) : null
@@ -78,17 +70,9 @@ export function OverlayView(): JSX.Element {
 
   const acc = palette?.accentDark ?? '#8CA9FF'
   const btn = palette?.button ?? '#3D63D6'
-  const vars = { '--acc': acc, '--btn': btn, '--tint': rgba(palette?.button ?? '#3D63D6', 0.10) } as CSSProperties
+  const vars = { '--acc': acc, '--btn': btn, '--ag-eq': acc, '--ag-btn': btn, '--tint': rgba(palette?.button ?? '#3D63D6', 0.10) } as CSSProperties
   const close = (): void => { void api().closeOverlay() }
   const stop = (e: MouseEvent): void => e.stopPropagation()
-  const control = (cmd: 'toggle' | 'next' | 'previous') => (e: MouseEvent): void => {
-    e.stopPropagation()
-    if (cmd === 'toggle' && media) setMedia({ ...media, playing: !media.playing })
-    void api().mediaControl(cmd)
-  }
-
-  const pos = media ? Math.min(media.duration || Infinity, media.position + (media.playing && media.updatedAt ? Math.max(0, (Date.now() - media.updatedAt) / 1000) : 0)) : 0
-  const pct = media && media.duration > 0 ? Math.min(100, (pos / media.duration) * 100) : 0
   const sessionSecs = view?.sessionStartedAt ? Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt) : 0
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   const label: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.66)' }
@@ -99,7 +83,7 @@ export function OverlayView(): JSX.Element {
       style={{ ...vars, position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none',
         background: `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }}
     >
-      <style>{CSS}</style>
+      <style>{CSS + ISLAND_CSS}</style>
 
       {/* data e hora, à maneira do ecrã bloqueado do iPhone */}
       <div className="ov-in" style={{ position: 'absolute', left: 56, top: 44, textShadow: '0 2px 18px rgba(0,0,0,0.35)' }}>
@@ -111,7 +95,7 @@ export function OverlayView(): JSX.Element {
       <div style={{ position: 'absolute', left: 0, right: 0, top: 36, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
         <div
           role="button" tabIndex={0} aria-label={media ? `${media.title}, ${media.artist}` : 'Nada a tocar'} aria-expanded={open}
-          className={`ov-island ov-in${media?.playing ? '' : ' ov-paused'}`}
+          className={`ov-island ov-in${media?.playing ? '' : ' ag-paused'}`}
           onClick={(e) => { stop(e); setOpen((o) => !o) }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o) } }}
           style={{ pointerEvents: 'auto', cursor: 'pointer', background: 'rgba(6,7,10,0.92)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 12px 34px rgba(0,0,0,0.45)', overflow: 'hidden',
@@ -123,32 +107,10 @@ export function OverlayView(): JSX.Element {
               <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? '#fff' : 'rgba(255,255,255,0.6)' }}>
                 {media ? `${media.title}${media.artist ? ` · ${media.artist}` : ''}` : 'Nada a tocar'}
               </div>
-              {media && <span className="ov-eq" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', height: 16 }}><span /><span /><span /><span /></span>}
+              {media && <Eq height={16} />}
             </div>
           ) : (
-            <div style={{ padding: '18px 20px' }}>
-              <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-                <Cover src={media?.cover ?? null} size={58} radius={14} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{media?.title ?? 'Nada a tocar'}</div>
-                  <div style={{ fontSize: 13, color: '#A3A8B5', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{media ? media.artist || media.album : 'Põe música no Spotify ou noutra app'}</div>
-                </div>
-                {media && <span className="ov-eq" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', height: 18 }}><span /><span /><span /><span /></span>}
-              </div>
-              <div style={{ marginTop: 14, height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.15)' }}>
-                <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: '#fff' }} />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#A3A8B5', marginTop: 5 }}>
-                <span>{media ? mmss(pos) : '0:00'}</span><span>{media && media.duration ? `-${mmss(Math.max(0, media.duration - pos))}` : ''}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 34, fontSize: 22, marginTop: 4 }}>
-                <button type="button" className="ov-btn" aria-label="Anterior" disabled={!media} onClick={control('previous')}>⏮</button>
-                <button type="button" className="ov-btn" aria-label={media?.playing ? 'Pausa' : 'Tocar'} disabled={!media} onClick={control('toggle')}
-                  style={{ width: 42, height: 42, background: '#fff', color: '#06070A', fontSize: 16 }}>{media?.playing ? '❚❚' : '▶'}</button>
-                <button type="button" className="ov-btn" aria-label="Seguinte" disabled={!media} onClick={control('next')}>⏭</button>
-              </div>
-              <div style={{ textAlign: 'center', fontSize: 11, color: '#7D8391', marginTop: 8 }}>{media ? `${media.app} · música do Windows` : 'Música do Windows'}</div>
-            </div>
+            <IslandPanel media={media} onControl={control} />
           )}
         </div>
       </div>
@@ -213,8 +175,3 @@ export function OverlayView(): JSX.Element {
   )
 }
 
-function Cover({ src, size, radius }: { src: string | null; size: number; radius: number }): JSX.Element {
-  return src
-    ? <img src={src} alt="" width={size} height={size} style={{ borderRadius: radius, objectFit: 'cover', flex: '0 0 auto' }} />
-    : <div aria-hidden="true" style={{ width: size, height: size, borderRadius: radius, flex: '0 0 auto', background: 'linear-gradient(135deg, var(--btn), var(--acc))' }} />
-}

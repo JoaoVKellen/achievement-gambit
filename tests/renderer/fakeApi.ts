@@ -33,6 +33,7 @@ export const settings: SettingsView = {
   notifications: { enabled: true, position: 'inferior-direito' },
   gameFolders: { auto: ['D:\\Games'], custom: [] },
   overlayHotkey: 'CommandOrControl+Shift+G',
+  music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' },
   priceKeys: { itad: false, ggdeals: false }
 }
 
@@ -46,6 +47,9 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     mediaControl: vi.fn(async () => undefined),
     closeOverlay: vi.fn(async () => undefined),
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
+    setMusicSource: vi.fn(async () => undefined),
+    connectSpotify: vi.fn(async () => ({ ok: true })),
+    disconnectSpotify: vi.fn(async () => undefined),
     getArtPalette: vi.fn(async () => null),
     openNews: vi.fn(async () => undefined),
     getLibrary: vi.fn(async () => []),

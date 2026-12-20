@@ -26,10 +26,10 @@ export function Sidebar({
   const into = profile?.xpIntoLevel ?? 0
   const next = profile?.xpForNext ?? 100
   return (
-    <div style={{ width: 248, boxSizing: 'border-box', padding: '16px 0 16px 16px', display: 'flex', minHeight: '100%' }}>
+    <div style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '16px 10px 16px 16px', display: 'flex', minHeight: '100%' }}>
       <nav
         aria-label="Navegação principal"
-        style={{ flex: 1, boxSizing: 'border-box', padding: '6px 4px 12px 0', display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', padding: '6px 0 12px 0', display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {ITEMS.map((i) => {

@@ -7,6 +7,7 @@ import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from
 import { isAllowedExternal } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createMediaBridge } from './overlay/media'
+import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey } from './overlay/window'
 import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc } from './ipc'
@@ -410,6 +411,7 @@ if (!app.requestSingleInstanceLock()) {
             close: () => overlay.hide(),
             setHotkey: (accel) => hotkey?.set(accel) ?? false
           },
+          spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),
         ipcMain

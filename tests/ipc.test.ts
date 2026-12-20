@@ -260,6 +260,40 @@ describe('quick overlay (ipc)', () => {
     expect(await hh.setOverlayHotkey('Alt+F4')).toEqual({ ok: false, hotkey: 'CommandOrControl+Alt+O' })
     await expect(hh.setOverlayHotkey('G')).rejects.toThrow('Atalho inválido')
   })
+
+  it('a música vem do Spotify só com a fonte Spotify e a conta ligada', async () => {
+    const got: string[] = []
+    let linked = false
+    const spMedia = { source: 'spotify' as const, app: 'Spotify', title: 'Faixa', artist: 'Banda', album: '', playing: true, position: 0, duration: 100, updatedAt: 0, cover: null }
+    const winMedia = { ...spMedia, source: 'windows' as const, app: 'Chrome', title: 'Vídeo' }
+    const spotify = {
+      connect: async (id: string) => { got.push(`ligar ${id}`); linked = true; return { ok: true } },
+      disconnect: () => { got.push('desligar'); linked = false },
+      connected: () => linked,
+      state: () => spMedia,
+      control: async (c: string) => void got.push(`spotify ${c}`)
+    }
+    const hh = createHandlers({ ...deps, spotify, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }), media: () => winMedia, control: (c) => void got.push(`windows ${c}`), close: () => undefined } })
+    expect((await hh.getSettings()).music).toEqual({ source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' })
+    expect((await hh.getMedia())?.app).toBe('Chrome')
+
+    // escolher Spotify sem conta ligada continua a ler o Windows
+    await hh.setMusicSource('spotify')
+    expect((await hh.getMedia())?.app).toBe('Chrome')
+    await expect(hh.setMusicSource('radio' as never)).rejects.toThrow()
+
+    expect(await hh.connectSpotify('curto')).toMatchObject({ ok: false })
+    const id = '0123456789abcdef0123456789abcdef'
+    expect(await hh.connectSpotify(id)).toEqual({ ok: true })
+    expect((await hh.getSettings()).music).toMatchObject({ source: 'spotify', spotifyConnected: true, spotifyClientId: id })
+    expect((await hh.getMedia())?.app).toBe('Spotify')
+    await hh.mediaControl('toggle')
+
+    await hh.disconnectSpotify()
+    expect((await hh.getSettings()).music).toMatchObject({ source: 'windows', spotifyConnected: false })
+    await hh.mediaControl('next')
+    expect(got).toEqual([`ligar ${id}`, 'spotify toggle', 'desligar', 'windows next'])
+  })
 })
 
 describe('tema e definições', () => {
@@ -304,7 +338,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', priceKeys: { itad: false, ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' }, priceKeys: { itad: false, ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))

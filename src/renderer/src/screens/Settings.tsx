@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
+import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type MusicSource, type SettingsView, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
@@ -87,6 +87,7 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
 
       <NotificationsSection value={data.notifications} />
       <OverlaySection hotkey={data.overlayHotkey} />
+      <MusicSection value={data.music} />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Steam</SectionTitle>
@@ -310,6 +311,94 @@ export function OverlaySection({ hotkey }: { hotkey: string }): JSX.Element {
           )}
         </div>
         {msg && <span role={msg.kind === 'erro' ? 'alert' : 'status'} style={{ fontSize: 13, color: msg.kind === 'erro' ? t.warn : msg.kind === 'ok' ? t.green : t.sub }}>{msg.text}</span>}
+      </Panel>
+    </section>
+  )
+}
+
+const SOURCE_OPTIONS: { value: MusicSource; label: string }[] = [
+  { value: 'windows', label: 'Windows' },
+  { value: 'spotify', label: 'Spotify' }
+]
+const SPOTIFY_DASHBOARD = 'https://developer.spotify.com/dashboard'
+
+export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.Element {
+  const t = useTheme()
+  const [source, setSource] = useState<MusicSource>(value.source)
+  const [connected, setConnected] = useState(value.spotifyConnected)
+  const [clientId, setClientId] = useState(value.spotifyClientId ?? '')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => { setSource(value.source); setConnected(value.spotifyConnected) }, [value.source, value.spotifyConnected])
+
+  const pick = (s: MusicSource): void => {
+    setSource(s)
+    setMsg(null)
+    if (s === 'windows' || connected) void api().setMusicSource(s)
+  }
+  const connect = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setMsg({ ok: true, text: 'Abrimos o Spotify no navegador. Aceita lá e volta aqui.' })
+    try {
+      const r = await api().connectSpotify(clientId.trim())
+      if (r.ok) { setConnected(true); setSource('spotify'); setMsg({ ok: true, text: 'Spotify ligado. A ilha passa a mostrar a tua conta.' }) }
+      else setMsg({ ok: false, text: r.error ?? 'Não foi possível ligar ao Spotify.' })
+    } catch {
+      setMsg({ ok: false, text: 'Não foi possível ligar ao Spotify.' })
+    }
+    setBusy(false)
+  }
+  const disconnect = (): void => {
+    void api().disconnectSpotify()
+    setConnected(false)
+    setSource('windows')
+    setMsg({ ok: true, text: 'Spotify desligado. A ilha volta à música do Windows.' })
+  }
+  const btn = { height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const code = { padding: '1px 6px', borderRadius: 6, background: t.fill, fontSize: 12, userSelect: 'all' } as const
+  return (
+    <section id="musica" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Música</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+          A ilha da barra de cima e o quick overlay mostram a música que está a tocar e deixam pausar e mudar de faixa.
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Fonte</span>
+          <div><Segmented label="Fonte da música" value={source} onChange={pick} options={SOURCE_OPTIONS} /></div>
+        </div>
+        {source === 'windows' && (
+          <span style={{ fontSize: 12, color: t.sub }}>Lê o que estiver a tocar no Windows: Spotify, YouTube no navegador, Apple Music e outras. Não precisa de conta.</span>
+        )}
+        {source === 'spotify' && (connected ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span data-testid="spotify-status" style={{ fontSize: 14, color: t.green, fontWeight: 600 }}>Conta Spotify ligada</span>
+            <button type="button" className="ag-btn" onClick={disconnect} style={{ ...btn, border: 0, background: 'transparent', color: t.accentText }}>Desligar</button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.7, color: t.text }}>
+              <li>Cria uma app em <a href={SPOTIFY_DASHBOARD} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>developer.spotify.com/dashboard</a> (o nome não importa).</li>
+              <li>Em Redirect URIs, junta <code style={code}>{value.redirectUri}</code> e marca Web API.</li>
+              <li>Copia o Client ID da app e cola-o aqui.</li>
+            </ol>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input
+                aria-label="Client ID do Spotify" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID (32 letras e números)" spellCheck={false}
+                style={{ flex: '1 1 260px', height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
+              />
+              <button type="button" className="ag-btn" disabled={busy || clientId.trim() === ''} onClick={() => void connect()}
+                style={{ ...btn, border: 0, background: t.accentBtn, color: '#fff', opacity: busy || clientId.trim() === '' ? 0.6 : 1 }}>
+                {busy ? 'À espera do Spotify…' : 'Ligar ao Spotify'}
+              </button>
+            </div>
+            <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.5 }}>
+              O Spotify só deixa ligar contas Premium, e a tua conta tem de estar na lista de utilizadores da app (User Management). O acesso fica guardado e cifrado só neste PC.
+            </span>
+          </div>
+        ))}
+        {msg && <span role={msg.ok ? 'status' : 'alert'} style={{ fontSize: 13, color: msg.ok ? t.sub : t.warn }}>{msg.text}</span>}
       </Panel>
     </section>
   )

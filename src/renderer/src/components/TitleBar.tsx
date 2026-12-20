@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useTheme } from '../theme'
 import { IconMoon, IconSun } from './Icons'
 import appIcon from '../assets/app-icon.webp'
+import { TitleBarIsland } from './MusicIsland'
 
 /** Altura da barra (igual à do overlay dos botões do Windows no processo principal). */
 export const TITLE_BAR_HEIGHT = 36
@@ -14,7 +15,7 @@ const drag = { WebkitAppRegion: 'drag' } as CSSProperties
 /**
  * Barra de título própria, sem moldura nem menu do Windows: arrasta a janela e tem o botão
  * de tema (lua/sol) ao lado dos botões da janela. A pesquisa vive na Biblioteca; o centro
- * fica livre para a ilha da música (proposta v3, no fim do plano). Sem fundo nem linha por baixo:
+ * tem a ilha da música (dynamic island, proposta v3). Sem fundo nem linha por baixo:
  * a barra corre como parte da janela, sem separação do resto da app.
  */
 export function TitleBar({ onToggleMode }: { onToggleMode: () => void }): JSX.Element {
@@ -26,6 +27,7 @@ export function TitleBar({ onToggleMode }: { onToggleMode: () => void }): JSX.El
     >
       <img src={appIcon} alt="" width={18} height={18} style={{ display: 'block', borderRadius: 5 }} />
       <div style={{ flex: 1 }} />
+      <TitleBarIsland accent={t.accentBright} button={t.accentBtn} />
       <button
         type="button" onClick={onToggleMode}
         aria-label={t.dark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} title={t.dark ? 'Tema claro' : 'Tema escuro'}

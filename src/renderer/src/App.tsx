@@ -104,7 +104,7 @@ export function App(): JSX.Element {
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <div className="ag-scroll" style={{ flex: '0 0 248px', display: 'flex', overflowY: 'auto' }}>
+          <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: '0 0 248px', display: 'flex', overflowY: 'auto', overflowX: 'hidden' }}>
             <Sidebar profile={profile.data} active={screen} onNavigate={go} />
           </div>
           <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
