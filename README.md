@@ -26,4 +26,4 @@ O instalador fica em `dist/Achievement Gambit Setup <versão>.exe`.
 2. Abre a app. Os jogos são detetados automaticamente.
 3. Para ver as conquistas da Steam, regista a tua chave em Definições › Steam. O guia está no ecrã e em [docs/guia-chave-steam.md](docs/guia-chave-steam.md).
 
-A app é atualizada sozinha quando houver uma nova versão publicada.
+Depois de configurares o repositório de publicação, a app é atualizada sozinha quando houver uma nova versão publicada.

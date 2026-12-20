@@ -65,6 +65,12 @@ describe('gameView', () => {
 })
 
 describe('libraryView', () => {
+  it('cada cartão traz o steamAppId (ou null sem ligação Steam)', () => {
+    const cards = libraryView(db, {})
+    expect(cards.find((g) => g.name === 'Dark Souls III')!.steamAppId).toBe(374320)
+    expect(cards.find((g) => g.name === 'Hades')!.steamAppId).toBeNull()
+  })
+
   it('filtra por pesquisa, plataforma e instalados', () => {
     expect(libraryView(db, {}).map((g) => g.name)).toEqual(['Dark Souls III', 'Hades'])
     expect(libraryView(db, { search: 'had' }).map((g) => g.name)).toEqual(['Hades'])

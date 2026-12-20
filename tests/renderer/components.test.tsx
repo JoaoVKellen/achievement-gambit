@@ -2,6 +2,9 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { RarityPill } from '../../src/renderer/src/components/RarityPill'
+import { fireEvent } from '@testing-library/react'
+import { GameCard } from '../../src/renderer/src/components/GameCard'
+import type { GameCard as GameCardData } from '../../src/shared/api'
 import { OriginBadge } from '../../src/renderer/src/components/OriginBadge'
 
 describe('RarityPill', () => {
@@ -25,5 +28,24 @@ describe('OriginBadge', () => {
     expect(screen.getByText('App')).toBeTruthy()
     rerender(<OriginBadge origin="save" platform={null} />)
     expect(screen.getByText('Save')).toBeTruthy()
+  })
+})
+
+describe('GameCard arte', () => {
+  const card: GameCardData = {
+    id: 1, name: 'Dark Souls', coverUrl: null, steamAppId: 570, platforms: ['steam'], preferredPlatform: 'steam',
+    installed: true, hoursPlayed: 1, lastPlayedAt: null, achievementsUnlocked: 0, achievementsTotal: 0
+  }
+  it('usa o header.jpg da Steam e cai para a cor sólida se falhar', () => {
+    render(<GameCard game={card} onOpen={() => undefined} />)
+    const img = screen.getByTestId('card-art')
+    expect(img.getAttribute('src')).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/570/header.jpg')
+    fireEvent.error(img)
+    expect(screen.queryByTestId('card-art')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Abrir Dark Souls' })).toBeTruthy()
+  })
+  it('sem appid não mostra imagem', () => {
+    render(<GameCard game={{ ...card, steamAppId: null }} onOpen={() => undefined} />)
+    expect(screen.queryByTestId('card-art')).toBeNull()
   })
 })

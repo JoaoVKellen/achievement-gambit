@@ -81,6 +81,19 @@ describe('SteamKeyGuide', () => {
     expect(screen.getByLabelText('Chave da Steam')).toBeTruthy()
   })
 
+  it('chave guardada mas sem nome de conta mostra "Chave guardada"', () => {
+    installFakeApi()
+    render(<SteamKeyGuide hasKey={true} steamName={null} />)
+    expect(screen.getByText('Chave guardada')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Trocar chave' })).toBeTruthy()
+  })
+
+  it('sem chave não mostra o indicador', () => {
+    installFakeApi()
+    render(<SteamKeyGuide hasKey={false} steamName={null} />)
+    expect(screen.queryByText('Chave guardada')).toBeNull()
+  })
+
   it('desativa Guardar com o campo vazio', async () => {
     installFakeApi()
     render(<SteamKeyGuide hasKey={false} steamName={null} />)

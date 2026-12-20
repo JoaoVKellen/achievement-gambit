@@ -146,12 +146,21 @@ function cards(db: Db): GameCard[] {
         .all() as { id: number; total: number; unlocked: number }[]
     ).map((r) => [r.id, r])
   )
+  const steamAppIds = new Map(
+    (
+      db.prepare("SELECT game_id AS id, platform_game_id AS appId FROM game_platforms WHERE platform = 'steam'").all() as {
+        id: number
+        appId: string
+      }[]
+    ).map((r) => [r.id, Number(r.appId)])
+  )
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
     return {
       id: g.id,
       name: g.name,
       coverUrl: g.coverUrl,
+      steamAppId: steamAppIds.get(g.id) ?? null,
       platforms: g.platforms.map((p) => p.platform),
       preferredPlatform: g.preferredPlatform,
       installed: g.installed,
@@ -179,7 +188,6 @@ export function gameView(db: Db, id: number): GameView {
   const all = achievements(db, 'WHERE a.game_id = ?', [id])
   return {
     ...card,
-    steamAppId: repo.steamAppIdOf(db, id),
     official: all.filter((a) => a.origin !== 'app'),
     app: all.filter((a) => a.origin === 'app')
   }

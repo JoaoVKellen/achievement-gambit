@@ -35,6 +35,24 @@ describe('Game', () => {
   })
 })
 
+describe('Game SteamDB', () => {
+  it('jogo Steam tem a ligação "Ver no SteamDB" que abre noutro separador', async () => {
+    installFakeApi()
+    render(<Game id={1} onBack={() => undefined} />)
+    const link = await screen.findByRole('link', { name: 'Ver no SteamDB' })
+    expect(link.getAttribute('href')).toBe('https://steamdb.info/app/570/')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noreferrer')
+  })
+
+  it('jogo sem appid Steam não mostra a ligação', async () => {
+    installFakeApi({ getGame: async () => ({ ...game, steamAppId: null, platforms: ['epic'], preferredPlatform: 'epic' }) })
+    render(<Game id={1} onBack={() => undefined} />)
+    await screen.findByRole('button', { name: /Jogar/ })
+    expect(screen.queryByRole('link', { name: 'Ver no SteamDB' })).toBeNull()
+  })
+})
+
 describe('Game banner', () => {
   it('tenta library_hero, depois header, depois cor sólida', async () => {
     installFakeApi()

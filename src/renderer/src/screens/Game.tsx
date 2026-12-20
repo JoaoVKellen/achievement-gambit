@@ -86,6 +86,12 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
               Jogar na {PLATFORM_NAMES[p]}
             </button>
           ))}
+          {game.steamAppId !== null && (
+            <a href={`https://steamdb.info/app/${game.steamAppId}/`} target="_blank" rel="noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
+              Ver no SteamDB
+            </a>
+          )}
         </div>
         {launch.message && (
           <p role="alert" style={{ position: 'relative', margin: 0, alignSelf: 'flex-start', padding: '6px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#FFFFFF', fontSize: 13 }}>{launch.message}</p>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { SteamStatus, ThemeChoice } from '../../../shared/api'
+import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { useTheme } from '../theme'
@@ -55,6 +56,7 @@ export function Settings({ onThemeChange }: { onThemeChange?: (c: ThemeChoice) =
             {STEAM_MESSAGES[data.steamStatus]}
           </p>
         </Panel>
+        <div><RefreshButton /></div>
         {data.steamErrors.length > 0 && (
           <ul aria-label="Erros da última recolha" style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: t.sub, lineHeight: 1.6 }}>
             {data.steamErrors.map((c) => <li key={c}>{STEAM_ERROR_MESSAGES[c] ?? `Erro: ${c}`}</li>)}

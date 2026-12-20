@@ -28,7 +28,7 @@ export function SteamKeyGuide({ hasKey, steamName }: { hasKey: boolean; steamNam
   const [editing, setEditing] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
 
-  const connectedName = feedback?.ok ? feedback.text : hasKey && steamName ? `Ligado como ${steamName}` : null
+  const connectedName = feedback?.ok ? feedback.text : hasKey ? (steamName ? `Ligado como ${steamName}` : 'Chave guardada') : null
   const showForm = !connectedName || editing
 
   async function save(): Promise<void> {

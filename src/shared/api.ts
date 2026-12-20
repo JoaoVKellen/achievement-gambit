@@ -27,6 +27,8 @@ export interface GameCard {
   id: number
   name: string
   coverUrl: string | null
+  /** appid Steam do jogo (banner, arte do cartão, SteamDB), se tiver ligação à Steam */
+  steamAppId: number | null
   platforms: Platform[]
   preferredPlatform: Platform | null
   installed: boolean
@@ -38,8 +40,6 @@ export interface GameCard {
 }
 
 export interface GameView extends GameCard {
-  /** appid Steam do jogo (para o banner), se tiver ligação à Steam */
-  steamAppId: number | null
   /** origin 'platform' ou 'save' */
   official: AchievementView[]
   /** origin 'app' */

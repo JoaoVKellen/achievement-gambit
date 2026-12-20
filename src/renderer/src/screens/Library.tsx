@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
+import { RefreshButton } from '../components/RefreshButton'
 import { Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
 import { useData, useLaunch } from '../data'
 import { PLATFORM_SHORT, useTheme } from '../theme'
@@ -21,7 +22,10 @@ export function Library({ onOpenGame, initialSearch = '' }: { onOpenGame: (id: n
     <Screen>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <PageTitle>Biblioteca</PageTitle>
-        <SearchBox value={search} onChange={setSearch} />
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <RefreshButton />
+          <SearchBox value={search} onChange={setSearch} />
+        </div>
       </div>
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <Segmented
