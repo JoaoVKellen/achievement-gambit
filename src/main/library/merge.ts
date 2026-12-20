@@ -1,4 +1,7 @@
 import type { DetectedGame, Platform } from '../platform/types'
+import { normalizeName } from './normalize'
+
+export { normalizeName }
 
 export interface MergedGame {
   name: string
@@ -13,13 +16,6 @@ const rank = (p: Platform): number => {
   return i === -1 ? PLATFORM_ORDER.length : i
 }
 
-export function normalizeName(name: string): string {
-  return name
-    .replace(/[™®©:]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase()
-}
 
 export function mergeDetected(games: DetectedGame[]): MergedGame[] {
   const groups: { links: DetectedGame[]; names: Set<string>; appIds: Set<number> }[] = []

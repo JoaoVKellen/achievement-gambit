@@ -167,6 +167,8 @@ describe('steam api', () => {
     await expect(createSteamApi(KEY, f.fetch).ownedGames('1')).rejects.toMatchObject({ kind: 'network' })
     const g = fake({ GetOwnedGames: { status: 503 } })
     await expect(createSteamApi(KEY, g.fetch).ownedGames('1')).rejects.toMatchObject({ kind: 'http' })
+    const h = fake({ GetOwnedGames: { status: 429 } })
+    await expect(createSteamApi(KEY, h.fetch).ownedGames('1')).rejects.toMatchObject({ kind: 'rate' })
   })
 
   it('JSON inválido é SteamOfflineError', async () => {

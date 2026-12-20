@@ -1,3 +1,4 @@
+import { normalizeName } from '../library/normalize'
 import type { Db } from './database'
 
 export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'native'
@@ -208,8 +209,9 @@ export function findGameIdByLink(db: Db, platform: Platform, platformGameId: str
 }
 
 export function findGameIdByName(db: Db, name: string): number | null {
-  const r = db.prepare('SELECT id FROM games WHERE name = ?').get(name) as { id: number } | undefined
-  return r ? r.id : null
+  const key = normalizeName(name)
+  const rows = db.prepare('SELECT id, name FROM games ORDER BY id').all() as { id: number; name: string }[]
+  return rows.find((r) => normalizeName(r.name) === key)?.id ?? null
 }
 
 export function setInstalled(db: Db, gameId: number, installed: boolean): void {

@@ -88,7 +88,7 @@ async function syncApp(
       const id = ids.get(p.apiName)
       if (id === undefined || !p.achieved) continue
       if (!hasUnlock(db, id)) newUnlocks++
-      repo.unlock(db, id, p.unlockTime)
+      repo.unlock(db, id, p.unlockTime > 0 ? p.unlockTime : now)
     }
   })()
   return newUnlocks
@@ -116,10 +116,12 @@ export async function syncSteam(
       for (const o of owned) {
         playtime.set(o.appId, o.playtimeMinutes)
         if (repo.findGameIdByLink(db, 'steam', String(o.appId)) !== null) continue
+        const named = o.name.trim() !== ''
+        const name = named ? o.name : `App ${o.appId}`
         const id =
-          repo.findGameIdByName(db, o.name) ??
+          (named ? repo.findGameIdByName(db, name) : null) ??
           repo.upsertGame(db, {
-            name: o.name,
+            name,
             coverUrl: null,
             preferredPlatform: 'steam',
             exePath: null,
@@ -154,7 +156,7 @@ export async function syncSteam(
         // erros globais: parar o ciclo; os restantes seguem para o jogo seguinte
         if (
           (e instanceof SteamKeyError && globalKeyErrors.has(e)) ||
-          (e instanceof SteamOfflineError && e.kind === 'network')
+          (e instanceof SteamOfflineError && (e.kind === 'network' || e.kind === 'rate'))
         ) {
           globalError = code
           break
@@ -309,7 +311,16 @@ export function recomputeProgress(db: Db, nowSec: number): void {
     ).n
     const patch: Partial<repo.Profile> = { xpTotal: unlockedXp + playtimeXp(totalSecondsAll) }
     const titles = titlesFor(badges)
-    if (repo.getProfile(db).title === null && titles.length > 0) patch.title = titles[0]
+    // atribui o título automático uma só vez, e nunca depois de o utilizador ter escolhido (nem null)
+    if (
+      repo.getProfile(db).title === null &&
+      titles.length > 0 &&
+      repo.getSyncState(db, 'title_auto') !== '1' &&
+      repo.getSyncState(db, 'title_chosen') !== '1'
+    ) {
+      patch.title = titles[0]
+      repo.setSyncState(db, 'title_auto', '1')
+    }
     repo.saveProfile(db, patch)
   })()
 }

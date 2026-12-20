@@ -9,7 +9,10 @@ export const detectEa: Detector = async ({ fs, reg, log }) => {
     try {
       const v = await reg.values(`${UNINSTALL}\\${key}`)
       if (!/electronic arts/i.test(v.Publisher ?? '') || !v.InstallLocation) continue
-      const xmlPath = win32.join(v.InstallLocation, '__Installer', 'installerdata.xml')
+      // o registo traz por vezes aspas e/ou barra final
+      const installDir = v.InstallLocation.trim().replace(/^"+|"+$/g, '').trim().replace(/[\\/]+$/, '')
+      if (!installDir) continue
+      const xmlPath = win32.join(installDir, '__Installer', 'installerdata.xml')
       if (!(await fs.exists(xmlPath))) continue
       const m = /<contentID>\s*([^<\s][^<]*?)\s*<\/contentID>/i.exec(await fs.readText(xmlPath))
       if (!m) throw new Error('contentID em falta')
@@ -18,7 +21,7 @@ export const detectEa: Detector = async ({ fs, reg, log }) => {
         platform: 'ea',
         platformGameId: m[1],
         name: v.DisplayName,
-        installDir: v.InstallLocation,
+        installDir,
         exePath: null,
         installed: true
       })

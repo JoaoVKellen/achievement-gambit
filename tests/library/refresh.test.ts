@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
+import { syncSteam } from '../../src/main/steam/sync'
 import { refreshLibrary } from '../../src/main/library/refresh'
 import type { DetectedGame, Detector } from '../../src/main/platform/types'
 import { fakeFs, fakeRegistry } from '../platform/fakes'
@@ -89,6 +90,30 @@ describe('refreshLibrary', () => {
     expect(r.total).toBe(2)
     const byName = Object.fromEntries(repo.listGames(db).map((x) => [x.name, x.installed]))
     expect(byName).toEqual({ A: true, B: false })
+  })
+
+  it('Steam possuído "ELDEN RING™" e Epic detetado "Elden Ring" dão um só jogo', async () => {
+    const api = {
+      ownedGames: async () => [{ appId: 1245620, name: 'ELDEN RING™', playtimeMinutes: 0 }],
+      schema: async () => [], playerAchievements: async () => [], globalPercentages: async () => ({}),
+      playerSummary: async () => ({ name: 'J', avatarUrl: '' })
+    }
+    await syncSteam(db, api, '765', { now: 1 })
+    const r = await refreshLibrary(db, [det(g({ platform: 'epic', name: 'Elden Ring', platformGameId: 'er' }))], deps)
+    expect(r.added).toBe(0)
+    expect(repo.listGames(db)).toHaveLength(1)
+    expect(repo.listGames(db)[0].platforms.map((p) => p.platform).sort()).toEqual(['epic', 'steam'])
+  })
+
+  it('o inverso: Epic primeiro, Steam possuído depois, continua a ser um só jogo', async () => {
+    await refreshLibrary(db, [det(g({ platform: 'epic', name: 'Elden Ring', platformGameId: 'er' }))], deps)
+    const api = {
+      ownedGames: async () => [{ appId: 1245620, name: 'ELDEN RING™', playtimeMinutes: 0 }],
+      schema: async () => [], playerAchievements: async () => [], globalPercentages: async () => ({}),
+      playerSummary: async () => ({ name: 'J', avatarUrl: '' })
+    }
+    await syncSteam(db, api, '765', { now: 1 })
+    expect(repo.listGames(db)).toHaveLength(1)
   })
 
   it('installed = qualquer ligação instalada', async () => {

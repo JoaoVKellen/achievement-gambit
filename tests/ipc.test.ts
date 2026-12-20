@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../src/main/db/database'
+import { recomputeProgress } from '../src/main/steam/sync'
 import * as repo from '../src/main/db/repo'
 import { createHandlers, registerIpc, themeSource, type Handlers, type IpcDeps } from '../src/main/ipc'
 import type { Cipher, SecretStore } from '../src/main/secrets'
@@ -143,6 +144,20 @@ describe('setTitle', () => {
     expect(repo.getProfile(db).title).toBe('Completista')
     await expect(h.setTitle('Fénix')).rejects.toThrow()
     await h.setTitle(null)
+    expect(repo.getProfile(db).title).toBeNull()
+  })
+
+  it('setTitle regista a escolha (também null): recomputeProgress não volta a atribuir', async () => {
+    const id = repo.upsertGame(db, { name: 'G', coverUrl: null, preferredPlatform: null, exePath: null, installed: true })
+    for (let i = 0; i < 14; i++) {
+      const start = Math.floor(new Date(2026, 0, 1 + i, 12, 0, 0).getTime() / 1000)
+      repo.endSession(db, repo.startSession(db, id, start), start + 60)
+    }
+    recomputeProgress(db, 2_000_000_000)
+    expect(repo.getProfile(db).title).toBe('Maratonista')
+    await h.setTitle(null)
+    expect(repo.getSyncState(db, 'title_chosen')).toBe('1')
+    recomputeProgress(db, 2_000_000_000)
     expect(repo.getProfile(db).title).toBeNull()
   })
 })

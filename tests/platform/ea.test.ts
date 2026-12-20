@@ -47,6 +47,18 @@ describe('detectEa', () => {
     expect(logs).toHaveLength(1)
   })
 
+  it('InstallLocation com aspas e barra final é limpo (xml e installDir)', async () => {
+    for (const loc of [`"${GAME}"`, GAME + '\\', `"${GAME}\\"`, ` "${GAME}" `]) {
+      const r = fakeRegistry({
+        [K + '\\{A}']: { DisplayName: 'Battlefield 2042', Publisher: 'Electronic Arts', InstallLocation: loc }
+      })
+      const fs = fakeFs({ [XML_PATH]: XML('42') })
+      const games = await detectEa({ fs, reg: r, log: () => {} })
+      expect(games).toHaveLength(1)
+      expect(games[0].installDir).toBe(GAME)
+    }
+  })
+
   it('Publisher é comparado sem distinguir maiúsculas', async () => {
     const r = fakeRegistry({
       [K + '\\{A}']: { DisplayName: 'X', Publisher: 'ELECTRONIC ARTS INC.', InstallLocation: GAME }

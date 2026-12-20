@@ -119,6 +119,13 @@ describe('Tarefa 11: helpers', () => {
     expect(e(done)).toBe(160)
   })
 
+  it('findGameIdByName compara nomes normalizados', () => {
+    const id = repo.upsertGame(db, { ...game(), name: 'ELDEN RING™' })
+    expect(repo.findGameIdByName(db, 'Elden Ring')).toBe(id)
+    expect(repo.findGameIdByName(db, 'elden  ring:')).toBe(id)
+    expect(repo.findGameIdByName(db, 'Outro')).toBeNull()
+  })
+
   it('sync_state get/set e steamAppId do jogo', () => {
     expect(repo.getSyncState(db, 'k')).toBeNull()
     repo.setSyncState(db, 'k', 'v')

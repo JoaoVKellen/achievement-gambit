@@ -210,6 +210,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setTitle(t) {
       if (t !== null && !titlesFor(currentBadges(db)).includes(t)) throw new Error('Título não disponível')
       repo.saveProfile(db, { title: t })
+      repo.setSyncState(db, 'title_chosen', '1')
       deps.onChanged?.()
     }
   }

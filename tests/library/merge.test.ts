@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeName, mergeDetected } from '../../src/main/library/merge'
+import { mergeDetected } from '../../src/main/library/merge'
+import { normalizeName } from '../../src/main/library/normalize'
 import type { DetectedGame } from '../../src/main/platform/types'
 
 const g = (o: Partial<DetectedGame> & Pick<DetectedGame, 'platform' | 'name'>): DetectedGame => ({

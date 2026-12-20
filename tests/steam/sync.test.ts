@@ -78,6 +78,27 @@ describe('syncSteam', () => {
     expect(g[0].platforms[0]).toMatchObject({ platform: 'steam', platformGameId: String(DS3) })
   })
 
+  it('jogo sem nome: não faz correspondência por nome e chama-se "App <appId>"', async () => {
+    repo.upsertGame(db, { name: '', coverUrl: null, preferredPlatform: null, exePath: null, installed: true })
+    const { api } = fakeApi({
+      owned: [{ appId: 111, name: '', playtimeMinutes: 0 }, { appId: 222, name: '  ', playtimeMinutes: 0 }]
+    })
+    await syncSteam(db, api, '765', { now: NOW })
+    const names = repo.listGames(db).map((g) => g.name).sort()
+    expect(names).toEqual(['', 'App 111', 'App 222'])
+    expect(repo.steamAppIdOf(db, repo.findGameIdByLink(db, 'steam', '111')!)).toBe(111)
+  })
+
+  it('conquista obtida com unlocktime 0 fica com a hora da recolha (segundos)', async () => {
+    const { api } = fakeApi()
+    const orig = api.playerAchievements.bind(api)
+    api.playerAchievements = async (s, a) =>
+      (await orig(s, a)).map((p) => (p.achieved ? { ...p, unlockTime: 0 } : p))
+    await syncSteam(db, api, '765', { now: NOW })
+    const a1 = repo.listAchievements(db, dsId()).find((a) => a.apiName === 'A1')!
+    expect(a1.unlockedAt).toBe(NOW)
+  })
+
   it('não põe a false um jogo instalado', async () => {
     const id = repo.upsertGame(db, {
       name: 'DARK SOULS III', coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: true
@@ -217,6 +238,18 @@ describe('isolamento de falhas por jogo', () => {
     expect(repo.getSyncState(db, 'steam_status')).toBe('offline')
   })
 
+  it('429 (limite de pedidos) pára o ciclo como a rede, com status offline', async () => {
+    const { api, calls } = fakeApi({
+      owned: two,
+      perApp: { playerAchievements: () => new SteamOfflineError('rate') }
+    })
+    const r = await syncSteam(db, api, '765', { now: NOW })
+    expect(r.errors).toEqual(['offline'])
+    expect(calls.playerAchievements).toBe(1)
+    expect(repo.getSyncState(db, 'steam_status')).toBe('offline')
+    expect(repo.getSyncState(db, 'steam_last_sync')).toBeNull()
+  })
+
   it('chave inválida em playerAchievements pára o ciclo; em schema é só desse jogo', async () => {
     const a = fakeApi({ owned: two, perApp: { playerAchievements: () => new SteamKeyError() } })
     await syncSteam(db, a.api, '765', { now: NOW })
@@ -328,5 +361,33 @@ describe('recomputeProgress', () => {
     repo.saveProfile(db, { title: 'Outro' })
     recomputeProgress(db, NOW)
     expect(repo.getProfile(db).title).toBe('Outro')
+  })
+
+  function fourteenDays(): void {
+    const id = repo.upsertGame(db, {
+      name: 'G', coverUrl: null, preferredPlatform: null, exePath: null, installed: true
+    })
+    for (let i = 0; i < 14; i++) {
+      const start = Math.floor(new Date(2026, 0, 1 + i, 12, 0, 0).getTime() / 1000)
+      repo.endSession(db, repo.startSession(db, id, start), start + 60)
+    }
+  }
+
+  it('título automático só uma vez: se for limpo (null) não volta', () => {
+    fourteenDays()
+    recomputeProgress(db, NOW)
+    expect(repo.getProfile(db).title).toBe('Maratonista')
+    expect(repo.getSyncState(db, 'title_auto')).toBe('1')
+    repo.saveProfile(db, { title: null })
+    recomputeProgress(db, NOW)
+    expect(repo.getProfile(db).title).toBeNull()
+  })
+
+  it('título escolhido pelo utilizador (title_chosen) nunca é atribuído automaticamente', () => {
+    fourteenDays()
+    repo.setSyncState(db, 'title_chosen', '1')
+    recomputeProgress(db, NOW)
+    expect(repo.getProfile(db).title).toBeNull()
+    expect(repo.getSyncState(db, 'title_auto')).toBeNull()
   })
 })
