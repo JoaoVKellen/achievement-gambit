@@ -51,6 +51,30 @@ describe('steam api', () => {
     await expect(createSteamApi(KEY, f.fetch).ownedGames('765')).rejects.toBeInstanceOf(SteamPrivateProfileError)
   })
 
+  it('ownedGames com biblioteca pública vazia devolve []', async () => {
+    const f = fake({ GetOwnedGames: { body: fx('owned-games-empty.json') } })
+    expect(await createSteamApi(KEY, f.fetch).ownedGames('765')).toEqual([])
+  })
+
+  it('globalPercentages com 403 devolve {} (sem chave, não é SteamKeyError)', async () => {
+    const f = fake({ GetGlobalAchievementPercentagesForApp: { status: 403 } })
+    expect(await createSteamApi(KEY, f.fetch).globalPercentages(10)).toEqual({})
+    const g = fake({ GetGlobalAchievementPercentagesForApp: { status: 500 } })
+    await expect(createSteamApi(KEY, g.fetch).globalPercentages(10)).rejects.toBeInstanceOf(SteamOfflineError)
+  })
+
+  it('passa um sinal de timeout e um timeout é SteamOfflineError', async () => {
+    let signal: AbortSignal | null | undefined
+    const hang = (async (_u: RequestInfo | URL, init?: RequestInit) => {
+      signal = init?.signal
+      return new Promise<Response>((_res, rej) =>
+        init?.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
+      )
+    }) as typeof fetch
+    await expect(createSteamApi(KEY, hang, 20).ownedGames('1')).rejects.toBeInstanceOf(SteamOfflineError)
+    expect(signal).toBeInstanceOf(AbortSignal)
+  })
+
   it('schema mapeia e usa lang', async () => {
     const f = fake({ GetSchemaForGame: { body: fx('schema.json') } })
     const s = await createSteamApi(KEY, f.fetch).schema(10)

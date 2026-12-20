@@ -58,7 +58,7 @@ function arr(v: unknown): Json[] {
   return Array.isArray(v) ? v.map(obj) : []
 }
 
-export function createSteamApi(key: string, fetchFn: typeof fetch): SteamApi {
+export function createSteamApi(key: string, fetchFn: typeof fetch, timeoutMs = 15000): SteamApi {
   /** Devolve status e JSON (ou null). Nunca inclui o URL (tem a chave) em erros. */
   async function call(
     path: string,
@@ -71,7 +71,7 @@ export function createSteamApi(key: string, fetchFn: typeof fetch): SteamApi {
     q.set('format', 'json')
     let res: Response
     try {
-      res = await fetchFn(`${BASE}/${path}?${q.toString()}`)
+      res = await fetchFn(`${BASE}/${path}?${q.toString()}`, { signal: AbortSignal.timeout(timeoutMs) })
     } catch {
       throw new SteamOfflineError()
     }
@@ -100,7 +100,7 @@ export function createSteamApi(key: string, fetchFn: typeof fetch): SteamApi {
         include_appinfo: '1',
         include_played_free_games: '1'
       })).response)
-      if (!Array.isArray(r.games)) throw new SteamPrivateProfileError()
+      if (!Array.isArray(r.games) && typeof r.game_count !== 'number') throw new SteamPrivateProfileError()
       return arr(r.games).map((g) => ({
         appId: Number(g.appid),
         name: String(g.name ?? ''),
@@ -140,11 +140,14 @@ export function createSteamApi(key: string, fetchFn: typeof fetch): SteamApi {
     },
 
     async globalPercentages(appId) {
-      const j = await simple(
+      // Sem chave: 4xx (jogo sem conquistas, gameid inválido) não é erro de chave.
+      const { status, json: j } = await call(
         'ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/',
         { gameid: String(appId) },
         false
       )
+      if (status >= 400 && status < 500) return {}
+      if (status < 200 || status >= 300 || j === null) throw new SteamOfflineError()
       const out: Record<string, number> = {}
       for (const a of arr(obj(j.achievementpercentages).achievements)) {
         const p = Number(a.percent)
