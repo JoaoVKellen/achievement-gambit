@@ -1,0 +1,259 @@
+import type { Db } from './db/database'
+import * as repo from './db/repo'
+import { buildGameStats } from './steam/sync'
+import { evaluateAppAchievements } from './xp/appAchievements'
+import { evaluateBadges, titlesFor, type BadgeInput, type BadgeState } from './xp/badges'
+import { levelFromXp, rarityTier } from './xp/rules'
+import type {
+  AchievementFilter,
+  AchievementView,
+  BadgeView,
+  GameCard,
+  GameView,
+  HomeView,
+  LibraryFilter,
+  ProfileView,
+  TimelineItem
+} from '../shared/api'
+
+const BADGE_INPUT_KEY: Record<string, keyof BadgeInput> = {
+  completista: 'completedGames',
+  multiplataforma: 'platformsWithAchievements',
+  'cacador-lendarias': 'legendaryCount',
+  maratonista: 'longestStreakDays',
+  regresso: 'returns'
+}
+
+/** Distintivos atuais, reconstruídos a partir do progresso guardado na tabela badges. */
+export function currentBadges(db: Db): BadgeState[] {
+  const rows = db.prepare('SELECT id, progress FROM badges').all() as { id: string; progress: number }[]
+  const input: BadgeInput = {
+    completedGames: 0,
+    platformsWithAchievements: 0,
+    legendaryCount: 0,
+    longestStreakDays: 0,
+    returns: 0
+  }
+  for (const r of rows) {
+    const key = BADGE_INPUT_KEY[r.id]
+    if (key) input[key] = r.progress
+  }
+  return evaluateBadges(input)
+}
+
+function badgeView(b: BadgeState): BadgeView {
+  return { id: b.id, name: b.name, tier: b.tier, progress: b.progress }
+}
+
+function parseIds(raw: string | null): string[] {
+  if (!raw) return []
+  try {
+    const v: unknown = JSON.parse(raw)
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+interface AchRow {
+  id: number
+  gameId: number
+  gameName: string
+  origin: AchievementView['origin']
+  platform: AchievementView['platform']
+  name: string
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  xp: number
+  apiName: string
+  unlockedAt: number | null
+  progressCurrent: number | null
+  progressTotal: number | null
+}
+
+const ACH_SELECT = `SELECT a.id, a.game_id AS gameId, g.name AS gameName, a.origin, a.platform,
+    a.api_name AS apiName, a.name, a.description, a.icon_url AS iconUrl, a.rarity_pct AS rarityPct,
+    a.xp, u.unlocked_at AS unlockedAt, u.progress_current AS progressCurrent,
+    u.progress_total AS progressTotal
+  FROM achievements a JOIN games g ON g.id = a.game_id
+  LEFT JOIN unlocks u ON u.achievement_id = a.id`
+
+/** Progresso das conquistas da app por desbloquear é calculado na leitura (uma vez por jogo). */
+function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
+  const cache = new Map<number, Map<string, { current: number; total: number } | null>>()
+  const lockedProgress = (gameId: number, apiName: string): { current: number; total: number } | null => {
+    let m = cache.get(gameId)
+    if (!m) {
+      m = new Map()
+      for (const r of evaluateAppAchievements(buildGameStats(db, gameId).stats)) m.set(r.id, r.progress)
+      cache.set(gameId, m)
+    }
+    return m.get(apiName) ?? null
+  }
+  return (r) => {
+    let progress: AchievementView['progress'] = null
+    if (r.origin === 'app') {
+      if (r.unlockedAt !== null) {
+        if (r.progressCurrent !== null && r.progressTotal !== null) {
+          progress = { current: r.progressCurrent, total: r.progressTotal }
+        }
+      } else {
+        progress = lockedProgress(r.gameId, r.apiName)
+      }
+    }
+    return {
+      id: r.id,
+      gameId: r.gameId,
+      gameName: r.gameName,
+      origin: r.origin,
+      platform: r.platform,
+      name: r.name,
+      description: r.description,
+      iconUrl: r.iconUrl,
+      rarityPct: r.rarityPct,
+      rarityTier: rarityTier(r.rarityPct),
+      xp: r.xp,
+      unlockedAt: r.unlockedAt,
+      progress
+    }
+  }
+}
+
+function achievements(db: Db, where = '', params: unknown[] = [], tail = 'ORDER BY a.id'): AchievementView[] {
+  const map = makeAchievementMapper(db)
+  const rows = db.prepare(`${ACH_SELECT} ${where} ${tail}`).all(...params) as AchRow[]
+  return rows.map(map)
+}
+
+function cards(db: Db): GameCard[] {
+  const last = new Map(
+    (
+      db.prepare('SELECT game_id AS id, MAX(started_at) AS t FROM sessions GROUP BY game_id').all() as {
+        id: number
+        t: number
+      }[]
+    ).map((r) => [r.id, r.t])
+  )
+  const counts = new Map(
+    (
+      db
+        .prepare(
+          `SELECT a.game_id AS id, COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
+           FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+           WHERE a.origin != 'app' GROUP BY a.game_id`
+        )
+        .all() as { id: number; total: number; unlocked: number }[]
+    ).map((r) => [r.id, r])
+  )
+  return repo.listGames(db).map((g) => {
+    const c = counts.get(g.id)
+    return {
+      id: g.id,
+      name: g.name,
+      coverUrl: g.coverUrl,
+      platforms: g.platforms.map((p) => p.platform),
+      preferredPlatform: g.preferredPlatform,
+      installed: g.installed,
+      hoursPlayed: Math.round((repo.totalSeconds(db, g.id) / 3600) * 10) / 10,
+      lastPlayedAt: last.get(g.id) ?? null,
+      achievementsUnlocked: c?.unlocked ?? 0,
+      achievementsTotal: c?.total ?? 0
+    }
+  })
+}
+
+export function libraryView(db: Db, filter: LibraryFilter): GameCard[] {
+  const q = filter.search?.trim().toLowerCase()
+  return cards(db).filter(
+    (g) =>
+      (!q || g.name.toLowerCase().includes(q)) &&
+      (!filter.platform || g.platforms.includes(filter.platform)) &&
+      (!filter.installedOnly || g.installed)
+  )
+}
+
+export function gameView(db: Db, id: number): GameView {
+  const card = cards(db).find((g) => g.id === id)
+  if (!card) throw new Error(`Jogo ${id} não encontrado`)
+  const all = achievements(db, 'WHERE a.game_id = ?', [id])
+  return {
+    ...card,
+    official: all.filter((a) => a.origin !== 'app'),
+    app: all.filter((a) => a.origin === 'app')
+  }
+}
+
+export function profileView(db: Db): ProfileView {
+  const p = repo.getProfile(db)
+  const badges = currentBadges(db)
+  const featuredIds = parseIds(p.featuredBadges)
+  const lvl = levelFromXp(p.xpTotal)
+  const stats = db
+    .prepare(
+      `SELECT COUNT(*) AS achievements,
+              COALESCE(SUM(CASE WHEN a.rarity_pct IS NOT NULL AND a.rarity_pct < 1 THEN 1 ELSE 0 END), 0) AS legendary
+       FROM unlocks u JOIN achievements a ON a.id = u.achievement_id`
+    )
+    .get() as { achievements: number; legendary: number }
+  const games = repo.listGames(db)
+  const seconds = games.reduce((n, g) => n + repo.totalSeconds(db, g.id), 0)
+  return {
+    name: p.name,
+    avatarUrl: p.avatarUrl,
+    title: p.title,
+    level: lvl.level,
+    xpTotal: p.xpTotal,
+    xpIntoLevel: lvl.xpIntoLevel,
+    xpForNext: lvl.xpForNext,
+    featuredBadges: featuredIds
+      .map((id) => badges.find((b) => b.id === id))
+      .filter((b): b is BadgeState => b !== undefined)
+      .map(badgeView),
+    badges: badges.map(badgeView),
+    availableTitles: titlesFor(badges),
+    stats: {
+      games: games.length,
+      hoursPlayed: Math.round((seconds / 3600) * 10) / 10,
+      achievements: stats.achievements,
+      legendary: stats.legendary
+    }
+  }
+}
+
+export function homeView(db: Db): HomeView {
+  const recentGames = cards(db)
+    .filter((g) => g.lastPlayedAt !== null)
+    .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
+    .slice(0, 6)
+  const ratio = (b: BadgeView): number => (b.progress.next ? b.progress.current / b.progress.next : 1)
+  const badgesInProgress = currentBadges(db)
+    .filter((b) => b.tier < 4)
+    .map(badgeView)
+    .sort((a, b) => ratio(b) - ratio(a))
+  return {
+    recentGames,
+    recentUnlocks: achievements(db, 'WHERE u.unlocked_at IS NOT NULL', [], 'ORDER BY u.unlocked_at DESC, a.id DESC LIMIT 10'),
+    badgesInProgress,
+    profile: profileView(db)
+  }
+}
+
+export function timelineView(db: Db, limit: number): TimelineItem[] {
+  const n = Math.max(0, Math.min(Math.floor(limit) || 0, 500))
+  if (n === 0) return []
+  return achievements(db, 'WHERE u.unlocked_at IS NOT NULL', [n], 'ORDER BY u.unlocked_at DESC, a.id DESC LIMIT ?').map(
+    (a) => ({ kind: 'unlock' as const, at: a.unlockedAt as number, achievement: a })
+  )
+}
+
+export function allAchievementsView(db: Db, f: AchievementFilter): AchievementView[] {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (f.gameId !== undefined) (where.push('a.game_id = ?'), params.push(f.gameId))
+  if (f.origin) (where.push('a.origin = ?'), params.push(f.origin))
+  if (f.platform) (where.push('a.platform = ?'), params.push(f.platform))
+  if (f.unlockedOnly) where.push('u.unlocked_at IS NOT NULL')
+  const list = achievements(db, where.length ? `WHERE ${where.join(' AND ')}` : '', params)
+  return f.rarityTier ? list.filter((a) => a.rarityTier === f.rarityTier) : list
+}

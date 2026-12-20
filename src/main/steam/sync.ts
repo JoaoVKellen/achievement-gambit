@@ -185,6 +185,57 @@ function localDayKey(sec: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+export interface GameStatsBundle {
+  stats: GameStats
+  /** datas locais das sessões fechadas */
+  dayKeys: string[]
+  /** quantas pausas longas (regresso) houve */
+  regressoGaps: number
+  totalSeconds: number
+}
+
+/** Estatísticas de um jogo para as conquistas da app (partilhado com as vistas da interface). */
+export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
+  const sessions = db
+    .prepare('SELECT started_at AS s, ended_at AS e FROM sessions WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY started_at')
+    .all(gameId) as { s: number; e: number }[]
+  const dayKeys = sessions.map((s) => localDayKey(s.s))
+
+  let regressoGaps = 0
+  let gapStart: number | null = null
+  let gapBefore: number | null = null
+  let maxEnd: number | null = null
+  for (const s of sessions) {
+    if (maxEnd !== null && s.s - maxEnd > REGRESSO_S) {
+      regressoGaps++
+      gapStart = s.s
+      gapBefore = maxEnd
+    }
+    maxEnd = maxEnd === null ? s.e : Math.max(maxEnd, s.e)
+  }
+
+  const total = repo.totalSeconds(db, gameId)
+  const off = db
+    .prepare(
+      `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
+       FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+       WHERE a.game_id = ? AND a.origin = 'platform' AND a.platform = 'steam'`
+    )
+    .get(gameId) as { total: number; unlocked: number }
+  return {
+    stats: {
+      firstSessionAt: sessions.length ? sessions[0].s : null,
+      totalSeconds: total,
+      official: { unlocked: off.unlocked, total: off.total },
+      lastSessionBefore: gapBefore,
+      sessionStart: gapStart
+    },
+    dayKeys,
+    regressoGaps,
+    totalSeconds: total
+  }
+}
+
 /** Recalcula conquistas da app, distintivos, título e XP total. Idempotente. */
 export function recomputeProgress(db: Db, nowSec: number): void {
   db.transaction(() => {
@@ -193,39 +244,12 @@ export function recomputeProgress(db: Db, nowSec: number): void {
     let totalSecondsAll = 0
 
     for (const game of repo.listGames(db)) {
-      const sessions = db
-        .prepare('SELECT started_at AS s, ended_at AS e FROM sessions WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY started_at')
-        .all(game.id) as { s: number; e: number }[]
-      for (const s of sessions) dayKeys.push(localDayKey(s.s))
+      const bundle = buildGameStats(db, game.id)
+      const stats = bundle.stats
+      regressoGaps += bundle.regressoGaps
+      dayKeys.push(...bundle.dayKeys)
+      totalSecondsAll += bundle.totalSeconds
 
-      let gapStart: number | null = null
-      let gapBefore: number | null = null
-      let maxEnd: number | null = null
-      for (const s of sessions) {
-        if (maxEnd !== null && s.s - maxEnd > REGRESSO_S) {
-          regressoGaps++
-          gapStart = s.s
-          gapBefore = maxEnd
-        }
-        maxEnd = maxEnd === null ? s.e : Math.max(maxEnd, s.e)
-      }
-
-      const total = repo.totalSeconds(db, game.id)
-      totalSecondsAll += total
-      const off = db
-        .prepare(
-          `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
-           FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
-           WHERE a.game_id = ? AND a.origin = 'platform' AND a.platform = 'steam'`
-        )
-        .get(game.id) as { total: number; unlocked: number }
-      const stats: GameStats = {
-        firstSessionAt: sessions.length ? sessions[0].s : null,
-        totalSeconds: total,
-        official: { unlocked: off.unlocked, total: off.total },
-        lastSessionBefore: gapBefore,
-        sessionStart: gapStart
-      }
       for (const r of evaluateAppAchievements(stats)) {
         const id = repo.upsertAchievement(db, {
           gameId: game.id,

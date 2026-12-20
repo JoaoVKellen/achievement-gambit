@@ -19,6 +19,8 @@ export interface CycleDeps {
   /** milissegundos */
   now: () => number
   steam: SteamAccess | null
+  /** Estado a guardar quando não há acesso Steam (por defeito 'sem-chave'). */
+  noSteamStatus?: 'sem-chave' | 'sem-conta'
 }
 
 /** Refresh da biblioteca + recolha Steam + recálculo. Nunca lança. */
@@ -38,7 +40,7 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
       deps.log(`Recolha Steam falhou: ${String(e)}`)
     }
   } else {
-    repo.setSyncState(db, 'steam_status', 'sem-chave')
+    repo.setSyncState(db, 'steam_status', deps.noSteamStatus ?? 'sem-chave')
   }
   try {
     recomputeProgress(db, nowSec)

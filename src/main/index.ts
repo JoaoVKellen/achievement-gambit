@@ -1,8 +1,10 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SteamAccess } from './cycle'
+import { createHandlers, registerIpc, themeSource } from './ipc'
+import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses } from './launch/sessions'
 import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
@@ -14,6 +16,7 @@ import { winRegistry } from './platform/winRegistry'
 import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
+import { DATA_CHANGED_CHANNEL, type ThemeChoice } from '../shared/api'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
@@ -21,58 +24,88 @@ const WATCH_INTERVAL_MS = 5000
 let db: Db
 let watcher: SessionWatcher
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     title: 'Achievement Gambit',
-    webPreferences: { preload: join(__dirname, '../preload/index.js') }
+    webPreferences: {
+      // electron-vite gera o preload em CommonJS (out/preload/index.js), exigido por sandbox: true
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
   })
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   else win.loadFile(join(__dirname, '../renderer/index.html'))
+  return win
+}
+
+function notifyDataChanged(): void {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
+  }
+}
+
+interface SteamResolution {
+  access: SteamAccess | null
+  /** Porquê não há acesso (quando access é null). */
+  status: 'sem-chave' | 'sem-conta'
 }
 
 /** Chave e SteamID são lidos a cada ciclo (a chave pode ser guardada depois do arranque). */
-async function resolveSteam(): Promise<SteamAccess | null> {
+async function resolveSteam(): Promise<SteamResolution> {
   try {
     const key = loadSteamKey(fileSecretStore(app.getPath('userData')), electronCipher)
+    if (!key) return { access: null, status: 'sem-chave' }
     const path = await steamPath(winRegistry)
-    if (!key || !path) return null
-    const steamId = await detectSteamId(nodeFileSystem, path)
-    return steamId ? { api: createSteamApi(key, fetch), steamId } : null
+    const steamId = path ? await detectSteamId(nodeFileSystem, path) : null
+    if (!steamId) return { access: null, status: 'sem-conta' }
+    return { access: { api: createSteamApi(key, fetch), steamId }, status: 'sem-conta' }
   } catch (e) {
     console.warn('Steam: não foi possível preparar a recolha', e)
-    return null
+    return { access: null, status: 'sem-conta' }
   }
 }
 
 async function cycle(): Promise<void> {
-  await runSyncCycle({
+  const steam = await resolveSteam()
+  const { errors } = await runSyncCycle({
     db,
     detectors: [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa],
     fs: nodeFileSystem,
     reg: winRegistry,
     log: console.warn,
     now: Date.now,
-    steam: await resolveSteam()
+    steam: steam.access,
+    noSteamStatus: steam.status
   })
+  repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
 
-function startBackground(): void {
-  let syncing = false
-  const guardedCycle = async (): Promise<void> => {
-    if (syncing) return
-    syncing = true
+/** Um ciclo de cada vez. Quem pede enquanto outro corre espera por ele e corre de seguida. */
+let running: Promise<void> | null = null
+function runCycle(): Promise<void> {
+  if (running) return running.then(() => runCycle())
+  running = (async () => {
     try {
       await cycle()
     } catch (e) {
       console.warn('Ciclo de recolha falhou', e)
     } finally {
-      syncing = false
+      running = null
+      notifyDataChanged()
     }
-  }
-  void guardedCycle()
-  setInterval(() => void guardedCycle(), SYNC_INTERVAL_MS)
+  })()
+  return running
+}
+
+function startBackground(): void {
+  void runCycle()
+  setInterval(() => {
+    if (!running) void runCycle()
+  }, SYNC_INTERVAL_MS)
 
   watcher = new SessionWatcher({
     listProcesses: psListProcesses,
@@ -81,9 +114,11 @@ function startBackground(): void {
     onGameClosed: (gameId) => {
       void (async () => {
         try {
-          await syncAfterClose({ db, now: Date.now, steam: await resolveSteam() }, gameId)
+          await syncAfterClose({ db, now: Date.now, steam: (await resolveSteam()).access }, gameId)
         } catch (e) {
           console.warn('Recolha ao fechar o jogo falhou', e)
+        } finally {
+          notifyDataChanged()
         }
       })()
     }
@@ -99,10 +134,56 @@ function startBackground(): void {
   }, WATCH_INTERVAL_MS)
 }
 
-app.whenReady().then(() => {
-  db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
-  repo.closeOrphanSessions(db)
-  createWindow()
-  startBackground()
-})
-app.on('window-all-closed', () => app.quit())
+function applySavedTheme(): void {
+  const t = repo.getSyncState(db, 'theme')
+  const choice: ThemeChoice = t === 'claro' || t === 'escuro' ? t : 'sistema'
+  nativeTheme.themeSource = themeSource(choice)
+}
+
+let mainWindow: BrowserWindow | null = null
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+
+  app
+    .whenReady()
+    .then(() => {
+      db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
+      repo.closeOrphanSessions(db)
+      applySavedTheme()
+      startBackground()
+      const store = fileSecretStore(app.getPath('userData'))
+      registerIpc(
+        createHandlers({
+          db,
+          opener: electronOpener,
+          watcher,
+          store,
+          cipher: electronCipher,
+          createApi: (key) => createSteamApi(key, fetch),
+          resolveSteamId: async () => {
+            const path = await steamPath(winRegistry)
+            return path ? detectSteamId(nodeFileSystem, path) : null
+          },
+          triggerCycle: runCycle,
+          applyTheme: (source) => {
+            nativeTheme.themeSource = source
+          },
+          now: Date.now
+        }),
+        ipcMain
+      )
+      mainWindow = createWindow()
+    })
+    .catch((e) => {
+      dialog.showErrorBox('Achievement Gambit', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)
+      app.quit()
+    })
+  app.on('window-all-closed', () => app.quit())
+}
