@@ -14,6 +14,7 @@ const NOW = 2_000_000_000
 const WEEK = 7 * 86400
 
 interface FakeOpts {
+  perApp?: Partial<Record<keyof SteamApi, (appId: number) => Error | null>>
   owned?: { appId: number; name: string; playtimeMinutes: number }[]
   throwOn?: Partial<Record<keyof SteamApi, Error>>
 }
@@ -21,8 +22,10 @@ interface FakeOpts {
 function fakeApi(o: FakeOpts = {}): { api: SteamApi; calls: Record<string, number>; achieved: Set<string> } {
   const calls: Record<string, number> = {}
   const achieved = new Set<string>(['A1'])
-  const hit = (k: keyof SteamApi): void => {
+  const hit = (k: keyof SteamApi, appId?: number): void => {
     calls[k] = (calls[k] ?? 0) + 1
+    const pe = appId !== undefined ? o.perApp?.[k]?.(appId) : null
+    if (pe) throw pe
     const e = o.throwOn?.[k]
     if (e) throw e
   }
@@ -31,23 +34,23 @@ function fakeApi(o: FakeOpts = {}): { api: SteamApi; calls: Record<string, numbe
       hit('ownedGames')
       return o.owned ?? [{ appId: DS3, name: 'DARK SOULS III', playtimeMinutes: 600 }]
     },
-    async schema() {
-      hit('schema')
+    async schema(appId) {
+      hit('schema', appId)
       return [
         { apiName: 'A1', name: 'Primeira', description: 'd1', icon: 'i1' },
         { apiName: 'A2', name: 'Segunda', description: 'd2', icon: 'i2' }
       ]
     },
-    async playerAchievements() {
-      hit('playerAchievements')
+    async playerAchievements(_s, appId) {
+      hit('playerAchievements', appId)
       return ['A1', 'A2'].map((n) => ({
         apiName: n,
         achieved: achieved.has(n),
         unlockTime: achieved.has(n) ? 1_700_000_000 : 0
       }))
     },
-    async globalPercentages() {
-      hit('globalPercentages')
+    async globalPercentages(appId) {
+      hit('globalPercentages', appId)
       return { A1: 0.5, A2: 60 }
     },
     async playerSummary() {
@@ -154,7 +157,7 @@ describe('syncSteam', () => {
   })
 
   it('offline a meio de um jogo não deixa conquistas parciais', async () => {
-    const { api } = fakeApi({ throwOn: { playerAchievements: new SteamOfflineError() } })
+    const { api } = fakeApi({ throwOn: { playerAchievements: new SteamOfflineError('network') } })
     const r = await syncSteam(db, api, '765', { now: NOW })
     expect(r.errors).toEqual(['offline'])
     expect(repo.listAchievements(db, dsId())).toHaveLength(0)
@@ -181,6 +184,63 @@ describe('syncSteam', () => {
     const r = await syncSteam(db, api, '765', { now: NOW })
     expect(r.errors).toEqual([])
     expect(repo.getProfile(db).name).toBeNull()
+  })
+})
+
+describe('isolamento de falhas por jogo', () => {
+  const two = [
+    { appId: 111, name: 'Um', playtimeMinutes: 30 },
+    { appId: DS3, name: 'DARK SOULS III', playtimeMinutes: 600 }
+  ]
+
+  it('erro http num jogo: o seguinte sincroniza, marcador do 1º fica por escrever, status ok', async () => {
+    const { api } = fakeApi({
+      owned: two,
+      perApp: { globalPercentages: (id) => (id === 111 ? new SteamOfflineError('http') : null) }
+    })
+    const r = await syncSteam(db, api, '765', { now: NOW })
+    expect(r.errors).toEqual(['offline'])
+    expect(r.newUnlocks).toBe(1)
+    expect(repo.getSyncState(db, 'steam_playtime_111')).toBeNull()
+    expect(repo.getSyncState(db, `steam_playtime_${DS3}`)).toBe('600')
+    expect(repo.getSyncState(db, 'steam_status')).toBe('ok')
+  })
+
+  it('erro de rede pára o ciclo com status offline', async () => {
+    const { api, calls } = fakeApi({
+      owned: two,
+      perApp: { playerAchievements: () => new SteamOfflineError('network') }
+    })
+    const r = await syncSteam(db, api, '765', { now: NOW })
+    expect(r.errors).toEqual(['offline'])
+    expect(calls.playerAchievements).toBe(1)
+    expect(repo.getSyncState(db, 'steam_status')).toBe('offline')
+  })
+
+  it('chave inválida em playerAchievements pára o ciclo; em schema é só desse jogo', async () => {
+    const a = fakeApi({ owned: two, perApp: { playerAchievements: () => new SteamKeyError() } })
+    await syncSteam(db, a.api, '765', { now: NOW })
+    expect(a.calls.playerAchievements).toBe(1)
+    expect(repo.getSyncState(db, 'steam_status')).toBe('chave')
+    const b = fakeApi({ owned: two, perApp: { schema: (id) => (id === 111 ? new SteamKeyError() : null) } })
+    const r = await syncSteam(openDatabase(':memory:'), b.api, '765', { now: NOW })
+    expect(b.calls.playerAchievements).toBe(2)
+    expect(r.newUnlocks).toBe(1)
+  })
+
+  it('erro desconhecido: código erro, registado no log, ciclo continua', async () => {
+    const logs: string[] = []
+    const { api } = fakeApi({
+      owned: two,
+      perApp: { schema: (id) => (id === 111 ? new Error('boom') : null) }
+    })
+    const r = await syncSteam(db, api, '765', { now: NOW, log: (m) => void logs.push(m) })
+    expect(r.errors).toEqual(['erro'])
+    expect(r.newUnlocks).toBe(1)
+    expect(logs).toHaveLength(1)
+    expect(logs[0]).toContain('111')
+    expect(logs[0]).toContain('boom')
+    expect(repo.getSyncState(db, 'steam_status')).toBe('ok')
   })
 })
 

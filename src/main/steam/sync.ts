@@ -19,12 +19,15 @@ function errorCode(e: unknown): string {
   if (e instanceof SteamPrivateProfileError) return 'perfil-privado'
   if (e instanceof SteamKeyError) return 'chave'
   if (e instanceof SteamOfflineError) return 'offline'
-  return 'offline'
+  return 'erro'
 }
 
 function hasUnlock(db: Db, achievementId: number): boolean {
   return db.prepare('SELECT 1 FROM unlocks WHERE achievement_id = ?').get(achievementId) !== undefined
 }
+
+/** Chaves inválidas vindas de playerAchievements: valem para todos os jogos. */
+const globalKeyErrors = new WeakSet<Error>()
 
 /** Recolhe um jogo. Todos os pedidos antes de qualquer escrita (falha = nada gravado). */
 async function syncApp(
@@ -35,7 +38,13 @@ async function syncApp(
   gameId: number,
   now: number
 ): Promise<number> {
-  const player = await api.playerAchievements(steamId, appId)
+  let player
+  try {
+    player = await api.playerAchievements(steamId, appId)
+  } catch (e) {
+    if (e instanceof SteamKeyError) globalKeyErrors.add(e)
+    throw e
+  }
   const stored = db
     .prepare("SELECT api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam'")
     .all(gameId) as { apiName: string }[]
@@ -89,9 +98,13 @@ export async function syncSteam(
   db: Db,
   api: SteamApi,
   steamId: string,
-  opts: { appIds?: number[]; now: number }
+  opts: { appIds?: number[]; now: number; log?: (msg: string) => void }
 ): Promise<SyncReport> {
   const report: SyncReport = { newUnlocks: 0, errors: [] }
+  const log = opts.log ?? ((m: string) => console.warn(m))
+  const addError = (c: string): void => {
+    if (!report.errors.includes(c)) report.errors.push(c)
+  }
   const finish = (status: string): SyncReport => {
     repo.setSyncState(db, 'steam_status', status)
     return report
@@ -124,12 +137,29 @@ export async function syncSteam(
     }
     for (const a of opts.appIds ?? []) todo.add(a)
 
+    let globalError: string | null = null
     for (const appId of todo) {
       const gameId = repo.findGameIdByLink(db, 'steam', String(appId))
       if (gameId === null) continue
-      report.newUnlocks += await syncApp(db, api, steamId, appId, gameId, opts.now)
-      const minutes = playtime.get(appId)
-      if (minutes !== undefined) repo.setSyncState(db, `steam_playtime_${appId}`, String(minutes))
+      try {
+        report.newUnlocks += await syncApp(db, api, steamId, appId, gameId, opts.now)
+        const minutes = playtime.get(appId)
+        if (minutes !== undefined) repo.setSyncState(db, `steam_playtime_${appId}`, String(minutes))
+      } catch (e) {
+        const code = errorCode(e)
+        addError(code)
+        if (code === 'erro') {
+          log(`Steam: falha no jogo ${appId}: ${e instanceof Error ? e.message : String(e)}`)
+        }
+        // erros globais: parar o ciclo; os restantes seguem para o jogo seguinte
+        if (
+          (e instanceof SteamKeyError && globalKeyErrors.has(e)) ||
+          (e instanceof SteamOfflineError && e.kind === 'network')
+        ) {
+          globalError = code
+          break
+        }
+      }
     }
 
     try {
@@ -138,11 +168,13 @@ export async function syncSteam(
     } catch {
       // perfil é opcional
     }
+    if (globalError) return finish(globalError)
     repo.setSyncState(db, 'steam_last_sync', String(opts.now))
     return finish('ok')
   } catch (e) {
     const code = errorCode(e)
-    report.errors.push(code)
+    addError(code)
+    if (code === 'erro') log(`Steam: falha: ${e instanceof Error ? e.message : String(e)}`)
     return finish(code)
   }
 }

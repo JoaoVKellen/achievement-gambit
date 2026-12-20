@@ -18,7 +18,8 @@ export class SteamKeyError extends Error {
 
 /** Sem rede, limite de pedidos ou erro do servidor: tentar no ciclo seguinte. */
 export class SteamOfflineError extends Error {
-  constructor() {
+  /** network: fetch rejeitado/timeout; http: 5xx, 429, 4xx inesperado ou resposta ilegível */
+  constructor(public readonly kind: 'network' | 'http' = 'http') {
     super('Steam indisponível')
     this.name = 'SteamOfflineError'
   }
@@ -73,7 +74,7 @@ export function createSteamApi(key: string, fetchFn: typeof fetch, timeoutMs = 1
     try {
       res = await fetchFn(`${BASE}/${path}?${q.toString()}`, { signal: AbortSignal.timeout(timeoutMs) })
     } catch {
-      throw new SteamOfflineError()
+      throw new SteamOfflineError('network')
     }
     if (res.status >= 500 || res.status === 429) throw new SteamOfflineError()
     let json: Json | null = null
