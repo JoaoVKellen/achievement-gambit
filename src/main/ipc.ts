@@ -6,7 +6,7 @@ import { checkPriceKey, gamePrices, offerUrls, steamStoreAppId, type PriceKeys }
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
-import { installTarget, launch, playTarget, type Opener } from './launch/launcher'
+import { consoleStoreUrl, installTarget, launch, playTarget, type Opener } from './launch/launcher'
 import {
   clearPriceKey,
   clearSteamKey,
@@ -106,7 +106,7 @@ const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
 const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
-const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'native']
+const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
 export function readMusicSource(db: Db): MusicSource {
@@ -261,6 +261,16 @@ export function createHandlers(deps: IpcDeps): Handlers {
         : has(game.chosenPlatform) ? game.chosenPlatform : (game.preferredPlatform ?? game.platforms[0]?.platform)
       const link = game.platforms.find((p) => p.platform === wanted)
       if (!link) return { ok: false, error: 'nao-encontrado' }
+      // consola: abre a página do jogo na loja, sem pop-up de instalação nem vigia de processos
+      const store = consoleStoreUrl(link.platform, game.name)
+      if (store) {
+        try {
+          await deps.opener.openExternal(store)
+          return { ok: true }
+        } catch {
+          return { ok: false, error: 'launcher' }
+        }
+      }
       let target
       if (kind === 'play') {
         try {

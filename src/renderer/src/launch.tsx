@@ -30,6 +30,16 @@ export function pickPlatform(g: LaunchGame, kind: LaunchKind): Platform | 'pergu
   return 'perguntar'
 }
 
+/** Lojas de consola: os jogos não se lançam no PC, o botão abre a loja da consola. */
+export const CONSOLE_PLATFORMS: Platform[] = ['psn']
+
+/** "Jogar", "Instalar" ou, para jogos só de consola, "Ver na loja". */
+export function actionLabel(g: LaunchGame): 'Jogar' | 'Instalar' | 'Ver na loja' {
+  if (g.installed) return 'Jogar'
+  const c = launchChoices(g, 'install')
+  return c.length > 0 && c.every((p) => CONSOLE_PLATFORMS.includes(p)) ? 'Ver na loja' : 'Instalar'
+}
+
 /** Loja que aparece no cartão e no botão principal. */
 export function mainPlatform(g: LaunchGame): Platform | null {
   const c = launchChoices(g, g.installed ? 'play' : 'install')

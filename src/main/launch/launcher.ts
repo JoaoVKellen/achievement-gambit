@@ -40,10 +40,18 @@ export function playTarget(link: PlatformLink, exePath: string | null): LaunchTa
       // o executável do jogo arranca-o pelo Rockstar Games Launcher
       if (!exePath) throw new Error('Jogo Rockstar sem executável')
       return { kind: 'exe', value: exePath }
+    case 'psn':
+      // jogo de consola: não arranca no PC (a app abre a PlayStation Store, ver consoleStoreUrl)
+      throw new Error('Jogo de consola')
     case 'native':
       if (!exePath) throw new Error('Jogo nativo sem caminho do executável')
       return { kind: 'exe', value: exePath }
   }
+}
+
+/** Jogos de consola: "Ver na loja" abre a loja da consola, procurando pelo nome do jogo. */
+export function consoleStoreUrl(platform: PlatformLink['platform'], name: string): string | null {
+  return platform === 'psn' ? `https://store.playstation.com/pt-pt/search/${encodeURIComponent(name)}` : null
 }
 
 export function installTarget(link: PlatformLink): string | null {
@@ -64,6 +72,8 @@ export function installTarget(link: PlatformLink): string | null {
     case 'battlenet':
       return `battlenet://${id}`
     case 'rockstar':
+      return null
+    case 'psn':
       return null
     case 'native':
       return null

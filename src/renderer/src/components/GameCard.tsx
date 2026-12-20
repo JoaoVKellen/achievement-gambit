@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { GameCard as GameCardData } from '../../../shared/api'
 import { fmtHours } from '../format'
 import { glass } from '../glass'
-import { mainPlatform } from '../launch'
+import { actionLabel, mainPlatform } from '../launch'
 import { PLATFORM_NAMES, PLATFORM_SHORT, solidFor, useTheme } from '../theme'
 import { IconPlay } from './Icons'
 import { ProgressBar } from './ProgressBar'
@@ -25,7 +25,7 @@ export function GameCard({
     : null
   const full = game.achievementsTotal > 0 && game.achievementsUnlocked >= game.achievementsTotal
   const platform = mainPlatform(game)
-  const action = game.installed ? 'Jogar' : 'Instalar'
+  const action = actionLabel(game)
   return (
     <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t) }}>
       <div style={{ position: 'relative' }}>

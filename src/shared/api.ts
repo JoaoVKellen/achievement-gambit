@@ -2,7 +2,7 @@
 import type { AmbientPalette } from './ambient'
 export type { AmbientPalette } from './ambient'
 
-export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'native'
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
 export type RarityTier = 'lendaria' | 'epica' | 'rara' | 'incomum' | 'comum' | 'sem-dados'
 /** Aparência do tema escuro: vidro fosco ou painéis sólidos. */
@@ -229,8 +229,8 @@ export interface AchievementFilter {
 }
 
 /** Lojas que se ligam por login na página oficial (a Steam continua com a chave pessoal). */
-export type AccountId = 'gog' | 'epic' | 'xbox' | 'ubisoft' | 'ea' | 'rockstar'
-export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar']
+export type AccountId = 'gog' | 'epic' | 'xbox' | 'ubisoft' | 'ea' | 'rockstar' | 'psn'
+export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn']
 export type AccountStatus = 'desligado' | 'ligado' | 'expirada' | 'erro'
 
 export interface AccountView {

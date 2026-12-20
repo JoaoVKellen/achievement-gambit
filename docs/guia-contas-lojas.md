@@ -95,6 +95,24 @@ Para terminar também as sessões do lado da EA, usa myaccount.ea.com › Segura
 
 A sessão fica guardada só nesta app. **Desligar** apaga-a. Os pedidos ao Social Club correm numa página escondida do próprio Social Club, que renova a sessão sozinha (não oficial: a Rockstar pode mudar isto).
 
+## PlayStation
+
+**O que dá:** os jogos de PS4 e PS5 em que jogaste, com as horas oficiais, e os troféus de PS3, PS4, PS5 e Vita com raridade e data. Os jogos de PS3 e Vita entram pela lista de troféus, sem horas.
+
+**Como ligar:**
+
+1. Em Definições › Contas das lojas, carrega em **Ligar conta** na linha PlayStation. Abre-se a página oficial de login da Sony (my.account.sony.com).
+2. Entra com o e-mail e a palavra-passe da PlayStation Network. A app nunca vê a palavra-passe.
+3. Se tiveres a verificação em dois passos, escreve o código.
+4. Quando a página da PlayStation abrir, a janela lê a sessão (o NPSSO, em ca.account.sony.com/api/v1/ssocookie), fecha-se sozinha e a linha passa a **Ligado como &lt;ID online&gt;**.
+
+**Bom saber:**
+
+- Os jogos de consola não se lançam no PC. Aparecem com a etiqueta PlayStation e o botão **Ver na loja** abre a PlayStation Store.
+- Os troféus chegam aos poucos, até 25 jogos por recolha. A app só volta a ler um jogo quando a PSN diz que a lista dele mudou.
+- A ligação usa a mesma autorização da app PlayStation para telemóvel, que a Sony não publica para outras apps (como o psn-api e o Playnite). Dura cerca de dois meses; depois a linha passa a "Ligação expirada" e basta entrar outra vez. Se a Sony mudar o serviço, os dados já guardados ficam.
+- **Desligar** apaga a autorização deste PC. Para terminar as sessões do lado da Sony, usa playstation.com › Definições da conta › Segurança.
+
 ## Plano de recurso de conquistas
 
 Para jogos cuja loja não dá conquistas (Battle.net, Rockstar sem conta ligada, jogos antigos sem loja, ou jogos da GOG, Epic, Ubisoft e EA sem conquistas na loja), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.

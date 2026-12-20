@@ -1,7 +1,10 @@
 import type { AccountId } from '../../shared/api'
 import type { Platform } from '../db/repo'
 
-export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{
+export type Fetch = (
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string; redirect?: 'follow' | 'manual' }
+) => Promise<{
   ok: boolean
   status: number
   json(): Promise<unknown>
@@ -67,6 +70,11 @@ export interface AccountProvider {
   partition?: string
   /** Pedidos próprios desta loja (Rockstar: correm dentro da página do Social Club); por omissão, o fetch da app. */
   readonly http?: Fetch
+  /**
+   * PlayStation: depois do login a loja leva a uma página sua (matches); a janela abre então
+   * a página `next`, de onde se lê o código (codePage).
+   */
+  afterLogin?: { matches(url: string): boolean; next: string }
   /** Lê o código de autorização do endereço final do login. */
   captureCode(url: string): string | null
   /**

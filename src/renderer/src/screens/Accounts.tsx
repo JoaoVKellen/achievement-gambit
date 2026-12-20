@@ -4,7 +4,7 @@ import { api } from '../data'
 import { glass, pane } from '../glass'
 import { useTheme } from '../theme'
 
-export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games' }
+export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games', psn: 'PlayStation' }
 
 const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
   cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
@@ -96,6 +96,17 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
         <>Se tiveres a verificação em dois passos, escreve o código. A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nickname&gt;</strong>.</>
       ],
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a sessão do Social Club guardada neste PC. Para terminar também as sessões do lado da Rockstar, muda a palavra-passe em {link('https://socialclub.rockstargames.com/settings', 'socialclub.rockstargames.com › Definições')}.</>
+    },
+    psn: {
+      gives: 'Os jogos de PS4 e PS5 em que jogaste, com as horas oficiais, e os troféus de PS3, PS4, PS5 e Vita com raridade e data. Os jogos de PS3 e Vita entram pela lista de troféus.',
+      missing: 'Os jogos de consola não se lançam a partir do PC: aparecem com a etiqueta PlayStation e "Ver na loja" abre a PlayStation Store. A PSN não dá horas de PS3 nem Vita. A ligação usa a mesma autorização da app PlayStation para telemóvel, que a Sony não publica para outras apps: se a Sony a mudar, a conta passa a "Ligação expirada" e os dados guardados ficam.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Sony (my.account.sony.com).</>,
+        <>Entra com o e-mail e a palavra-passe da PlayStation Network. A app nunca vê a palavra-passe.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código. Quando a página da PlayStation abrir, a janela lê a sessão, fecha-se sozinha e a linha passa a <strong>Ligado como &lt;ID online&gt;</strong>.</>,
+        <>Os troféus chegam aos poucos, até 25 jogos por recolha. Os troféus que ganhares na consola aparecem quando a app voltar a recolher.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. A sessão dura cerca de dois meses; depois a app pede para entrares outra vez. Para terminar também as sessões do lado da Sony, entra em {link('https://www.playstation.com/', 'playstation.com')} e usa Definições da conta › Segurança.</>
     }
   }
 }

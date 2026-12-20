@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.9.0',
+    items: [
+      'PlayStation: liga a tua conta em Contas (login na página oficial da Sony) e os teus jogos de PS4 e PS5 entram na biblioteca com as horas jogadas.',
+      'Troféus da PlayStation com raridade, também de PS3 e Vita, contam para o XP como as outras conquistas.',
+      'Os jogos de consola mostram "Ver na loja", que abre a página na PlayStation Store.'
+    ]
+  },
+  {
     version: '0.8.2',
     items: [
       'Ilha da música na barra de cima, com pausa e mudar de faixa.',

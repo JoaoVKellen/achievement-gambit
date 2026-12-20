@@ -43,9 +43,19 @@ export async function openLoginWindow(provider: AccountProvider, parent?: unknow
     }
     win.webContents.on('will-navigate', check)
     win.webContents.on('will-redirect', check)
+    let jumped = false
     win.webContents.on('did-navigate', (_e, url) => {
       const code = provider.captureCode(url)
-      if (code) finish(code)
+      if (code) {
+        finish(code)
+        return
+      }
+      // PlayStation: com a sessão aberta, abre a página da loja que tem o código
+      const after = provider.afterLogin
+      if (after && !jumped && !done && after.matches(url)) {
+        jumped = true
+        void win.loadURL(after.next)
+      }
     })
     // Epic: o código vem no texto de uma página JSON da própria loja (só nesse endereço).
     // Ubisoft: a sessão fica no armazenamento local da página da loja depois do login.

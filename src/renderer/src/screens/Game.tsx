@@ -8,7 +8,7 @@ import { OriginBadge } from '../components/OriginBadge'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { api, useData } from '../data'
 import { useAmbientArt } from '../ambient'
-import { launchChoices, mainPlatform, useLauncher } from '../launch'
+import { actionLabel, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
@@ -95,7 +95,7 @@ export function Game({ id, onBack, onOpenSettings }: { id: number; onBack: () =>
           ) : choices.length > 0 ? (
             <button type="button" onClick={() => void launch.start(game, 'install')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
-              Instalar
+              {actionLabel(game)}
             </button>
           ) : null}
           {game.installed && others.map((p) => (

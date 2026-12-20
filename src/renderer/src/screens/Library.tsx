@@ -7,7 +7,7 @@ import { useData } from '../data'
 import { useLauncher } from '../launch'
 import { PLATFORM_SHORT, useTheme } from '../theme'
 
-const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'native']
+const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'psn', 'native']
 type State = 'todos' | 'instalados' | 'nao-instalados'
 
 export function Library({ onOpenGame, initialSearch = '' }: { onOpenGame: (id: number) => void; initialSearch?: string }): JSX.Element {

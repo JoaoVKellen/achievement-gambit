@@ -1,6 +1,6 @@
 import type { Fetch } from '../../src/main/accounts/types'
 
-export type Route = (url: string, init?: Parameters<Fetch>[1]) => { status: number; body?: unknown } | Error
+export type Route = (url: string, init?: Parameters<Fetch>[1]) => { status: number; body?: unknown; headers?: Record<string, string> } | Error
 
 /** Servidor falso: a primeira rota cujo prefixo coincide responde. Regista os pedidos. */
 export interface Call {
@@ -19,7 +19,8 @@ export function fakeHttp(routes: Record<string, Route>): { http: Fetch; calls: C
     if (!hit) return { ok: false, status: 404, json: async () => ({}) }
     const r = routes[hit](url, init)
     if (r instanceof Error) throw r
-    return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body }
+    const h = r.headers ?? {}
+    return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body, headers: { get: (n: string) => h[n.toLowerCase()] ?? null } }
   }
   return { http, calls }
 }

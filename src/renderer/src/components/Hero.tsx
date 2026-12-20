@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameCard, NewsItem } from '../../../shared/api'
 import { fmtDay, fmtHours } from '../format'
-import { mainPlatform } from '../launch'
+import { actionLabel, mainPlatform } from '../launch'
 import { useAmbientArt } from '../ambient'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
@@ -115,7 +115,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
         <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
           {s.kind === 'game' ? (
             <>
-              <button type="button" onClick={() => onPlay(s.game)} style={{ ...btn, background: t.accentBtn, color: '#FFFFFF' }}>{s.game.installed ? '▶ Jogar' : 'Instalar'}</button>
+              <button type="button" onClick={() => onPlay(s.game)} style={{ ...btn, background: t.accentBtn, color: '#FFFFFF' }}>{s.game.installed ? '▶ Jogar' : actionLabel(s.game)}</button>
               <button type="button" onClick={() => onOpenGame(s.game.id)} style={{ ...btn, fontWeight: 600, padding: '0 16px', background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>Detalhes</button>
             </>
           ) : (
