@@ -32,6 +32,15 @@ jobs:
       - name: Testes
         run: npx vitest run
 
+      - name: Criar etiqueta da versão
+        shell: bash
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$V" > /dev/null; then
+            git tag "$V"
+            git push origin "$V"
+          fi
+
       - name: Gerar e publicar
         run: npx electron-vite build && npx electron-builder --win nsis portable --x64 --publish always
         env:
