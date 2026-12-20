@@ -71,3 +71,17 @@ describe('perfil e distintivos', () => {
     expect(row).toEqual({ tier: 2, progress: 5 })
   })
 })
+
+describe('auxiliares da biblioteca', () => {
+  it('findGameIdByLink, setInstalled e setExePath', () => {
+    const id = repo.upsertGame(db, game('H'))
+    repo.addPlatformLink(db, id, { platform: 'gog', platformGameId: 'x', installDir: null })
+    expect(repo.findGameIdByLink(db, 'gog', 'x')).toBe(id)
+    expect(repo.findGameIdByLink(db, 'gog', 'y')).toBeNull()
+    repo.setInstalled(db, id, false)
+    repo.setExePath(db, id, 'C:\\h.exe')
+    const g = repo.listGames(db)[0]
+    expect(g.installed).toBe(false)
+    expect(g.exePath).toBe('C:\\h.exe')
+  })
+})

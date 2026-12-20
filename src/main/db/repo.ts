@@ -197,3 +197,23 @@ export function setBadge(db: Db, badgeId: string, tier: 0 | 1 | 2 | 3 | 4, progr
      ON CONFLICT(id) DO UPDATE SET tier=excluded.tier, progress=excluded.progress`
   ).run(badgeId, tier, progress)
 }
+
+export function findGameIdByLink(db: Db, platform: Platform, platformGameId: string): number | null {
+  const r = db
+    .prepare('SELECT game_id AS id FROM game_platforms WHERE platform = ? AND platform_game_id = ?')
+    .get(platform, platformGameId) as { id: number } | undefined
+  return r ? r.id : null
+}
+
+export function findGameIdByName(db: Db, name: string): number | null {
+  const r = db.prepare('SELECT id FROM games WHERE name = ?').get(name) as { id: number } | undefined
+  return r ? r.id : null
+}
+
+export function setInstalled(db: Db, gameId: number, installed: boolean): void {
+  db.prepare('UPDATE games SET installed = ? WHERE id = ?').run(installed ? 1 : 0, gameId)
+}
+
+export function setExePath(db: Db, gameId: number, exePath: string | null): void {
+  db.prepare('UPDATE games SET exe_path = ? WHERE id = ?').run(exePath, gameId)
+}
