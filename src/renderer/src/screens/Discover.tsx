@@ -269,8 +269,8 @@ function PromoCard({ p }: { p: PromoView }): JSX.Element {
   }
   return (
     <div data-testid="promo" className="ag-lift" style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
-      <button type="button" onClick={() => open({ to: 'steam', appId: p.appId })} aria-label={`Ver ${p.name} na Steam`} style={{ padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%' }}>
-        {p.imageUrl && !imgFailed && <img src={p.imageUrl} alt="" onError={() => setImgFailed(true)} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', opacity: p.owned ? 0.55 : 1 }} />}
+      <button type="button" onClick={() => open({ to: 'steam', appId: p.appId })} aria-label={`Ver ${p.name} na Steam`} style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}>
+        {p.imageUrl && !imgFailed && <img src={p.imageUrl} alt="" onError={() => setImgFailed(true)} style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '460 / 215', objectFit: 'cover', opacity: p.owned ? 0.55 : 1 }} />}
       </button>
       <span style={{ position: 'absolute', top: 10, left: 10, padding: '3px 9px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 12, fontWeight: 800 }}>-{p.cut}%</span>
       {!p.owned && (
