@@ -5,6 +5,8 @@ import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components
 import { api, useData } from '../data'
 import { useTheme } from '../theme'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
+import { AccountRow } from './Accounts'
+import { glass } from '../glass'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -50,7 +52,7 @@ export function Settings({ onThemeChange }: { onThemeChange?: (c: ThemeChoice) =
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Steam</SectionTitle>
-        <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, background: bad ? t.warnSoft : t.surface }}>
+        <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t), ...(bad ? { background: t.warnSoft } : {}) }}>
           {data.steamName && <span style={{ fontSize: 13, color: t.sub }}>Conta: {data.steamName}</span>}
           <p role={bad ? 'status' : undefined} style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: bad ? t.warn : t.text }}>
             {STEAM_MESSAGES[data.steamStatus]}
@@ -62,6 +64,14 @@ export function Settings({ onThemeChange }: { onThemeChange?: (c: ThemeChoice) =
             {data.steamErrors.map((c) => <li key={c}>{STEAM_ERROR_MESSAGES[c] ?? `Erro: ${c}`}</li>)}
           </ul>
         )}
+      </section>
+
+      <section id="contas" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <SectionTitle>Contas das lojas</SectionTitle>
+        <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+          Liga cada loja uma vez, na página oficial dela, para veres toda a biblioteca, também os jogos não instalados. Cada loja tem o seu guia.
+        </p>
+        {data.accounts.map((a) => <AccountRow key={a.id} a={a} />)}
       </section>
 
       <section id="steam-key" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

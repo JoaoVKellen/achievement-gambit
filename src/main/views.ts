@@ -232,6 +232,8 @@ export function profileView(db: Db): ProfileView {
       .map(badgeView),
     badges: badges.map(badgeView),
     availableTitles: titlesFor(badges),
+    emblem: repo.getSyncState(db, 'profile_emblem') || null,
+    tags: parseIds(repo.getSyncState(db, 'profile_tags')),
     stats: {
       games: games.length,
       hoursPlayed: Math.round((seconds / 3600) * 10) / 10,

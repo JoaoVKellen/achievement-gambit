@@ -1,0 +1,122 @@
+import { useState, type ReactNode } from 'react'
+import type { AccountId, AccountView, ConnectAccountResult } from '../../../shared/api'
+import { api } from '../data'
+import { glass } from '../glass'
+import { useTheme } from '../theme'
+
+export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG' }
+
+const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
+  cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
+  cifra: 'O Windows não permitiu guardar a autorização de forma segura.',
+  offline: 'Sem ligação à loja. Tenta outra vez daqui a pouco.',
+  erro: 'Algo correu mal ao ligar a conta. Tenta outra vez; se repetir, a loja pode ter mudado o login.'
+}
+
+export function accountStatusText(a: AccountView): string {
+  switch (a.status) {
+    case 'ligado': return `Ligado como ${a.userName ?? '…'}${a.gameCount !== null ? ` · ${a.gameCount} jogos` : ''}`
+    case 'expirada': return 'Ligação expirada'
+    case 'erro': return `Erro na última recolha${a.userName ? ` (${a.userName})` : ''}`
+    default: return 'Não ligado'
+  }
+}
+
+interface Guide {
+  gives: string
+  missing: string
+  steps: ReactNode[]
+  revoke: ReactNode
+}
+
+function guides(link: (href: string, label: string) => ReactNode): Record<AccountId, Guide> {
+  return {
+    gog: {
+      gives: 'A biblioteca completa da conta GOG (jogos instalados e não instalados), com as capas.',
+      missing: 'As conquistas e as horas da GOG ainda não chegam por esta ligação: as horas são as medidas pela app.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da GOG (auth.gog.com).</>,
+        <>Entra com o teu e-mail e palavra-passe da GOG, como no site. A app nunca vê a palavra-passe.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código que a GOG te enviar por e-mail.</>,
+        <>A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nome&gt;</strong>. Os jogos aparecem na Biblioteca em poucos segundos.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para terminar também a sessão do lado da GOG, muda a palavra-passe em {link('https://www.gog.com/account/settings/security', 'gog.com › Definições › Segurança')}.</>
+    }
+  }
+}
+
+const TROUBLE = [
+  'A janela fica em branco: verifica a ligação à internet e tenta outra vez.',
+  'Aparece um CAPTCHA: resolve-o na própria janela, como no site.',
+  '"Ligação expirada": a loja deixou de aceitar a autorização. Carrega em Ligar outra vez.',
+  '"Erro na última recolha": a loja pode ter mudado o serviço. Os jogos já conhecidos continuam na biblioteca.'
+]
+
+/** Uma linha por loja, com o guia de ligação no mesmo formato do guia da chave Steam. */
+export function AccountRow({ a }: { a: AccountView }): JSX.Element {
+  const t = useTheme()
+  const [open, setOpen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+  const name = ACCOUNT_NAMES[a.id]
+  const link = (href: string, label: string): ReactNode => <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
+  const g = guides(link)[a.id]
+  const btn = { height: 36, padding: '0 16px', borderRadius: 999, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
+
+  async function connect(): Promise<void> {
+    setBusy(true)
+    setConfirming(false)
+    let r: ConnectAccountResult
+    try { r = await api().connectAccount(a.id) } catch { r = { ok: false, error: 'erro' } }
+    setBusy(false)
+    setFeedback(r.ok ? { ok: true, text: `Ligado como ${r.name ?? name}` } : { ok: false, text: CONNECT_ERRORS[r.error ?? 'erro'] })
+  }
+  async function disconnect(): Promise<void> {
+    setBusy(true)
+    try { await api().disconnectAccount(a.id); setFeedback(null) } catch { setFeedback({ ok: false, text: 'Não foi possível desligar a conta.' }) }
+    setBusy(false)
+  }
+
+  const bad = a.status === 'expirada' || a.status === 'erro'
+  const action = a.status === 'desligado' ? 'Ligar conta' : a.status === 'expirada' ? 'Ligar outra vez' : null
+  return (
+    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...glass(t) }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span style={{ width: 110, fontSize: 15, fontWeight: 700 }}>{name}</span>
+        <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 14, color: bad ? t.warn : a.status === 'ligado' ? t.text : t.sub }}>{accountStatusText(a)}</span>
+        <button type="button" className="ag-chip" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Guia</button>
+        {action && (
+          <button type="button" className="ag-btn" disabled={busy} onClick={() => setConfirming(true)} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF', opacity: busy ? 0.6 : 1 }}>
+            {busy ? 'A ligar…' : action}
+          </button>
+        )}
+        {(a.status === 'ligado' || a.status === 'erro') && (
+          <button type="button" className="ag-chip" disabled={busy} onClick={() => void disconnect()} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Desligar</button>
+        )}
+      </div>
+      {confirming && (
+        <div role="dialog" aria-label={`Ligar a conta ${name}`} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 14, background: t.accentSoft }}>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+            Vais entrar na página oficial da {name}. A autorização que a loja devolve dá acesso à tua conta {name} e fica guardada, cifrada, só neste PC. A app nunca vê a tua palavra-passe.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="ag-btn" onClick={() => void connect()} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF' }}>Continuar</button>
+            <button type="button" onClick={() => setConfirming(false)} style={{ ...btn, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text }}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {feedback && <p role={feedback.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 13, color: feedback.ok ? t.green : t.warn }}>{feedback.text}</p>}
+      {open && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14, lineHeight: 1.55 }}>
+          <p style={{ margin: 0 }}><strong>O que esta ligação dá:</strong> {g.gives}</p>
+          <p style={{ margin: 0, color: t.sub }}><strong>O que ainda não dá:</strong> {g.missing}</p>
+          <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+          <p style={{ margin: 0 }}><strong>Retirar o acesso:</strong> {g.revoke}</p>
+          <p style={{ margin: 0, fontWeight: 600 }}>Se correr mal</p>
+          <ul style={{ margin: 0, paddingLeft: 20, color: t.sub }}>{TROUBLE.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  )
+}

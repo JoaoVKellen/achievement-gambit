@@ -69,6 +69,10 @@ export interface ProfileView {
   featuredBadges: BadgeView[]
   badges: BadgeView[]
   availableTitles: string[]
+  /** emblema escolhido (ao lado da foto da Steam) */
+  emblem: string | null
+  /** até 3 etiquetas */
+  tags: string[]
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
@@ -152,6 +156,7 @@ export interface GambitApi {
   /** Abre a janela de login oficial da loja e guarda a autorização cifrada. */
   connectAccount(id: AccountId): Promise<ConnectAccountResult>
   disconnectAccount(id: AccountId): Promise<void>
+  setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
 }
@@ -173,7 +178,8 @@ export const INVOKE_METHODS = [
   'setFeaturedBadges',
   'setTitle',
   'connectAccount',
-  'disconnectAccount'
+  'disconnectAccount',
+  'setProfileLook'
 ] as const
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]

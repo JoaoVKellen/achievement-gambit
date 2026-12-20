@@ -10,16 +10,17 @@ A biblioteca do Achievement Gambit passa a mostrar todos os jogos que o João te
 
 **Objetivos**
 
-- Ligar as contas GOG, Epic Games, Ubisoft Connect e EA à app, com o login oficial de cada loja.
+- Ligar as contas GOG, Epic Games, Ubisoft Connect, EA, Xbox e Rockstar à app, com o login oficial de cada loja (a Steam continua com a chave pessoal).
 - Mostrar na biblioteca todos os jogos de cada conta, com o estado instalado ou não instalado.
 - Juntar cada jogo com o que a app já deteta no PC, sem criar entradas repetidas.
-- Deixar a ligação pronta para, numa fase seguinte, ir buscar as conquistas dessas lojas.
+- Ir buscar as conquistas de cada loja, onde a loja as disponibiliza, e usar um plano de recurso (Steam, depois Xbox) quando a loja do jogo não as tem.
+- Ter, para cada plataforma, um guia de ligação dentro da app, à semelhança do guia da chave Steam.
 
 **Não-objetivos**
 
-- Conquistas das outras lojas (ficam para a fase seguinte, com base nesta ligação).
 - Comprar, descarregar ou instalar jogos diretamente; “Instalar” continua a abrir o launcher da loja.
-- Xbox e PlayStation (não estão nas plataformas da fase 1).
+- PlayStation (não está nas plataformas da app).
+- Marcar conquistas à mão (continua fora, como na fase 1).
 
 **Anti-objetivos** (falha mesmo que funcione)
 
@@ -49,8 +50,12 @@ Nenhuma destas lojas tem uma API pública para isto: a app usa o mesmo login e o
 | --- | --- | --- | --- | --- |
 | GOG | Página oficial `auth.gog.com`, com o identificador público do GOG Galaxy; a loja devolve um código que a app troca por uma autorização renovável ([documentação não oficial](https://gogapidocs.readthedocs.io/en/latest/auth.html)) | Lista de produtos da conta em `embed.gog.com` ([exemplo](https://deepwiki.com/utkarshdalal/GameNative/5.2-gog-and-epic-integration)) | Alta | A autorização dá acesso amplo à conta, por isso é guardada como uma palavra-passe |
 | Epic Games | OAuth2 com o identificador público do launcher; depois do login a Epic mostra um `authorizationCode` que a app apanha ([egs-api](https://docs.rs/crate/egs-api/0.11.0/source/README.md)) | Serviço de biblioteca da conta, paginado ([Legendary](https://github.com/legendary-gl/legendary)) | Alta a média | É o método do Legendary e do Heroic |
+| Xbox | Conta Microsoft (OAuth), trocada por um token Xbox e depois por um token XSTS ([fluxo documentado pela Microsoft](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/commerce/service-to-service/xstore-requesting-a-userstoreid-from-services)) | Histórico de títulos da conta e serviço de conquistas da Xbox ([xbox-webapi](https://pypi.org/project/xbox-webapi/2.0.11)) | Média | Serviços sem documentação pública; também cobre jogos do Game Pass e da Microsoft Store |
 | Ubisoft Connect | Página oficial `connect.ubisoft.com/login`; o login termina quando a loja devolve um bilhete de sessão ([integração GOG Galaxy](https://www.gog.com/forum/general_beta_gog_galaxy_2.0/ubisoft_connect)) | Serviços da Ubisoft com essa sessão | Média a baixa | Com Ubisoft+ a lista mistura jogos comprados e de subscrição ([relato](https://www.gog.com/forum/general_beta_gog_galaxy_2.0/ubisoft_connect_connection_lost/post172)); pode pedir de novo a verificação em dois passos |
 | EA app | Página oficial `accounts.ea.com` ([integração GOG Galaxy](https://www.gog.com/forum/general_beta_gog_galaxy_2.0/origin_ea_play_plugin_doesnt_work/page1)) | Serviços da EA com essa sessão | Baixa | Integrações de terceiros partem com frequência; jogos antigos do EA Play podem aparecer como comprados ([fórum EA](https://forums.ea.com/discussions/ea-originals-discussion-en/my-profile-api-still-has-past-ea-play-origin-access-games-in-it/7593038)) |
+| Rockstar | Jogos instalados: lidos do PC, como nas outras lojas. Conta: login do Social Club, como faz a [integração Rockstar do GOG Galaxy](https://github.com/tylerbrawl/Galaxy-Plugin-Rockstar) | Biblioteca do Social Club com essa sessão | Baixa | Catálogo pequeno (cerca de uma dezena de jogos); o launcher junta jogos comprados noutras lojas ([Rockstar](https://support.rockstargames.com/en-US/articles/3Q7s5Wsyo4ZAkzv7z5p9s9/adding-steam-and-non-steam-installations-to-the-rockstar-games-launcher)) |
+
+**Battle.net (acrescentado a 20/12):** os jogos instalados lêem-se do ficheiro `product.db` do agente Battle.net em ProgramData ([referência](https://list.winehq.org/mailman3/hyperkitty/list/wine-bugs@winehq.org/message/PUG4VP5GWS2LUEWTUECPRFIRTGXOBD2A)). A biblioteca completa precisa de login na página oficial da Blizzard, como no Playnite, que só guarda o cookie da sessão ([Playnite](https://github.com/ofear/playnite)). A Battle.net não regista horas de jogo ([fórum GOG](https://gog.com/forum/general_beta_gog_galaxy_2.0/any_way_to_track_blizzard_games_1)), por isso as horas são só as medidas pela app. Não há serviço geral de conquistas: usa o plano de recurso. Fiabilidade: média para os instalados, baixa para a biblioteca.
 
 **Regra comum:** cada loja é um módulo isolado com a mesma interface (ligar, renovar, listar jogos, desligar). Os pormenores de cada serviço ficam escondidos dentro do módulo, para que uma mudança numa loja só obrigue a mexer nesse módulo.
 
@@ -98,6 +103,35 @@ O tempo de jogo mostrado e o XP de tempo de jogo passam a usar as horas oficiais
 - **Sequências de dias e “Regresso”** continuam a usar só as sessões medidas pela app, porque as lojas não dizem em que dias se jogou.
 - **Cada jogo mostra a origem:** “46 h (Steam)” ou “12 h (medido pela app)”.
 
+## Conquistas por loja e plano de recurso
+
+Cada jogo usa primeiro as conquistas da loja onde está; quando essa loja não as tem, a app vai buscar a lista à Steam e, em último caso, à Xbox.
+
+| Loja | Conquistas da conta | Estado |
+| --- | --- | --- |
+| Steam | API oficial (já na fase 1) | Confirmado |
+| Xbox | Serviço de conquistas da conta Xbox, com a mesma autorização da biblioteca | A implementar |
+| GOG | Serviços do GOG Galaxy com a autorização da conta | A confirmar no desenvolvimento |
+| Epic Games | Serviços do launcher com a autorização da conta; pode não existir acesso | A confirmar no desenvolvimento |
+| Ubisoft Connect | Serviços da Ubisoft com a sessão da conta | A confirmar no desenvolvimento |
+| EA app | Serviços da EA com a sessão da conta | A confirmar no desenvolvimento |
+| Rockstar | Sem serviço conhecido | Usa o plano de recurso |
+
+**Plano de recurso** (para um jogo cuja loja não dá conquistas, por exemplo um jogo da Ubisoft):
+
+1. Conquistas da loja do jogo, se existirem.
+2. Se não, a lista de conquistas do mesmo jogo na Steam (encontrado pelo nome normalizado).
+3. Se não, a lista do mesmo jogo na Xbox.
+4. Se nenhuma existir, o jogo fica só com as conquistas da app.
+
+**XP (decidido pelo João):** as conquistas vindas do plano de recurso dão XP como as outras, com a raridade da loja de onde vêm (percentagem global da Steam ou da Xbox).
+
+**Limite importante:** a lista vinda de outra loja diz *que* conquistas existem, mas não diz *quais* o João desbloqueou, porque ele jogou noutra loja. Como não há marcação manual, o XP entra quando uma fonte confirma o desbloqueio:
+
+- Se o João também jogou esse jogo na Xbox (por exemplo pelo Game Pass), as conquistas da Xbox contam e dão XP.
+- Nos jogos com regras de save (fase dos jogos nativos), a app confirma algumas pelo save do jogo e dá o XP.
+- As restantes aparecem com o distintivo da loja de origem e o estado **“por confirmar”**, e passam a dar XP assim que alguma fonte as confirme.
+
 ## Ecrãs
 
 Duas mudanças na interface: uma secção **Contas** em Definições e filtros novos na Biblioteca, no mesmo estilo dos mockups aprovados.
@@ -105,14 +139,22 @@ Duas mudanças na interface: uma secção **Contas** em Definições e filtros n
 **Definições › Contas** (uma linha por loja, por baixo da Steam)
 
 ```
-GOG            Ligado como joao_gamer      [Desligar]
-Epic Games     Não ligado                  [Ligar conta]
-Ubisoft        Ligação expirada            [Ligar outra vez]
-EA app         Não ligado                  [Ligar conta]
+Steam          Ligado como joao_gamer      [Guia] [Trocar chave]
+GOG            Ligado como joao_gamer      [Guia] [Desligar]
+Epic Games     Não ligado                  [Guia] [Ligar conta]
+Xbox           Não ligado                  [Guia] [Ligar conta]
+Ubisoft        Ligação expirada            [Guia] [Ligar outra vez]
+EA app         Não ligado                  [Guia] [Ligar conta]
+Rockstar       Não ligado                  [Guia] [Ligar conta]
 ```
 
 - Cada linha mostra o estado (Não ligado, Ligado como \<nome>, Ligação expirada, Erro na última recolha) e o número de jogos encontrados.
 - Ao carregar em **Ligar conta**, aparece primeiro a frase de aviso e depois a janela de login.
+- **Guia de cada plataforma**, no mesmo formato do guia da chave Steam (passos numerados, ligações para o site da loja e o que fazer se correr mal), também guardado em `docs/` no repositório:
+  - Steam: obter a chave pessoal e tornar os detalhes de jogo públicos (já existe).
+  - GOG, Epic, Ubisoft, EA, Rockstar: carregar em Ligar conta, entrar na página oficial, verificação em dois passos, e como revogar o acesso no site da loja.
+  - Xbox: entrar com a conta Microsoft, aceitar o pedido de acesso, tornar o histórico de jogos visível nas definições de privacidade da Xbox, e como revogar o acesso.
+  - Para cada loja, o que a ligação dá (biblioteca, conquistas, horas) e o que não dá.
 
 **Biblioteca**
 
@@ -122,6 +164,22 @@ EA app         Não ligado                  [Ligar conta]
 - Os cartões de jogos não instalados aparecem esbatidos, com o botão **Instalar** em vez de **Jogar**.
 
 **Início:** sem mudanças; só mostra jogos com sessões.
+
+## Direção visual e personalização do perfil
+
+**Estilo inspirado no macOS Tahoe.** A referência é o Liquid Glass, o material translúcido que a Apple usa no macOS Tahoe 26 ([Apple](https://www.apple.com/bg/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/)):
+
+- Barra lateral e barras de topo em vidro translúcido, a flutuar por cima do conteúdo, com cantos arredondados concêntricos.
+- Cartões de jogo que ao passar o cursor sobem ligeiramente, aumentam um pouco, ganham sombra e um brilho de vidro que segue o rato.
+- Conquistas e distintivos com um “pop” (animação com mola) ao passar o cursor e ao desbloquear, e uma dica em vidro com raridade, XP e data.
+- Botões e filtros em cápsula de vidro que mudam de forma suavemente ao trocar de estado.
+- Modo claro e escuro mantêm-se; com “reduzir movimento” ligado no Windows, as animações ficam mínimas.
+
+**Personalização do perfil.**
+
+- Galeria de ícones de conquistas e de etiquetas (tags) originais, criados com o Nano Banana (Gemini), no mesmo estilo de vidro.
+- Cada utilizador escolhe um ícone de perfil e até três etiquetas para mostrar no perfil; algumas desbloqueiam-se com níveis, distintivos ou títulos.
+- As imagens vão dentro da app; não são descarregadas da internet.
 
 ## Riscos e limites
 
@@ -140,19 +198,25 @@ O risco principal é uma loja mudar o login ou o serviço sem aviso; a resposta 
 
 A entrega vai da loja mais fiável para a menos fiável, e cada passo sai numa versão portátil nova que o João pode testar.
 
-1. **Base comum:** janela de login isolada, guardar autorizações cifradas, secção Contas em Definições, filtros Estado e Loja na Biblioteca, e horas oficiais da Steam no tempo de jogo e no XP.
-2. **GOG:** ligar, renovar, listar jogos, juntar com os instalados.
+1. **Base comum:** janela de login isolada, guardar autorizações cifradas, secção Contas em Definições com o guia de cada loja, filtros Estado e Loja na Biblioteca, e horas oficiais da Steam no tempo de jogo e no XP.
+2. **GOG:** ligar, renovar, listar jogos, horas e conquistas, juntar com os instalados.
 3. **Epic Games:** o mesmo.
-4. **Ubisoft Connect:** o mesmo, mais a marcação de jogos de subscrição.
-5. **EA app:** o mesmo, mais a marcação de jogos de subscrição. Se o login da EA estiver partido nessa altura, fica para depois e as outras três avançam.
+4. **Xbox:** o mesmo, e a Xbox passa a servir de último recurso para listas de conquistas.
+5. **Plano de recurso de conquistas** (Steam, depois Xbox) para jogos sem conquistas na sua loja.
+6. **Ubisoft Connect:** o mesmo que a GOG, mais a marcação de jogos de subscrição.
+7. **EA app:** o mesmo, mais a marcação de jogos de subscrição.
+8. **Rockstar:** deteção dos jogos instalados, ligação da conta Social Club e lista de jogos; conquistas pelo plano de recurso.
+
+Se o login de uma loja estiver partido quando chegarmos a ela, essa loja fica para depois e as seguintes avançam.
 
 Cada passo está pronto quando, no PC do João, essa loja mostra “Ligado como \<nome>” e a biblioteca passa a ter os jogos não instalados dessa conta, sem duplicados.
 
 ## Questões em aberto
 
-- [ ] O João tem Ubisoft+ ou EA Play? Decide se a marcação de subscrições é testada logo.
-- [ ] Mostrar jogos de subscrição fica desligado por defeito: concorda?
-- [ ] Ao desligar uma conta, os jogos não instalados dessa loja saem da biblioteca: concorda, ou prefere que fiquem marcados como “conta desligada”?
+- [x] Ubisoft+ e EA Play: o João não sabe se tem; a marcação de subscrições é feita e testada para as duas.
+- [x] Jogos de subscrição: aparecem por defeito, com a etiqueta “Subscrição”.
+- [x] Ao desligar uma conta, os jogos não instalados ficam na biblioteca marcados como “conta desligada”.
+- [x] Conquistas vindas do plano de recurso dão XP: sim.
 
 ## Fontes
 
@@ -165,3 +229,7 @@ Cada passo está pronto quando, no PC do João, essa loja mostra “Ligado como 
 - [Integração EA no GOG Galaxy](https://www.gog.com/forum/general_beta_gog_galaxy_2.0/origin_ea_play_plugin_doesnt_work/page1)
 - [Fórum EA: jogos EA Play antigos na lista](https://forums.ea.com/discussions/ea-originals-discussion-en/my-profile-api-still-has-past-ea-play-origin-access-games-in-it/7593038)
 - [Playnite: como as contas são ligadas](https://github.com/sysfce2/Playnite)
+- [Microsoft: troca da conta Microsoft por tokens Xbox e XSTS](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/commerce/service-to-service/xstore-requesting-a-userstoreid-from-services)
+- [xbox-webapi (biblioteca não oficial)](https://pypi.org/project/xbox-webapi/2.0.11)
+- [Integração Rockstar do GOG Galaxy](https://github.com/tylerbrawl/Galaxy-Plugin-Rockstar)
+- [Rockstar: jogos de outras lojas no launcher](https://support.rockstargames.com/en-US/articles/3Q7s5Wsyo4ZAkzv7z5p9s9/adding-steam-and-non-steam-installations-to-the-rockstar-games-launcher)

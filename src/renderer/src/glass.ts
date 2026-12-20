@@ -1,0 +1,43 @@
+import type { CSSProperties } from 'react'
+import type { Theme } from './theme'
+
+/** Material de vidro translúcido (inspirado no Liquid Glass do macOS Tahoe). */
+export function glass(t: Theme, strong = false): CSSProperties {
+  return {
+    background: strong ? t.glassStrong : t.glass,
+    WebkitBackdropFilter: 'blur(28px) saturate(170%)',
+    backdropFilter: 'blur(28px) saturate(170%)',
+    border: `1px solid ${t.edge}`,
+    boxShadow: t.hi
+  }
+}
+
+/**
+ * Interações ao passar o cursor: cartões sobem e brilham, ícones fazem "pop" com mola,
+ * linhas deslizam, botões e filtros crescem. Com "reduzir movimento" ficam estáticos.
+ */
+export const GLASS_CSS = `
+.ag-lift{transition:transform .4s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
+.ag-lift:hover,.ag-lift:focus-within{transform:translateY(-6px) scale(1.025);box-shadow:0 26px 54px rgba(10,14,40,.32),inset 0 1px 0 rgba(255,255,255,.55)!important}
+.ag-shine{position:relative;overflow:hidden}
+.ag-shine::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 32%,rgba(255,255,255,.30) 48%,rgba(255,255,255,0) 64%);transform:translateX(-130%);transition:transform .9s ease}
+.ag-shine:hover::after{transform:translateX(130%)}
+.ag-pop{transition:transform .45s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
+.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop{transform:scale(1.12) rotate(-3deg);filter:drop-shadow(0 10px 18px rgba(0,0,0,.35)) brightness(1.07)}
+.ag-row{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease}
+.ag-row:hover{transform:translateX(4px);box-shadow:inset 0 0 0 999px rgba(127,127,150,.10)}
+.ag-chip{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease,background .2s ease}
+.ag-chip:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 8px 18px rgba(10,14,40,.18)}
+.ag-nav{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease,background .2s ease}
+.ag-nav:hover{transform:translateX(3px);box-shadow:inset 0 0 0 999px rgba(127,127,150,.14)}
+.ag-btn{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease}
+.ag-btn:hover:not(:disabled){transform:scale(1.05);box-shadow:0 10px 26px rgba(10,108,255,.40)}
+.ag-play{opacity:0;transform:translateY(10px) scale(.94);transition:opacity .25s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.ag-lift:hover .ag-play,.ag-lift:focus-within .ag-play{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){
+.ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-play,.ag-shine::after{transition:none!important}
+.ag-lift:hover,.ag-lift:focus-within,.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop,.ag-chip:hover,.ag-nav:hover,.ag-btn:hover:not(:disabled){transform:none!important}
+.ag-shine:hover::after{transform:translateX(-130%)}
+.ag-play{opacity:1;transform:none}
+}
+`

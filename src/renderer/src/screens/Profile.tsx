@@ -3,6 +3,10 @@ import { BadgeTile } from '../components/BadgeTile'
 import { IconMedal } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
 import { Screen, SectionTitle, StatTile } from '../components/ui'
+import { EMBLEMS, MAX_TAGS, TAGS } from '../../../shared/profileLook'
+import { glass } from '../glass'
+import { Avatar, Tag, emblemSrc } from '../look'
+import { IconLock } from '../components/Icons'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
 import { tierColors, useTheme } from '../theme'
@@ -15,10 +19,14 @@ export function Profile(): JSX.Element {
   const [featured, setFeatured] = useState<string[]>([])
   const [title, setTitleState] = useState('')
   const [message, setMessage] = useState<string | null>(null)
+  const [emblem, setEmblem] = useState<string | null>(null)
+  const [tags, setTags] = useState<string[]>([])
   useEffect(() => {
     if (!data) return
     setFeatured(data.featuredBadges.map((b) => b.id))
     setTitleState(data.title ?? '')
+    setEmblem(data.emblem)
+    setTags(data.tags)
   }, [data])
   if (!data) return <Screen>{null}</Screen>
 
@@ -44,19 +52,29 @@ export function Profile(): JSX.Element {
     })
   }
   const name = data.name ?? 'Jogador'
+  const saveLook = (nextEmblem: string | null, nextTags: string[]): void => {
+    const prev = { emblem, tags }
+    setEmblem(nextEmblem)
+    setTags(nextTags)
+    setMessage(null)
+    api().setProfileLook({ emblem: nextEmblem, tags: nextTags }).catch(() => {
+      setEmblem(prev.emblem)
+      setTags(prev.tags)
+      setMessage('Não foi possível guardar a personalização.')
+    })
+  }
+  const toggleTag = (k: string): void => {
+    if (tags.includes(k)) saveLook(emblem, tags.filter((x) => x !== k))
+    else if (tags.length < MAX_TAGS) saveLook(emblem, [...tags, k])
+  }
 
   return (
     <Screen gap={28}>
-      <section style={{ borderRadius: 20, background: t.surface, border: `1px solid ${t.sep}`, padding: 28, display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
-        {data.avatarUrl ? (
-          <img src={data.avatarUrl} alt="" width={96} height={96} style={{ borderRadius: '50%', flexShrink: 0, objectFit: 'cover' }} />
-        ) : (
-          <div aria-hidden="true" style={{ width: 96, height: 96, flexShrink: 0, borderRadius: '50%', background: t.accentBtn, color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 38, fontWeight: 600 }}>
-            {name.charAt(0).toUpperCase()}
-          </div>
-        )}
-        <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' }}>{name}</h1>
+      <section style={{ borderRadius: 28, padding: 28, display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap', ...glass(t) }}>
+        <span className="ag-pop"><Avatar url={data.avatarUrl} name={name} emblem={emblem} size={108} /></span>
+        <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+          <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em' }}>{name}</h1>
+          {tags.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tags.map((k) => <Tag key={k} k={k} width={150} />)}</div>}
           <span style={{ fontSize: 15, fontWeight: 500, color: t.sub }}>{data.title ? `${data.title} · ` : ''}Nível {data.level}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 420 }}>
             <ProgressBar value={data.xpIntoLevel} max={data.xpForNext} height={8} />
@@ -82,6 +100,53 @@ export function Profile(): JSX.Element {
         <StatTile label="Conquistas" value={fmtNum(data.stats.achievements)} />
         <StatTile label="Lendárias" value={fmtNum(data.stats.legendary)} color={t.goldText} />
       </div>
+
+      <section id="personalizar" style={{ display: 'flex', flexDirection: 'column', gap: 16, borderRadius: 28, padding: 24, ...glass(t) }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <SectionTitle>Personalizar perfil</SectionTitle>
+          <span style={{ fontSize: 13, color: t.sub }}>A foto vem da tua conta Steam. Escolhe 1 emblema para pôr ao lado dela e até {MAX_TAGS} etiquetas. As bloqueadas abrem com o nível.</span>
+        </div>
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Emblema</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 12 }}>
+          {EMBLEMS.map((e) => {
+            const locked = e.level > data.level
+            const on = emblem === e.key
+            return (
+              <div key={e.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button" className={locked ? undefined : 'ag-pop'} disabled={locked} aria-pressed={on}
+                  aria-label={locked ? `${e.name}: abre no nível ${e.level}` : `Usar ${e.name} como emblema`}
+                  onClick={() => saveLook(on ? null : e.key, tags)}
+                  style={{ position: 'relative', width: 72, height: 72, padding: 0, border: 0, borderRadius: 20, background: 'none', cursor: locked ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}, 0 10px 24px rgba(10,100,224,0.35)` : 'none' }}
+                >
+                  <img src={emblemSrc(e.key)} alt="" width={72} height={72} style={{ borderRadius: 20, display: 'block', opacity: locked ? 0.4 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
+                  {locked && <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: -4, width: 24, height: 24, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconLock size={13} /></span>}
+                </button>
+                <span style={{ fontSize: 12, color: t.sub, textAlign: 'center' }}>{locked ? `Nível ${e.level}` : e.name}</span>
+              </div>
+            )
+          })}
+        </div>
+        <h3 style={{ margin: '4px 0 0', fontSize: 15, fontWeight: 700 }}>Etiquetas ({tags.length}/{MAX_TAGS})</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
+          {TAGS.map((g) => {
+            const locked = g.level > data.level
+            const on = tags.includes(g.key)
+            const full = !on && tags.length >= MAX_TAGS
+            return (
+              <button
+                key={g.key} type="button" role="checkbox" aria-checked={on} disabled={locked || full}
+                aria-label={locked ? `${g.name}: abre no nível ${g.level}` : g.name}
+                onClick={() => toggleTag(g.key)}
+                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 8, border: 0, borderRadius: 18, background: on ? t.accentSoft : 'transparent', boxShadow: on ? `inset 0 0 0 2px ${t.ring}` : 'none', cursor: locked || full ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : full ? 0.6 : 1, filter: locked ? 'grayscale(0.8)' : undefined, font: 'inherit', color: 'inherit' }}
+              >
+                <Tag k={g.key} width={150} />
+                <span style={{ fontSize: 12, color: t.sub }}>{locked ? `Nível ${g.level}` : on ? 'Escolhida' : 'Disponível'}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Título</SectionTitle>

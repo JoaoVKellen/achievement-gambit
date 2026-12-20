@@ -28,3 +28,5 @@ export const IconCheck = ({ size = 18 }: P): JSX.Element => <Svg size={size} sw=
 export const IconLock = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={2}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Svg>
 export const IconBack = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={2}><path d="m15 18-6-6 6-6" /></Svg>
 export const IconClock = ({ size = 18 }: P): JSX.Element => <Svg size={size} sw={2}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></Svg>
+export const IconUser = (p: P): JSX.Element => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></Svg>
+export const IconLink = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={2}><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></Svg>

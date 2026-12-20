@@ -14,6 +14,7 @@ import { Library } from './screens/Library'
 import { Profile } from './screens/Profile'
 import { Settings } from './screens/Settings'
 import { Timeline } from './screens/Timeline'
+import { GLASS_CSS } from './glass'
 import { ThemeContext, resolveTheme, useSystemDark } from './theme'
 
 export function App(): JSX.Element {
@@ -34,7 +35,7 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     document.body.style.margin = '0'
-    document.body.style.background = theme.bg
+    document.body.style.background = theme.dark ? '#07080D' : '#E7EBF4'
     document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light'
   }, [theme])
 
@@ -42,9 +43,10 @@ export function App(): JSX.Element {
     <ThemeContext.Provider value={theme}>
       <div
         data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'}
-        style={{ display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: theme.bg, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
+        style={{ display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: theme.wall, backgroundAttachment: 'fixed', fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
       >
-        <div style={{ flex: '0 0 240px', display: 'flex' }}>
+        <style>{GLASS_CSS}</style>
+        <div style={{ flex: '0 0 256px', display: 'flex' }}>
           <Sidebar profile={profile.data} active={screen} onNavigate={go} />
         </div>
         {screen === 'home' && <Home onOpenGame={openGame} onSearch={(q) => { setSearch(q); setScreen('library') }} onNavigate={go} />}

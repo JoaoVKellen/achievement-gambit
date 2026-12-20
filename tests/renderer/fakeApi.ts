@@ -5,7 +5,7 @@ import type {
 
 export const profile: ProfileView = {
   name: 'João', avatarUrl: null, title: 'Completista', level: 12, xpTotal: 6000, xpIntoLevel: 840, xpForNext: 1200,
-  featuredBadges: [], badges: [], availableTitles: ['Completista'],
+  featuredBadges: [], badges: [], availableTitles: ['Completista'], emblem: 'coroa', tags: ['ouro-coroa'],
   stats: { games: 3, hoursPlayed: 120, achievements: 10, legendary: 1 }
 }
 
@@ -50,6 +50,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setTitle: vi.fn(async () => undefined),
     connectAccount: vi.fn(async () => ({ ok: true, name: 'joao_gog' })),
     disconnectAccount: vi.fn(async () => undefined),
+    setProfileLook: vi.fn(async () => undefined),
     onDataChanged: vi.fn(() => () => undefined),
     ...over
   }

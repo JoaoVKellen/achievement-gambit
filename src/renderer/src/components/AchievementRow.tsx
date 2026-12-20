@@ -16,10 +16,24 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
     ? `${showGame ? `${a.gameName} · ` : ''}Desbloqueada ${fmtDay(a.unlockedAt as number)}`
     : `${showGame ? `${a.gameName} · ` : ''}Por desbloquear`
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
-      <div aria-hidden="true" style={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {done ? <IconCheck /> : inProgress ? <IconClock /> : a.origin === 'app' ? <IconTrophy /> : <IconLock />}
-      </div>
+    <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
+      {a.iconUrl ? (
+        <span style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
+          <img
+            className={done ? 'ag-pop' : undefined} src={a.iconUrl} alt="" width={44} height={44}
+            style={{ borderRadius: 11, display: 'block', opacity: done ? 1 : 0.45, filter: done ? undefined : 'grayscale(1)' }}
+          />
+          {!done && (
+            <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <IconLock size={13} />
+            </span>
+          )}
+        </span>
+      ) : (
+        <div aria-hidden="true" className={done ? 'ag-pop' : undefined} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 11, background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {done ? <IconCheck /> : inProgress ? <IconClock /> : a.origin === 'app' ? <IconTrophy /> : <IconLock />}
+        </div>
+      )}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: inProgress ? 6 : 2 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{a.name}</span>
         {inProgress && a.progress ? (
@@ -43,10 +57,14 @@ export function RecentRow({ a, last }: { a: AchievementView; last?: boolean }): 
   const t = useTheme()
   const c = rarityIconColors(a.rarityTier, t)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
-      <div aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 10, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <IconTrophy size={20} />
-      </div>
+    <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
+      {a.iconUrl ? (
+        <img className="ag-pop" src={a.iconUrl} alt="" width={40} height={40} style={{ borderRadius: 10, flexShrink: 0 }} />
+      ) : (
+        <div aria-hidden="true" className="ag-pop" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 10, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <IconTrophy size={20} />
+        </div>
+      )}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{a.name}</span>
         <span style={{ fontSize: 12, color: t.sub }}>{a.gameName}{a.unlockedAt !== null ? ` · ${fmtDay(a.unlockedAt)}` : ''}</span>

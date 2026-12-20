@@ -32,6 +32,13 @@ export interface Theme {
   platText: string
   warn: string
   warnSoft: string
+  /** fundo colorido desfocado por trás do vidro (macOS Tahoe / Liquid Glass) */
+  wall: string
+  glass: string
+  glassStrong: string
+  edge: string
+  hi: string
+  ring: string
 }
 
 /** Valores copiados dos mockups aprovados (renderVals de cada ficheiro). */
@@ -48,7 +55,10 @@ export const themes: { light: Theme; dark: Theme } = {
     silverSoft: '#EEEEF2', silverText: '#55555E',
     bronzeSoft: '#FBEBDD', bronzeText: '#8F4A1A',
     platSoft: '#E0F3F8', platText: '#0B6E8A',
-    warn: '#8A5C00', warnSoft: '#FFF4D6'
+    warn: '#8A5C00', warnSoft: '#FFF4D6',
+    wall: 'radial-gradient(circle at 12% 16%, rgba(92,140,255,0.45), rgba(92,140,255,0) 42%), radial-gradient(circle at 88% 6%, rgba(196,120,255,0.38), rgba(196,120,255,0) 46%), radial-gradient(circle at 74% 94%, rgba(56,200,190,0.32), rgba(56,200,190,0) 48%), radial-gradient(circle at 28% 88%, rgba(255,170,110,0.30), rgba(255,170,110,0) 45%), #E7EBF4',
+    glass: 'rgba(255,255,255,0.58)', glassStrong: 'rgba(255,255,255,0.78)', edge: 'rgba(255,255,255,0.8)',
+    hi: 'inset 0 1px 0 rgba(255,255,255,0.95), 0 10px 30px rgba(40,50,90,0.12)', ring: '#0A64E0'
   },
   dark: {
     dark: true,
@@ -62,7 +72,10 @@ export const themes: { light: Theme; dark: Theme } = {
     silverSoft: '#2C2C2E', silverText: '#D0D0D8',
     bronzeSoft: '#3A2415', bronzeText: '#F0A070',
     platSoft: '#0E2F38', platText: '#6FD3EE',
-    warn: '#F2C14E', warnSoft: '#3A2E10'
+    warn: '#F2C14E', warnSoft: '#3A2E10',
+    wall: 'radial-gradient(circle at 12% 16%, rgba(60,100,255,0.42), rgba(60,100,255,0) 42%), radial-gradient(circle at 88% 6%, rgba(150,70,255,0.38), rgba(150,70,255,0) 46%), radial-gradient(circle at 74% 94%, rgba(20,170,160,0.30), rgba(20,170,160,0) 48%), radial-gradient(circle at 28% 88%, rgba(255,110,60,0.22), rgba(255,110,60,0) 45%), #07080D',
+    glass: 'rgba(26,26,34,0.56)', glassStrong: 'rgba(34,34,44,0.78)', edge: 'rgba(255,255,255,0.14)',
+    hi: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 34px rgba(0,0,0,0.45)', ring: '#74B8FF'
   }
 }
 

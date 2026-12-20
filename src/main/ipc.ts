@@ -5,6 +5,8 @@ import { clearSteamKey, isValidSteamKeyFormat, loadSteamKey, saveSteamKey, type 
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from './steam/api'
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { titlesFor } from './xp/badges'
+import { levelFromXp } from './xp/rules'
+import { EMBLEMS, MAX_TAGS, TAGS } from '../shared/profileLook'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
@@ -238,6 +240,24 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async disconnectAccount(raw) {
       disconnect(providers[requireAccount(raw)], { db, store: deps.store })
+      deps.onChanged?.()
+    },
+
+    async setProfileLook(look) {
+      const level = levelFromXp(repo.getProfile(db).xpTotal).level
+      const emblem = look?.emblem ?? null
+      const tags = Array.isArray(look?.tags) ? [...new Set(look.tags)] : []
+      if (emblem !== null) {
+        const e = EMBLEMS.find((x) => x.key === emblem)
+        if (!e || e.level > level) throw new Error('Emblema não disponível')
+      }
+      if (tags.length > MAX_TAGS) throw new Error(`No máximo ${MAX_TAGS} etiquetas`)
+      for (const k of tags) {
+        const x = TAGS.find((y) => y.key === k)
+        if (!x || x.level > level) throw new Error(`Etiqueta não disponível: ${String(k)}`)
+      }
+      repo.setSyncState(db, 'profile_emblem', emblem ?? '')
+      repo.setSyncState(db, 'profile_tags', JSON.stringify(tags))
       deps.onChanged?.()
     },
 

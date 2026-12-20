@@ -3,7 +3,8 @@ export const EXTERNAL_HOSTS = [
   'steamcommunity.com',
   'store.steampowered.com',
   'help.steampowered.com',
-  'steamdb.info'
+  'steamdb.info',
+  'www.gog.com'
 ]
 
 export function isAllowedExternal(url: string): boolean {
