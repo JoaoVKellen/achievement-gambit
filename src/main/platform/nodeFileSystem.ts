@@ -14,6 +14,9 @@ export const nodeFileSystem: FileSystem = {
     const text = await readFile(p, 'utf8')
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
   },
+  async readBinary(p) {
+    return readFile(p, 'latin1')
+  },
   async list(dir) {
     return readdir(dir)
   }

@@ -170,6 +170,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         hasKey: loadSteamKey(deps.store, deps.cipher) !== null,
         steamName: repo.getProfile(db).name,
         accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null)),
+        autoDetected: (['battlenet', 'rockstar'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
         appVersion: deps.appVersion ?? null
       }
     },

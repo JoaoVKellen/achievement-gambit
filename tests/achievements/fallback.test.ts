@@ -50,13 +50,19 @@ describe('plano de recurso', () => {
     expect(await findSteamApp(search.http, 'Sem par')).toBeNull()
   })
 
-  it('jogos da Steam, nativos ou com conquistas próprias não são candidatos', () => {
+  it('jogos da Steam ou com conquistas próprias não são candidatos; os nativos (sem loja) são', () => {
     const ubi = game("Assassin's Creed Valhalla", 'ubisoft', '13504')
     game('Hades', 'steam', '1145360')
-    game('Jogo antigo', 'native', 'x')
+    const old = game('Jogo antigo', 'native', 'x')
     const x = game('Forza', 'xbox', 'pfn')
     repo.upsertAchievement(db, { gameId: x, origin: 'platform', platform: 'xbox', apiName: '1', name: 'a', description: null, iconUrl: null, rarityPct: null, xp: 10 })
-    expect(fallbackCandidates(db, NOW).map((g) => g.id)).toEqual([ubi])
+    expect(fallbackCandidates(db, NOW).map((g) => g.id)).toEqual([ubi, old])
+  })
+
+  it('guarda o AppID da Steam encontrado, para as regras de save', async () => {
+    const ubi = game("Assassin's Creed Valhalla", 'ubisoft', '13504')
+    await runFallback({ db, http: search.http, steam: steam(), nowSec: NOW, log: () => undefined })
+    expect(repo.getSyncState(db, `fallback_appid_${ubi}`)).toBe('2208920')
   })
 
   it('traz a lista da Steam como "por confirmar", com XP pela raridade da Steam, e não repete antes de 7 dias', async () => {

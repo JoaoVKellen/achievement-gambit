@@ -216,6 +216,17 @@ export function findGameIdByName(db: Db, name: string): number | null {
   return rows.find((r) => normalizeName(r.name) === key)?.id ?? null
 }
 
+/** Jogos instalados com ligação a esta loja. */
+export function installedCount(db: Db, platform: Platform): number {
+  const r = db
+    .prepare(
+      `SELECT COUNT(DISTINCT p.game_id) AS n FROM game_platforms p JOIN games g ON g.id = p.game_id
+       WHERE p.platform = ? AND g.installed = 1`
+    )
+    .get(platform) as { n: number }
+  return r.n
+}
+
 export function setInstalled(db: Db, gameId: number, installed: boolean): void {
   db.prepare('UPDATE games SET installed = ? WHERE id = ?').run(installed ? 1 : 0, gameId)
 }

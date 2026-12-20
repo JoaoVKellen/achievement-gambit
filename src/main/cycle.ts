@@ -7,6 +7,10 @@ import { recomputeProgress, syncSteam } from './steam/sync'
 import { syncAccount, type AccountDeps } from './accounts/sync'
 import type { AccountProvider, Fetch } from './accounts/types'
 import { runFallback } from './achievements/fallback'
+import { runSaveRules } from './saves/engine'
+import type { SaveEnv } from './saves/rules'
+import { SAVE_PACKS } from './saves/packs'
+import { loadUserPacks, mergePacks } from './saves/userPacks'
 
 export interface SteamAccess {
   api: SteamApi
@@ -30,6 +34,37 @@ export interface CycleDeps {
   accounts?: { providers: AccountProvider[]; deps: Omit<AccountDeps, 'db' | 'log' | 'nowSec'> }
   /** Plano de recurso de conquistas (lista da Steam para jogos de outras lojas); precisa da chave Steam. */
   fallback?: { http: Fetch }
+  /** Regras de save: confirmam as conquistas "por confirmar" lendo o save do próprio jogo. */
+  saves?: SavesConfig
+}
+
+export interface SavesConfig {
+  env: SaveEnv
+  /** pasta com pacotes extra do utilizador (.json) */
+  userPackDir?: string
+}
+
+async function confirmBySaves(
+  deps: Pick<CycleDeps, 'db' | 'fs' | 'log' | 'saves'>,
+  nowSec: number,
+  gameIds?: number[]
+): Promise<number> {
+  if (!deps.saves) return 0
+  try {
+    const user = deps.saves.userPackDir ? await loadUserPacks(deps.fs, deps.saves.userPackDir, deps.log) : []
+    return await runSaveRules({
+      db: deps.db,
+      fs: deps.fs,
+      env: deps.saves.env,
+      packs: mergePacks(user, SAVE_PACKS),
+      nowSec,
+      log: deps.log,
+      gameIds
+    })
+  } catch (e) {
+    deps.log(`Regras de save falharam: ${String(e)}`)
+    return 0
+  }
 }
 
 function step(deps: CycleDeps): void {
@@ -82,6 +117,7 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
       deps.log(`Plano de recurso falhou: ${String(e)}`)
     }
   }
+  await confirmBySaves(deps, nowSec)
   try {
     recomputeProgress(db, nowSec)
   } catch (e) {
@@ -90,15 +126,18 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   return { errors }
 }
 
-/** Ao fechar um jogo: recolhe o appid Steam dele (se tiver) e recalcula. */
+/** Ao fechar um jogo: recolhe o appid Steam dele (se tiver), relê o save dele (se houver regras) e recalcula. */
 export async function syncAfterClose(
-  deps: Pick<CycleDeps, 'db' | 'now' | 'steam'>,
+  deps: Pick<CycleDeps, 'db' | 'now' | 'steam'> & Partial<Pick<CycleDeps, 'fs' | 'log' | 'saves'>>,
   gameId: number
 ): Promise<void> {
   const nowSec = Math.floor(deps.now() / 1000)
   const appId = repo.steamAppIdOf(deps.db, gameId)
   if (deps.steam && appId !== null) {
     await syncSteam(deps.db, deps.steam.api, deps.steam.steamId, { appIds: [appId], now: nowSec })
+  }
+  if (deps.fs && deps.saves) {
+    await confirmBySaves({ db: deps.db, fs: deps.fs, log: deps.log ?? (() => undefined), saves: deps.saves }, nowSec, [gameId])
   }
   recomputeProgress(deps.db, nowSec)
 }

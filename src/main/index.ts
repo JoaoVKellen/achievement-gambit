@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electro
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
-import { runSyncCycle, syncAfterClose, type SteamAccess } from './cycle'
+import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
 import { isAllowedExternal } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createHandlers, registerIpc, themeSource } from './ipc'
@@ -87,6 +87,23 @@ interface SteamResolution {
   status: 'sem-chave' | 'sem-conta'
 }
 
+/** Pastas do Windows para as regras de save, e a pasta com pacotes extra do utilizador. */
+function savesConfig(): SavesConfig {
+  const home = process.env['USERPROFILE'] ?? app.getPath('home')
+  return {
+    env: {
+      USERPROFILE: home,
+      APPDATA: process.env['APPDATA'] ?? app.getPath('appData'),
+      LOCALAPPDATA: process.env['LOCALAPPDATA'] ?? join(home, 'AppData', 'Local'),
+      PROGRAMDATA: process.env['PROGRAMDATA'] ?? 'C:\\ProgramData',
+      // getPath segue a pasta Documentos mesmo quando está no OneDrive
+      DOCUMENTS: app.getPath('documents'),
+      SAVEDGAMES: join(home, 'Saved Games')
+    },
+    userPackDir: join(app.getPath('userData'), 'regras-de-save')
+  }
+}
+
 /** Chave e SteamID são lidos a cada ciclo (a chave pode ser guardada depois do arranque). */
 async function resolveSteam(): Promise<SteamResolution> {
   try {
@@ -118,7 +135,8 @@ async function cycle(): Promise<void> {
       providers: Object.values(PROVIDERS),
       deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
     },
-    fallback: { http: storeFetch }
+    fallback: { http: storeFetch },
+    saves: savesConfig()
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
@@ -158,7 +176,10 @@ function startBackground(): void {
       pendingCloseSyncs++
       void (async () => {
         try {
-          await syncAfterClose({ db, now: Date.now, steam: (await resolveSteam()).access }, gameId)
+          await syncAfterClose(
+            { db, now: Date.now, steam: (await resolveSteam()).access, fs: nodeFileSystem, log: console.warn, saves: savesConfig() },
+            gameId
+          )
         } catch (e) {
           console.warn('Recolha ao fechar o jogo falhou', e)
         } finally {

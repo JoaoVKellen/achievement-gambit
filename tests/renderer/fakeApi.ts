@@ -12,7 +12,7 @@ export const profile: ProfileView = {
 export function ach(p: Partial<AchievementView> & { id: number; name: string }): AchievementView {
   return {
     gameId: 1, gameName: 'Jogo', origin: 'platform', platform: 'steam', description: null, iconUrl: null,
-    rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, pending: false, ...p
+    rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, pending: false, saveState: null, ...p
   }
 }
 
@@ -28,7 +28,7 @@ export const game: GameView = {
 
 export const settings: SettingsView = {
   theme: 'sistema', steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
-  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], appVersion: '0.4.0'
+  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0'
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {

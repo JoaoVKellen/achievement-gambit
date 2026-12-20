@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import type { AccountId, AccountView, ConnectAccountResult } from '../../../shared/api'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { AccountId, AccountView, AutoDetectView, ConnectAccountResult } from '../../../shared/api'
 import { api } from '../data'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
@@ -161,6 +161,48 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
           <ul style={{ margin: 0, paddingLeft: 20, color: t.sub }}>{TROUBLE.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       )}
+    </div>
+  )
+}
+
+const AUTO_NAMES: Record<AutoDetectView['platform'], string> = { battlenet: 'Battle.net', rockstar: 'Rockstar Games' }
+
+export function autoDetectText(a: AutoDetectView): string {
+  if (a.installed === 0) return 'Deteção automática: nenhum jogo instalado encontrado'
+  return `Deteção automática: ${a.installed} ${a.installed === 1 ? 'jogo instalado' : 'jogos instalados'}`
+}
+
+/** Lojas sem conta para ligar: a app encontra os jogos instalados pelo launcher delas neste PC. */
+export function AutoDetectRow({ a }: { a: AutoDetectView }): JSX.Element {
+  const t = useTheme()
+  const [busy, setBusy] = useState(false)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+  const name = AUTO_NAMES[a.platform]
+  async function scan(): Promise<void> {
+    if (busy) return
+    setBusy(true)
+    try { await api().refresh() } catch { /* o próximo ciclo tenta outra vez */ }
+    if (alive.current) setBusy(false)
+  }
+  return (
+    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t) }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span style={{ width: 110, fontSize: 15, fontWeight: 700 }}>{name}</span>
+        <span style={{ flex: '1 1 200px', fontSize: 14, color: a.installed > 0 ? t.text : t.sub }}>{autoDetectText(a)}</span>
+        <button
+          type="button" className="ag-chip" disabled={busy} onClick={() => void scan()}
+          style={{ height: 36, padding: '0 16px', borderRadius: 999, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', border: `1px solid ${t.edge}`, background: t.glass, color: t.text, opacity: busy ? 0.6 : 1 }}
+        >
+          {busy ? 'A procurar…' : 'Procurar agora'}
+        </button>
+      </div>
+      <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+        Não há conta para ligar: a app encontra sozinha os jogos instalados pelo launcher da {name} neste PC. As conquistas vêm da lista da Steam do mesmo jogo.
+      </p>
     </div>
   )
 }

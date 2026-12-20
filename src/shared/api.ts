@@ -23,6 +23,8 @@ export interface AchievementView {
   progress: { current: number; total: number } | null
   /** lista vinda de outra loja (plano de recurso): ainda ninguém confirmou o desbloqueio */
   pending: boolean
+  /** regras de save: confirmada pelo save do jogo, ou o save não a regista (fica sempre por desbloquear) */
+  saveState: 'confirmed' | 'unverifiable' | null
 }
 
 export interface GameCard {
@@ -124,6 +126,11 @@ export interface AccountView {
 
 export type ConnectAccountResult = { ok: boolean; name?: string; error?: 'cancelado' | 'cifra' | 'offline' | 'erro' }
 
+export interface AutoDetectView {
+  platform: 'battlenet' | 'rockstar'
+  installed: number
+}
+
 export interface SettingsView {
   theme: ThemeChoice
   steamStatus: SteamStatus
@@ -132,6 +139,8 @@ export interface SettingsView {
   hasKey: boolean
   steamName: string | null
   accounts: AccountView[]
+  /** lojas sem conta para ligar (Battle.net, Rockstar): jogos instalados encontrados neste PC */
+  autoDetected: AutoDetectView[]
   /** versão instalada (null em desenvolvimento) */
   appVersion: string | null
 }

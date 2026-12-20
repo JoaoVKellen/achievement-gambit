@@ -15,6 +15,8 @@ export interface DetectedGame {
 export interface FileSystem {
   exists(p: string): Promise<boolean>
   readText(p: string): Promise<string>
+  /** ficheiro binário lido byte a byte (latin1), para as regras de save */
+  readBinary?(p: string): Promise<string>
   list(dir: string): Promise<string[]>
 }
 

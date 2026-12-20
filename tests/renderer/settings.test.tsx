@@ -56,4 +56,17 @@ describe('Settings', () => {
     const link = (await screen.findByRole('link', { name: 'github.com › Releases' })) as HTMLAnchorElement
     expect(link.href).toBe('https://github.com/JoaoVKellen/achievement-gambit/releases/latest')
   })
+
+  it('Battle.net e Rockstar mostram a deteção automática e "Procurar agora" pede uma recolha', async () => {
+    const refresh = vi.fn(async () => undefined)
+    installFakeApi({
+      refresh,
+      getSettings: async () => ({ ...settings, autoDetected: [{ platform: 'battlenet', installed: 2 }, { platform: 'rockstar', installed: 0 }] })
+    })
+    render(<Settings />)
+    expect(await screen.findByText('Deteção automática: 2 jogos instalados')).toBeTruthy()
+    expect(screen.getByText('Deteção automática: nenhum jogo instalado encontrado')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Procurar agora' })[0])
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
 })

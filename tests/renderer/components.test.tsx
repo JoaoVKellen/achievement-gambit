@@ -6,6 +6,8 @@ import { fireEvent } from '@testing-library/react'
 import { GameCard } from '../../src/renderer/src/components/GameCard'
 import type { GameCard as GameCardData } from '../../src/shared/api'
 import { OriginBadge } from '../../src/renderer/src/components/OriginBadge'
+import { AchievementRow } from '../../src/renderer/src/components/AchievementRow'
+import { ach } from './fakeApi'
 
 describe('RarityPill', () => {
   it('mostra a raridade com vírgula decimal portuguesa', () => {
@@ -48,5 +50,18 @@ describe('GameCard arte', () => {
   it('sem appid não mostra imagem', () => {
     render(<GameCard game={{ ...card, steamAppId: null }} onOpen={() => undefined} />)
     expect(screen.queryByTestId('card-art')).toBeNull()
+  })
+})
+
+describe('AchievementRow e as regras de save', () => {
+  it('"Não verificável" substitui "Por confirmar" quando o save não regista a conquista', () => {
+    render(<AchievementRow a={ach({ id: 1, name: 'Sem morrer', pending: true, saveState: 'unverifiable' })} />)
+    expect(screen.getByText('Não verificável')).toBeTruthy()
+    expect(screen.queryByText('Por confirmar')).toBeNull()
+    expect(screen.getByText('O save do jogo não regista esta conquista')).toBeTruthy()
+  })
+  it('confirmada pelo save diz isso na data', () => {
+    render(<AchievementRow a={ach({ id: 2, name: 'Capítulo 4', unlockedAt: 1_766_000_000, saveState: 'confirmed' })} />)
+    expect(screen.getByText(/confirmada pelo save/)).toBeTruthy()
   })
 })

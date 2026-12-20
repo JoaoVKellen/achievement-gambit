@@ -4,6 +4,7 @@ import * as repo from '../db/repo'
 import { normalizeName } from '../library/normalize'
 import type { SteamApi } from '../steam/api'
 import { xpFor } from '../xp/rules'
+import { appIdKey } from '../saves/engine'
 
 /**
  * Plano de recurso de conquistas: para jogos cuja loja não dá conquistas (Ubisoft, EA, Rockstar, Epic…),
@@ -36,13 +37,13 @@ export function dropRedundantFallback(db: Db): number {
     .run().changes
 }
 
-/** Jogos sem conquistas oficiais e sem ligação à Steam (aí a Steam já é a fonte). */
+/** Jogos sem conquistas oficiais e sem ligação à Steam (aí a Steam já é a fonte). Inclui os jogos nativos (sem loja). */
 export function fallbackCandidates(db: Db, nowSec: number): { id: number; name: string }[] {
   const rows = db
     .prepare(
       `SELECT g.id, g.name FROM games g
        WHERE NOT EXISTS (SELECT 1 FROM achievements a WHERE a.game_id = g.id AND a.origin = 'platform')
-         AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = g.id AND p.platform IN ('steam', 'native'))
+         AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = g.id AND p.platform = 'steam')
        ORDER BY g.id`
     )
     .all() as { id: number; name: string }[]
@@ -95,7 +96,11 @@ export async function runFallback(deps: FallbackDeps): Promise<number> {
             })
           }
         })()
-        if (schema.length) added++
+        if (schema.length) {
+          added++
+          // as regras de save encontram o pacote do jogo por este AppID
+          repo.setSyncState(db, appIdKey(g.id), String(appId))
+        }
       }
       repo.setSyncState(db, tried(g.id), String(deps.nowSec))
     } catch (e) {

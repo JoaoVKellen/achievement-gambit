@@ -32,5 +32,9 @@ export function openDatabase(path: string): Db {
   if (!achCols.includes('fallback')) {
     db.exec('ALTER TABLE achievements ADD COLUMN fallback INTEGER NOT NULL DEFAULT 0')
   }
+  // migração: regras de save ('confirmed' = confirmada pelo save, 'unverifiable' = o save não regista)
+  if (!achCols.includes('save_state')) {
+    db.exec('ALTER TABLE achievements ADD COLUMN save_state TEXT')
+  }
   return db
 }
