@@ -1,6 +1,6 @@
 appId: pt.gambit.app
 productName: Achievement Gambit
-npmRebuild: true
+npmRebuild: false
 asar: true
 files:
   - out/**
