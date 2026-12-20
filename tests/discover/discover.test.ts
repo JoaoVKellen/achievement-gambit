@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { openDatabase, type Db } from '../../src/main/db/database'
+import * as repo from '../../src/main/db/repo'
+import type { Fetch } from '../../src/main/accounts/types'
+import { SteamPrivateProfileError, type SteamApi } from '../../src/main/steam/api'
+import { resetPriceLimits } from '../../src/main/store/prices'
+import { parseSearch, parseSpecials, parseStoreItems, steamImage } from '../../src/main/discover/steamStore'
+import {
+  addWishlistItem,
+  checkPriceAlerts,
+  listWishlist,
+  mergeSteamWishlist,
+  removeWishlistItem,
+  setWishlistTarget,
+  wishlistView
+} from '../../src/main/discover/wishlist'
+import { discoverDue, discoverView, refreshDiscover, searchForWishlist } from '../../src/main/discover/discover'
+
+const NOW = 2_000_000_000
+const IMG = (id: number): string => `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`
+
+const SPECIALS = {
+  specials: {
+    items: [
+      { id: 100, type: 0, name: 'Chrono Reach', discounted: true, discount_percent: 60, original_price: 5999, final_price: 2399, currency: 'EUR', header_image: IMG(100), discount_expiration: NOW + 86400 },
+      { id: 100, type: 0, name: 'Chrono Reach', discounted: true, discount_percent: 60, original_price: 5999, final_price: 2399, currency: 'EUR' },
+      { id: 200, type: 1, name: 'Pacote', discounted: true, discount_percent: 50, original_price: 1000, final_price: 500 },
+      { id: 300, type: 0, name: 'Sem desconto', discounted: false, discount_percent: 0, original_price: 1000, final_price: 1000 },
+      { id: 400, type: 0, name: 'Owned Game', discounted: true, discount_percent: 75, original_price: 3999, final_price: 999, currency: 'EUR', header_image: 'http://mau.example/x.jpg' }
+    ]
+  }
+}
+
+const ITEMS = (ids: number[]) => ({
+  response: {
+    store_items: ids.map((id) => ({
+      appid: id,
+      success: 1,
+      name: id === 100 ? 'Chrono Reach' : `Jogo ${id}`,
+      assets: id === 100 ? { asset_url_format: 'steam/apps/100/${FILENAME}', header: 'header.jpg' } : {},
+      best_purchase_option: id === 100 ? { final_price_in_cents: '2399', original_price_in_cents: '5999', discount_pct: 60 } : { final_price_in_cents: '1999' }
+    }))
+  }
+})
+
+type Route = (url: string) => { status?: number; json?: unknown } | undefined
+function fakeHttp(route: Route): Fetch & { calls: string[] } {
+  const calls: string[] = []
+  const f = (async (url: string) => {
+    calls.push(url)
+    const r = route(url)
+    if (!r) throw new Error('offline')
+    const status = r.status ?? 200
+    return { ok: status < 400, status, json: async () => r.json, headers: { get: () => null } }
+  }) as unknown as Fetch & { calls: string[] }
+  f.calls = calls
+  return f
+}
+
+const steamRoute: Route = (url) => {
+  if (url.includes('featuredcategories')) return { json: SPECIALS }
+  if (url.includes('IStoreBrowseService/GetItems')) {
+    const input = JSON.parse(new URL(url).searchParams.get('input_json') ?? '{}') as { ids: { appid: number }[] }
+    return { json: ITEMS(input.ids.map((i) => i.appid)) }
+  }
+  // Allkeyshop e GG.deals: sem resposta (sem internet para essas lojas)
+  return undefined
+}
+
+function fakeSteam(wishlist: SteamApi['wishlist']): { api: SteamApi; steamId: string } {
+  const no = async (): Promise<never> => { throw new Error('não usado') }
+  return { api: { ownedGames: no, schema: no, playerAchievements: no, globalPercentages: no, playerSummary: no, wishlist }, steamId: '765' }
+}
+
+let db: Db
+beforeEach(() => {
+  resetPriceLimits()
+  db = openDatabase(':memory:')
+  const owned = repo.upsertGame(db, { name: 'Owned Game', coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: true })
+  repo.addPlatformLink(db, owned, { platform: 'steam', platformGameId: '400', installDir: null })
+})
+
+describe('loja da Steam', () => {
+  it('promoções: só jogos com desconto, sem repetidos, preços em euros', () => {
+    const s = parseSpecials(SPECIALS)
+    expect(s.map((x) => x.appId)).toEqual([100, 400])
+    expect(s[0]).toEqual({ appId: 100, name: 'Chrono Reach', imageUrl: IMG(100), price: { final: 23.99, initial: 59.99, cut: 60, currency: 'EUR' }, endsAt: NOW + 86400 })
+    // imagem fora da Steam não passa
+    expect(s[1].imageUrl).toBeNull()
+  })
+
+  it('GetItems: nome, imagem (com recurso) e preço; gratuitos sem preço', () => {
+    const items = parseStoreItems({
+      response: {
+        store_items: [
+          ...ITEMS([100, 7]).response.store_items,
+          { appid: 8, success: 1, name: 'Grátis', is_free: true, best_purchase_option: {} },
+          { appid: 9, success: 2, name: 'Falhou' }
+        ]
+      }
+    })
+    expect(items).toEqual([
+      { appId: 100, name: 'Chrono Reach', imageUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/100/header.jpg', price: { final: 23.99, initial: 59.99, cut: 60, currency: 'EUR' } },
+      { appId: 7, name: 'Jogo 7', imageUrl: IMG(7), price: { final: 19.99, initial: 19.99, cut: 0, currency: 'EUR' } },
+      { appId: 8, name: 'Grátis', imageUrl: IMG(8), price: null }
+    ])
+  })
+
+  it('pesquisa: só aplicações, no máximo 10', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ type: 'app', id: i + 1, name: `J${i + 1}`, tiny_image: IMG(i + 1), price: { currency: 'EUR', initial: 2000, final: 1000 } }))
+    const r = parseSearch({ items: [{ type: 'sub', id: 99, name: 'Pacote' }, ...items] })
+    expect(r).toHaveLength(10)
+    expect(r[0]).toEqual({ appId: 1, name: 'J1', imageUrl: IMG(1), price: { final: 10, initial: 20, cut: 50, currency: 'EUR' } })
+  })
+
+  it('imagens só https da Steam', () => {
+    expect(steamImage('https://cdn.akamai.steamstatic.com/a.jpg')).toBe('https://cdn.akamai.steamstatic.com/a.jpg')
+    expect(steamImage('http://cdn.akamai.steamstatic.com/a.jpg')).toBeNull()
+    expect(steamImage('https://steamstatic.com.mau.pt/a.jpg')).toBeNull()
+    expect(steamImage(42)).toBeNull()
+  })
+})
+
+describe('lista de desejos', () => {
+  it('importa a da Steam, apaga o que saiu de lá e nunca desfaz um "tirar"', () => {
+    addWishlistItem(db, { appId: 5, title: 'Juntado', imageUrl: null, source: 'app', addedAt: NOW })
+    mergeSteamWishlist(db, [{ appId: 1, addedAt: NOW - 10 }, { appId: 2, addedAt: NOW - 5 }], NOW)
+    expect(listWishlist(db).map((r) => [r.appId, r.source, r.title])).toEqual(
+      expect.arrayContaining([[1, 'steam', 'App 1'], [2, 'steam', 'App 2'], [5, 'app', 'Juntado']])
+    )
+    const two = listWishlist(db).find((r) => r.appId === 2)!
+    removeWishlistItem(db, two.id)
+    mergeSteamWishlist(db, [{ appId: 2, addedAt: NOW - 5 }], NOW + 1)
+    // o 1 saiu da lista da Steam; o 2 continua tirado; o juntado à mão fica
+    expect(listWishlist(db).map((r) => r.appId).sort()).toEqual([5])
+    // juntar à mão volta a mostrar
+    addWishlistItem(db, { appId: 2, title: 'Dois', imageUrl: null, source: 'app', addedAt: NOW + 2 })
+    expect(listWishlist(db).map((r) => r.appId).sort()).toEqual([2, 5])
+  })
+
+  it('alerta uma vez no alvo, outra só se descer mais, e volta a armar quando sobe', () => {
+    const id = addWishlistItem(db, { appId: 100, title: 'Chrono Reach', imageUrl: null, source: 'app', addedAt: NOW })
+    const price = (p: number): void => {
+      db.prepare('DELETE FROM price_cache').run()
+      // a Steam escrita como parte do preço guardado
+      db.prepare('INSERT INTO price_cache (key, json) VALUES (?, ?)').run(
+        'app:100',
+        JSON.stringify({ steam: { at: NOW, price: { final: p, initial: 59.99, cut: 0, currency: 'EUR' } } })
+      )
+    }
+    const keys = { ggdeals: false }
+    setWishlistTarget(db, id, 25)
+    price(30)
+    expect(checkPriceAlerts(db, keys)).toEqual([])
+    price(23.99)
+    expect(checkPriceAlerts(db, keys).map((a) => a.price)).toEqual([23.99])
+    expect(checkPriceAlerts(db, keys)).toEqual([])
+    price(19.99)
+    expect(checkPriceAlerts(db, keys).map((a) => a.price)).toEqual([19.99])
+    price(30)
+    expect(checkPriceAlerts(db, keys)).toEqual([])
+    price(24)
+    expect(checkPriceAlerts(db, keys).map((a) => a.price)).toEqual([24])
+    expect(wishlistView(db, keys)[0]).toMatchObject({ atTarget: true, target: 25 })
+  })
+})
+
+describe('refreshDiscover', () => {
+  it('importa a lista, lê nomes e preços da Steam, guarda as promoções e escolhe o destaque', async () => {
+    const http = fakeHttp(steamRoute)
+    const steam = fakeSteam(async () => [{ appId: 100, addedAt: NOW - 100 }, { appId: 7, addedAt: NOW - 50 }])
+    expect(discoverDue(db, NOW)).toBe(true)
+    await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam })
+    expect(discoverDue(db, NOW + 60)).toBe(false)
+    const v = discoverView(db, { ggdeals: false })
+    expect(v.wishlistStatus).toBe('ok')
+    expect(v.wishlist.map((w) => [w.appId, w.title])).toEqual(expect.arrayContaining([[100, 'Chrono Reach'], [7, 'Jogo 7']]))
+    expect(v.wishlist.find((w) => w.appId === 100)?.official).toMatchObject({ price: 23.99, cut: 60 })
+    expect(v.promos.map((p) => [p.appId, p.owned, p.wishlistId !== null])).toEqual([[100, false, true], [400, true, false]])
+    // o destaque é a maior promoção da lista de desejos
+    expect(v.featured).toMatchObject({ inWishlist: true, promo: { appId: 100, cut: 60, price: 23.99 } })
+    // GetItems num só pedido para os dois jogos da lista
+    expect(http.calls.filter((c) => c.includes('GetItems'))).toHaveLength(1)
+  })
+
+  it('sem chave da Steam ainda mostra as promoções; lista privada fica marcada', async () => {
+    const http = fakeHttp(steamRoute)
+    await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam: null, noSteam: 'sem-chave' })
+    let v = discoverView(db, { ggdeals: false })
+    expect(v.wishlistStatus).toBe('sem-chave')
+    expect(v.promos).toHaveLength(2)
+    // sem nada na lista, o destaque é a maior promoção que não tem
+    expect(v.featured?.promo.appId).toBe(100)
+
+    await refreshDiscover(
+      { db, http, keys: { ggdeals: null }, nowSec: NOW + 1, steam: fakeSteam(async () => { throw new SteamPrivateProfileError() }) },
+      { force: true }
+    )
+    v = discoverView(db, { ggdeals: false })
+    expect(v.wishlistStatus).toBe('privada')
+  })
+
+  it('dá os alertas de preço no fim', async () => {
+    const http = fakeHttp(steamRoute)
+    const id = addWishlistItem(db, { appId: 100, title: 'Chrono Reach', imageUrl: null, source: 'app', addedAt: NOW })
+    setWishlistTarget(db, id, 25)
+    const alerts = await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam: null, noSteam: 'sem-chave' })
+    expect(alerts).toEqual([expect.objectContaining({ id, title: 'Chrono Reach', price: 23.99, target: 25 })])
+  })
+
+  it('pesquisa marca o que já tem e o que já está na lista', async () => {
+    addWishlistItem(db, { appId: 1, title: 'J1', imageUrl: null, source: 'app', addedAt: NOW })
+    const http = fakeHttp((url) => (url.includes('storesearch') ? { json: { items: [{ type: 'app', id: 1, name: 'J1' }, { type: 'app', id: 400, name: 'Owned Game' }, { type: 'app', id: 3, name: 'J3' }] } } : undefined))
+    const r = await searchForWishlist(db, http, 'jo')
+    expect(r.map((x) => [x.appId, x.owned, x.wishlistId !== null])).toEqual([[1, false, true], [400, true, false], [3, false, false]])
+  })
+})

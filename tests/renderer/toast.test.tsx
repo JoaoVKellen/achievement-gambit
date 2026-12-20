@@ -37,6 +37,27 @@ describe('ToastView', () => {
   })
 })
 
+describe('pop-ups da Descobrir e dos desafios', () => {
+  it('lê e mostra o alerta de preço e o desafio cumprido', () => {
+    const price: ToastPayload = { kind: 'price', title: 'Chrono Reach', price: 19.4, currency: 'EUR', shop: 'Kinguin', target: 20, imageUrl: null, dark: true }
+    const challenge: ToastPayload = { kind: 'challenge', title: 'Mestre do Gambit', xp: 1000, rewardTitle: 'Grão-Mestre', dark: true }
+    expect(readToast(`?toast=${encodeURIComponent(JSON.stringify(price))}`)).toEqual(price)
+    expect(readToast(`?toast=${encodeURIComponent(JSON.stringify(challenge))}`)).toEqual(challenge)
+    const { rerender } = render(<ToastView toast={price} />)
+    let s = screen.getByRole('status').textContent ?? ''
+    expect(s).toContain('Chegou ao teu preço alvo')
+    expect(s).toContain('Chrono Reach')
+    expect(s).toContain('19,40 €')
+    expect(s).toContain('Kinguin · alvo 20,00 €')
+    rerender(<ToastView toast={challenge} />)
+    s = screen.getByRole('status').textContent ?? ''
+    expect(s).toContain('Desafio cumprido')
+    expect(s).toContain('Mestre do Gambit')
+    expect(s).toContain('«Grão-Mestre»')
+    expect(s).toContain('+1.000 XP')
+  })
+})
+
 describe('som do pop-up', () => {
   it('toca o som escolhido uma vez, com o volume das definições', async () => {
     const played: { src: string; volume: number }[] = []

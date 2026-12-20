@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type {
-  AchievementView, GambitApi, GameCard, GameView, HomeView, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DiscoverView, GambitApi, GameCard, GameView, HomeView, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -16,6 +16,20 @@ export function ach(p: Partial<AchievementView> & { id: number; name: string }):
     rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, pending: false, saveState: null, ...p
   }
 }
+
+export const discover: DiscoverView = {
+  featured: null,
+  wishlist: [],
+  wishlistStatus: 'ok',
+  wishlistSyncedAt: null,
+  promos: [],
+  promosAt: null,
+  refreshing: false
+}
+
+export const backlog: BacklogView = { items: [], hidden: [], totals: { games: 0, left: 0, hoursLeft: 0, xpLeft: 0 } }
+
+export const challenges: ChallengesView = { week: [], month: null, weekEndsAt: 1798412399, monthEndsAt: 1798757999, swapUsed: false }
 
 export const game: GameView = {
   id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', chosenPlatform: null, installedPlatforms: ['steam'], installed: true,
@@ -71,6 +85,18 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
   const api: GambitApi = {
     getHome: vi.fn(async () => home),
     getNews: vi.fn(async () => []),
+    getDiscover: vi.fn(async () => discover),
+    refreshDiscover: vi.fn(async () => undefined),
+    addToWishlist: vi.fn(async () => undefined),
+    removeFromWishlist: vi.fn(async () => undefined),
+    setWishlistTarget: vi.fn(async () => undefined),
+    setWishlistAlert: vi.fn(async () => undefined),
+    searchStore: vi.fn(async () => []),
+    openDiscoverLink: vi.fn(async () => undefined),
+    getBacklog: vi.fn(async () => backlog),
+    setBacklogHidden: vi.fn(async () => undefined),
+    getChallenges: vi.fn(async () => challenges),
+    swapChallenge: vi.fn(async () => challenges),
     getProfilePage: vi.fn(async () => profilePage),
     setProfileBio: vi.fn(async () => undefined),
     setProfileStatus: vi.fn(async () => undefined),

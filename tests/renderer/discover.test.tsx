@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { App } from '../../src/renderer/src/App'
+import { Discover, filterPromos, parseTarget } from '../../src/renderer/src/screens/Discover'
+import { Achievements } from '../../src/renderer/src/screens/Achievements'
+import { Home } from '../../src/renderer/src/screens/Home'
+import { endsLabel } from '../../src/renderer/src/components/Challenges'
+import { sortBacklog } from '../../src/renderer/src/components/Backlog'
+import { LaunchProvider } from '../../src/renderer/src/launch'
+import { discover, installFakeApi } from './fakeApi'
+import type { BacklogItem, BacklogView, ChallengesView, DiscoverView, PromoView, WishlistItemView } from '../../src/shared/api'
+
+const promo = (p: Partial<PromoView> & { appId: number; name: string }): PromoView => ({
+  imageUrl: null, price: 9.99, regular: 19.99, cut: 50, currency: 'EUR', endsAt: null, owned: false, wishlistId: null, historyLow: null, atHistoryLow: false, ...p
+})
+const wish = (w: Partial<WishlistItemView> & { id: number; title: string }): WishlistItemView => ({
+  appId: 100, imageUrl: null, source: 'steam', addedAt: 1, target: null, alert: true, official: null, keyshop: null, best: null,
+  historyLow: null, atTarget: false, owned: false, allkeyshopUrl: null, ggdealsUrl: null, fetchedAt: null, ...w
+})
+
+describe('Descobrir', () => {
+  it('a barra lateral troca o Percurso pela Descobrir', async () => {
+    installFakeApi()
+    render(<App />)
+    const nav = await screen.findByRole('navigation', { name: 'Navegação principal' })
+    expect(nav.textContent).not.toContain('Percurso')
+    fireEvent.click(within(nav).getByRole('button', { name: 'Descobrir' }))
+    expect(await screen.findByRole('heading', { name: 'Descobrir' })).toBeTruthy()
+  })
+
+  it('mostra o destaque, a lista de desejos e as promoções; os filtros funcionam', async () => {
+    const view: DiscoverView = {
+      ...discover,
+      featured: { promo: promo({ appId: 100, name: 'Chrono Reach', price: 23.99, regular: 59.99, cut: 60, atHistoryLow: true, wishlistId: 1 }), keyshop: { shop: 'Allkeyshop · Kinguin', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://www.allkeyshop.com/x', currency: 'EUR' }, inWishlist: true },
+      wishlist: [wish({ id: 1, title: 'Chrono Reach', target: 25, atTarget: true, official: { shop: 'Steam', kind: 'oficial', price: 23.99, regular: 59.99, cut: 60, voucher: null, url: 'https://store.steampowered.com/app/100/', currency: 'EUR' } })],
+      promos: [promo({ appId: 100, name: 'Chrono Reach', price: 23.99, atHistoryLow: true, wishlistId: 1 }), promo({ appId: 400, name: 'Owned Game', owned: true }), promo({ appId: 5, name: 'Caro', price: 39.99, regular: 59.99 })]
+    }
+    const api = installFakeApi({ getDiscover: async () => view })
+    render(<Discover />)
+    const hero = await screen.findByTestId('discover-featured')
+    expect(hero.textContent).toContain('NA TUA LISTA DE DESEJOS')
+    expect(hero.textContent).toContain('-60%')
+    expect(hero.textContent).toContain('▼ Mínimo histórico')
+    expect(hero.textContent).toContain('Keys desde 19,40 €')
+    const row = screen.getByTestId('wish-row')
+    expect(row.textContent).toContain('✓ No teu alvo')
+    expect((screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' }) as HTMLInputElement).value).toBe('25,00')
+    expect(screen.getAllByTestId('promo')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Só o que não tens' }))
+    expect(screen.getAllByTestId('promo')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Até 15 €' }))
+    expect(screen.getAllByTestId('promo')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Mínimo histórico' }))
+    expect(screen.getAllByTestId('promo')).toHaveLength(1)
+
+    // preço alvo, sino e ligações
+    const input = screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' })
+    fireEvent.change(input, { target: { value: '19,5' } })
+    fireEvent.blur(input)
+    expect(api.setWishlistTarget).toHaveBeenCalledWith(1, 19.5)
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar o alerta de Chrono Reach' }))
+    expect(api.setWishlistAlert).toHaveBeenCalledWith(1, false)
+    fireEvent.click(screen.getByRole('button', { name: 'Comparar preços' }))
+    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'ofertas', wishlistId: 1 })
+    fireEvent.click(screen.getByRole('button', { name: 'Allkeyshop ↗' }))
+    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'allkeyshop' })
+  })
+
+  it('pesquisa na Steam e junta à lista', async () => {
+    const api = installFakeApi({ searchStore: async () => [{ appId: 7, name: 'Hollow Knight', imageUrl: null, price: 14.79, owned: false, wishlistId: null }] })
+    render(<Discover />)
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Procurar na Steam para juntar à lista' }), { target: { value: 'hollow' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Juntar Hollow Knight à lista de desejos' }, { timeout: 2000 }))
+    expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 7, title: 'Hollow Knight', imageUrl: null })
+    expect(await screen.findByText('Na lista')).toBeTruthy()
+  })
+
+  it('explica porque a lista da Steam não veio', async () => {
+    installFakeApi({ getDiscover: async () => ({ ...discover, wishlistStatus: 'sem-chave' }) })
+    render(<Discover />)
+    expect((await screen.findByRole('note')).textContent).toContain('guarda a chave da Steam em Definições')
+  })
+
+  it('preço alvo aceita vírgula ou ponto; vazio tira o alvo', () => {
+    expect(parseTarget('19,99')).toBe(19.99)
+    expect(parseTarget(' 20 € ')).toBe(20)
+    expect(parseTarget('')).toBeNull()
+    expect(parseTarget('abc')).toBeUndefined()
+    expect(parseTarget('-1')).toBeUndefined()
+    expect(filterPromos([promo({ appId: 1, name: 'a', price: 15 }), promo({ appId: 2, name: 'b', price: 15.01 })], 'ate15').map((p) => p.appId)).toEqual([1])
+  })
+})
+
+const item = (b: Partial<BacklogItem> & { gameId: number; name: string }): BacklogItem => ({
+  coverUrl: null, steamAppId: null, platforms: ['steam'], unlocked: 5, total: 10, left: 5, leftRare: 0, hoursLeft: 5, hoursPlayed: 10, lastPlayedAt: 1000, ...b
+})
+
+describe('Conquistas › Backlog', () => {
+  it('mostra os jogos por acabar, ordena e tira do backlog', async () => {
+    const view: BacklogView = {
+      items: [item({ gameId: 1, name: 'Alfa', left: 9, leftRare: 2, hoursLeft: 3, lastPlayedAt: 5000 }), item({ gameId: 2, name: 'Beta', left: 2, hoursLeft: 12, lastPlayedAt: 100 })],
+      hidden: [{ gameId: 3, name: 'Gama' }],
+      totals: { games: 2, left: 11, hoursLeft: 15, xpLeft: 550 }
+    }
+    const api = installFakeApi({ getBacklog: async () => view })
+    render(<Achievements initialTab="backlog" />)
+    const rows = await screen.findAllByTestId('backlog-row')
+    expect(rows.map((r) => r.textContent?.includes('Beta'))).toEqual([true, false])
+    expect(rows[1].textContent).toContain('faltam 9 (2 raras)')
+    expect(screen.getByText('≈ 15 h')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Mais rápidos' }))
+    expect(screen.getAllByTestId('backlog-row')[0].textContent).toContain('Alfa')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tirar do backlog' })[0])
+    expect(api.setBacklogHidden).toHaveBeenCalledWith(1, true)
+    fireEvent.click(screen.getByRole('button', { name: /1 jogo tirado do backlog/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar a pôr: Gama' }))
+    expect(api.setBacklogHidden).toHaveBeenCalledWith(3, false)
+  })
+
+  it('a tab Backlog aparece nas Conquistas', async () => {
+    installFakeApi()
+    render(<Achievements />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Backlog' }))
+    expect(await screen.findByText(/Não há jogos a meio/)).toBeTruthy()
+  })
+
+  it('ordenações', () => {
+    const xs = [item({ gameId: 1, name: 'a', left: 3, hoursLeft: null, lastPlayedAt: null }), item({ gameId: 2, name: 'b', left: 1, hoursLeft: 9, lastPlayedAt: 50 })]
+    expect(sortBacklog(xs, 'quase').map((x) => x.gameId)).toEqual([2, 1])
+    expect(sortBacklog(xs, 'rapidos').map((x) => x.gameId)).toEqual([2, 1])
+    expect(sortBacklog(xs, 'esquecidos').map((x) => x.gameId)).toEqual([1, 2])
+  })
+})
+
+describe('Início › Desafios', () => {
+  const ends = Math.floor(new Date(2026, 11, 27, 23, 59, 59).getTime() / 1000)
+  const view: ChallengesView = {
+    week: [
+      { id: 1, period: 'semana', kind: 'raras', title: '3 conquistas raras', description: 'Desbloqueia 3 conquistas que menos de 10% dos jogadores têm.', progress: 2, target: 3, unit: null, xp: 150, rewardTitle: null, completedAt: null, hintGameId: null, canSwap: true },
+      { id: 2, period: 'semana', kind: 'dias-seguidos', title: '5 dias seguidos', description: 'Joga pelo menos 30 min em 5 dias seguidos.', progress: 5, target: 5, unit: null, xp: 150, rewardTitle: null, completedAt: 10, hintGameId: null, canSwap: false },
+      { id: 3, period: 'semana', kind: 'acabar-backlog', title: 'Acaba um jogo do backlog', description: 'O Neon está a 4 conquistas dos 100%.', progress: 0, target: 1, unit: null, xp: 150, rewardTitle: null, completedAt: null, hintGameId: 9, canSwap: true }
+    ],
+    month: { id: 4, period: 'mes', kind: 'mes-backlog', title: 'Mestre do Gambit', description: 'Desbloqueia 20 conquistas em jogos do teu backlog.', progress: 9, target: 20, unit: null, xp: 1000, rewardTitle: 'Grão-Mestre', completedAt: null, hintGameId: null, canSwap: false },
+    weekEndsAt: ends,
+    monthEndsAt: Math.floor(new Date(2026, 11, 31, 23, 59, 59).getTime() / 1000),
+    swapUsed: false
+  }
+
+  it('3 da semana e o do mês, com troca e atalho para o backlog', async () => {
+    const swapped: ChallengesView = { ...view, swapUsed: true, week: view.week.map((c) => ({ ...c, canSwap: false })) }
+    const swap = vi.fn(async () => swapped)
+    installFakeApi({ getChallenges: async () => view, swapChallenge: swap })
+    let backlog = 0
+    render(<LaunchProvider><Home onOpenGame={() => undefined} onNavigate={() => undefined} onOpenBacklog={() => void backlog++} /></LaunchProvider>)
+    const cards = await screen.findAllByTestId('challenge')
+    expect(cards).toHaveLength(3)
+    expect(cards[0].textContent).toContain('67%')
+    expect(cards[0].textContent).toContain('2 de 3')
+    expect(cards[1].textContent).toContain('Cumprido')
+    const month = screen.getByTestId('challenge-month')
+    expect(month.textContent).toContain('Desafio de dezembro')
+    expect(month.textContent).toContain('Título «Grão-Mestre»')
+    expect(month.textContent).toContain('+1.000 XP')
+    fireEvent.click(screen.getByRole('button', { name: 'Ver o backlog ›' }))
+    expect(backlog).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar o desafio 3 conquistas raras' }))
+    expect(swap).toHaveBeenCalledWith(1)
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: /Trocar o desafio/ })).toHaveLength(0))
+    expect(screen.getByText(/já trocaste um esta semana/)).toBeTruthy()
+  })
+
+  it('texto do fim da semana', () => {
+    const now = new Date(2026, 11, 21, 10).getTime()
+    expect(endsLabel(Math.floor(new Date(2026, 11, 27, 23, 59, 59).getTime() / 1000), now)).toBe('Terminam domingo, 27 dez · faltam 7 dias')
+    expect(endsLabel(Math.floor(new Date(2026, 11, 27, 23, 59, 59).getTime() / 1000), new Date(2026, 11, 27, 9).getTime())).toBe('Terminam domingo, 27 dez · último dia')
+  })
+})

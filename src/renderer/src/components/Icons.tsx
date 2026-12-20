@@ -36,3 +36,22 @@ export const IconSun = ({ size = 16 }: P): JSX.Element => (
 )
 export const IconImage = ({ size = 16 }: P): JSX.Element => <Svg size={size}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 16 5-5 4 4 3-3 6 6" /></Svg>
 export const IconChat = ({ size = 16 }: P): JSX.Element => <Svg size={size}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></Svg>
+export const IconTag = (p: P): JSX.Element => (
+  <Svg {...p}><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><circle cx="7.5" cy="7.5" r="1.5" /></Svg>
+)
+export const IconBell = ({ size = 16, off = false }: P & { off?: boolean }): JSX.Element => (
+  <Svg size={size}>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />
+    <path d="M10 20a2 2 0 0 0 4 0" />
+    {off && <path d="M3 3l18 18" />}
+  </Svg>
+)
+export const IconHeart = ({ size = 16, filled = false }: P & { filled?: boolean }): JSX.Element => (
+  <Svg size={size} fill={filled ? 'currentColor' : 'none'}>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </Svg>
+)
+export const IconSwap = ({ size = 14 }: P): JSX.Element => (
+  <Svg size={size} sw={2}><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2" /><path d="M20 4v4h-4M4 20v-4h4" /></Svg>
+)
+export const IconFlag = (p: P): JSX.Element => <Svg {...p}><path d="M5 21V4M5 4h12l-2 4 2 4H5" /></Svg>

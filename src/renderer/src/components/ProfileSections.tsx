@@ -603,7 +603,7 @@ export function RecentFeed({ items, onSeeAll }: { items: RecentActivity[]; onSee
     <section aria-labelledby="recente-h" style={box(t)}>
       <SectionHead id="recente-h" title="Atividade recente">
         {onSeeAll && (
-          <button type="button" onClick={onSeeAll} style={{ border: 0, padding: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Ver percurso</button>
+          <button type="button" onClick={onSeeAll} style={{ border: 0, padding: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Ver conquistas</button>
         )}
       </SectionHead>
       {items.length === 0 && <span style={{ fontSize: 13, color: t.sub }}>Ainda não há atividade. Joga um pouco e volta cá.</span>}

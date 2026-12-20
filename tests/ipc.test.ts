@@ -563,3 +563,88 @@ describe('getGameDetails', () => {
     await expect(h.getGameDetails('x' as never)).rejects.toThrow()
   })
 })
+
+describe('Descobrir, Backlog e Desafios', () => {
+  it('getDiscover pede a atualização em segundo plano só quando passou a validade, no máximo de 10 em 10 min', async () => {
+    const calls: boolean[] = []
+    let now = 2_000_000_000_000
+    const hh = createHandlers({ ...deps, now: () => now, discover: { refresh: async (force) => void calls.push(force) } })
+    const v = await hh.getDiscover()
+    expect(v).toMatchObject({ wishlist: [], promos: [], featured: null, refreshing: false })
+    await hh.getDiscover()
+    expect(calls).toEqual([false])
+    now += 11 * 60_000
+    repo.setSyncState(db, 'discover_at', String(Math.floor(now / 1000) - 60))
+    await hh.getDiscover()
+    expect(calls).toEqual([false])
+    await hh.refreshDiscover()
+    expect(calls).toEqual([false, true])
+  })
+
+  it('lista de desejos: valida o que chega da interface', async () => {
+    await h.addToWishlist({ appId: 100, title: '  Chrono Reach ', imageUrl: 'https://evil.example/x.png' })
+    const [w] = (await h.getDiscover()).wishlist
+    expect(w).toMatchObject({ appId: 100, title: 'Chrono Reach', imageUrl: null, source: 'app' })
+    await expect(h.addToWishlist({ appId: -1, title: 'x' })).rejects.toThrow()
+    await expect(h.addToWishlist({ appId: 5, title: '   ' })).rejects.toThrow()
+    await h.setWishlistTarget(w.id, 19.999)
+    expect((await h.getDiscover()).wishlist[0].target).toBe(20)
+    await expect(h.setWishlistTarget(w.id, -3)).rejects.toThrow()
+    await expect(h.setWishlistTarget(w.id, Number.NaN)).rejects.toThrow()
+    await h.setWishlistTarget(w.id, null)
+    await h.setWishlistAlert(w.id, false)
+    expect((await h.getDiscover()).wishlist[0]).toMatchObject({ target: null, alert: false })
+    await h.removeFromWishlist(w.id)
+    expect((await h.getDiscover()).wishlist).toEqual([])
+  })
+
+  it('openDiscoverLink: os endereços são feitos aqui e só abrem jogos conhecidos', async () => {
+    await h.openDiscoverLink({ to: 'allkeyshop' })
+    await h.openDiscoverLink({ to: 'ggdeals' })
+    await expect(h.openDiscoverLink({ to: 'steam', appId: 999 })).rejects.toThrow()
+    await h.addToWishlist({ appId: 100, title: 'Chrono Reach' })
+    await h.openDiscoverLink({ to: 'steam', appId: 100 })
+    const [w] = (await h.getDiscover()).wishlist
+    // sem preços guardados, "Ofertas" abre a página do jogo
+    await h.openDiscoverLink({ to: 'ofertas', wishlistId: w.id })
+    await expect(h.openDiscoverLink({ to: 'nada' } as never)).rejects.toThrow()
+    expect(opened).toEqual(['https://www.allkeyshop.com/blog/', 'https://gg.deals/', 'steam://store/100', 'steam://store/100'])
+  })
+
+  it('backlog: tirar e voltar a pôr', async () => {
+    for (let i = 0; i < 3; i++) {
+      const a = repo.upsertAchievement(db, { gameId, origin: 'platform', platform: 'steam', apiName: `A${i}`, name: 'A', description: null, iconUrl: null, rarityPct: 30, xp: 50 })
+      if (i < 2) repo.unlock(db, a, 10)
+    }
+    expect((await h.getBacklog()).items.map((i) => i.gameId)).toEqual([gameId])
+    await h.setBacklogHidden(gameId, true)
+    expect((await h.getBacklog()).hidden).toEqual([{ gameId, name: 'DS3' }])
+    await expect(h.setBacklogHidden(gameId, 'sim' as never)).rejects.toThrow()
+  })
+
+  it('desafios: sem alternativa não há "Trocar"', async () => {
+    const v = await h.getChallenges()
+    expect(v.week.map((c) => c.kind).sort()).toEqual(['dias-seguidos', 'horas'])
+    expect(v.week.every((c) => !c.canSwap)).toBe(true)
+  })
+
+  it('desafios: cria os da semana; o título ganho no desafio do mês pode ser escolhido', async () => {
+    for (let i = 0; i < 6; i++) {
+      const a = repo.upsertAchievement(db, { gameId, origin: 'platform', platform: 'steam', apiName: `A${i}`, name: 'A', description: null, iconUrl: null, rarityPct: 3, xp: 50 })
+      if (i < 2) repo.unlock(db, a, 10)
+    }
+    const v = await h.getChallenges()
+    expect(v.week).toHaveLength(3)
+    await expect(h.setTitle('Grão-Mestre')).rejects.toThrow()
+    db.prepare(
+      `INSERT INTO challenges (period, period_key, slot, kind, target, baseline, created_at, progress, completed_at, xp, reward_title, ends_at)
+       VALUES ('mes', '2033-04', 0, 'mes-conquistas', 20, '{}', 1, 20, 2, 1000, 'Grão-Mestre', 3)`
+    ).run()
+    await h.setTitle('Grão-Mestre')
+    const p = await h.getProfile()
+    expect(p.title).toBe('Grão-Mestre')
+    expect(p.availableTitles).toContain('Grão-Mestre')
+    const swapped = await h.swapChallenge(v.week[0].id)
+    expect(swapped.swapUsed).toBe(true)
+  })
+})

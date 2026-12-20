@@ -62,6 +62,13 @@ import {
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
+import { discoverDue, discoverRefreshing, discoverView, readPromos, searchForWishlist } from './discover/discover'
+import { addWishlistItem, getWishlistItem, removeWishlistItem, setWishlistAlert, setWishlistTarget, wishlistView, MAX_TITLE } from './discover/wishlist'
+import { steamAppUrl, steamImage } from './discover/steamStore'
+import { isAllowedExternal } from './externalLinks'
+import { aksSearchUrl } from './store/allkeyshop'
+import { backlogView, setBacklogHidden } from './backlog'
+import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
 
 export interface IpcDeps {
   db: Db
@@ -104,6 +111,8 @@ export interface IpcDeps {
   overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
+  /** Descobrir: atualiza a lista de desejos, promoções e preços em segundo plano (e mostra os alertas de preço) */
+  discover?: { refresh(force: boolean): Promise<void> }
   /** pop-up discreto de Instalar e Jogar */
   activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
 }
@@ -199,7 +208,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
   const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
   // os distintivos saíram da app: os títulos vêm só dos marcos de nível
-  const titlesNow = (): string[] => levelTitlesFor(level())
+  // mais os títulos ganhos nos desafios do mês
+  const titlesNow = (): string[] => [...new Set([...levelTitlesFor(level()), ...earnedTitles(db)])]
 
   const useSpotify = (): boolean => readMusicSource(db) === 'spotify' && !!deps.spotify?.connected()
 
@@ -320,8 +330,127 @@ export function createHandlers(deps: IpcDeps): Handlers {
     }
   }
 
+  const nowSec = (): number => Math.floor(deps.now() / 1000)
+  const keysOn = (): { ggdeals: boolean } => ({ ggdeals: !!priceKeys().ggdeals })
+
+  /** Descobrir: pede uma atualização em segundo plano quando passou a validade (no máximo uma vez a cada 10 min) */
+  let lastDiscoverKick = 0
+  function kickDiscover(force: boolean): void {
+    if (!deps.discover) return
+    if (!force && (deps.now() - lastDiscoverKick < 10 * 60_000 || !discoverDue(db, nowSec()))) return
+    lastDiscoverKick = deps.now()
+    void deps.discover.refresh(force).catch((e) => console.warn('Descobrir: atualização falhou', e))
+  }
+
+  /** appids vistos nas últimas pesquisas (só esses, as promoções e a lista abrem na loja) */
+  const searched = new Set<number>()
+  const knownAppId = (id: number): boolean =>
+    searched.has(id) ||
+    (readPromos(db)?.items ?? []).some((p) => p.appId === id) ||
+    wishlistView(db, keysOn()).some((w) => w.appId === id)
+
+  async function openSteamApp(appId: number): Promise<void> {
+    if (steamInstalled(db)) {
+      try {
+        await deps.opener.openExternal(`steam://store/${appId}`)
+        return
+      } catch {
+        // sem a app da Steam: abre o site
+      }
+    }
+    await deps.opener.openExternal(steamAppUrl(appId))
+  }
+
+  const requireWishId = (id: unknown): number => {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) throw new Error('Jogo da lista inválido')
+    return id
+  }
+
   return {
     getHome: async () => homeView(db),
+    async getDiscover() {
+      kickDiscover(false)
+      return discoverView(db, keysOn(), discoverRefreshing())
+    },
+    async refreshDiscover() {
+      kickDiscover(true)
+      deps.onChanged?.()
+    },
+    async addToWishlist(item) {
+      if (!item || typeof item !== 'object') throw new Error('Jogo inválido')
+      const appId = item.appId
+      if (typeof appId !== 'number' || !Number.isInteger(appId) || appId <= 0) throw new Error('Jogo inválido')
+      const title = typeof item.title === 'string' ? item.title.trim().slice(0, MAX_TITLE) : ''
+      if (!title) throw new Error('Jogo sem nome')
+      addWishlistItem(db, { appId, title, imageUrl: steamImage(item.imageUrl), source: 'app', addedAt: nowSec() })
+      deps.onChanged?.()
+    },
+    async removeFromWishlist(id) {
+      removeWishlistItem(db, requireWishId(id))
+      deps.onChanged?.()
+    },
+    async setWishlistTarget(id, target) {
+      if (target !== null && (typeof target !== 'number' || !Number.isFinite(target) || target < 0 || target > 10_000)) {
+        throw new Error('Preço alvo inválido')
+      }
+      setWishlistTarget(db, requireWishId(id), target === null ? null : Math.round(target * 100) / 100)
+      deps.onChanged?.()
+    },
+    async setWishlistAlert(id, on) {
+      if (typeof on !== 'boolean') throw new Error('Valor inválido')
+      setWishlistAlert(db, requireWishId(id), on)
+      deps.onChanged?.()
+    },
+    async searchStore(term) {
+      if (typeof term !== 'string' || !deps.http) return []
+      const res = await searchForWishlist(db, deps.http, term)
+      for (const r of res) {
+        if (searched.size >= 500) searched.delete(searched.values().next().value as number)
+        searched.add(r.appId)
+      }
+      return res
+    },
+    async openDiscoverLink(link) {
+      if (!link || typeof link !== 'object') throw new Error('Ligação inválida')
+      switch (link.to) {
+        case 'allkeyshop':
+          return deps.opener.openExternal('https://www.allkeyshop.com/blog/')
+        case 'ggdeals':
+          return deps.opener.openExternal('https://gg.deals/')
+        case 'steam': {
+          const id = link.appId
+          if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || !knownAppId(id)) throw new Error('Jogo desconhecido')
+          return openSteamApp(id)
+        }
+        case 'ofertas': {
+          const row = getWishlistItem(db, requireWishId(link.wishlistId))
+          if (!row) throw new Error('Jogo da lista não encontrado')
+          const v = wishlistView(db, keysOn()).find((w) => w.id === row.id)
+          const url = [v?.allkeyshopUrl, v?.ggdealsUrl].find((u): u is string => typeof u === 'string' && isAllowedExternal(u))
+          if (url) return deps.opener.openExternal(url)
+          if (row.appId !== null) return openSteamApp(row.appId)
+          return deps.opener.openExternal(aksSearchUrl(row.title))
+        }
+        default:
+          throw new Error('Ligação inválida')
+      }
+    },
+    getBacklog: async () => backlogView(db),
+    async setBacklogHidden(gameId, hidden) {
+      if (typeof hidden !== 'boolean') throw new Error('Valor inválido')
+      setBacklogHidden(db, requireId(gameId), hidden)
+      deps.onChanged?.()
+    },
+    async getChallenges() {
+      refreshChallenges(db, nowSec())
+      return challengesView(db, nowSec())
+    },
+    async swapChallenge(id) {
+      swapChallenge(db, requireWishId(id), nowSec())
+      refreshChallenges(db, nowSec())
+      deps.onChanged?.()
+      return challengesView(db, nowSec())
+    },
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }

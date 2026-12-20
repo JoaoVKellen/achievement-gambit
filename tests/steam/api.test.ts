@@ -145,6 +145,16 @@ describe('steam api', () => {
     expect(u.searchParams.get('steamids')).toBe('765')
   })
 
+  it('wishlist lê os appids da lista de desejos; resposta vazia é lista privada ou vazia', async () => {
+    const f = fake({ 'IWishlistService/GetWishlist': { body: JSON.stringify({ response: { items: [{ appid: 620, priority: 1, date_added: 1700000000 }, { appid: 'x' }] } }) } })
+    expect(await createSteamApi(KEY, f.fetch).wishlist!('765')).toEqual([{ appId: 620, addedAt: 1700000000 }])
+    const u = new URL(f.urls[0])
+    expect(u.pathname).toBe('/IWishlistService/GetWishlist/v1/')
+    expect(u.searchParams.get('steamid')).toBe('765')
+    const empty = fake({ 'IWishlistService/GetWishlist': { body: JSON.stringify({ response: {} }) } })
+    await expect(createSteamApi(KEY, empty.fetch).wishlist!('765')).rejects.toBeInstanceOf(SteamPrivateProfileError)
+  })
+
   it('401 e 403 são SteamKeyError', async () => {
     for (const status of [401, 403]) {
       const f = fake({ GetOwnedGames: { status } })

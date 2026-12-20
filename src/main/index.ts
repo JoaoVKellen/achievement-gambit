@@ -28,7 +28,9 @@ import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
-import { electronCipher, fileSecretStore, forgetItadKey, loadSteamKey } from './secrets'
+import { electronCipher, fileSecretStore, forgetItadKey, loadPriceKey, loadSteamKey } from './secrets'
+import { discoverDue, refreshDiscover } from './discover/discover'
+import { takeNewlyCompleted } from './challenges'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
@@ -40,6 +42,8 @@ import type { Fetch } from './accounts/types'
 import { DATA_CHANGED_CHANNEL, type Appearance } from '../shared/api'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
+/** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
+const DISCOVER_CHECK_MS = 30 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
 const ACTIVITY_INTERVAL_MS = 1500
 /** Durante o jogo, as conquistas da Steam (e as regras de save) são lidas de 2 em 2 minutos. */
@@ -218,10 +222,47 @@ const toaster = createToaster({ position: () => readNotificationSettings(db).pos
 function flushNotifications(prime = false): void {
   try {
     const items = takeNewUnlocks(db, Math.floor(Date.now() / 1000), { prime })
-    if (items.length === 0 || !readNotificationSettings(db).enabled) return
-    toaster.show(toastsFor(items, readAppearance(db).mode !== 'claro'))
+    // desafios cumpridos: marcados como vistos mesmo com os pop-ups desligados
+    const done = takeNewlyCompleted(db)
+    if (!readNotificationSettings(db).enabled) return
+    const dark = readAppearance(db).mode !== 'claro'
+    const toasts = [
+      ...(items.length > 0 ? toastsFor(items, dark) : []),
+      ...done.map((c) => ({ kind: 'challenge' as const, title: c.title, xp: c.xp, rewardTitle: c.rewardTitle, dark }))
+    ]
+    if (toasts.length > 0) toaster.show(toasts)
   } catch (e) {
     console.warn('Notificações falharam', e)
+  }
+}
+
+/**
+ * Descobrir: importa a lista de desejos da Steam, as promoções e os preços (um de cada vez) e mostra
+ * o pop-up dos jogos que chegaram ao preço alvo.
+ */
+async function refreshDiscoverNow(force: boolean): Promise<void> {
+  const steam = await resolveSteam()
+  const store = fileSecretStore(app.getPath('userData'))
+  notifyDataChanged()
+  try {
+    const alerts = await refreshDiscover(
+      {
+        db,
+        http: storeFetch,
+        keys: { ggdeals: loadPriceKey('ggdeals', store, electronCipher) },
+        nowSec: Math.floor(Date.now() / 1000),
+        steam: steam.access,
+        noSteam: steam.status,
+        log: console.warn
+      },
+      { force }
+    )
+    if (alerts.length > 0 && readNotificationSettings(db).enabled) {
+      const dark = readAppearance(db).mode !== 'claro'
+      toaster.show(alerts.map((a) => ({ kind: 'price' as const, title: a.title, price: a.price, currency: a.currency, shop: a.shop, target: a.target, imageUrl: a.imageUrl, dark })))
+    }
+  } finally {
+    notifyDataChanged()
   }
 }
 
@@ -248,10 +289,15 @@ function quitIfIdle(): void {
 }
 
 function startBackground(): void {
-  void runCycle()
+  void runCycle().finally(() => {
+    if (discoverDue(db, Math.floor(Date.now() / 1000))) void refreshDiscoverNow(false).catch((e) => console.warn('Descobrir falhou', e))
+  })
   setInterval(() => {
     if (!cycleRunner.isRunning()) void runCycle()
   }, SYNC_INTERVAL_MS)
+  setInterval(() => {
+    if (discoverDue(db, Math.floor(Date.now() / 1000))) void refreshDiscoverNow(false).catch((e) => console.warn('Descobrir falhou', e))
+  }, DISCOVER_CHECK_MS)
 
   watcher = new SessionWatcher({
     listProcesses: psListProcesses,
@@ -418,6 +464,7 @@ if (!app.requestSingleInstanceLock()) {
             close: () => overlay.hide(),
             setHotkey: (accel) => hotkey?.set(accel) ?? false
           },
+          discover: { refresh: refreshDiscoverNow },
           spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),

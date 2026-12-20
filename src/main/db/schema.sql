@@ -96,3 +96,53 @@ CREATE TABLE IF NOT EXISTS aks_catalog (
   id INTEGER NOT NULL,
   name TEXT NOT NULL
 );
+
+-- Descobrir: preços de jogos que não estão na biblioteca (lista de desejos, promoções), por fonte, cada uma com a sua hora.
+-- key: "app:<appid Steam>" ou "title:<nome normalizado>"
+CREATE TABLE IF NOT EXISTS price_cache (
+  key TEXT PRIMARY KEY,
+  json TEXT NOT NULL
+);
+
+-- Descobrir: lista de desejos (importada da Steam ou juntada na app), com preço alvo e alerta
+CREATE TABLE IF NOT EXISTS wishlist (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  app_id INTEGER UNIQUE,
+  title TEXT NOT NULL,
+  image_url TEXT,
+  -- 'steam' (da lista da Steam) ou 'app' (juntado na app)
+  source TEXT NOT NULL,
+  added_at INTEGER NOT NULL,
+  target REAL,
+  alert INTEGER NOT NULL DEFAULT 1,
+  -- tirado na app: a importação da Steam não o volta a pôr
+  hidden INTEGER NOT NULL DEFAULT 0,
+  -- melhor preço do último alerta (para não repetir o mesmo aviso)
+  alerted_price REAL
+);
+
+-- Desafios da semana e do mês (Início)
+CREATE TABLE IF NOT EXISTS challenges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- 'semana' ou 'mes'
+  period TEXT NOT NULL,
+  -- "2026-W52" ou "2026-12"
+  period_key TEXT NOT NULL,
+  slot INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  target INTEGER NOT NULL,
+  -- estado no momento em que o desafio apareceu (só conta o que vem depois)
+  baseline TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  progress INTEGER NOT NULL DEFAULT 0,
+  completed_at INTEGER,
+  xp INTEGER NOT NULL,
+  reward_title TEXT,
+  -- substituído por "Trocar"
+  replaced INTEGER NOT NULL DEFAULT 0,
+  -- fim do período (segundos): o que acontece depois já não conta
+  ends_at INTEGER NOT NULL,
+  -- já mostrou o pop-up de desafio cumprido
+  notified INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS challenges_period ON challenges (period, period_key);

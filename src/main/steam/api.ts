@@ -48,6 +48,8 @@ export interface SteamApi {
   playerAchievements(steamId: string, appId: number): Promise<PlayerAchievement[]>
   globalPercentages(appId: number): Promise<Record<string, number>>
   playerSummary(steamId: string): Promise<{ name: string; avatarUrl: string }>
+  /** appids da lista de desejos (Descobrir); lista privada dá SteamPrivateProfileError */
+  wishlist?(steamId: string): Promise<{ appId: number; addedAt: number }[]>
 }
 
 type Json = Record<string, unknown>
@@ -108,6 +110,18 @@ export function createSteamApi(key: string, fetchFn: typeof fetch, timeoutMs = 1
         name: String(g.name ?? ''),
         playtimeMinutes: Number(g.playtime_forever ?? 0)
       }))
+    },
+
+    async wishlist(steamId) {
+      const r = obj((await simple('IWishlistService/GetWishlist/v1/', { steamid: steamId })).response)
+      // lista privada: a resposta vem vazia, sem "items"
+      if (!Array.isArray(r.items)) {
+        if (Object.keys(r).length === 0) throw new SteamPrivateProfileError()
+        return []
+      }
+      return arr(r.items)
+        .map((it) => ({ appId: Number(it.appid), addedAt: Number(it.date_added ?? 0) }))
+        .filter((it) => Number.isSafeInteger(it.appId) && it.appId > 0)
     },
 
     async schema(appId, lang = 'portuguese') {

@@ -371,6 +371,8 @@ export type ToastPayload =
       test?: boolean
     }
   | { kind: 'summary'; count: number; xp: number; dark: boolean }
+  | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }
+  | { kind: 'challenge'; title: string; xp: number; rewardTitle: string | null; dark: boolean }
 
 export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
 
@@ -435,6 +437,155 @@ export interface GamePricesView {
   problems: { source: PriceSource; kind: 'limite' | 'chave' | 'erro' }[]
 }
 
+/** Descobrir: um jogo da lista de desejos, com os preços guardados (de 6 em 6 horas). */
+export interface WishlistItemView {
+  id: number
+  appId: number | null
+  title: string
+  imageUrl: string | null
+  /** 'steam': veio da lista da Steam; 'app': juntado aqui */
+  source: 'steam' | 'app'
+  /** segundos */
+  addedAt: number
+  /** preço alvo em euros, ou null */
+  target: number | null
+  /** alerta de preço ligado */
+  alert: boolean
+  /** loja oficial mais barata agora */
+  official: PriceOffer | null
+  /** loja de keys mais barata agora */
+  keyshop: PriceOffer | null
+  /** o mais barato dos dois */
+  best: PriceOffer | null
+  /** mínimo histórico (oficial ou keys, o mais baixo) */
+  historyLow: PriceLow | null
+  /** o melhor preço está no alvo ou abaixo */
+  atTarget: boolean
+  /** já está na biblioteca */
+  owned: boolean
+  allkeyshopUrl: string | null
+  ggdealsUrl: string | null
+  /** segundos; null se ainda não há preços */
+  fetchedAt: number | null
+}
+
+/** Descobrir: uma promoção da página de ofertas da Steam. */
+export interface PromoView {
+  appId: number
+  name: string
+  imageUrl: string | null
+  price: number
+  regular: number
+  cut: number
+  currency: string
+  /** segundos; null quando a Steam não diz */
+  endsAt: number | null
+  owned: boolean
+  /** na lista de desejos (id), ou null */
+  wishlistId: number | null
+  /** mínimo histórico das lojas oficiais, quando já se sabe */
+  historyLow: number | null
+  /** o preço de hoje é o mais baixo de sempre */
+  atHistoryLow: boolean
+}
+
+export type WishlistStatus = 'ok' | 'sem-chave' | 'sem-conta' | 'privada' | 'offline'
+
+export interface DiscoverView {
+  /** destaque: a maior promoção da lista de desejos, ou a maior promoção da Steam que o jogador não tem */
+  featured: { promo: PromoView; keyshop: PriceOffer | null; inWishlist: boolean } | null
+  wishlist: WishlistItemView[]
+  /** estado da importação da lista da Steam */
+  wishlistStatus: WishlistStatus
+  /** segundos da última importação da lista da Steam */
+  wishlistSyncedAt: number | null
+  promos: PromoView[]
+  /** segundos da última leitura das promoções */
+  promosAt: number | null
+  /** a Descobrir está a atualizar preços em segundo plano */
+  refreshing: boolean
+}
+
+/** Resultado da pesquisa na loja da Steam. */
+export interface StoreSearchResult {
+  appId: number
+  name: string
+  imageUrl: string | null
+  /** euros; null se for gratuito ou ainda sem preço */
+  price: number | null
+  owned: boolean
+  wishlistId: number | null
+}
+
+/** Juntar à lista de desejos: da pesquisa ou das promoções da Steam. */
+export interface WishlistAdd {
+  appId: number
+  title: string
+  imageUrl?: string | null
+}
+
+/** Ligações que a Descobrir abre no navegador (o endereço é feito no núcleo). */
+export type DiscoverLink =
+  | { to: 'allkeyshop' | 'ggdeals' }
+  | { to: 'steam'; appId: number }
+  | { to: 'ofertas'; wishlistId: number }
+
+/** Conquistas › Backlog: um jogo começado que ainda não está a 100%. */
+export interface BacklogItem {
+  gameId: number
+  name: string
+  coverUrl: string | null
+  steamAppId: number | null
+  platforms: Platform[]
+  unlocked: number
+  total: number
+  /** conquistas que faltam e quantas delas são raras (menos de 10% dos jogadores) */
+  left: number
+  leftRare: number
+  /** horas até aos 100% ao ritmo do jogador neste jogo (raras contam a dobrar); null sem dados para estimar */
+  hoursLeft: number | null
+  hoursPlayed: number
+  /** segundos */
+  lastPlayedAt: number | null
+}
+
+export interface BacklogView {
+  items: BacklogItem[]
+  /** tirados do backlog pelo jogador (ainda por acabar) */
+  hidden: { gameId: number; name: string }[]
+  totals: { games: number; left: number; hoursLeft: number; xpLeft: number }
+}
+
+export type ChallengeKind = 'raras' | 'dias-seguidos' | 'acabar-backlog' | 'esquecido' | 'conquistas' | 'horas' | 'mes-backlog' | 'mes-conquistas'
+
+export interface ChallengeView {
+  id: number
+  period: 'semana' | 'mes'
+  kind: ChallengeKind
+  title: string
+  description: string
+  progress: number
+  target: number
+  /** unidade do progresso ("h" para horas) */
+  unit: string | null
+  xp: number
+  rewardTitle: string | null
+  completedAt: number | null
+  /** jogo sugerido (acabar um jogo do backlog) */
+  hintGameId: number | null
+  canSwap: boolean
+}
+
+export interface ChallengesView {
+  week: ChallengeView[]
+  month: ChallengeView | null
+  /** segundos: fim da semana (domingo às 23:59:59) e do mês, na hora do PC */
+  weekEndsAt: number
+  monthEndsAt: number
+  /** já se usou a troca desta semana */
+  swapUsed: boolean
+}
+
 export type SetPriceKeyResult = { ok: true; checked: boolean } | { ok: false; error: 'formato' | 'cifra' | 'invalida' }
 
 export type SetSteamKeyResult = {
@@ -445,6 +596,26 @@ export type SetSteamKeyResult = {
 
 export interface GambitApi {
   getHome(): Promise<HomeView>
+  /** Descobrir: lista de desejos, promoções e destaque (dados guardados; atualiza em segundo plano) */
+  getDiscover(): Promise<DiscoverView>
+  /** pede já a lista da Steam, as promoções e os preços (o ecrã atualiza quando acabar) */
+  refreshDiscover(): Promise<void>
+  addToWishlist(item: WishlistAdd): Promise<void>
+  removeFromWishlist(id: number): Promise<void>
+  /** preço alvo em euros (null tira o alvo) */
+  setWishlistTarget(id: number, target: number | null): Promise<void>
+  setWishlistAlert(id: number, on: boolean): Promise<void>
+  /** pesquisa na loja da Steam, para juntar à lista de desejos */
+  searchStore(term: string): Promise<StoreSearchResult[]>
+  openDiscoverLink(link: DiscoverLink): Promise<void>
+  /** Conquistas › Backlog */
+  getBacklog(): Promise<BacklogView>
+  /** tira (ou volta a pôr) um jogo no backlog */
+  setBacklogHidden(gameId: number, hidden: boolean): Promise<void>
+  /** Início › Desafios da semana e do mês (cria os que faltam) */
+  getChallenges(): Promise<ChallengesView>
+  /** troca um desafio da semana por outro (um por semana) */
+  swapChallenge(id: number): Promise<ChallengesView>
   /** notícias da Steam dos jogos jogados há menos tempo (vazio sem internet) */
   getNews(): Promise<NewsItem[]>
   /** quick overlay: sessão, próxima conquista */
@@ -576,6 +747,18 @@ export interface WhatsNew {
 
 export const INVOKE_METHODS = [
   'getHome',
+  'getDiscover',
+  'refreshDiscover',
+  'addToWishlist',
+  'removeFromWishlist',
+  'setWishlistTarget',
+  'setWishlistAlert',
+  'searchStore',
+  'openDiscoverLink',
+  'getBacklog',
+  'setBacklogHidden',
+  'getChallenges',
+  'swapChallenge',
   'getNews',
   'getOverlay',
   'getMedia',

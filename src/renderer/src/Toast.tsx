@@ -3,8 +3,8 @@ import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import { useEffect, useState } from 'react'
 import type { ToastPayload } from '../../shared/api'
-import { IconTrophy } from './components/Icons'
-import { fmtNum } from './format'
+import { IconFlag, IconTag, IconTrophy } from './components/Icons'
+import { fmtNum, fmtPrice } from './format'
 import { DEFAULT_APPEARANCE, RARITY, makeTheme, type Theme } from './theme'
 import { playChosenSound } from './sound'
 
@@ -14,7 +14,7 @@ export function readToast(search: string): ToastPayload | null {
     const raw = new URLSearchParams(search).get('toast')
     if (!raw) return null
     const p = JSON.parse(raw) as ToastPayload
-    if (p && (p.kind === 'unlock' || p.kind === 'summary')) return p
+    if (p && (p.kind === 'unlock' || p.kind === 'summary' || p.kind === 'price' || p.kind === 'challenge')) return p
   } catch {
     // endereço estranho: nada a mostrar
   }
@@ -48,6 +48,49 @@ export function ToastView({ toast }: { toast: ToastPayload }): JSX.Element {
     borderRadius: 18, background: toast.dark ? 'rgba(30,33,40,0.96)' : 'rgba(241,243,246,0.97)',
     border: `1px solid ${toast.dark ? 'rgba(255,255,255,0.10)' : 'rgba(20,26,40,0.10)'}`,
     boxShadow: '0 10px 28px rgba(0,0,0,0.35)', color: t.text, fontFamily: 'Inter, system-ui, sans-serif', overflow: 'hidden'
+  }
+  if (toast.kind === 'price') {
+    return (
+      <div className="ag-toast" role="status" style={card}>
+        <style>{TOAST_CSS}</style>
+        {toast.imageUrl && !iconFailed ? (
+          <img
+            src={toast.imageUrl} alt="" width={92} height={43} onError={() => setIconFailed(true)}
+            style={{ flex: '0 0 auto', width: 92, height: 43, borderRadius: 10, objectFit: 'cover' }}
+          />
+        ) : (
+          <Badge t={t} bg={t.accentSoft} fg={t.accentText} icon={<IconTag size={26} />} />
+        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Chegou ao teu preço alvo</div>
+          <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{toast.title}</div>
+          <div style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {toast.shop} · alvo {fmtPrice(toast.target, 'EUR')}
+          </div>
+        </div>
+        <span style={{ padding: '4px 10px', borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>
+          {fmtPrice(toast.price, toast.currency)}
+        </span>
+      </div>
+    )
+  }
+  if (toast.kind === 'challenge') {
+    return (
+      <div className="ag-toast" role="status" style={card}>
+        <style>{TOAST_CSS}</style>
+        <Badge t={t} bg={t.accentSoft} fg={t.accentText} icon={<IconFlag size={26} />} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Desafio cumprido</div>
+          <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{toast.title}</div>
+          {toast.rewardTitle && (
+            <div style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Ganhaste o título «{toast.rewardTitle}»
+            </div>
+          )}
+        </div>
+        <Xp t={t} xp={toast.xp} />
+      </div>
+    )
   }
   if (toast.kind === 'summary') {
     return (
@@ -96,10 +139,10 @@ export function ToastView({ toast }: { toast: ToastPayload }): JSX.Element {
   )
 }
 
-function Badge({ t, bg, fg }: { t: Theme; bg: string; fg: string }): JSX.Element {
+function Badge({ t, bg, fg, icon }: { t: Theme; bg: string; fg: string; icon?: JSX.Element }): JSX.Element {
   return (
     <div aria-hidden="true" style={{ flex: '0 0 auto', width: 56, height: 56, borderRadius: 12, background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${t.sep}` }}>
-      <IconTrophy size={28} />
+      {icon ?? <IconTrophy size={28} />}
     </div>
   )
 }

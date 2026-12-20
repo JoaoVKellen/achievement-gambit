@@ -350,7 +350,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           <ActivityMap activity={page.data.activity} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap }}>
             <StoreHours stores={page.data.stores} />
-            <RecentFeed items={page.data.recent} onSeeAll={onNavigate ? () => onNavigate('timeline') : undefined} />
+            <RecentFeed items={page.data.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
           </div>
           <CompletedGames items={page.data.completed} onOpenGame={onOpenGame} />
         </>

@@ -2,18 +2,22 @@ import type { NewsItem } from '../../../shared/api'
 import { RecentRow } from '../components/AchievementRow'
 import { GameCard } from '../components/GameCard'
 import { Hero, NewsCard, heroSlides } from '../components/Hero'
+import { Challenges } from '../components/Challenges'
 import { Empty, Panel, Screen, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { useLauncher } from '../launch'
 import { useTheme } from '../theme'
 
-export function Home({ onOpenGame, onNavigate }: {
+export function Home({ onOpenGame, onNavigate, onOpenBacklog }: {
   onOpenGame: (id: number) => void
   onNavigate: (s: 'library') => void
+  /** Conquistas › Backlog (desafio "Acaba um jogo do backlog") */
+  onOpenBacklog?: () => void
 }): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getHome(), [])
   const news = useData((a) => a.getNews(), [])
+  const challenges = useData((a) => a.getChallenges(), [])
   const launch = useLauncher()
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []
@@ -29,6 +33,8 @@ export function Home({ onOpenGame, onNavigate }: {
           <p style={{ margin: '8px 0 0', fontSize: 14, color: t.sub }}>Quando jogares, os teus últimos jogos e as novidades deles aparecem aqui em destaque.</p>
         </Panel>
       )}
+
+      <Challenges data={challenges.data} onOpenBacklog={onOpenBacklog} />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>

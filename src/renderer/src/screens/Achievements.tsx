@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { AchievementView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
+import { Backlog } from '../components/Backlog'
 import { IconTrophy } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
 import { RarityPill } from '../components/RarityPill'
@@ -15,9 +16,12 @@ type Store = Platform | 'todas' | 'app'
 const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea']
 const RARE = new Set(['rara', 'epica', 'lendaria'])
 
-/** Ecrã Conquistas: todas as lojas num só sítio (mockup aprovado "Conquistas"). */
-export function Achievements(): JSX.Element {
+export type AchievementsTab = 'todas' | 'backlog'
+
+/** Ecrã Conquistas: todas as lojas num só sítio, e o Backlog (jogos por acabar). */
+export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?: AchievementsTab; onOpenGame?: (id: number) => void }): JSX.Element {
   const t = useTheme()
+  const [tab, setTab] = useState<AchievementsTab>(initialTab)
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
   const [search, setSearch] = useState('')
@@ -63,10 +67,17 @@ export function Achievements(): JSX.Element {
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <PageTitle>Conquistas</PageTitle>
-          <p style={{ margin: 0, fontSize: 15, color: t.sub }}>Todas as lojas num só sítio: as oficiais e as da app.</p>
+          <p style={{ margin: 0, fontSize: 15, color: t.sub }}>{tab === 'backlog' ? 'Os jogos que começaste e ainda não acabaste.' : 'Todas as lojas num só sítio: as oficiais e as da app.'}</p>
         </div>
-        <SearchBox value={search} onChange={setSearch} placeholder="Procurar conquista ou jogo" />
+        {tab === 'todas' && <SearchBox value={search} onChange={setSearch} placeholder="Procurar conquista ou jogo" />}
       </header>
+
+      <Segmented
+        label="Separadores das conquistas" value={tab} onChange={setTab}
+        options={[{ value: 'todas', label: 'Todas' }, { value: 'backlog', label: 'Backlog' }]}
+      />
+
+      {tab === 'backlog' ? <Backlog onOpenGame={onOpenGame ?? (() => undefined)} /> : (<>
 
       <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: 20, ...pane(t) }}>
         <div className="ag-pop" style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
@@ -144,6 +155,7 @@ export function Achievements(): JSX.Element {
           </Panel>
         </aside>
       </div>
+      </>)}
     </Screen>
   )
 }

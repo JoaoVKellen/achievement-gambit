@@ -4,6 +4,7 @@ import { evaluateAppAchievements, type GameStats } from '../xp/appAchievements'
 import { evaluateBadges, longestStreakDays } from '../xp/badges'
 import { levelFromXp, playtimeXp, xpFor } from '../xp/rules'
 import { levelTitlesFor } from '../../shared/profileLook'
+import { challengesXp, refreshChallenges } from '../challenges'
 import {
   SteamKeyError,
   SteamOfflineError,
@@ -317,7 +318,9 @@ export function recomputeProgress(db: Db, nowSec: number): void {
         .prepare('SELECT COALESCE(SUM(a.xp), 0) AS n FROM achievements a JOIN unlocks u ON u.achievement_id = a.id')
         .get() as { n: number }
     ).n
-    const patch: Partial<repo.Profile> = { xpTotal: unlockedXp + playtimeXp(totalSecondsAll) }
+    // desafios do Início: cria os da semana e do mês que faltam e soma o XP dos cumpridos
+    refreshChallenges(db, nowSec)
+    const patch: Partial<repo.Profile> = { xpTotal: unlockedXp + playtimeXp(totalSecondsAll) + challengesXp(db) }
     // os distintivos saíram da app: o título automático é o do marco de nível mais alto
     const titles = levelTitlesFor(levelFromXp(patch.xpTotal as number).level).slice(-1).reverse()
     // atribui o título automático uma só vez, e nunca depois de o utilizador ter escolhido (nem null)

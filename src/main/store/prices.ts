@@ -7,6 +7,7 @@ import {
   AKS_PRICES_URL,
   CATALOG_RETRY_SEC,
   aksPageUrl,
+  aksNorm,
   aksSearchUrl,
   catalogAt,
   cheapestPerShop,
@@ -33,7 +34,7 @@ export type PriceKeys = Record<PriceSourceId, string | null>
 type Source = PriceSource
 type ProblemKind = 'limite' | 'chave' | 'erro'
 
-interface SteamPart { at: number; price: { final: number; initial: number; cut: number; currency: string } | null }
+export interface SteamPart { at: number; price: { final: number; initial: number; cut: number; currency: string } | null }
 interface AksPart {
   at: number
   /** id do jogo na Allkeyshop e o nome lá (para a página); null = não está no catálogo */
@@ -306,6 +307,51 @@ function gameTitle(db: Db, gameId: number): string | null {
   return r?.name ?? null
 }
 
+/** Jogo de que se querem os preços: appid Steam (quando há) e o nome (Allkeyshop, GG.deals). */
+export interface PriceSubject {
+  appId: number | null
+  title: string
+}
+
+export interface FetchPriceDeps {
+  http: Fetch
+  keys: PriceKeys
+  nowSec: number
+  refresh?: boolean
+  /** fontes a pedir (por defeito todas as que se podem) */
+  only?: Source[]
+}
+
+/**
+ * Atualiza as fontes com mais de 6 horas (ou todas, com refresh). Muda parts no sítio; devolve se houve pedidos
+ * e os problemas de cada fonte que falhou (as que falham guardam os preços antigos).
+ */
+export async function fetchPriceParts(
+  db: Db,
+  parts: PriceParts,
+  game: PriceSubject,
+  deps: FetchPriceDeps
+): Promise<{ fetched: boolean; problems: GamePricesView['problems'] }> {
+  const { appId, title } = game
+  const want = (s: Source): boolean => !deps.only || deps.only.includes(s)
+  const due = (p?: { at: number }): boolean => deps.refresh === true || !p || deps.nowSec - p.at >= PRICES_TTL_SEC || p.at > deps.nowSec
+  const problems: GamePricesView['problems'] = []
+  const jobs: Promise<void>[] = []
+  const run = (source: Source, job: () => Promise<void>): void => {
+    jobs.push(job().catch((e: unknown) => void problems.push({ source, kind: e instanceof PriceError ? e.kind : 'erro' })))
+  }
+  if (want('steam') && appId !== null && due(parts.steam)) run('steam', async () => { parts.steam = await fetchSteam(deps.http, appId, deps.nowSec) })
+  if (want('allkeyshop') && due(parts.allkeyshop)) {
+    const known = !deps.refresh && parts.allkeyshop?.id && parts.allkeyshop.name ? { id: parts.allkeyshop.id, name: parts.allkeyshop.name } : null
+    run('allkeyshop', async () => { parts.allkeyshop = await fetchAks(db, deps.http, title, known, deps.nowSec) })
+  }
+  const ggKey = deps.keys.ggdeals
+  if (want('ggdeals') && ggKey && due(parts.ggdeals)) run('ggdeals', async () => { parts.ggdeals = await fetchGg(deps.http, ggKey, game, deps.nowSec) })
+  if (jobs.length) await Promise.all(jobs)
+  problems.sort((a, b) => a.source.localeCompare(b.source))
+  return { fetched: jobs.length > 0, problems }
+}
+
 /** Preços do jogo: usa a cache de 6 horas por fonte; refresh pede tudo outra vez. null se o jogo não existe. */
 export async function gamePrices(
   db: Db,
@@ -315,27 +361,52 @@ export async function gamePrices(
   const title = gameTitle(db, gameId)
   if (title === null) return null
   const appId = detailsAppId(db, gameId)
-  const game = { appId, title }
   const parts = readPriceParts(db, gameId)
-  const due = (p?: { at: number }): boolean => deps.refresh === true || !p || deps.nowSec - p.at >= PRICES_TTL_SEC || p.at > deps.nowSec
-  const problems: GamePricesView['problems'] = []
-  const jobs: Promise<void>[] = []
-  const run = (source: Source, job: () => Promise<void>): void => {
-    jobs.push(job().catch((e: unknown) => void problems.push({ source, kind: e instanceof PriceError ? e.kind : 'erro' })))
+  const { fetched, problems } = await fetchPriceParts(db, parts, { appId, title }, deps)
+  if (fetched) writePriceParts(db, gameId, parts)
+  return buildPricesView(parts, { appId, keys: { ggdeals: !!deps.keys.ggdeals }, owned: ownedPlatforms(db, gameId), problems })
+}
+
+/** Chave da cache de preços de um jogo fora da biblioteca. */
+export function subjectKey(s: PriceSubject): string {
+  return s.appId !== null ? `app:${s.appId}` : `title:${aksNorm(s.title)}`
+}
+
+export function readCachedParts(db: Db, key: string): PriceParts {
+  const r = db.prepare('SELECT json FROM price_cache WHERE key = ?').get(key) as { json: string } | undefined
+  if (!r) return {}
+  try {
+    const p = JSON.parse(r.json) as PriceParts
+    return p && typeof p === 'object' ? p : {}
+  } catch {
+    return {}
   }
-  if (appId !== null && due(parts.steam)) run('steam', async () => { parts.steam = await fetchSteam(deps.http, appId, deps.nowSec) })
-  if (due(parts.allkeyshop)) {
-    const known = !deps.refresh && parts.allkeyshop?.id && parts.allkeyshop.name ? { id: parts.allkeyshop.id, name: parts.allkeyshop.name } : null
-    run('allkeyshop', async () => { parts.allkeyshop = await fetchAks(db, deps.http, title, known, deps.nowSec) })
-  }
-  const ggKey = deps.keys.ggdeals
-  if (ggKey && due(parts.ggdeals)) run('ggdeals', async () => { parts.ggdeals = await fetchGg(deps.http, ggKey, game, deps.nowSec) })
-  if (jobs.length) {
-    await Promise.all(jobs)
-    writePriceParts(db, gameId, parts)
-  }
-  problems.sort((a, b) => a.source.localeCompare(b.source))
-  return buildPricesView(parts, { appId, keys: { ggdeals: !!ggKey }, owned: ownedPlatforms(db, gameId), problems })
+}
+
+export function writeCachedParts(db: Db, key: string, parts: PriceParts): void {
+  db.prepare('INSERT INTO price_cache (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json').run(key, JSON.stringify(parts))
+}
+
+/** Preço da Steam vindo de outro pedido (lista de desejos, promoções): conta como leitura da Steam. */
+export function setSteamPart(db: Db, subject: PriceSubject, price: SteamPart['price'], nowSec: number): void {
+  const key = subjectKey(subject)
+  const parts = readCachedParts(db, key)
+  parts.steam = { at: nowSec, price }
+  writeCachedParts(db, key, parts)
+}
+
+/** Preços de um jogo fora da biblioteca (cache de 6 horas por fonte, como o separador Comprar). */
+export async function subjectPrices(db: Db, subject: PriceSubject, deps: FetchPriceDeps): Promise<GamePricesView> {
+  const key = subjectKey(subject)
+  const parts = readCachedParts(db, key)
+  const { fetched, problems } = await fetchPriceParts(db, parts, subject, deps)
+  if (fetched) writeCachedParts(db, key, parts)
+  return buildPricesView(parts, { appId: subject.appId, keys: { ggdeals: !!deps.keys.ggdeals }, owned: [], problems })
+}
+
+/** Os preços guardados de um jogo fora da biblioteca, sem pedir nada. */
+export function cachedSubjectPrices(db: Db, subject: PriceSubject, keys: Record<PriceSourceId, boolean>): GamePricesView {
+  return buildPricesView(readCachedParts(db, subjectKey(subject)), { appId: subject.appId, keys, owned: [], problems: [] })
 }
 
 /** Endereços que a última leitura de preços deu para este jogo (só esses se abrem). */

@@ -8,13 +8,13 @@ import { AmbientArtContext } from './ambient'
 import { Sidebar, type ScreenName } from './components/Sidebar'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { useData } from './data'
-import { Achievements } from './screens/Achievements'
+import { Achievements, type AchievementsTab } from './screens/Achievements'
 import { Game } from './screens/Game'
 import { Home } from './screens/Home'
 import { Library } from './screens/Library'
 import { Profile } from './screens/Profile'
 import { Settings } from './screens/Settings'
-import { Timeline } from './screens/Timeline'
+import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme } from './theme'
 import { TitleBar } from './components/TitleBar'
@@ -31,6 +31,7 @@ export function App(): JSX.Element {
   const [screen, setScreen] = useState<ScreenName>('home')
   const scroller = useRef<HTMLDivElement>(null)
   const [gameId, setGameId] = useState<number | null>(null)
+  const [achTab, setAchTab] = useState<AchievementsTab>('todas')
   const [search, setSearch] = useState('')
   const [override, setOverride] = useState<Appearance | null>(null)
 
@@ -57,7 +58,8 @@ export function App(): JSX.Element {
   }, [])
 
   const openGame = useCallback((id: number) => { setGameId(id); setScreen('game') }, [])
-  const go = useCallback((s: ScreenName) => { if (s === 'library') setSearch(''); setScreen(s) }, [])
+  const go = useCallback((s: ScreenName) => { if (s === 'library') setSearch(''); if (s === 'achievements') setAchTab('todas'); setScreen(s) }, [])
+  const openBacklog = useCallback(() => { setAchTab('backlog'); setScreen('achievements') }, [])
   // do separador Comprar para Definições › Preços
   const openPriceSettings = useCallback(() => {
     setScreen('settings')
@@ -108,11 +110,11 @@ export function App(): JSX.Element {
             <Sidebar profile={profile.data} active={screen} onNavigate={go} />
           </div>
           <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
-          {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} />}
+          {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenBacklog={openBacklog} />}
           {screen === 'library' && <Library key={search} initialSearch={search} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} onOpenSettings={openPriceSettings} />}
-          {screen === 'achievements' && <Achievements />}
-          {screen === 'timeline' && <Timeline />}
+          {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} />}
+          {screen === 'discover' && <Discover />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} />}
           </div>
