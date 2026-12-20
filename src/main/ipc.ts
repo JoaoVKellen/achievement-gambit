@@ -108,6 +108,8 @@ export interface IpcDeps {
   /** quick overlay: dados da sessão, música do Windows e fechar */
   /** conta do Spotify (fonte de música à escolha) */
   spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'>
+  /** abre a app do Spotify (ou o leitor no navegador) */
+  musicApp?: { open(): Promise<unknown> }
   overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
@@ -472,6 +474,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (cmd !== 'toggle' && cmd !== 'next' && cmd !== 'previous') throw new Error('Comando inválido')
       if (useSpotify()) await deps.spotify!.control(cmd)
       else deps.overlay?.control(cmd)
+    },
+    async openMusicApp() {
+      await deps.musicApp?.open()
     },
     async setMusicSource(source) {
       if (source !== 'windows' && source !== 'spotify') throw new Error('Fonte inválida')

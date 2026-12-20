@@ -39,8 +39,10 @@ export const ISLAND_CSS = `
 .ag-island-btn:disabled{opacity:.4;cursor:default}
 .ag-island-btn:focus-visible{outline:2px solid var(--ag-eq,#8CA9FF);outline-offset:2px}
 .ag-drop{animation:agDrop .32s cubic-bezier(.34,1.3,.64,1) both;transform-origin:top center}
+.ag-fade{animation:agFade .25s ease .08s both}
+@keyframes agFade{from{opacity:0}to{opacity:1}}
 @keyframes agDrop{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion: reduce){.ag-eq span,.ag-drop{animation:none}}
+@media (prefers-reduced-motion: reduce){.ag-eq span,.ag-drop,.ag-fade{animation:none}}
 `
 
 export function Eq({ height = 16 }: { height?: number }): JSX.Element {
@@ -64,6 +66,38 @@ const ICON_PATHS: Record<'previous' | 'next' | 'play' | 'pause', string> = {
 
 function MediaIcon({ name, size = 16 }: { name: keyof typeof ICON_PATHS; size?: number }): JSX.Element {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: 'block' }}><path d={ICON_PATHS[name]} /></svg>
+}
+
+export function NoteIcon({ size = 14 }: { size?: number }): JSX.Element {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: 'block', flex: '0 0 auto' }}><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z" /></svg>
+}
+
+/**
+ * Ilha sem nada a tocar: um círculo só com a nota. Ao passar o rato estica e diz
+ * "Põe música no Spotify"; clicar abre o Spotify (a app ou o leitor no navegador).
+ */
+export function IdleIsland({ height, wide, fontSize, className, style, color, sub }: {
+  height: number; wide: number; fontSize: number; className?: string; style?: CSSProperties; color: string; sub: string
+}): JSX.Element {
+  const [hover, setHover] = useState(false)
+  return (
+    <button
+      type="button" className={`ag-island-btn${className ? ` ${className}` : ''}`} aria-label="Nada a tocar. Abrir o Spotify"
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onFocus={() => setHover(true)} onBlur={() => setHover(false)}
+      onClick={(e) => { e.stopPropagation(); void api().openMusicApp().catch(() => undefined) }}
+      style={{
+        ...style, height, width: hover ? wide : height, boxSizing: 'border-box', padding: 0, overflow: 'hidden',
+        display: 'flex', alignItems: 'center', justifyContent: hover ? 'flex-start' : 'center', gap: 8,
+        paddingLeft: hover ? Math.round((height - fontSize - 2) / 2) + 2 : 0,
+        color: hover ? color : sub, fontSize, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer',
+        transition: 'width .35s cubic-bezier(.34,1.3,.64,1), color .2s ease'
+      }}
+    >
+      <NoteIcon size={fontSize + 2} />
+      {hover && <span className="ag-fade">Põe música no Spotify</span>}
+    </button>
+  )
 }
 
 /** Cores do painel: claras sobre o vidro escuro por defeito (overlay); a barra de cima passa as do tema. */
@@ -127,6 +161,8 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc) }
   }, [open])
+  const playing = !!media
+  useEffect(() => { if (!playing) setOpen(false) }, [playing])
   const vars = { '--ag-eq': accent, '--ag-btn': button, WebkitAppRegion: 'no-drag' } as CSSProperties
   // pílula e painel no mesmo vidro dos cartões (proposta v7 B); aberta, a pílula fica só com a capa e as ondas
   const material = glass(t, true)
@@ -135,20 +171,28 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
     track: t.dark ? 'rgba(255,255,255,0.15)' : 'rgba(20,26,40,0.14)',
     play: t.dark ? '#FFFFFF' : t.text, onPlay: t.dark ? '#06070A' : '#FFFFFF'
   }
-  const width = !media ? 150 : open ? 64 : 250
+  const width = open ? 64 : 250
+  if (!media) {
+    return (
+      <div ref={box} data-testid="music-island" style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
+        <style>{ISLAND_CSS}</style>
+        <IdleIsland height={26} wide={162} fontSize={11} color={t.text} sub={t.sub} style={{ ...material, borderRadius: 13 }} />
+      </div>
+    )
+  }
   return (
     <div ref={box} data-testid="music-island" className={media?.playing ? '' : 'ag-paused'}
       style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
       <style>{ISLAND_CSS}</style>
       <button
-        type="button" aria-expanded={open} aria-label={media ? `${media.title}, ${media.artist}` : 'Nada a tocar'}
+        type="button" aria-expanded={open} aria-label={`${media.title}, ${media.artist}`}
         onClick={() => setOpen((o) => !o)}
         style={{ ...material, display: 'flex', alignItems: 'center', justifyContent: open ? 'center' : 'flex-start', gap: 8, height: 26, width, padding: open ? '0 8px' : '0 10px 0 4px', boxSizing: 'border-box', borderRadius: 13, color: t.text, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', transition: 'width .35s cubic-bezier(.34,1.3,.64,1)' }}
       >
-        {media ? <Cover src={media.cover} size={18} radius={9} /> : <span aria-hidden="true" style={{ width: 18, textAlign: 'center', color: t.sub }}>♪</span>}
+        <Cover src={media.cover} size={18} radius={9} />
         {!open && (
-          <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? t.text : t.sub }}>
-            {media ? <>{media.title}{media.artist && <span style={{ color: t.sub, fontWeight: 500 }}> · {media.artist}</span>}</> : 'Nada a tocar'}
+          <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: t.text }}>
+            {media.title}{media.artist && <span style={{ color: t.sub, fontWeight: 500 }}> · {media.artist}</span>}
           </span>
         )}
         {media && <Eq height={14} />}

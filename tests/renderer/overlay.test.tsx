@@ -70,12 +70,21 @@ describe('quick overlay', () => {
   })
 
   it('sem nada a tocar e sem jogo aberto', async () => {
-    installFakeApi({
+    const api = installFakeApi({
       getMedia: async () => null,
       getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' })
     })
     render(<OverlayView />)
-    expect(await screen.findByRole('group', { name: 'Música: nada a tocar' })).toBeTruthy()
+    // sem música: só a nota; ao passar o rato convida a pôr música e clicar abre o Spotify
+    const idle = await screen.findByRole('button', { name: 'Nada a tocar. Abrir o Spotify' })
+    expect(idle.textContent).toBe('')
+    fireEvent.mouseEnter(idle)
+    expect(idle.textContent).toBe('Põe música no Spotify')
+    fireEvent.click(idle)
+    expect(api.openMusicApp).toHaveBeenCalledTimes(1)
+    expect(api.closeOverlay).not.toHaveBeenCalled()
+    fireEvent.mouseLeave(idle)
+    expect(idle.textContent).toBe('')
     expect((await screen.findByRole('region', { name: 'Esta sessão' })).textContent).toContain('Nenhum jogo aberto')
   })
 })

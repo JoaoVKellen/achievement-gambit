@@ -293,6 +293,14 @@ describe('quick overlay (ipc)', () => {
     expect((await hh.getSettings()).music).toMatchObject({ source: 'windows', spotifyConnected: false })
     await hh.mediaControl('next')
     expect(got).toEqual([`ligar ${id}`, 'spotify toggle', 'desligar', 'windows next'])
+
+    // a ilha sem música abre o Spotify
+    let opened = 0
+    const h2 = createHandlers({ ...deps, musicApp: { open: async () => { opened++ } } })
+    await h2.openMusicApp()
+    expect(opened).toBe(1)
+    // sem quem o abra (fora do Windows), não falha
+    await expect(hh.openMusicApp()).resolves.toBeUndefined()
   })
 })
 

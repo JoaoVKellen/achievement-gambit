@@ -627,6 +627,8 @@ export interface GambitApi {
   /** música a tocar no Windows, ou null */
   getMedia(): Promise<MediaState | null>
   mediaControl(cmd: MediaCommand): Promise<void>
+  /** abre o Spotify (a app, se estiver instalada; senão, o leitor no navegador) */
+  openMusicApp(): Promise<void>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
@@ -767,6 +769,7 @@ export const INVOKE_METHODS = [
   'getOverlay',
   'getMedia',
   'mediaControl',
+  'openMusicApp',
   'closeOverlay',
   'setOverlayHotkey',
   'setMusicSource',

@@ -50,10 +50,21 @@ describe('dynamic island da barra de cima', () => {
     expect(panel.style.background).not.toContain('rgba(5, 5, 6')
   })
 
-  it('sem música fica pequena com "Nada a tocar"', async () => {
-    installFakeApi({ getMedia: async () => null })
+  it('sem música fica só com a nota; ao passar o rato diz "Põe música no Spotify" e clicar abre o Spotify', async () => {
+    const api = installFakeApi({ getMedia: async () => null })
     render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
-    expect(await screen.findByRole('button', { name: 'Nada a tocar' })).toBeTruthy()
+    const idle = await screen.findByRole('button', { name: 'Nada a tocar. Abrir o Spotify' })
+    expect(idle.textContent).toBe('')
+    expect(idle.querySelector('svg')).toBeTruthy()
+    expect(idle.style.width).toBe('26px')
+    fireEvent.mouseEnter(idle)
+    expect(idle.textContent).toBe('Põe música no Spotify')
+    expect(idle.style.width).toBe('162px')
+    fireEvent.click(idle)
+    expect(api.openMusicApp).toHaveBeenCalledTimes(1)
+    fireEvent.mouseLeave(idle)
+    expect(idle.textContent).toBe('')
+    expect(screen.queryByRole('dialog', { name: 'Música' })).toBeNull()
   })
 
   it('está na barra de título da app e a barra lateral não desliza na horizontal', async () => {

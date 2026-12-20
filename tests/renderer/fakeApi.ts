@@ -109,6 +109,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getOverlay: vi.fn(async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null }, running: true, sessionStartedAt: Math.floor(Date.now() / 1000) - 6120, sessionUnlocks: 2, sessionXp: 150, next: { name: 'Lenda nórdica', description: 'Vence o boss final', iconUrl: null, rarityPct: 4.2, progress: null }, achievements: { total: 40, unlocked: 12 }, hotkey: 'Ctrl+Shift+G' })),
     getMedia: vi.fn(async () => ({ source: 'windows' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: 'Night', playing: true, position: 92, duration: 216, updatedAt: Date.now(), cover: null })),
     mediaControl: vi.fn(async () => undefined),
+    openMusicApp: vi.fn(async () => undefined),
     closeOverlay: vi.fn(async () => undefined),
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     setMusicSource: vi.fn(async () => undefined),

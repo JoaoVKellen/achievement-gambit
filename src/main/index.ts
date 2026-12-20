@@ -28,6 +28,7 @@ import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
+import { createSpotifyOpener } from './music/spotifyApp'
 import { electronCipher, fileSecretStore, forgetItadKey, loadPriceKey, loadSteamKey } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
 import { takeNewlyCompleted } from './challenges'
@@ -479,6 +480,7 @@ if (!app.requestSingleInstanceLock()) {
             setHotkey: (accel) => hotkey?.set(accel) ?? false
           },
           discover: { refresh: refreshDiscoverNow },
+          musicApp: createSpotifyOpener({ reg: winRegistry, openExternal: (u) => electronOpener.openExternal(u) }),
           spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),

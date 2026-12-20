@@ -7,7 +7,7 @@ import type { AmbientPalette, OverlayView } from '../../shared/api'
 import { api } from './data'
 import { IconChat, IconTrophy } from './components/Icons'
 import { fmtLongDate, fmtNum, fmtPct } from './format'
-import { Cover, Eq, ISLAND_CSS, IslandPanel, useMedia } from './components/MusicIsland'
+import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, useMedia } from './components/MusicIsland'
 
 /** Lê ?overlay=1 do endereço da janela. */
 export const isOverlay = (search: string): boolean => new URLSearchParams(search).get('overlay') === '1'
@@ -115,29 +115,34 @@ export function OverlayView(): JSX.Element {
             <div data-testid="overlay-time" style={{ fontSize: 'clamp(56px, 6.6vw, 96px)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{time}</div>
           </div>
 
-          {/* ilha da música: abre ao passar o rato, fecha quando o rato sai */}
-          <div
-            role="group" tabIndex={0} data-testid="overlay-island"
-            aria-label={media ? `Música: ${media.title}${media.artist ? `, ${media.artist}` : ''}` : 'Música: nada a tocar'}
-            className={`ov-island ov-w ov-in${media?.playing ? '' : ' ag-paused'}`}
-            onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
-            onFocus={() => setOpen(true)} onBlur={leaveIsland}
-            onClick={(e) => { stop(e); setOpen(true) }}
-            style={{ pointerEvents: 'auto', cursor: 'default', overflow: 'hidden', justifySelf: 'center',
-              width: open ? 400 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}
-          >
-            {!open ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
-                <Cover src={media?.cover ?? null} size={26} radius={13} />
-                <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? '#fff' : 'rgba(255,255,255,0.6)' }}>
-                  {media ? <>{media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}</> : 'Nada a tocar'}
+          {/* ilha da música: abre ao passar o rato, fecha quando o rato sai; sem música, só a nota */}
+          {!media ? (
+            <IdleIsland height={40} wide={198} fontSize={13} color="#FFFFFF" sub="rgba(255,255,255,0.72)"
+              className="ov-w ov-in" style={{ pointerEvents: 'auto', justifySelf: 'center', borderRadius: 20 }} />
+          ) : (
+            <div
+              role="group" tabIndex={0} data-testid="overlay-island"
+              aria-label={`Música: ${media.title}${media.artist ? `, ${media.artist}` : ''}`}
+              className={`ov-island ov-w ov-in${media.playing ? '' : ' ag-paused'}`}
+              onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+              onFocus={() => setOpen(true)} onBlur={leaveIsland}
+              onClick={(e) => { stop(e); setOpen(true) }}
+              style={{ pointerEvents: 'auto', cursor: 'default', overflow: 'hidden', justifySelf: 'center',
+                width: open ? 400 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}
+            >
+              {!open ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
+                  <Cover src={media.cover} size={26} radius={13} />
+                  <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#fff' }}>
+                    {media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}
+                  </div>
+                  <Eq height={16} />
                 </div>
-                {media && <Eq height={16} />}
-              </div>
-            ) : (
-              <IslandPanel media={media} onControl={control} />
-            )}
-          </div>
+              ) : (
+                <IslandPanel media={media} onControl={control} />
+              )}
+            </div>
+          )}
 
           <button type="button" className="ov-btn ov-w ov-in" onClick={(e) => { stop(e); close() }}
             style={{ justifySelf: 'end', pointerEvents: 'auto', height: 40, padding: '0 16px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>
