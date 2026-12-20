@@ -1,0 +1,30 @@
+import { win32 } from 'node:path'
+import type { DetectedGame, Detector } from './types'
+
+const UNINSTALL = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+
+export const detectEa: Detector = async ({ fs, reg, log }) => {
+  const games: DetectedGame[] = []
+  for (const key of await reg.subkeys(UNINSTALL)) {
+    try {
+      const v = await reg.values(`${UNINSTALL}\\${key}`)
+      if (!/electronic arts/i.test(v.Publisher ?? '') || !v.InstallLocation) continue
+      const xmlPath = win32.join(v.InstallLocation, '__Installer', 'installerdata.xml')
+      if (!(await fs.exists(xmlPath))) continue
+      const m = /<contentID>\s*([^<\s][^<]*?)\s*<\/contentID>/i.exec(await fs.readText(xmlPath))
+      if (!m) throw new Error('contentID em falta')
+      if (!v.DisplayName) throw new Error('DisplayName em falta')
+      games.push({
+        platform: 'ea',
+        platformGameId: m[1],
+        name: v.DisplayName,
+        installDir: v.InstallLocation,
+        exePath: null,
+        installed: true
+      })
+    } catch (e) {
+      log(`EA: entrada ignorada (${key}): ${String(e)}`)
+    }
+  }
+  return games
+}

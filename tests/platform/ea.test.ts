@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { detectEa } from '../../src/main/platform/ea'
+import { fakeFs, fakeRegistry } from './fakes'
+
+const K = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+const GAME = 'C:\\Program Files\\EA Games\\Battlefield 2042'
+const XML = (id: string): string =>
+  `<?xml version="1.0"?><DiPManifest><gameTitles><gameTitle locale="en_US">BF</gameTitle></gameTitles><contentIDs><contentID>${id}</contentID><contentID>OTHER</contentID></contentIDs></DiPManifest>`
+const XML_PATH = GAME + '\\__Installer\\installerdata.xml'
+
+describe('detectEa', () => {
+  const reg = fakeRegistry({
+    [K + '\\{A}']: {
+      DisplayName: 'Battlefield 2042',
+      Publisher: 'Electronic Arts',
+      InstallLocation: GAME
+    },
+    [K + '\\{B}']: { DisplayName: 'Outro', Publisher: 'Valve', InstallLocation: 'C:\\Outro' },
+    [K + '\\{C}']: {
+      DisplayName: 'EA app',
+      Publisher: 'Electronic Arts',
+      InstallLocation: 'C:\\Program Files\\Electronic Arts\\EA Desktop'
+    }
+  })
+
+  it('deteta um jogo EA e ignora outros editores e a EA app (sem XML) sem log', async () => {
+    const logs: string[] = []
+    const fs = fakeFs({ [XML_PATH]: XML('1026482') })
+    const games = await detectEa({ fs, reg, log: (m) => logs.push(m) })
+    expect(games).toEqual([
+      {
+        platform: 'ea',
+        platformGameId: '1026482',
+        name: 'Battlefield 2042',
+        installDir: GAME,
+        exePath: null,
+        installed: true
+      }
+    ])
+    expect(logs).toEqual([])
+  })
+
+  it('ignora XML sem contentID com aviso', async () => {
+    const logs: string[] = []
+    const fs = fakeFs({ [XML_PATH]: '<DiPManifest></DiPManifest>' })
+    expect(await detectEa({ fs, reg, log: (m) => logs.push(m) })).toEqual([])
+    expect(logs).toHaveLength(1)
+  })
+
+  it('Publisher é comparado sem distinguir maiúsculas', async () => {
+    const r = fakeRegistry({
+      [K + '\\{A}']: { DisplayName: 'X', Publisher: 'ELECTRONIC ARTS INC.', InstallLocation: GAME }
+    })
+    const fs = fakeFs({ [XML_PATH]: XML('7') })
+    expect(await detectEa({ fs, reg: r, log: () => {} })).toHaveLength(1)
+  })
+})
