@@ -16,7 +16,7 @@ import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
-import { SessionWatcher, psListProcesses } from './launch/sessions'
+import { SessionWatcher, psListProcesses, closeProcessShell } from './launch/sessions'
 import { ExeIndex } from './launch/exeIndex'
 import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
@@ -147,10 +147,19 @@ function createWindow(): BrowserWindow {
   return win
 }
 
+let changedTimer: ReturnType<typeof setTimeout> | null = null
+/**
+ * Avisa as janelas de que os dados mudaram. Durante uma recolha chegavam dezenas de avisos seguidos
+ * e cada um fazia cada ecrã voltar a ler tudo: agora juntam-se num só a cada 200 ms.
+ */
 function notifyDataChanged(): void {
-  for (const w of BrowserWindow.getAllWindows()) {
-    if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
-  }
+  if (changedTimer) return
+  changedTimer = setTimeout(() => {
+    changedTimer = null
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
+    }
+  }, 200)
 }
 
 interface SteamResolution {
@@ -523,7 +532,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (shouldQuitOnAllClosed({ watcherActive: watcher?.hasActive() ?? false, pendingCloseSyncs })) app.quit()
   })
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); mediaBridge.stop() })
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); mediaBridge.stop(); closeProcessShell() })
   app.on('before-quit', () => {
     // sessões ainda abertas (a app termina antes do jogo) não ficam órfãs
     if (db) repo.endOpenSessions(db, Math.floor(Date.now() / 1000))

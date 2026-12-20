@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { PersistentShell } from './procShell'
 import { execFile } from 'node:child_process'
 import type { Db } from '../db/database'
 import { startSession, endSession } from '../db/repo'
@@ -246,9 +247,8 @@ export function parseCimJson(text: string): ProcInfo[] {
   return out
 }
 
-const CIM_COMMAND =
-  '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' +
-  'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath | ConvertTo-Json -Compress'
+const CIM_COMMAND_ONLY = 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath | ConvertTo-Json -Compress'
+const CIM_COMMAND = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + CIM_COMMAND_ONLY
 
 export type ExecText = (file: string, args: string[]) => Promise<string>
 
@@ -262,8 +262,25 @@ const defaultExec: ExecText = (file, args) =>
     )
   })
 
-/** Lista real de processos no Windows (ps-list não devolve path no Windows). */
-export async function psListProcesses(exec: ExecText = defaultExec): Promise<ProcInfo[]> {
+const shell = new PersistentShell()
+
+/** fecha a PowerShell aberta (ao sair da app) */
+export function closeProcessShell(): void {
+  shell.close()
+}
+
+/**
+ * Lista real de processos no Windows (ps-list não devolve path no Windows). Usa uma PowerShell que fica
+ * aberta; se ela falhar três vezes seguidas, volta a abrir uma PowerShell por pedido, como antes.
+ */
+export async function psListProcesses(exec: ExecText = defaultExec, persistent: Pick<PersistentShell, 'run' | 'broken'> | null = process.platform === 'win32' ? shell : null): Promise<ProcInfo[]> {
+  if (persistent && !persistent.broken) {
+    try {
+      return parseCimJson(await persistent.run(CIM_COMMAND_ONLY))
+    } catch {
+      // cai para o método antigo
+    }
+  }
   const out = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', CIM_COMMAND])
   return parseCimJson(out)
 }

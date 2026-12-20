@@ -1,9 +1,13 @@
 import type { CSSProperties } from 'react'
 import type { Theme } from './theme'
 
-/** Material dos controlos: vidro fosco, ou sólido com a Aparência "Sólido". */
-export function glass(t: Theme, strong = false): CSSProperties {
-  const blur = t.solid ? {} : { WebkitBackdropFilter: 'blur(30px) saturate(175%)', backdropFilter: 'blur(30px) saturate(175%)' }
+/**
+ * Material dos controlos: vidro fosco, ou sólido com a Aparência "Sólido".
+ * frosted=false tira o desfoque (o mesmo tom, sem o custo): para elementos que se repetem às centenas,
+ * como os cartões da Biblioteca, onde cada desfoque era uma camada a mais para a placa gráfica.
+ */
+export function glass(t: Theme, strong = false, frosted = true): CSSProperties {
+  const blur = t.solid || !frosted ? {} : { WebkitBackdropFilter: 'blur(30px) saturate(175%)', backdropFilter: 'blur(30px) saturate(175%)' }
   return {
     background: strong ? t.glassStrong : t.glass,
     ...blur,

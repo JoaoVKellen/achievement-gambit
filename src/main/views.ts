@@ -160,21 +160,24 @@ export function cards(db: Db): GameCard[] {
   )
   // jogos não instalados cujas ligações vinham de uma conta entretanto desligada (e de nenhuma ligada)
   const states = repo.linkAccountStates(db)
-  const lost = new Set(
-    states
-      .filter((l) => l.accountLost && !states.some((o) => o.gameId === l.gameId && o.inAccount && !o.accountLost))
-      .map((l) => l.gameId)
-  )
-  // só de subscrição: tem uma ligação de subscrição e nenhuma compra (nem Steam ou nativo)
-  const subscription = new Set(
-    states
-      .filter((l) => l.subscription && l.inAccount)
-      .filter((l) => !states.some((o) => o.gameId === l.gameId && (o.platform === 'steam' || o.platform === 'native' || (o.inAccount && !o.subscription))))
-      .map((l) => l.gameId)
-  )
+  // ligações agrupadas por jogo (antes, cada ligação percorria todas as outras)
+  const byGame = new Map<number, repo.LinkAccountState[]>()
+  for (const l of states) {
+    const list = byGame.get(l.gameId)
+    if (list) list.push(l)
+    else byGame.set(l.gameId, [l])
+  }
+  const lost = new Set<number>()
+  const subscription = new Set<number>()
+  for (const [gameId, links] of byGame) {
+    if (links.some((l) => l.accountLost) && !links.some((o) => o.inAccount && !o.accountLost)) lost.add(gameId)
+    // só de subscrição: tem uma ligação de subscrição e nenhuma compra (nem Steam ou nativo)
+    if (links.some((l) => l.subscription && l.inAccount) && !links.some((o) => o.platform === 'steam' || o.platform === 'native' || (o.inAccount && !o.subscription))) subscription.add(gameId)
+  }
+  const times = repo.playTimes(db)
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
-    const time = repo.playTime(db, g.id)
+    const time = times.get(g.id) ?? { seconds: 0, source: 'app' as const }
     return {
       id: g.id,
       name: g.name,

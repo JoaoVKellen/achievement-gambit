@@ -34,7 +34,7 @@ export function GameCard({
   const focused = focusPlatform && focusPlatform !== platform && game.platforms.includes(focusPlatform) ? focusPlatform : null
   const action = actionLabel(game)
   return (
-    <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t) }}>
+    <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto 320px' }}>
       <div style={{ position: 'relative' }}>
         <button
           type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`}
@@ -66,8 +66,7 @@ export function GameCard({
             onClick={() => onPlay(game)}
             style={{
               position: 'absolute', right: 12, bottom: 12, display: 'flex', alignItems: 'center', gap: 6, height: 36, padding: '0 16px',
-              borderRadius: 999, border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.22)',
-              WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer'
+              borderRadius: 999, border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(18,20,26,0.55)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer'
             }}
           >
             <IconPlay />{action}
@@ -99,7 +98,7 @@ export function GameCard({
 
 function Pill({ children }: { children: string }): JSX.Element {
   return (
-    <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.20)', border: '1px solid rgba(255,255,255,0.35)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', color: '#FFFFFF', fontSize: 11, fontWeight: 600 }}>
+    <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.55)', border: '1px solid rgba(255,255,255,0.28)', color: '#FFFFFF', fontSize: 11, fontWeight: 600 }}>
       {children}
     </span>
   )
