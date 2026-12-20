@@ -153,6 +153,40 @@ export interface ProfileView {
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
+/** Quick overlay (Ctrl+Shift+G por cima do jogo). */
+export interface OverlayView {
+  /** jogo aberto pelo Gambit; se nenhum estiver aberto, o último jogado */
+  game: { id: number; name: string; steamAppId: number | null; coverUrl: string | null } | null
+  /** há uma sessão aberta neste momento */
+  running: boolean
+  /** segundos desde epoch, início da sessão aberta */
+  sessionStartedAt: number | null
+  sessionUnlocks: number
+  sessionXp: number
+  /** a conquista que falta mais fácil: com progresso, a mais perto do fim; senão, a mais comum */
+  next: { name: string; description: string | null; iconUrl: string | null; rarityPct: number | null; progress: { current: number; total: number } | null } | null
+  hotkey: string
+}
+
+export type MediaCommand = 'toggle' | 'next' | 'previous'
+/** O que está a tocar, lido da sessão de multimédia do Windows. */
+export interface MediaState {
+  source: 'windows'
+  /** app que toca (Spotify, Chrome, …) */
+  app: string
+  title: string
+  artist: string
+  album: string
+  playing: boolean
+  /** segundos */
+  position: number
+  duration: number
+  /** milissegundos desde epoch em que a posição foi lida */
+  updatedAt: number
+  /** capa em data:image/…;base64, ou null */
+  cover: string | null
+}
+
 /** Notícia oficial de um jogo (anúncio do criador na Steam). */
 export interface NewsItem {
   id: string
@@ -313,6 +347,13 @@ export interface GambitApi {
   getHome(): Promise<HomeView>
   /** notícias da Steam dos jogos jogados há menos tempo (vazio sem internet) */
   getNews(): Promise<NewsItem[]>
+  /** quick overlay: sessão, próxima conquista */
+  getOverlay(): Promise<OverlayView>
+  /** música a tocar no Windows, ou null */
+  getMedia(): Promise<MediaState | null>
+  mediaControl(cmd: MediaCommand): Promise<void>
+  /** esconde o quick overlay */
+  closeOverlay(): Promise<void>
   /** abre a notícia na loja da Steam */
   openNews(steamAppId: number, id: string): Promise<void>
   getLibrary(filter: LibraryFilter): Promise<GameCard[]>
@@ -419,6 +460,10 @@ export interface WhatsNew {
 export const INVOKE_METHODS = [
   'getHome',
   'getNews',
+  'getOverlay',
+  'getMedia',
+  'mediaControl',
+  'closeOverlay',
   'getArtPalette',
   'openNews',
   'getLibrary',

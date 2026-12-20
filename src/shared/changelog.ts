@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.8.1',
+    items: [
+      'Quick overlay: carrega em Ctrl+Shift+G durante o jogo para veres a hora, a música que está a tocar (com tocar/pausa e mudar de música), o tempo e o XP desta sessão e a próxima conquista. Esc fecha.'
+    ]
+  },
+  {
     version: '0.8.0',
     items: [
       'Separador Comprar na página de cada jogo: o mais barato agora, o mínimo histórico, as lojas oficiais com códigos de desconto e o preço mais baixo nas lojas de keys, tudo para Portugal.',
