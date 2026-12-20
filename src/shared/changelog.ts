@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.8',
+    items: [
+      'Descobrir › Explorar: muitos mais jogos, que carregam ao descer ou com Ver mais.',
+      'Filtros Promoções, Populares, Novidades, Em breve, Steam Deck, Até 5 €, Até 10 €, Grátis e Mais (pré-compras, mínimo histórico, só o que não tens, com conquistas, género).',
+      'Escolhe a loja (Steam, Epic, GOG) e a ordem. Cada jogo mostra sempre o preço mais baixo entre a loja e as keys.'
+    ]
+  },
+  {
     version: '0.10.7',
     items: [
       'Jogos sem loja: na página do jogo há "Escolher executável" para apontar à mão o .exe certo. Pastas com ficheiros de cracks ou de emuladores da Steam são recusadas.',

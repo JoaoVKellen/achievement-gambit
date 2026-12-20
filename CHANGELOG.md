@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.10.8
+
+- Descobrir › Explorar: muitos mais jogos, que carregam ao descer ou com Ver mais.
+- Filtros Promoções, Populares, Novidades, Em breve, Steam Deck, Até 5 €, Até 10 €, Grátis e Mais (pré-compras, mínimo histórico, só o que não tens, com conquistas, género).
+- Escolhe a loja (Steam, Epic, GOG) e a ordem. Cada jogo mostra sempre o preço mais baixo entre a loja e as keys.
+
 ## 0.10.7
 
 - Jogos sem loja: na página do jogo há "Escolher executável" para apontar à mão o .exe certo. Pastas com ficheiros de cracks ou de emuladores da Steam são recusadas.
