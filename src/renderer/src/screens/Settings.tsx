@@ -8,6 +8,8 @@ import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { AccountRow, AutoDetectRow } from './Accounts'
 import { PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
+import { DiscordConnect } from './Friends'
+import type { DiscordSettings } from '../../../shared/api'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
 import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
@@ -90,6 +92,7 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
       <NotificationsSection value={data.notifications} />
       <OverlaySection hotkey={data.overlayHotkey} />
       <MusicSection value={data.music} />
+      <DiscordSection />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Steam</SectionTitle>
@@ -625,5 +628,44 @@ function ToneSwatches({ label, tones, value, onChange }: { label: string; tones:
         })}
       </div>
     </div>
+  )
+}
+
+const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string }[] = [
+  { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
+  { key: 'shareProfile', label: 'Partilhar o meu perfil Gambit com amigos', help: 'Nível, título, vitrine, números e jogo atual. Desligado, o perfil sai do servidor.' },
+  { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' }
+]
+
+/** Definições › Discord: conta e os três interruptores. */
+export function DiscordSection(): JSX.Element | null {
+  const t = useTheme()
+  const { data } = useData((a) => a.getDiscord(), [])
+  const [s, setS] = useState<DiscordSettings | null>(null)
+  useEffect(() => {
+    if (data) setS(data.settings)
+  }, [data])
+  if (!data || !s) return null
+  const save = (next: Partial<DiscordSettings>): void => {
+    const prev = s
+    setS({ ...s, ...next })
+    void api().setDiscordSettings(next).then(setS).catch(() => setS(prev))
+  }
+  return (
+    <section id="discord" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Discord</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14, ...pane(t) }}>
+        <DiscordConnect view={data} />
+        {DISCORD_TOGGLES.map((x) => (
+          <div key={x.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <input type="checkbox" checked={s[x.key]} onChange={(e) => save({ [x.key]: e.target.checked })} />
+              {x.label}
+            </label>
+            <p style={{ margin: '0 0 0 26px', fontSize: 13, color: t.sub, lineHeight: 1.5 }}>{x.help}</p>
+          </div>
+        ))}
+      </Panel>
+    </section>
   )
 }

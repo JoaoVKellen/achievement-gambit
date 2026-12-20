@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
 import { AmbientArtContext } from './ambient'
 import { Sidebar, type ScreenName } from './components/Sidebar'
+import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { useData } from './data'
 import { Achievements, type AchievementsTab } from './screens/Achievements'
@@ -28,7 +29,7 @@ const veil = (hex: string, a: number): string => {
 }
 
 const BACK_LABELS: Record<ScreenName, string> = {
-  home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Descobrir', profile: 'Perfil', settings: 'Definições'
+  home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Descobrir', friends: 'Amigos', profile: 'Perfil', settings: 'Definições'
 }
 
 export function App(): JSX.Element {
@@ -153,6 +154,7 @@ export function App(): JSX.Element {
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} />}
           {screen === 'discover' && <Discover />}
+          {screen === 'friends' && <Friends />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} />}
           </div>

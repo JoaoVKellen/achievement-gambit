@@ -3,16 +3,17 @@ import type { ProfileView } from '../../../shared/api'
 import { fmtNum } from '../format'
 import { Avatar } from '../look'
 import { useTheme } from '../theme'
-import { IconGear, IconGrid, IconHome, IconTag, IconTrophy, IconUser } from './Icons'
+import { IconFriends, IconGear, IconGrid, IconHome, IconTag, IconTrophy, IconUser } from './Icons'
 import { ProgressBar } from './ProgressBar'
 
-export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'discover' | 'profile' | 'settings'
+export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'discover' | 'friends' | 'profile' | 'settings'
 
 const ITEMS: { key: ScreenName; label: string; icon: ReactNode; also?: ScreenName }[] = [
   { key: 'home', label: 'Início', icon: <IconHome /> },
   { key: 'library', label: 'Biblioteca', icon: <IconGrid />, also: 'game' },
   { key: 'achievements', label: 'Conquistas', icon: <IconTrophy /> },
   { key: 'discover', label: 'Descobrir', icon: <IconTag /> },
+  { key: 'friends', label: 'Amigos', icon: <IconFriends /> },
   { key: 'profile', label: 'Perfil', icon: <IconUser /> },
   { key: 'settings', label: 'Definições', icon: <IconGear /> }
 ]
