@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.9',
+    items: [
+      'Ilha da música: com o Spotify ligado, o botão das playlists mostra as tuas playlists. Clica numa para a pôr a tocar, ou na seta para escolher a música.',
+      'Se o Spotify estiver fechado, o Gambit abre-o e começa a tocar.',
+      'Da primeira vez, carrega em Ligar outra vez em Definições › Música.'
+    ]
+  },
+  {
     version: '0.10.8',
     items: [
       'Descobrir › Explorar: muitos mais jogos, que carregam ao descer ou com Ver mais.',

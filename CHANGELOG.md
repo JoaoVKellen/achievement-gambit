@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.10.9
+
+- Ilha da música: com o Spotify ligado, o botão das playlists mostra as tuas playlists. Clica numa para a pôr a tocar, ou na seta para escolher a música.
+- Se o Spotify estiver fechado, o Gambit abre-o e começa a tocar.
+- Da primeira vez, carrega em Ligar outra vez em Definições › Música.
+
 ## 0.10.8
 
 - Descobrir › Explorar: muitos mais jogos, que carregam ao descer ou com Ver mais.
