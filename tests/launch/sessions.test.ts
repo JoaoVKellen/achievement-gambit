@@ -397,8 +397,8 @@ describe('parseCimJson', () => {
   })
   it('psListProcesses usa powershell e rejeita se o exec falha', async () => {
     const ok = vi.fn(async (_f: string, _a: string[]) => '[{"ProcessId":2,"Name":"b","ExecutablePath":null}]')
-    expect(await psListProcesses(ok)).toEqual([{ pid: 2, name: 'b', path: undefined }])
+    expect(await psListProcesses(ok, null)).toEqual([{ pid: 2, name: 'b', path: undefined }])
     expect(ok.mock.calls[0][0]).toBe('powershell.exe')
-    await expect(psListProcesses(async () => { throw new Error('x') })).rejects.toThrow('x')
+    await expect(psListProcesses(async () => { throw new Error('x') }, null)).rejects.toThrow('x')
   })
 })
