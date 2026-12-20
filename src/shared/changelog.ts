@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.3',
+    items: [
+      'O quick overlay passa a reconhecer jogos abertos pela Steam, pela Epic ou por atalho, e não só os lançados pelo Gambit.',
+      'A "Próxima conquista" deixa de dizer "já tens todas" quando o jogo ainda não tem lista de conquistas.',
+      'No overlay, a ilha da música abre ao passar o rato e fica centrada. A hora e os cartões deixam de ser cortados nas bordas.',
+      'No perfil, os "Jogos a 100%" mostram a seguir os jogos mais perto dos 100%.',
+      'No perfil, o título fica alinhado com o nome e a vitrine ocupa a largura toda.'
+    ]
+  },
+  {
     version: '0.10.2',
     items: [
       'Biblioteca: ao voltar da página de um jogo, a loja escolhida, o filtro Instalados/Não instalados, a pesquisa e o sítio da lista ficam como estavam.',
