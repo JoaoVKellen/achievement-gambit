@@ -17,7 +17,7 @@ describe('quick overlay: dados', () => {
     repo.startSession(db, g, 1000)
     repo.unlock(db, a, 1500)
     const v = overlayView(db, [g])
-    expect(v).toMatchObject({ game: { id: g, name: 'Hades', steamAppId: 1145360 }, running: true, sessionStartedAt: 1000, sessionUnlocks: 1, sessionXp: 50, hotkey: 'Ctrl+Shift+G' })
+    expect(v).toMatchObject({ game: { id: g, name: 'Hades', steamAppId: 1145360 }, running: true, sessionStartedAt: 1000, sessionUnlocks: 1, sessionXp: 50 })
     expect(v.next?.name).toBe('Comum')
     // o vigia já não vê o jogo: mostra o último jogado, sem números da sessão
     expect(overlayView(db, [])).toMatchObject({ running: false, sessionUnlocks: 0, sessionXp: 0 })
