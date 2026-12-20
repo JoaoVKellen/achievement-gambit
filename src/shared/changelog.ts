@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.6',
+    items: [
+      'O quick overlay tem as três caixas alinhadas, com a mesma largura e altura.',
+      'A ilha da música na barra de cima abre ao passar o rato.',
+      'Jogos com anti-batota, cujo caminho o Windows esconde, passam a ser reconhecidos pelo executável da pasta, e a sessão aparece no overlay.'
+    ]
+  },
+  {
     version: '0.10.5',
     items: [
       'A Descobrir mostra sempre o preço mais baixo. Nas promoções, no destaque, na pesquisa e na lista de desejos aparece o preço mais barato entre a Steam e as lojas de keys, com a loja e a etiqueta KEY.',
