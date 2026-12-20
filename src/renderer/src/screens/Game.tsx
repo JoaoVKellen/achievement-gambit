@@ -43,7 +43,7 @@ function Banner({ game }: { game: GameView }): JSX.Element {
   )
 }
 
-export function Game({ id, onBack, onOpenSettings }: { id: number; onBack: () => void; onOpenSettings?: () => void }): JSX.Element {
+export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: { id: number; onBack: () => void; backLabel?: string; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id])
   const [filter, setFilter] = useState<Filter>('todas')
@@ -71,7 +71,7 @@ export function Game({ id, onBack, onOpenSettings }: { id: number; onBack: () =>
   return (
     <Screen gap={24} top={28}>
       <button type="button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>
-        <IconBack />Biblioteca
+        <IconBack />{backLabel}
       </button>
 
       <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>

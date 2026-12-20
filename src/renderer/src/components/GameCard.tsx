@@ -15,8 +15,14 @@ export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>)
 
 /** Cartão de jogo em vidro: sobe e brilha ao passar o cursor e mostra o botão Jogar em vidro. */
 export function GameCard({
-  game, onOpen, onPlay
-}: { game: GameCardData; onOpen: (id: number) => void; onPlay?: (game: GameCardData) => void }): JSX.Element {
+  game, onOpen, onPlay, focusPlatform
+}: {
+  game: GameCardData
+  onOpen: (id: number) => void
+  onPlay?: (game: GameCardData) => void
+  /** filtro de loja da Biblioteca: o cartão mostra essa loja primeiro (o jogo pode estar em várias) */
+  focusPlatform?: GameCardData['platforms'][number]
+}): JSX.Element {
   const t = useTheme()
   const [artFailed, setArtFailed] = useState(false)
   useEffect(() => setArtFailed(false), [game.steamAppId])
@@ -25,6 +31,7 @@ export function GameCard({
     : null
   const full = game.achievementsTotal > 0 && game.achievementsUnlocked >= game.achievementsTotal
   const platform = mainPlatform(game)
+  const focused = focusPlatform && focusPlatform !== platform && game.platforms.includes(focusPlatform) ? focusPlatform : null
   const action = actionLabel(game)
   return (
     <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t) }}>
@@ -48,7 +55,8 @@ export function GameCard({
           <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 18, fontWeight: 700, lineHeight: 1.15, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
         </button>
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
-          {platform && <Pill>{PLATFORM_NAMES[platform]}</Pill>}
+          {focused && <Pill>{PLATFORM_NAMES[focused]}</Pill>}
+          {platform && <Pill>{focused ? `+ ${PLATFORM_SHORT[platform]}` : PLATFORM_NAMES[platform]}</Pill>}
           {!game.installed && <Pill>{game.accountLost ? 'Conta desligada' : 'Não instalado'}</Pill>}
           {game.subscription && <Pill>Subscrição</Pill>}
         </div>

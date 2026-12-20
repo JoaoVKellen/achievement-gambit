@@ -1,6 +1,22 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.2',
+    items: [
+      'Biblioteca: ao voltar da página de um jogo, a loja escolhida, o filtro Instalados/Não instalados, a pesquisa e o sítio da lista ficam como estavam.',
+      'O botão de voltar da página do jogo leva ao ecrã de onde vieste (Início, Conquistas, Perfil ou Biblioteca).',
+      'Com o filtro de uma loja, os jogos que tens em várias lojas mostram essa loja primeiro (por exemplo "Nintendo Switch" e "+ Epic").'
+    ]
+  },
+  {
+    version: '0.10.1',
+    items: [
+      'Descobrir substitui o Percurso: promoções da Steam, mínimos históricos e a tua lista de desejos (importada da Steam ou juntada aqui) com preço alvo e alerta. Quando o preço chega ao alvo, aparece um pop-up.',
+      'Nas Conquistas há uma tab Backlog com os jogos por acabar e as horas que faltam até aos 100%.',
+      'No Início há Desafios: 3 por semana e 1 por mês, que dão XP e um título.'
+    ]
+  },
+  {
     version: '0.10.0',
     items: [
       'Conta Nintendo em Contas: os jogos de Nintendo Switch e Switch 2 em que jogaste entram na Biblioteca com as horas oficiais e a capa.',

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
 import { installFakeApi, settings } from './fakeApi'
 
@@ -73,5 +73,29 @@ describe('aparência', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ler notícia' }))
     expect(api.openNews).toHaveBeenCalledWith(570, '42')
     expect(await screen.findByRole('button', { name: 'Dark Souls: Patch 1.2' })).toBeTruthy()
+  })
+})
+
+describe('Biblioteca: voltar de um jogo', () => {
+  it('mantém a loja, o estado e a pesquisa, e o botão de voltar diz de onde se veio', async () => {
+    const { card: makeCard } = await import('./fakeApi')
+    const getLibrary = vi.fn(async () => [makeCard({ id: 7, name: 'Zelda', platforms: ['nintendo', 'epic'], preferredPlatform: 'epic' })])
+    installFakeApi({ getLibrary })
+    render(<App />)
+    const nav = await screen.findByRole('navigation', { name: 'Navegação principal' })
+    fireEvent.click(within(nav).getByRole('button', { name: 'Biblioteca' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Não instalados' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Procurar jogos' }), { target: { value: 'zel' } })
+    // com o filtro Switch, o cartão mostra a Nintendo Switch primeiro e a outra loja a seguir
+    expect(await screen.findByText('Nintendo Switch')).toBeTruthy()
+    expect(screen.getByText('+ Epic')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Zelda' }))
+    const content = screen.getByTestId('content')
+    fireEvent.click(await within(content).findByRole('button', { name: 'Biblioteca' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Switch' }).getAttribute('aria-pressed')).toBe('true'))
+    expect(screen.getByRole('button', { name: 'Não instalados' }).getAttribute('aria-pressed')).toBe('true')
+    expect((screen.getByRole('searchbox', { name: 'Procurar jogos' }) as HTMLInputElement).value).toBe('zel')
+    expect(getLibrary).toHaveBeenLastCalledWith({ search: 'zel', platform: 'nintendo', installedOnly: undefined, notInstalledOnly: true })
   })
 })
