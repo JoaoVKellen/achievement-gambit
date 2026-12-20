@@ -1,0 +1,62 @@
+import type { Db } from './db/database'
+import * as repo from './db/repo'
+import { refreshLibrary } from './library/refresh'
+import type { Detector, FileSystem, RegistryReader } from './platform/types'
+import type { SteamApi } from './steam/api'
+import { recomputeProgress, syncSteam } from './steam/sync'
+
+export interface SteamAccess {
+  api: SteamApi
+  steamId: string
+}
+
+export interface CycleDeps {
+  db: Db
+  detectors: Detector[]
+  fs: FileSystem
+  reg: RegistryReader
+  log: (msg: string) => void
+  /** milissegundos */
+  now: () => number
+  steam: SteamAccess | null
+}
+
+/** Refresh da biblioteca + recolha Steam + recálculo. Nunca lança. */
+export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] }> {
+  const { db } = deps
+  let errors: string[] = []
+  try {
+    await refreshLibrary(db, deps.detectors, { fs: deps.fs, reg: deps.reg, log: deps.log })
+  } catch (e) {
+    deps.log(`Refresh falhou: ${String(e)}`)
+  }
+  const nowSec = Math.floor(deps.now() / 1000)
+  if (deps.steam) {
+    try {
+      errors = (await syncSteam(db, deps.steam.api, deps.steam.steamId, { now: nowSec })).errors
+    } catch (e) {
+      deps.log(`Recolha Steam falhou: ${String(e)}`)
+    }
+  } else {
+    repo.setSyncState(db, 'steam_status', 'sem-chave')
+  }
+  try {
+    recomputeProgress(db, nowSec)
+  } catch (e) {
+    deps.log(`Recálculo falhou: ${String(e)}`)
+  }
+  return { errors }
+}
+
+/** Ao fechar um jogo: recolhe o appid Steam dele (se tiver) e recalcula. */
+export async function syncAfterClose(
+  deps: Pick<CycleDeps, 'db' | 'now' | 'steam'>,
+  gameId: number
+): Promise<void> {
+  const nowSec = Math.floor(deps.now() / 1000)
+  const appId = repo.steamAppIdOf(deps.db, gameId)
+  if (deps.steam && appId !== null) {
+    await syncSteam(deps.db, deps.steam.api, deps.steam.steamId, { appIds: [appId], now: nowSec })
+  }
+  recomputeProgress(deps.db, nowSec)
+}
