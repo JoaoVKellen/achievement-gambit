@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.6.1',
+    items: [
+      'Início novo, com um banner de destaque e as notícias da Steam dos teus jogos.',
+      'A barra de cima fica mais limpa: a pesquisa passa a estar só na Biblioteca.',
+      'Os Distintivos saíram da app.',
+      'Perfil mais arrumado: a personalização só aparece depois de carregares em "Editar perfil".',
+      'Os tons escolhidos em Aparência passam a notar-se também nos painéis.'
+    ]
+  },
+  {
     version: '0.6.0',
     items: [
       'Pop-up de conquista desbloqueada, por cima do jogo, com o XP ganho. Nos jogos da Steam aparece enquanto jogas; nas outras lojas, quando fechas o jogo.',
