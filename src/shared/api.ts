@@ -1,6 +1,6 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 
-export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'native'
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
 export type RarityTier = 'lendaria' | 'epica' | 'rara' | 'incomum' | 'comum' | 'sem-dados'
 export type ThemeChoice = 'sistema' | 'claro' | 'escuro'
@@ -105,8 +105,8 @@ export interface AchievementFilter {
 }
 
 /** Lojas que se ligam por login na página oficial (a Steam continua com a chave pessoal). */
-export type AccountId = 'gog'
-export const ACCOUNT_IDS: AccountId[] = ['gog']
+export type AccountId = 'gog' | 'epic' | 'xbox'
+export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox']
 export type AccountStatus = 'desligado' | 'ligado' | 'expirada' | 'erro'
 
 export interface AccountView {
@@ -157,6 +157,10 @@ export interface GambitApi {
   connectAccount(id: AccountId): Promise<ConnectAccountResult>
   disconnectAccount(id: AccountId): Promise<void>
   setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
+  /** versão já descarregada e pronta a instalar, ou null */
+  getUpdateReady(): Promise<string | null>
+  /** fecha a app, instala a atualização e volta a abrir */
+  installUpdate(): Promise<void>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
 }
@@ -179,7 +183,9 @@ export const INVOKE_METHODS = [
   'setTitle',
   'connectAccount',
   'disconnectAccount',
-  'setProfileLook'
+  'setProfileLook',
+  'getUpdateReady',
+  'installUpdate'
 ] as const
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]

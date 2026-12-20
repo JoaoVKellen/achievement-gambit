@@ -127,3 +127,30 @@ describe('horas oficiais', () => {
     expect(libraryView(db, {})[0]).toMatchObject({ hoursPlayed: 46, hoursSource: 'steam' })
   })
 })
+
+describe('conquistas das contas', () => {
+  it('grava conquistas oficiais com XP por raridade e conta só os desbloqueios novos', async () => {
+    const { mergeAccountAchievements } = await import('../../src/main/accounts/sync')
+    const gameId = repo.upsertGame(db, { name: 'Forza', coverUrl: null, preferredPlatform: 'xbox', exePath: null, installed: false })
+    repo.addPlatformLink(db, gameId, { platform: 'xbox', platformGameId: 'Forza_pfn', installDir: null })
+    const provider = { ...gogProvider, id: 'xbox' as const, platform: 'xbox' as const }
+    const list = new Map([
+      [
+        'Forza_pfn',
+        [
+          { apiName: '1', name: 'A', description: null, iconUrl: null, rarityPct: 80, unlockedAt: 1000 },
+          { apiName: '2', name: 'B', description: 'x', iconUrl: null, rarityPct: 2, unlockedAt: null }
+        ]
+      ],
+      ['desconhecido', [{ apiName: '9', name: 'Z', description: null, iconUrl: null, rarityPct: null, unlockedAt: 5 }]]
+    ])
+    expect(mergeAccountAchievements(db, provider, list, NOW)).toBe(1)
+    expect(mergeAccountAchievements(db, provider, list, NOW)).toBe(0)
+    const rows = repo.listAchievements(db, gameId)
+    expect(rows.map((r) => [r.apiName, r.platform, r.unlockedAt])).toEqual([
+      ['1', 'xbox', 1000],
+      ['2', 'xbox', null]
+    ])
+    expect(rows[1].xp).toBeGreaterThan(rows[0].xp)
+  })
+})

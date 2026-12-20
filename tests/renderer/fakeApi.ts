@@ -51,6 +51,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     connectAccount: vi.fn(async () => ({ ok: true, name: 'joao_gog' })),
     disconnectAccount: vi.fn(async () => undefined),
     setProfileLook: vi.fn(async () => undefined),
+    getUpdateReady: vi.fn(async () => null),
+    installUpdate: vi.fn(async () => undefined),
     onDataChanged: vi.fn(() => () => undefined),
     ...over
   }

@@ -15,3 +15,47 @@ describe('shouldCheckForUpdates', () => {
     expect(shouldCheckForUpdates({ isPackaged: true, owner: 'x', repo: '  ' })).toBe(false)
   })
 })
+
+describe('startUpdates', () => {
+  async function setup() {
+    const mod = await import('../../src/main/updates')
+    const handlers: Record<string, (x: unknown) => void> = {}
+    const u = {
+      autoInstallOnAppQuit: false,
+      checks: 0,
+      installed: false,
+      on(ev: string, cb: (x: unknown) => void) { handlers[ev] = cb },
+      async checkForUpdates() { u.checks++ },
+      quitAndInstall() { u.installed = true }
+    }
+    let tick: (() => void) | null = null
+    let interval = 0
+    const ready: string[] = []
+    await mod.startUpdates(true, (v) => ready.push(v), () => undefined, async () => u as never, (fn, ms) => { tick = fn; interval = ms })
+    return { mod, u, handlers, ready, tick: () => tick?.(), interval }
+  }
+  it('procura no arranque e de hora a hora, e instala ao fechar', async () => {
+    const s = await setup()
+    expect(s.u.checks).toBe(1)
+    expect(s.interval).toBe(60 * 60 * 1000)
+    expect(s.u.autoInstallOnAppQuit).toBe(true)
+    s.tick()
+    expect(s.u.checks).toBe(2)
+  })
+  it('avisa quando a versão nova está descarregada e reinicia a pedido', async () => {
+    const s = await setup()
+    s.handlers['update-downloaded']({ version: '0.3.0' })
+    expect(s.ready).toEqual(['0.3.0'])
+    expect(s.mod.updateReady()).toBe('0.3.0')
+    s.tick()
+    expect(s.u.checks).toBe(1) // já pronta: não volta a procurar
+    s.mod.installUpdate()
+    expect(s.u.installed).toBe(true)
+  })
+  it('em desenvolvimento não faz nada', async () => {
+    const { startUpdates } = await import('../../src/main/updates')
+    let loaded = false
+    await startUpdates(false, () => undefined, () => undefined, async () => { loaded = true; return {} as never })
+    expect(loaded).toBe(false)
+  })
+})

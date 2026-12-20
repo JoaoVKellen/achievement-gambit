@@ -1,7 +1,7 @@
 import { normalizeName } from '../library/normalize'
 import type { Db } from './database'
 
-export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'native'
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
 
 export interface PlatformLink {

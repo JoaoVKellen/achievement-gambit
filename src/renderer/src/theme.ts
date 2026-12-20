@@ -142,6 +142,7 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   ea: 'EA app',
   ubisoft: 'Ubisoft Connect',
   gog: 'GOG',
+  xbox: 'Xbox',
   native: 'Nativo'
 }
 
@@ -151,6 +152,7 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   ea: 'EA',
   ubisoft: 'Ubisoft',
   gog: 'GOG',
+  xbox: 'Xbox',
   native: 'Nativo'
 }
 

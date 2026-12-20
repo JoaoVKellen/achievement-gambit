@@ -12,7 +12,7 @@ import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
 type Status = 'todas' | 'desbloqueadas' | 'por-fazer'
 type Store = Platform | 'todas' | 'app'
-const STORES: Platform[] = ['steam', 'gog', 'epic', 'ubisoft', 'ea']
+const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea']
 const RARE = new Set(['rara', 'epica', 'lendaria'])
 
 /** Ecrã Conquistas: todas as lojas num só sítio (mockup aprovado "Conquistas"). */

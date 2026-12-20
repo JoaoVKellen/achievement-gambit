@@ -31,6 +31,9 @@ export function playTarget(link: PlatformLink, exePath: string | null): LaunchTa
         : { kind: 'uri', value: `goggalaxy://openGameView/${id}` }
     case 'ea':
       return { kind: 'uri', value: `origin2://game/launch?offerIds=${id}` }
+    case 'xbox':
+      // abre a página do jogo na Microsoft Store, onde está o botão Jogar
+      return { kind: 'uri', value: `ms-windows-store://pdp/?PFN=${id}` }
     case 'native':
       if (!exePath) throw new Error('Jogo nativo sem caminho do executável')
       return { kind: 'exe', value: exePath }
@@ -50,6 +53,8 @@ export function installTarget(link: PlatformLink): string | null {
       return `goggalaxy://openGameView/${id}`
     case 'ea':
       return `origin2://game/launch?offerIds=${id}`
+    case 'xbox':
+      return `ms-windows-store://pdp/?PFN=${id}`
     case 'native':
       return null
   }

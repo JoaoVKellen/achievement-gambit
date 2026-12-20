@@ -3,7 +3,8 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type { Cipher, SecretStore } from '../secrets'
 import { clearCredentials, loadCredentials, saveCredentials } from './credentials'
-import { AccountExpiredError, AccountOfflineError, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
+import { xpFor } from '../xp/rules'
+import { AccountExpiredError, AccountOfflineError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch, type ProviderCache } from './types'
 
 export interface AccountDeps {
   db: Db
@@ -54,6 +55,47 @@ export function mergeAccountGames(db: Db, provider: AccountProvider, games: Acco
   })()
 }
 
+/** Cache da loja guardada na tabela sync_state, com prefixo próprio. */
+export function providerCache(db: Db, id: AccountId): ProviderCache {
+  return {
+    get: (k) => repo.getSyncState(db, key(id, `cache_${k}`)),
+    set: (k, v) => repo.setSyncState(db, key(id, `cache_${k}`), v)
+  }
+}
+
+/** Grava as conquistas oficiais de uma conta. Devolve quantas foram desbloqueadas de novo. */
+export function mergeAccountAchievements(
+  db: Db,
+  provider: AccountProvider,
+  byGame: Map<string, AccountAchievement[]>,
+  nowSec: number
+): number {
+  let added = 0
+  db.transaction(() => {
+    for (const [platformGameId, list] of byGame) {
+      const gameId = repo.findGameIdByLink(db, provider.platform, platformGameId)
+      if (gameId === null) continue
+      for (const a of list) {
+        const id = repo.upsertAchievement(db, {
+          gameId,
+          origin: 'platform',
+          platform: provider.platform,
+          apiName: a.apiName,
+          name: a.name,
+          description: a.description,
+          iconUrl: a.iconUrl,
+          rarityPct: a.rarityPct,
+          xp: xpFor(a.rarityPct)
+        })
+        if (a.unlockedAt === null) continue
+        if (db.prepare('SELECT 1 FROM unlocks WHERE achievement_id = ?').get(id) === undefined) added++
+        repo.unlock(db, id, a.unlockedAt > 0 ? a.unlockedAt : nowSec)
+      }
+    }
+  })()
+  return added
+}
+
 async function fresh(provider: AccountProvider, c: Credentials, deps: AccountDeps): Promise<Credentials> {
   // renova um minuto antes de expirar
   if (c.expiresAt - 60 > deps.nowSec()) return c
@@ -70,8 +112,19 @@ export async function syncAccount(provider: AccountProvider, deps: AccountDeps):
   if (!stored) return accountView(db, provider.id, false).status
   try {
     const c = await fresh(provider, stored, deps)
-    const games = await provider.listGames(c, deps.http)
+    const cache = providerCache(db, provider.id)
+    const games = await provider.listGames(c, deps.http, cache)
     mergeAccountGames(db, provider, games)
+    if (provider.achievements) {
+      try {
+        const byGame = await provider.achievements(c, deps.http, cache, games)
+        mergeAccountAchievements(db, provider, byGame, deps.nowSec())
+      } catch (e) {
+        // as conquistas falharem não estraga a biblioteca já recolhida
+        if (e instanceof AccountExpiredError) throw e
+        deps.log(`${provider.id}: conquistas indisponíveis (${e instanceof Error ? e.message : String(e)})`)
+      }
+    }
     set('count', String(games.length))
     set('status', 'ligado')
     set('last_sync', String(deps.nowSec()))

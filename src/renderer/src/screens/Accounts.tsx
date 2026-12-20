@@ -4,7 +4,7 @@ import { api } from '../data'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
 
-export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG' }
+export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox' }
 
 const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
   cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
@@ -41,6 +41,28 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
         <>A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nome&gt;</strong>. Os jogos aparecem na Biblioteca em poucos segundos.</>
       ],
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para terminar também a sessão do lado da GOG, muda a palavra-passe em {link('https://www.gog.com/account/settings/security', 'gog.com › Definições › Segurança')}.</>
+    },
+    epic: {
+      gives: 'A biblioteca completa da conta Epic (incluindo os jogos grátis que resgataste), com as capas e as horas oficiais da Epic.',
+      missing: 'As conquistas da Epic ainda não chegam por esta ligação.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Epic Games (epicgames.com).</>,
+        <>Entra como no site: e-mail e palavra-passe, ou o botão da conta que usas (Google, Xbox, PlayStation, Steam…). A app nunca vê a palavra-passe.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código que a Epic te pedir.</>,
+        <>No fim a Epic mostra por um instante uma página com texto técnico. É normal: a janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nome&gt;</strong>.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para terminar também a sessão do lado da Epic, usa {link('https://www.epicgames.com/account/password', 'epicgames.com › Conta › Palavra-passe e segurança')}.</>
+    },
+    xbox: {
+      gives: 'Os jogos de PC da app Xbox e da Microsoft Store que já jogaste (incluindo Game Pass), com as horas oficiais e as conquistas Xbox.',
+      missing: 'Os jogos de consola ficam de fora, e os jogos que nunca abriste não aparecem: a Xbox só dá o histórico de jogos jogados.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Microsoft (login.live.com).</>,
+        <>Entra com a conta Microsoft que usas na Xbox. A app nunca vê a palavra-passe.</>,
+        <>Se a Microsoft perguntar se a app pode aceder ao teu perfil Xbox, carrega em <strong>Sim</strong>.</>,
+        <>A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;gamertag&gt;</strong>. As conquistas aparecem no ecrã Conquistas com a etiqueta Xbox.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para retirar também o acesso do lado da Microsoft, vai a {link('https://account.live.com/consent/Manage', 'account.live.com › Aplicações com acesso')}.</>
     }
   }
 }

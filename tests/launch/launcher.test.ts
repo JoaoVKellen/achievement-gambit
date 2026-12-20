@@ -115,3 +115,11 @@ describe('ids hostis', () => {
     expect(installTarget(link('steam', '570//-novid'))).toBe('steam://install/570%2F%2F-novid')
   })
 })
+
+describe('Xbox', () => {
+  it('jogar e instalar abrem a página do jogo na Microsoft Store', () => {
+    const link = { platform: 'xbox' as const, platformGameId: 'Microsoft.Forza_8wekyb3d8bbwe', installDir: null }
+    expect(playTarget(link, null)).toEqual({ kind: 'uri', value: 'ms-windows-store://pdp/?PFN=Microsoft.Forza_8wekyb3d8bbwe' })
+    expect(installTarget(link)).toBe('ms-windows-store://pdp/?PFN=Microsoft.Forza_8wekyb3d8bbwe')
+  })
+})

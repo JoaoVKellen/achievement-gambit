@@ -7,6 +7,23 @@ export type Fetch = (url: string, init?: { method?: string; headers?: Record<str
   json(): Promise<unknown>
 }>
 
+/** Pequena cache persistente (guardada na base de dados) para evitar pedidos repetidos à loja. */
+export interface ProviderCache {
+  get(key: string): string | null
+  set(key: string, value: string): void
+}
+
+/** Conquista oficial vinda da conta da loja. */
+export interface AccountAchievement {
+  apiName: string
+  name: string
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  /** segundos desde epoch, ou null se ainda bloqueada */
+  unlockedAt: number | null
+}
+
 /** Autorização devolvida pela loja. Guardada cifrada; nunca enviada à interface nem aos registos. */
 export interface Credentials {
   accessToken: string
@@ -41,12 +58,19 @@ export interface AccountProvider {
   loginUrl: string
   /** Domínios onde a janela de login pode navegar. */
   allowedHosts: string[]
-  /** Lê o código de autorização do endereço final do login (nunca o conteúdo da página). */
+  /** Lê o código de autorização do endereço final do login. */
   captureCode(url: string): string | null
+  /**
+   * Lojas que devolvem o código numa página JSON própria (Epic): diz se este endereço é essa página,
+   * e lê o código do texto dela. Só é usado nesse endereço exato da loja.
+   */
+  codePage?: { matches(url: string): boolean; parse(text: string): string | null }
   exchange(code: string, http: Fetch, nowSec: number): Promise<Credentials>
   refresh(c: Credentials, http: Fetch, nowSec: number): Promise<Credentials>
   userName(c: Credentials, http: Fetch): Promise<string>
-  listGames(c: Credentials, http: Fetch): Promise<AccountGame[]>
+  listGames(c: Credentials, http: Fetch, cache: ProviderCache): Promise<AccountGame[]>
+  /** Conquistas oficiais por jogo (identificador da loja), quando a loja as dá. */
+  achievements?(c: Credentials, http: Fetch, cache: ProviderCache, games: AccountGame[]): Promise<Map<string, AccountAchievement[]>>
 }
 
 export function hostAllowed(url: string, hosts: string[]): boolean {

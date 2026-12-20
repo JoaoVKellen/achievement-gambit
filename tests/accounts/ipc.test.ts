@@ -45,7 +45,11 @@ describe('contas pela interface', () => {
   it('ligar e desligar a GOG', async () => {
     const h = createHandlers(deps)
     expect(await h.connectAccount('gog')).toEqual({ ok: true, name: 'joao_gamer' })
-    expect((await h.getSettings()).accounts).toEqual([{ id: 'gog', status: 'ligado', userName: 'joao_gamer', gameCount: 1 }])
+    expect((await h.getSettings()).accounts).toEqual([
+      { id: 'gog', status: 'ligado', userName: 'joao_gamer', gameCount: 1 },
+      { id: 'epic', status: 'desligado', userName: null, gameCount: null },
+      { id: 'xbox', status: 'desligado', userName: null, gameCount: null }
+    ])
     await h.disconnectAccount('gog')
     expect((await h.getSettings()).accounts[0].status).toBe('desligado')
     expect(repo.listGames(db)).toHaveLength(1)

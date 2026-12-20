@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { gogProvider } from '../../src/main/accounts/gog'
 import { AccountExpiredError, AccountOfflineError, hostAllowed } from '../../src/main/accounts/types'
-import { fakeHttp } from './fakeHttp'
+import { fakeHttp, noCache } from './fakeHttp'
 
 const NOW = 1_800_000_000
 const token = { access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user_id: '4815' }
@@ -57,7 +57,7 @@ describe('GOG: conta', () => {
           : { status: 200, body: { totalPages: 2, products: [{ id: 1, title: 'Hades', isGame: true }, { title: 'sem id' }] } }
       }
     })
-    const games = await gogProvider.listGames(c, http)
+    const games = await gogProvider.listGames(c, http, noCache)
     expect(games).toEqual([
       { platformGameId: '1207658924', name: 'The Witcher 3', coverUrl: 'https://images-1.gog-statics.com/abc_392.jpg', playtimeMinutes: null },
       { platformGameId: '1', name: 'Hades', coverUrl: null, playtimeMinutes: null }
@@ -66,6 +66,6 @@ describe('GOG: conta', () => {
   })
   it('401 na lista = ligação expirada', async () => {
     const { http } = fakeHttp({ 'https://embed.gog.com/': () => ({ status: 401 }) })
-    await expect(gogProvider.listGames(c, http)).rejects.toBeInstanceOf(AccountExpiredError)
+    await expect(gogProvider.listGames(c, http, noCache)).rejects.toBeInstanceOf(AccountExpiredError)
   })
 })

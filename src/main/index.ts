@@ -18,7 +18,7 @@ import { winRegistry } from './platform/winRegistry'
 import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
-import { checkForUpdates } from './updates'
+import { installUpdate, startUpdates, updateReady } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
 import type { Fetch } from './accounts/types'
@@ -226,12 +226,13 @@ if (!app.requestSingleInstanceLock()) {
           onChanged: notifyDataChanged,
           now: Date.now,
           http: storeFetch,
-          openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined)
+          openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
+          updates: { ready: updateReady, install: installUpdate }
         }),
         ipcMain
       )
       mainWindow = createWindow()
-      void checkForUpdates(app.isPackaged)
+      void startUpdates(app.isPackaged, () => notifyDataChanged())
     })
     .catch((e) => {
       dialog.showErrorBox('Achievement Gambit', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)

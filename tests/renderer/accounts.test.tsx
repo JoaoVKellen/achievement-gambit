@@ -58,3 +58,43 @@ describe('Conquistas', () => {
     expect(screen.queryByText('Lenda nórdica')).toBeNull()
   })
 })
+
+describe('Contas: Epic e Xbox', () => {
+  it('cada loja tem a sua linha e o seu guia', async () => {
+    installFakeApi({
+      getSettings: async () => ({
+        ...settings,
+        accounts: [
+          { id: 'gog', status: 'desligado', userName: null, gameCount: null },
+          { id: 'epic', status: 'ligado', userName: 'JoaoEpic', gameCount: 42 },
+          { id: 'xbox', status: 'desligado', userName: null, gameCount: null }
+        ]
+      })
+    })
+    render(<Settings />)
+    expect(await screen.findByText('Ligado como JoaoEpic · 42 jogos')).toBeTruthy()
+    const guides = screen.getAllByRole('button', { name: 'Guia' })
+    expect(guides).toHaveLength(3)
+    fireEvent.click(guides[2])
+    expect(screen.getByText(/login\.live\.com/)).toBeTruthy()
+    expect(screen.getByText(/gamertag/)).toBeTruthy()
+  })
+})
+
+describe('Aviso de atualização', () => {
+  it('aparece quando há versão pronta e reinicia a pedido', async () => {
+    const { UpdateBanner } = await import('../../src/renderer/src/components/UpdateBanner')
+    const api = installFakeApi({ getUpdateReady: async () => '0.3.0' })
+    render(<UpdateBanner />)
+    expect(await screen.findByText('Versão 0.3.0 pronta')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reiniciar e atualizar' }))
+    expect(api.installUpdate).toHaveBeenCalled()
+  })
+  it('sem versão pronta não mostra nada', async () => {
+    const { UpdateBanner } = await import('../../src/renderer/src/components/UpdateBanner')
+    installFakeApi()
+    const { container } = render(<UpdateBanner />)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(container.textContent).toBe('')
+  })
+})

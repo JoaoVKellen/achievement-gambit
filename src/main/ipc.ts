@@ -47,12 +47,14 @@ export interface IpcDeps {
   /** abre a janela de login oficial e devolve o código, ou null se fechada */
   openLogin?(provider: AccountProvider): Promise<string | null>
   providers?: Record<AccountId, AccountProvider>
+  /** atualização automática (só na versão instalada) */
+  updates?: { ready(): string | null; install(): void }
 }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged'>
 
 const THEMES: ThemeChoice[] = ['sistema', 'claro', 'escuro']
-const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'native']
+const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
 export function themeSource(t: ThemeChoice): 'system' | 'light' | 'dark' {
@@ -243,6 +245,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
     },
 
+    async getUpdateReady() {
+      return deps.updates?.ready() ?? null
+    },
+    async installUpdate() {
+      deps.updates?.install()
+    },
     async setProfileLook(look) {
       const level = levelFromXp(repo.getProfile(db).xpTotal).level
       const emblem = look?.emblem ?? null
