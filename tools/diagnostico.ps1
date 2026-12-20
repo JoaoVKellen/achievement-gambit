@@ -162,7 +162,7 @@ $resultado = [ordered]@{
     ea        = $ea
 }
 
-$destino = Join-Path $env:USERPROFILE 'Desktop\diagnostico.json'
+$destino = Join-Path ([Environment]::GetFolderPath('Desktop')) 'diagnostico.json'
 
 try {
     $json = $resultado | ConvertTo-Json -Depth 6
