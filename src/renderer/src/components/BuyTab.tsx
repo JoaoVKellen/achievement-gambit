@@ -7,7 +7,8 @@ import { Empty, Panel } from './ui'
 
 export const RESALE_NOTE = 'Mercado de revenda: keys de terceiros, sem garantia da editora'
 
-const SOURCE_NAMES = { steam: 'Steam', itad: 'IsThereAnyDeal', ggdeals: 'GG.deals' } as const
+const SOURCE_NAMES = { steam: 'Steam', allkeyshop: 'Allkeyshop', ggdeals: 'GG.deals' } as const
+const VIA_LABEL = { allkeyshop: 'Ver na Allkeyshop', ggdeals: 'Ver no GG.deals' } as const
 const PROBLEM_TEXT = {
   limite: 'pediu para esperar um pouco',
   chave: 'recusou a chave (troca-a em Definições › Preços)',
@@ -40,10 +41,20 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
     void navigator.clipboard?.writeText(code).then(() => setCopied(code), () => undefined)
   }
 
+  // colunas fixas: loja, preço e botão alinham de linha para linha
+  const row: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(160px, 1.2fr) 170px', alignItems: 'center', gap: 12, padding: '10px 0' }
   const btn: CSSProperties = { height: 34, padding: '0 16px', border: 0, borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
-  const buy = (o: PriceOffer, label = 'Comprar'): JSX.Element => (
-    <button type="button" aria-label={o.kind === 'keys' ? `${label} nas lojas de keys` : `${label} na ${o.shop}`} onClick={() => open(o)} style={{ ...btn, background: t.accentBtn, color: '#fff' }}>{label}</button>
-  )
+  // sem endereço direto da loja, o botão leva à página do comparador, onde estão os links de cada loja
+  const buy = (o: PriceOffer): JSX.Element => {
+    const label = o.via ? VIA_LABEL[o.via] : 'Comprar'
+    return (
+      <button type="button" aria-label={`${label}: ${o.shop}`} onClick={() => open(o)} style={{ ...btn, background: t.accentBtn, color: '#fff' }}>{label}</button>
+    )
+  }
+  const details = (o: PriceOffer): JSX.Element | null => {
+    const bits = [o.edition, o.region ? `ativa em ${o.region}` : null].filter(Boolean)
+    return bits.length ? <span style={{ fontSize: 12, color: t.sub }}>{bits.join(' · ')}</span> : null
+  }
   const priceLine = (o: PriceOffer): JSX.Element => (
     <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
       <strong style={{ fontSize: 16 }}>{fmtPrice(o.price, o.currency)}</strong>
@@ -67,8 +78,9 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
   )
 
   const problems = v.problems.map((p) => `${SOURCE_NAMES[p.source]} ${PROBLEM_TEXT[p.kind]}`)
-  const noKeys = !v.keys.itad && !v.keys.ggdeals
-  const sources = ['da Steam', ...(v.keys.itad ? ['do IsThereAnyDeal'] : [])]
+  const sourceLink = (href: string, label: string): JSX.Element => <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
+  const lowText = (l: NonNullable<GamePricesView['historyLow']>): string =>
+    `${fmtPrice(l.price, l.currency)}${l.shop ? ` na ${l.shop}` : ''}${l.at !== null ? `, a ${fmtDay(l.at)}` : ''}`
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -88,17 +100,6 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
         </button>
       </div>
 
-      {noKeys && (
-        <Panel style={{ padding: 16 }}>
-          <p style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5 }}>
-            Para comparar todas as lojas, com códigos de desconto e lojas de keys, junta as chaves gratuitas do IsThereAnyDeal e do GG.deals em Definições › Preços. Sem elas, mostro só o preço da Steam.
-          </p>
-          {onOpenSettings && (
-            <button type="button" onClick={onOpenSettings} style={{ ...btn, background: t.accentBtn, color: '#fff' }}>Abrir Definições › Preços</button>
-          )}
-        </Panel>
-      )}
-
       {v.status === 'nao-encontrado' && <Panel><Empty>Não encontrei este jogo nas lojas.</Empty></Panel>}
       {v.status === 'sem-ligacao' && <Panel><Empty>Sem ligação e ainda sem preços guardados para este jogo.</Empty></Panel>}
 
@@ -112,10 +113,11 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
                 <strong style={{ fontSize: 26, color: t.accentText }}>{fmtPrice(v.cheapest.price, v.cheapest.currency)}</strong>
                 {v.cheapest.cut > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: t.green }}>-{v.cheapest.cut}%</span>}
               </span>
+              {details(v.cheapest)}
               {voucher(v.cheapest)}
               {v.cheapest.kind === 'keys' && tag}
             </div>
-            {buy(v.cheapest, v.cheapest.kind === 'keys' ? 'Ver ofertas' : 'Comprar')}
+            {buy(v.cheapest)}
           </div>
           {v.cheapest.kind === 'keys' && v.cheapestOfficial && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 10, borderTop: `1px solid ${t.sep}`, fontSize: 14 }}>
@@ -125,11 +127,10 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
               {buy(v.cheapestOfficial)}
             </div>
           )}
-          {v.historyLow && (
-            <span style={{ fontSize: 13, color: t.sub }}>
-              Mínimo histórico: {fmtPrice(v.historyLow.price, v.historyLow.currency)}
-              {v.historyLow.shop && ` na ${v.historyLow.shop}`}
-              {v.historyLow.at !== null && `, a ${fmtDay(v.historyLow.at)}`}
+          {(v.historyLow || v.historyLowKeys) && (
+            <span style={{ fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+              Mínimo histórico:{' '}
+              {[v.historyLow && `lojas oficiais ${lowText(v.historyLow)}`, v.historyLowKeys && `lojas de keys ${lowText(v.historyLowKeys)}`].filter(Boolean).join('; ')}
             </span>
           )}
         </Panel>
@@ -141,13 +142,16 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
           <Panel style={{ padding: '4px 16px' }}>
             <ul aria-label="Lojas oficiais" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {v.official.map((o, i) => (
-                <li key={`${o.shop}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 0', borderTop: i ? `1px solid ${t.sep}` : 'none' }}>
-                  <span style={{ flex: '1 1 160px', fontSize: 14, fontWeight: 600 }}>{o.shop}</span>
-                  <span style={{ flex: '2 1 220px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <li key={`${o.shop}-${i}`} style={{ ...row, borderTop: i ? `1px solid ${t.sep}` : 'none' }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>{o.shop}</span>
+                    {details(o)}
+                  </span>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                     {priceLine(o)}
                     {voucher(o)}
                   </span>
-                  {buy(o)}
+                  <span style={{ justifySelf: 'end' }}>{buy(o)}</span>
                 </li>
               ))}
             </ul>
@@ -155,27 +159,46 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
         </section>
       )}
 
-      {v.keyshop && (
+      {v.keyshops.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Lojas de keys</h3>
-          <Panel style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 14 }}>
-                Mais barato: <strong style={{ fontSize: 16 }}>{fmtPrice(v.keyshop.price, v.keyshop.currency)}</strong>
-              </span>
-              {tag}
-            </span>
-            <button type="button" onClick={() => open(v.keyshop!)} style={{ ...btn, background: t.fill, color: t.text }}>Ver todas as ofertas</button>
+          <Panel style={{ padding: '4px 16px 14px' }}>
+            <ul aria-label="Lojas de keys" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {v.keyshops.map((o, i) => (
+                <li key={`${o.shop}-${i}`} style={{ ...row, borderTop: i ? `1px solid ${t.sep}` : 'none' }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>{o.shop}</span>
+                    {details(o)}
+                  </span>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                    {priceLine(o)}
+                    {voucher(o)}
+                  </span>
+                  <span style={{ justifySelf: 'end' }}>{o.via === 'ggdeals' && buy(o)}</span>
+                </li>
+              ))}
+            </ul>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', paddingTop: 10, borderTop: `1px solid ${t.sep}` }}>
+              <span style={{ flex: 1, minWidth: 220 }}>{tag}</span>
+              {v.allkeyshopUrl && (
+                <button type="button" onClick={() => open({ url: v.allkeyshopUrl! })} style={{ ...btn, background: t.fill, color: t.text }}>Ver todas na Allkeyshop</button>
+              )}
+            </div>
           </Panel>
         </section>
       )}
 
       <p style={{ margin: 0, fontSize: 12, color: t.sub, lineHeight: 1.5 }}>
-        Preços{' '}
-        {v.keys.ggdeals
-          ? <>{sources.join(', ')} e do <a href="https://gg.deals/" target="_blank" rel="noreferrer" style={{ color: t.accentText }}>GG.deals</a></>
-          : list(sources)}. Comprar abre a
-        página da loja no browser (a Steam abre na app). A Gambit não ganha nada com as compras.
+        Preços da Steam, da {sourceLink('https://www.allkeyshop.com/', 'Allkeyshop')}
+        {v.keys.ggdeals ? <> e do {sourceLink('https://gg.deals/', 'GG.deals')}</> : null}. Nas lojas de keys o preço pode não incluir a taxa de pagamento.
+        Comprar abre a página da loja no browser (a Steam abre na app); nas outras lojas abre a Allkeyshop, com o link de cada loja.
+        A Gambit não ganha nada com as compras.
+        {!v.keys.ggdeals && onOpenSettings && (
+          <>
+            {' '}Para uma segunda opinião, junta a chave gratuita do GG.deals em{' '}
+            <button type="button" onClick={onOpenSettings} style={{ padding: 0, border: 0, background: 'none', color: t.accentText, font: 'inherit', cursor: 'pointer' }}>Definições › Preços</button>.
+          </>
+        )}
       </p>
     </div>
   )

@@ -46,9 +46,14 @@ export function clearSteamKey(store: SecretStore): void {
   store.remove(STEAM_KEY_FILE)
 }
 
-/** Chaves das fontes de preços (IsThereAnyDeal, GG.deals): cifradas como a da Steam, nunca no código. */
-const PRICE_KEY_FILES = { itad: 'itad-key.bin', ggdeals: 'ggdeals-key.bin' } as const
+/** Chave das fontes de preços (GG.deals): cifrada como a da Steam, nunca no código. */
+const PRICE_KEY_FILES = { ggdeals: 'ggdeals-key.bin' } as const
 export type PriceKeySource = keyof typeof PRICE_KEY_FILES
+
+/** O IsThereAnyDeal saiu do separador Comprar (0.9.2): a chave que lá estava guardada é apagada. */
+export function forgetItadKey(store: SecretStore): void {
+  store.remove('itad-key.bin')
+}
 
 export function isValidPriceKeyFormat(key: string): boolean {
   return /^[A-Za-z0-9_-]{16,128}$/.test(key)

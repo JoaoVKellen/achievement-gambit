@@ -322,7 +322,9 @@ export type ToastPayload =
 export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
 
 /** Fontes de preços que pedem chave pessoal (guardada cifrada, só no PC). */
-export type PriceSourceId = 'itad' | 'ggdeals'
+export type PriceSourceId = 'ggdeals'
+/** Todas as fontes do separador Comprar: Steam e Allkeyshop não pedem chave. */
+export type PriceSource = 'steam' | 'allkeyshop' | PriceSourceId
 
 export interface PriceOffer {
   shop: string
@@ -337,6 +339,20 @@ export interface PriceOffer {
   voucher: string | null
   url: string
   currency: string
+  /** edição, quando não é a normal (Deluxe, GOTY…) */
+  edition?: string | null
+  /** onde a key ativa (EU, Global, Steam…), quando a fonte diz */
+  region?: string | null
+  /** o botão abre a página do comparador em vez da loja */
+  via?: 'allkeyshop' | 'ggdeals'
+}
+
+export interface PriceLow {
+  price: number
+  currency: string
+  shop: string | null
+  /** segundos */
+  at: number | null
 }
 
 export interface GamePricesView {
@@ -348,15 +364,22 @@ export interface GamePricesView {
   cheapestOfficial: PriceOffer | null
   /** do mais barato para o mais caro */
   official: PriceOffer[]
-  /** o mais barato das lojas de keys (o GG.deals não dá a lista loja a loja) */
+  /** o mais barato das lojas de keys */
   keyshop: PriceOffer | null
+  /** lojas de keys loja a loja (Allkeyshop), da mais barata para a mais cara */
+  keyshops: PriceOffer[]
+  /** página do jogo na Allkeyshop, com todas as ofertas */
+  allkeyshopUrl: string | null
   /** página do jogo no GG.deals, com todas as ofertas */
   ggdealsUrl: string | null
-  historyLow: { price: number; currency: string; shop: string | null; at: number | null } | null
+  /** mínimo histórico nas lojas oficiais */
+  historyLow: PriceLow | null
+  /** mínimo histórico nas lojas de keys */
+  historyLowKeys: PriceLow | null
   /** lojas onde o jogador já tem o jogo */
   owned: Platform[]
   /** fontes que falharam nesta leitura (mostram-se os últimos preços guardados) */
-  problems: { source: 'steam' | PriceSourceId; kind: 'limite' | 'chave' | 'erro' }[]
+  problems: { source: PriceSource; kind: 'limite' | 'chave' | 'erro' }[]
 }
 
 export type SetPriceKeyResult = { ok: true; checked: boolean } | { ok: false; error: 'formato' | 'cifra' | 'invalida' }

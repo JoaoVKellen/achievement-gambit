@@ -28,7 +28,7 @@ import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
-import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
+import { electronCipher, fileSecretStore, forgetItadKey, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
@@ -371,6 +371,7 @@ if (!app.requestSingleInstanceLock()) {
       applyAppearance(readAppearance(db))
       startBackground()
       const store = fileSecretStore(app.getPath('userData'))
+      forgetItadKey(store)
       registerIpc(
         createHandlers({
           db,

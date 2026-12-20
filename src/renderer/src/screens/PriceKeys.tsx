@@ -4,7 +4,7 @@ import { api } from '../data'
 import { useTheme } from '../theme'
 import { Panel, SectionTitle } from '../components/ui'
 
-const NAMES: Record<PriceSourceId, string> = { itad: 'IsThereAnyDeal', ggdeals: 'GG.deals' }
+const NAMES: Record<PriceSourceId, string> = { ggdeals: 'GG.deals' }
 
 type Failure = Extract<SetPriceKeyResult, { ok: false }>['error']
 const ERRORS: Record<Failure | 'erro', (name: string) => string> = {
@@ -95,25 +95,17 @@ export function PriceKeysSection({ keys }: { keys: Record<PriceSourceId, boolean
     <section id="precos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Preços</SectionTitle>
       <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
-        O separador Comprar de cada jogo compara os preços para Portugal. O preço da Steam aparece sempre. Com estas duas chaves gratuitas
-        aparecem também as outras lojas oficiais, os códigos de desconto, o mínimo histórico e as lojas de keys. As chaves ficam cifradas só neste PC.
+        O separador Comprar de cada jogo compara os preços para Portugal. A Steam e a {link('https://www.allkeyshop.com/', 'Allkeyshop')} funcionam sem chave:
+        a Allkeyshop dá as lojas oficiais e as lojas de keys, loja a loja, com códigos de desconto e mínimos históricos. A chave gratuita do GG.deals
+        é opcional e junta uma segunda opinião. Fica cifrada só neste PC.
       </p>
-      <KeyCard
-        source="itad" saved={keys.itad}
-        steps={[
-          <>Cria uma conta em {link('https://isthereanydeal.com/', 'isthereanydeal.com')} e confirma o email.</>,
-          <>No menu da tua conta, abre a área de apps para programadores e regista uma app com um nome à tua escolha, por exemplo "Gambit pessoal" ({link('https://docs.isthereanydeal.com/', 'ajuda do IsThereAnyDeal')}).</>,
-          <>Copia a "API key" dessa app e cola-a aqui em baixo.</>,
-          <>É grátis. A chave é pessoal: cada amigo regista a sua.</>
-        ]}
-      />
       <KeyCard
         source="ggdeals" saved={keys.ggdeals}
         steps={[
           <>Cria uma conta em {link('https://gg.deals/', 'gg.deals')}.</>,
           <>Abre {link('https://gg.deals/api/', 'gg.deals/api')} e carrega em "Get your API key". A chave fica nas definições da tua conta.</>,
           <>Copia a chave e cola-a aqui em baixo.</>,
-          <>É grátis para uso pessoal. É daqui que vêm os preços das lojas de keys.</>
+          <>É grátis para uso pessoal.</>
         ]}
       />
     </section>

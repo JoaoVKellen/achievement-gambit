@@ -34,7 +34,7 @@ export const settings: SettingsView = {
   gameFolders: { auto: ['D:\\Games'], custom: [] },
   overlayHotkey: 'CommandOrControl+Shift+G',
   music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' },
-  priceKeys: { itad: false, ggdeals: false }
+  priceKeys: { ggdeals: false }
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {

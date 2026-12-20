@@ -338,7 +338,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' }, priceKeys: { itad: false, ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' }, priceKeys: { ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -458,20 +458,21 @@ describe('preços', () => {
   })
   it('guarda a chave só depois de a fonte a aceitar, e tira-a', async () => {
     h = createHandlers({ ...deps, http: async () => ({ ok: false, status: 401, json: async () => ({}) }) })
-    expect(await h.setPriceKey('itad', 'curta')).toEqual({ ok: false, error: 'formato' })
-    expect(await h.setPriceKey('itad', 'chave-recusada-1234567890')).toEqual({ ok: false, error: 'invalida' })
-    expect((await h.getSettings()).priceKeys).toEqual({ itad: false, ggdeals: false })
+    expect(await h.setPriceKey('ggdeals', 'curta')).toEqual({ ok: false, error: 'formato' })
+    expect(await h.setPriceKey('ggdeals', 'chave-recusada-1234567890')).toEqual({ ok: false, error: 'invalida' })
+    expect((await h.getSettings()).priceKeys).toEqual({ ggdeals: false })
     h = createHandlers({ ...deps, http: okHttp })
     expect(await h.setPriceKey('ggdeals', '  chave-boa-1234567890  ')).toEqual({ ok: true, checked: true })
-    expect((await h.getSettings()).priceKeys).toEqual({ itad: false, ggdeals: true })
+    expect((await h.getSettings()).priceKeys).toEqual({ ggdeals: true })
     await h.clearPriceKey('ggdeals')
     expect((await h.getSettings()).priceKeys.ggdeals).toBe(false)
-    await expect(h.setPriceKey('g2a' as 'itad', 'chave-boa-1234567890')).rejects.toThrow('Fonte de preços inválida')
+    // o IsThereAnyDeal saiu: já não aceita chave dele
+    await expect(h.setPriceKey('itad' as 'ggdeals', 'chave-boa-1234567890')).rejects.toThrow('Fonte de preços inválida')
   })
   it('sem rede guarda a chave sem a confirmar', async () => {
     h = createHandlers({ ...deps, http: async () => { throw new Error('offline') } })
-    expect(await h.setPriceKey('itad', 'chave-boa-1234567890')).toEqual({ ok: true, checked: false })
-    expect((await h.getSettings()).priceKeys.itad).toBe(true)
+    expect(await h.setPriceKey('ggdeals', 'chave-boa-1234567890')).toEqual({ ok: true, checked: false })
+    expect((await h.getSettings()).priceKeys.ggdeals).toBe(true)
   })
   it('Comprar só abre endereços dos preços lidos; a Steam abre na app quando está instalada', async () => {
     h = createHandlers({ ...deps, http: okHttp })

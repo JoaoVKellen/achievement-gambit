@@ -1,32 +1,47 @@
 import type { Db } from '../db/database'
 import type { Fetch } from '../accounts/types'
-import type { GamePricesView, Platform, PriceOffer, PriceSourceId } from '../../shared/api'
+import type { GamePricesView, Platform, PriceLow, PriceOffer, PriceSource, PriceSourceId } from '../../shared/api'
 import { detailsAppId } from './details'
+import {
+  AKS_CATALOG_URL,
+  AKS_PRICES_URL,
+  CATALOG_RETRY_SEC,
+  aksPageUrl,
+  aksSearchUrl,
+  catalogAt,
+  cheapestPerShop,
+  findAksGame,
+  parseAksPrices,
+  storeCatalog,
+  type AksOffer
+} from './allkeyshop'
 
 /**
- * Separador Comprar: preços da Steam (sem chave), do IsThereAnyDeal (lojas oficiais, códigos de desconto,
- * mínimo histórico) e do GG.deals (o mais barato das lojas de keys). Cada fonte guarda a sua hora:
- * se uma falha, mostram-se os últimos preços dela. Só se pede o jogo aberto, nunca a biblioteca inteira.
+ * Separador Comprar: preços da Steam (sem chave), da Allkeyshop (sem chave: lojas oficiais e de keys loja a loja,
+ * códigos de desconto, mínimos históricos) e do GG.deals (chave opcional: segunda opinião). Cada fonte guarda
+ * a sua hora: se uma falha, mostram-se os últimos preços dela. Só se pede o jogo aberto, nunca a biblioteca inteira.
  */
 
 export const PRICES_TTL_SEC = 6 * 3600
-const ITAD = 'https://api.isthereanydeal.com'
 const GG = 'https://api.gg.deals/v1/prices'
 /** A API do GG.deals não tem Portugal; a região europeia dá euros. */
 export const GG_REGION = 'eu'
-const COUNTRY = 'PT'
+/** lojas de keys mostradas loja a loja (as outras ficam na página da Allkeyshop) */
+export const MAX_KEYSHOPS = 8
 
 export type PriceKeys = Record<PriceSourceId, string | null>
-type Source = 'steam' | PriceSourceId
+type Source = PriceSource
 type ProblemKind = 'limite' | 'chave' | 'erro'
 
 interface SteamPart { at: number; price: { final: number; initial: number; cut: number; currency: string } | null }
-interface ItadDeal { shop: string; price: number; regular: number | null; cut: number; voucher: string | null; url: string; currency: string }
-interface ItadPart {
+interface AksPart {
   at: number
-  id: string | null
-  deals: ItadDeal[]
-  low: { price: number; currency: string; shop: string | null; at: number | null } | null
+  /** id do jogo na Allkeyshop e o nome lá (para a página); null = não está no catálogo */
+  id: number | null
+  name: string | null
+  offers: AksOffer[]
+  lowOfficial: PriceLow | null
+  lowKeys: PriceLow | null
 }
 interface GgPart {
   at: number
@@ -37,7 +52,7 @@ interface GgPart {
   histRetail: number | null
   currency: string | null
 }
-export interface PriceParts { steam?: SteamPart; itad?: ItadPart; ggdeals?: GgPart }
+export interface PriceParts { steam?: SteamPart; allkeyshop?: AksPart; ggdeals?: GgPart }
 
 class PriceError extends Error {
   constructor(readonly kind: ProblemKind) {
@@ -71,7 +86,8 @@ async function call(http: Fetch, source: Source, url: string, nowSec: number, in
     blockedUntil.set(source, nowSec + waitSeconds(res))
     throw new PriceError('limite')
   }
-  if (res.status === 401 || res.status === 403) throw new PriceError('chave')
+  // a Allkeyshop não usa chave: 403 é a proteção do site, não uma chave recusada
+  if ((res.status === 401 || res.status === 403) && source === 'ggdeals') throw new PriceError('chave')
   if (!res.ok) throw new PriceError('erro')
   try {
     return await res.json()
@@ -83,11 +99,6 @@ async function call(http: Fetch, source: Source, url: string, nowSec: number, in
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v) : v
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null
-}
-const money = (v: unknown): { amount: number; currency: string } | null => {
-  const o = v as { amount?: unknown; currency?: unknown } | null
-  const amount = num(o?.amount)
-  return amount !== null && typeof o?.currency === 'string' && /^[A-Z]{3}$/.test(o.currency) ? { amount, currency: o.currency } : null
 }
 export function safeUrl(v: unknown): string | null {
   if (typeof v !== 'string') return null
@@ -110,7 +121,6 @@ export function ggSlug(title: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }
-const sameTitle = (a: string, b: string): boolean => ggSlug(a) === ggSlug(b)
 
 async function fetchSteam(http: Fetch, appId: number, nowSec: number): Promise<SteamPart> {
   const json = (await call(http, 'steam', `https://store.steampowered.com/api/appdetails?appids=${appId}&cc=pt&filters=price_overview`, nowSec)) as Record<
@@ -129,66 +139,41 @@ async function fetchSteam(http: Fetch, appId: number, nowSec: number): Promise<S
   }
 }
 
-async function fetchItad(
-  http: Fetch,
-  key: string,
-  game: { appId: number | null; title: string },
-  knownId: string | null,
-  nowSec: number
-): Promise<ItadPart> {
-  const k = encodeURIComponent(key)
-  let id = knownId
-  if (!id) {
-    const by = game.appId !== null ? `appid=${game.appId}` : `title=${encodeURIComponent(game.title)}`
-    const found = (await call(http, 'itad', `${ITAD}/games/lookup/v1?key=${k}&${by}`, nowSec)) as {
-      found?: boolean
-      game?: { id?: unknown; title?: unknown }
-    } | null
-    const g = found?.found ? found.game : null
-    // pelo título só aceita o mesmo jogo, para não adivinhar
-    if (!g || typeof g.id !== 'string' || (game.appId === null && !(typeof g.title === 'string' && sameTitle(g.title, game.title)))) {
-      return { at: nowSec, id: null, deals: [], low: null }
-    }
-    id = g.id
-  }
-  const post = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([id]) }
-  const prices = (await call(http, 'itad', `${ITAD}/games/prices/v3?key=${k}&country=${COUNTRY}&vouchers=true`, nowSec, post)) as Array<{
-    id?: string
-    historyLow?: { all?: unknown }
-    deals?: unknown[]
-  }> | null
-  const entry = Array.isArray(prices) ? prices.find((p) => p?.id === id) ?? prices[0] : undefined
-  const deals: ItadDeal[] = []
-  for (const raw of entry?.deals ?? []) {
-    const d = raw as { shop?: { name?: unknown }; price?: unknown; regular?: unknown; cut?: unknown; voucher?: unknown; url?: unknown }
-    const price = money(d.price)
-    const url = safeUrl(d.url)
-    if (!price || !url || typeof d.shop?.name !== 'string') continue
-    deals.push({
-      shop: d.shop.name,
-      price: price.amount,
-      regular: money(d.regular)?.amount ?? null,
-      cut: Math.round(num(d.cut) ?? 0),
-      voucher: typeof d.voucher === 'string' && d.voucher.trim() ? d.voucher.trim() : null,
-      url,
-      currency: price.currency
+/** Catálogo a ser descarregado (um só pedido, mesmo com vários jogos abertos ao mesmo tempo). */
+let catalogJob: Promise<void> | null = null
+
+async function ensureCatalog(db: Db, http: Fetch, nowSec: number): Promise<void> {
+  if (!catalogJob) {
+    catalogJob = (async () => {
+      const raw = await call(http, 'allkeyshop', AKS_CATALOG_URL, nowSec)
+      if (storeCatalog(db, raw, nowSec) === 0) throw new PriceError('erro')
+    })().finally(() => {
+      catalogJob = null
     })
   }
-  const all = money(entry?.historyLow?.all)
-  let low: ItadPart['low'] = all ? { price: all.amount, currency: all.currency, shop: null, at: null } : null
-  try {
-    const hist = (await call(http, 'itad', `${ITAD}/games/historylow/v1?key=${k}&country=${COUNTRY}`, nowSec, post)) as Array<{
-      id?: string
-      low?: { shop?: { name?: unknown }; price?: unknown; timestamp?: unknown }
-    }> | null
-    const h = Array.isArray(hist) ? hist.find((x) => x?.id === id)?.low : undefined
-    const p = money(h?.price)
-    const at = typeof h?.timestamp === 'string' ? Date.parse(h.timestamp) : NaN
-    if (p) low = { price: p.amount, currency: p.currency, shop: typeof h?.shop?.name === 'string' ? h.shop.name : null, at: Number.isFinite(at) ? Math.floor(at / 1000) : null }
-  } catch {
-    // sem data do mínimo: fica o preço que veio com os preços atuais
+  return catalogJob
+}
+
+async function fetchAks(db: Db, http: Fetch, title: string, known: { id: number; name: string } | null, nowSec: number): Promise<AksPart> {
+  let game = known ?? findAksGame(db, title)
+  if (!game) {
+    const at = catalogAt(db)
+    // o catálogo tem 200 mil jogos: só se descarrega quando falta e, para um jogo que lá não está, de 2 em 2 dias
+    if (at === null || nowSec - at >= CATALOG_RETRY_SEC) {
+      await ensureCatalog(db, http, nowSec)
+      game = findAksGame(db, title)
+    }
   }
-  return { at: nowSec, id, deals, low }
+  if (!game) return { at: nowSec, id: null, name: null, offers: [], lowOfficial: null, lowKeys: null }
+  const qs = new URLSearchParams({ normalised_name: String(game.id), currency: 'EUR', database: 'allkeyshop.com', v2: '1' })
+  const raw = await call(http, 'allkeyshop', `${AKS_PRICES_URL}?${qs.toString()}`, nowSec)
+  let parsed
+  try {
+    parsed = parseAksPrices(raw, nowSec)
+  } catch {
+    throw new PriceError('erro')
+  }
+  return { at: nowSec, id: game.id, name: game.name, ...parsed }
 }
 
 async function fetchGg(http: Fetch, key: string, game: { appId: number | null; title: string }, nowSec: number): Promise<GgPart> {
@@ -215,29 +200,56 @@ async function fetchGg(http: Fetch, key: string, game: { appId: number | null; t
   }
 }
 
+function aksOffer(o: AksOffer, url: string): PriceOffer {
+  return {
+    shop: o.merchant,
+    kind: o.official ? 'oficial' : 'keys',
+    price: o.price,
+    regular: null,
+    cut: 0,
+    voucher: o.voucher,
+    url,
+    currency: 'EUR',
+    edition: o.edition,
+    region: o.region,
+    via: 'allkeyshop'
+  }
+}
+
+const byPrice = (a: PriceOffer, b: PriceOffer): number => a.price - b.price || a.shop.localeCompare(b.shop)
+
 /** Junta as fontes no que o separador mostra. */
 export function buildPricesView(
   parts: PriceParts,
   ctx: { appId: number | null; keys: Record<PriceSourceId, boolean>; owned: Platform[]; problems: GamePricesView['problems'] }
 ): GamePricesView {
-  const official: PriceOffer[] = []
-  const itad = ctx.keys.itad ? parts.itad : undefined
+  const aks = parts.allkeyshop?.id ? parts.allkeyshop : undefined
   const gg = ctx.keys.ggdeals ? parts.ggdeals : undefined
-  for (const d of itad?.deals ?? []) official.push({ ...d, kind: 'oficial' })
+  const aksUrl = aks?.name ? aksPageUrl(aks.name) : null
+
+  const official: PriceOffer[] = []
   const steam = parts.steam?.price
-  if (steam && ctx.appId !== null && !official.some((o) => /^steam$/i.test(o.shop))) {
+  if (steam && ctx.appId !== null) {
     official.push({ shop: 'Steam', kind: 'oficial', price: steam.final, regular: steam.initial, cut: steam.cut, voucher: null, url: steamStoreUrl(ctx.appId), currency: steam.currency })
   }
-  // sem IsThereAnyDeal, o GG.deals ainda dá a loja oficial mais barata (sem dizer qual)
-  if (!itad?.id && gg?.found && gg.retail !== null && gg.url && gg.currency && !official.some((o) => o.currency === gg.currency && o.price <= gg.retail!)) {
-    official.push({ shop: 'Loja oficial mais barata (GG.deals)', kind: 'oficial', price: gg.retail, regular: null, cut: 0, voucher: null, url: gg.url, currency: gg.currency })
+  const shops = aks && aksUrl ? cheapestPerShop(aks.offers) : []
+  for (const o of shops) {
+    // a Steam vem direta da loja (com o desconto e a página certa)
+    if (o.official && !(official.length && /^steam$/i.test(o.merchant))) official.push(aksOffer(o, aksUrl!))
   }
-  official.sort((a, b) => a.price - b.price || a.shop.localeCompare(b.shop))
+  // sem lojas oficiais da Allkeyshop, o GG.deals ainda dá a loja oficial mais barata (sem dizer qual)
+  if (gg?.found && gg.retail !== null && gg.url && gg.currency && !official.some((o) => o.currency === gg.currency && o.price <= gg.retail!)) {
+    official.push({ shop: 'Loja oficial mais barata (GG.deals)', kind: 'oficial', price: gg.retail, regular: null, cut: 0, voucher: null, url: gg.url, currency: gg.currency, via: 'ggdeals' })
+  }
+  official.sort(byPrice)
 
-  const keyshop: PriceOffer | null =
-    gg?.found && gg.keyshops !== null && gg.url && gg.currency
-      ? { shop: 'Lojas de keys', kind: 'keys', price: gg.keyshops, regular: null, cut: 0, voucher: null, url: gg.url, currency: gg.currency }
-      : null
+  const keyshops: PriceOffer[] = shops.filter((o) => !o.official).slice(0, MAX_KEYSHOPS).map((o) => aksOffer(o, aksUrl!))
+  if (gg?.found && gg.keyshops !== null && gg.url && gg.currency) {
+    keyshops.push({ shop: 'GG.deals (melhor oferta)', kind: 'keys', price: gg.keyshops, regular: null, cut: 0, voucher: null, url: gg.url, currency: gg.currency, via: 'ggdeals' })
+  }
+  keyshops.sort(byPrice)
+
+  const keyshop = keyshops[0] ?? null
   const cheapestOfficial = official[0] ?? null
   const cheapest =
     keyshop && (!cheapestOfficial || (keyshop.currency === cheapestOfficial.currency && keyshop.price < cheapestOfficial.price))
@@ -245,9 +257,9 @@ export function buildPricesView(
       : cheapestOfficial
 
   const historyLow =
-    itad?.low ?? (gg?.found && gg.histRetail !== null && gg.currency ? { price: gg.histRetail, currency: gg.currency, shop: null, at: null } : null)
+    aks?.lowOfficial ?? (gg?.found && gg.histRetail !== null && gg.currency ? { price: gg.histRetail, currency: gg.currency, shop: null, at: null } : null)
 
-  const used = [parts.steam?.at, itad?.at, gg?.at].filter((x): x is number => typeof x === 'number')
+  const used = [parts.steam?.at, parts.allkeyshop?.at, gg?.at].filter((x): x is number => typeof x === 'number')
   const found = official.length > 0 || keyshop !== null
   return {
     status: found ? 'ok' : used.length === 0 ? 'sem-ligacao' : 'nao-encontrado',
@@ -257,8 +269,11 @@ export function buildPricesView(
     cheapestOfficial: cheapest?.kind === 'keys' ? cheapestOfficial : cheapest,
     official,
     keyshop,
+    keyshops,
+    allkeyshopUrl: aksUrl,
     ggdealsUrl: gg?.found ? gg.url : null,
     historyLow,
+    historyLowKeys: aks?.lowKeys ?? null,
     owned: ctx.owned,
     problems: ctx.problems
   }
@@ -309,9 +324,9 @@ export async function gamePrices(
     jobs.push(job().catch((e: unknown) => void problems.push({ source, kind: e instanceof PriceError ? e.kind : 'erro' })))
   }
   if (appId !== null && due(parts.steam)) run('steam', async () => { parts.steam = await fetchSteam(deps.http, appId, deps.nowSec) })
-  const itadKey = deps.keys.itad
-  if (itadKey && due(parts.itad)) {
-    run('itad', async () => { parts.itad = await fetchItad(deps.http, itadKey, game, deps.refresh ? null : parts.itad?.id ?? null, deps.nowSec) })
+  if (due(parts.allkeyshop)) {
+    const known = !deps.refresh && parts.allkeyshop?.id && parts.allkeyshop.name ? { id: parts.allkeyshop.id, name: parts.allkeyshop.name } : null
+    run('allkeyshop', async () => { parts.allkeyshop = await fetchAks(db, deps.http, title, known, deps.nowSec) })
   }
   const ggKey = deps.keys.ggdeals
   if (ggKey && due(parts.ggdeals)) run('ggdeals', async () => { parts.ggdeals = await fetchGg(deps.http, ggKey, game, deps.nowSec) })
@@ -320,18 +335,33 @@ export async function gamePrices(
     writePriceParts(db, gameId, parts)
   }
   problems.sort((a, b) => a.source.localeCompare(b.source))
-  return buildPricesView(parts, { appId, keys: { itad: !!itadKey, ggdeals: !!ggKey }, owned: ownedPlatforms(db, gameId), problems })
+  return buildPricesView(parts, { appId, keys: { ggdeals: !!ggKey }, owned: ownedPlatforms(db, gameId), problems })
 }
 
 /** Endereços que a última leitura de preços deu para este jogo (só esses se abrem). */
 export function offerUrls(db: Db, gameId: number, keys: Record<PriceSourceId, boolean>): Set<string> {
   const appId = detailsAppId(db, gameId)
   const v = buildPricesView(readPriceParts(db, gameId), { appId, keys, owned: [], problems: [] })
-  const urls = new Set<string>(v.official.map((o) => o.url))
-  if (v.keyshop) urls.add(v.keyshop.url)
+  const urls = new Set<string>([...v.official, ...v.keyshops].map((o) => o.url))
+  if (v.allkeyshopUrl) urls.add(v.allkeyshopUrl)
   if (v.ggdealsUrl) urls.add(v.ggdealsUrl)
   if (appId !== null) urls.add(steamStoreUrl(appId))
   return urls
+}
+
+/**
+ * A página da Allkeyshop é feita a partir do nome; se o site disser que não existe (404), abre a pesquisa.
+ * Outros endereços passam como estão.
+ */
+export async function resolveOfferUrl(db: Db, gameId: number, url: string, http: Fetch | undefined): Promise<string> {
+  const aks = readPriceParts(db, gameId).allkeyshop
+  if (!http || !aks?.name || url !== aksPageUrl(aks.name)) return url
+  try {
+    const res = await http(url, { method: 'HEAD' })
+    return res.status === 404 ? aksSearchUrl(aks.name) : url
+  } catch {
+    return url
+  }
 }
 
 /** Página da Steam: abre na app da Steam quando está instalada. */
@@ -343,7 +373,7 @@ export function steamStoreAppId(url: string): number | null {
 /** Testa uma chave com um pedido pequeno (Half-Life 2). 'invalida' só quando a fonte a recusa. */
 export async function checkPriceKey(http: Fetch, source: PriceSourceId, key: string, nowSec: number): Promise<'ok' | 'invalida' | 'sem-resposta'> {
   const k = encodeURIComponent(key)
-  const url = source === 'itad' ? `${ITAD}/games/lookup/v1?key=${k}&appid=220` : `${GG}/by-steam-app-id/?ids=220&key=${k}&region=${GG_REGION}`
+  const url = `${GG}/by-steam-app-id/?ids=220&key=${k}&region=${GG_REGION}`
   let res: Awaited<ReturnType<Fetch>>
   try {
     res = await http(url)

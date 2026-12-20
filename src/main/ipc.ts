@@ -4,7 +4,7 @@ import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } fro
 import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
 import { SOUND_CHOICES, type SoundChoice } from '../shared/sounds'
 import { gameDetails } from './store/details'
-import { checkPriceKey, gamePrices, offerUrls, steamStoreAppId, type PriceKeys } from './store/prices'
+import { checkPriceKey, gamePrices, offerUrls, resolveOfferUrl, steamStoreAppId, type PriceKeys } from './store/prices'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
@@ -151,7 +151,7 @@ function parseStringArray(raw: string | null): string[] {
   }
 }
 
-const PRICE_SOURCES = ['itad', 'ggdeals'] as const
+const PRICE_SOURCES = ['ggdeals'] as const
 function requirePriceSource(s: unknown): (typeof PRICE_SOURCES)[number] {
   if (!PRICE_SOURCES.includes(s as (typeof PRICE_SOURCES)[number])) throw new Error('Fonte de preços inválida')
   return s as (typeof PRICE_SOURCES)[number]
@@ -234,10 +234,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   const customSoundName = (): string | null =>
     deps.soundDir && loadSoundFileUrl(deps.soundDir) !== null ? repo.getSyncState(db, 'notif_sound_name') || 'Som próprio' : null
 
-  const priceKeys = (): PriceKeys => ({
-    itad: loadPriceKey('itad', deps.store, deps.cipher),
-    ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher)
-  })
+  const priceKeys = (): PriceKeys => ({ ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) })
 
   function fullProfile(): ProfileView {
     const p = profileView(db)
@@ -388,7 +385,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async openPriceOffer(id, url) {
       const gameId = requireId(id)
       const keys = priceKeys()
-      if (typeof url !== 'string' || !offerUrls(db, gameId, { itad: !!keys.itad, ggdeals: !!keys.ggdeals }).has(url)) throw new Error('Endereço de compra desconhecido')
+      if (typeof url !== 'string' || !offerUrls(db, gameId, { ggdeals: !!keys.ggdeals }).has(url)) throw new Error('Endereço de compra desconhecido')
       const steamApp = steamStoreAppId(url)
       if (steamApp !== null && steamInstalled(db)) {
         try {
@@ -398,7 +395,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
           // sem a app da Steam: abre o site
         }
       }
-      await deps.opener.openExternal(url)
+      await deps.opener.openExternal(await resolveOfferUrl(db, gameId, url, deps.http))
     },
     async setPriceKey(source, raw) {
       const s = requirePriceSource(source)
@@ -468,7 +465,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
           spotifyClientId: repo.getSyncState(db, 'spotify_client_id') || null,
           redirectUri: SPOTIFY_REDIRECT
         },
-        priceKeys: { itad: loadPriceKey('itad', deps.store, deps.cipher) !== null, ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
+        priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
       }
     },
 

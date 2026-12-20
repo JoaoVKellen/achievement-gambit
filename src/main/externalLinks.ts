@@ -11,7 +11,9 @@ export const EXTERNAL_HOSTS = [
   'myaccount.ea.com',
   'github.com',
   'www.playstation.com',
-  'developer.spotify.com'
+  'developer.spotify.com',
+  'gg.deals',
+  'www.allkeyshop.com'
 ]
 
 export function isAllowedExternal(url: string): boolean {

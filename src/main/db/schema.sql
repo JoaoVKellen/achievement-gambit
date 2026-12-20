@@ -84,8 +84,15 @@ CREATE TABLE IF NOT EXISTS game_details (
   json TEXT
 );
 
--- separador Comprar: preços por fonte (Steam, IsThereAnyDeal, GG.deals), cada uma com a sua hora
+-- separador Comprar: preços por fonte (Steam, Allkeyshop, GG.deals), cada uma com a sua hora
 CREATE TABLE IF NOT EXISTS game_prices (
   game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
   json TEXT NOT NULL
+);
+
+-- catálogo da Allkeyshop (nome normalizado → id do jogo), descarregado só quando falta um jogo
+CREATE TABLE IF NOT EXISTS aks_catalog (
+  norm TEXT PRIMARY KEY,
+  id INTEGER NOT NULL,
+  name TEXT NOT NULL
 );
