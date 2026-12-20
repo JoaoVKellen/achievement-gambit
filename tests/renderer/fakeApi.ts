@@ -6,6 +6,7 @@ import type {
 export const profile: ProfileView = {
   name: 'João', avatarUrl: null, title: 'Completista', level: 12, xpTotal: 6000, xpIntoLevel: 840, xpForNext: 1200,
   featuredBadges: [], badges: [], availableTitles: ['Completista'], emblem: 'coroa', tags: ['ouro-coroa'],
+  titleCustom: false, titleEffect: 'liso', banner: { kind: 'preset', key: 'montanhas' }, customAvatarUrl: null,
   stats: { games: 3, hoursPlayed: 120, achievements: 10, legendary: 1 }
 }
 
@@ -27,7 +28,7 @@ export const game: GameView = {
 }
 
 export const settings: SettingsView = {
-  theme: 'sistema', steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
+  appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], appVersion: '0.4.0'
 }
 
@@ -45,7 +46,10 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     refresh: vi.fn(async () => undefined),
     getSettings: vi.fn(async () => settings),
     setSteamKey: vi.fn(async () => ({ ok: true })),
-    setTheme: vi.fn(async () => undefined),
+    setAppearance: vi.fn(async () => undefined),
+    setTitleEffect: vi.fn(async () => undefined),
+    setBannerPreset: vi.fn(async () => undefined),
+    setProfileMedia: vi.fn(async () => undefined),
     setFeaturedBadges: vi.fn(async () => undefined),
     setTitle: vi.fn(async () => undefined),
     connectAccount: vi.fn(async () => ({ ok: true, name: 'joao_gog' })),

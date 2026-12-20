@@ -1,4 +1,4 @@
-/** Emblemas e etiquetas do perfil (imagens originais feitas com o Nano Banana, dentro da app). */
+/** Emblemas, etiquetas, títulos, medalhas e banners do perfil (imagens feitas com o Nano Banana, dentro da app). */
 
 export interface LookItem {
   key: string
@@ -43,5 +43,70 @@ export const TAGS: LookItem[] = [
 
 export const MAX_TAGS = 3
 
-/** Etiquetas de fundo escuro levam texto claro. */
-export const DARK_TAGS = new Set(['obsidiana-lua', 'safira-onda', 'rubi-coracao', 'ametista-gema', 'lava-chama', 'esmeralda-trevo', 'bronze-folha'])
+/** Um título e uma medalha a cada 10 níveis (medalhas feitas no Gemini). */
+export interface LevelMilestone {
+  level: number
+  title: string
+  /** ficheiro da medalha em assets/perfil/medalhas (null no nível 1) */
+  medal: string | null
+  material: string
+}
+
+export const LEVEL_MILESTONES: LevelMilestone[] = [
+  { level: 1, title: 'Novato', medal: null, material: '' },
+  { level: 10, title: 'Aprendiz', medal: 'n10', material: 'Bronze' },
+  { level: 20, title: 'Aventureiro', medal: 'n20', material: 'Bronze escuro' },
+  { level: 30, title: 'Caçador de Troféus', medal: 'n30', material: 'Prata' },
+  { level: 40, title: 'Veterano', medal: 'n40', material: 'Prata azulada' },
+  { level: 50, title: 'Mestre das Conquistas', medal: 'n50', material: 'Ouro' },
+  { level: 60, title: 'Campeão', medal: 'n60', material: 'Ouro rosa' },
+  { level: 70, title: 'Lenda Viva', medal: 'n70', material: 'Esmeralda' },
+  { level: 80, title: 'Mítico', medal: 'n80', material: 'Safira' },
+  { level: 90, title: 'Imortal', medal: 'n90', material: 'Ametista' },
+  { level: 100, title: 'Gambit Supremo', medal: 'n100', material: 'Obsidiana' }
+]
+
+export const levelTitlesFor = (level: number): string[] =>
+  LEVEL_MILESTONES.filter((m) => m.level <= level).map((m) => m.title)
+
+/** As últimas medalhas ganhas, da mais antiga para a mais recente. */
+export const recentMedals = (level: number, n = 3): LevelMilestone[] =>
+  LEVEL_MILESTONES.filter((m) => m.medal !== null && m.level <= level).slice(-n)
+
+export const TITLE_EFFECTS: LookItem[] = [
+  { key: 'liso', name: 'Liso', level: 1 },
+  { key: 'metal', name: 'Metálico', level: 10 },
+  { key: 'halo', name: 'Halo', level: 20 },
+  { key: 'brilho', name: 'Brilho', level: 30 },
+  { key: 'brasa', name: 'Brasa', level: 50 },
+  { key: 'prisma', name: 'Prismático', level: 80 }
+]
+
+export const MAX_CUSTOM_TITLE = 24
+
+/** Banners pré-definidos (o primeiro é uma imagem feita no Gemini; os outros são gradientes). */
+export const BANNER_PRESETS: { key: string; name: string }[] = [
+  { key: 'montanhas', name: 'Montanhas ao anoitecer' },
+  { key: 'ardosia', name: 'Ardósia' },
+  { key: 'aurora', name: 'Aurora suave' },
+  { key: 'brasa', name: 'Brasa' }
+]
+
+/** Cor de cada etiqueta (cápsula pequena com fundo transparente). */
+export const TAG_COLORS: Record<string, string> = {
+  'bronze-folha': '#D9A27A',
+  'prata-estrela': '#C9CED8',
+  'esmeralda-trevo': '#7ED492',
+  'safira-onda': '#7FB2FF',
+  'obsidiana-lua': '#B9A2FF',
+  'rubi-coracao': '#FF8E9E',
+  'ouro-coroa': '#E8C26A',
+  'ametista-gema': '#D59BF2',
+  'gelo-floco': '#9BD3FF',
+  'lava-chama': '#FF9A5C',
+  'aurora-cometa': '#6FD6C4',
+  'platina-diamante': '#DDE3EE'
+}
+
+/** Ficheiros aceites para banner e avatar: até 8 MB. */
+export const MAX_MEDIA_BYTES = 8 * 1024 * 1024

@@ -7,7 +7,8 @@ import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamA
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { titlesFor } from './xp/badges'
 import { levelFromXp } from './xp/rules'
-import { EMBLEMS, MAX_TAGS, TAGS } from '../shared/profileLook'
+import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
+import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
@@ -26,7 +27,9 @@ import {
   type UpdateState,
   type SetSteamKeyResult,
   type SteamStatus,
-  type ThemeChoice
+  type Appearance,
+  type MediaKind,
+  type ProfileView
 } from '../shared/api'
 
 export interface IpcDeps {
@@ -39,7 +42,10 @@ export interface IpcDeps {
   /** SteamID da conta local, ou null se não houver Steam/conta. */
   resolveSteamId(): Promise<string | null>
   triggerCycle(): Promise<void> | void
-  applyTheme(source: 'system' | 'light' | 'dark'): void
+  /** aplica o tema à janela (cores da barra de título, nativeTheme) */
+  applyAppearance(a: Appearance): void
+  /** pasta onde ficam o banner e o avatar do jogador (imagens ou GIF) */
+  mediaDir?: string
   /** Avisa a interface de que os dados mudaram (tema, título, distintivos em destaque). */
   onChanged?(): void
   /** milissegundos */
@@ -57,12 +63,25 @@ export interface IpcDeps {
 
 export type Handlers = Omit<GambitApi, 'onDataChanged'>
 
-const THEMES: ThemeChoice[] = ['sistema', 'claro', 'escuro']
+const MODES = ['escuro', 'claro'] as const
+const LOOKS = ['vidro', 'solido'] as const
+const LAYOUTS = ['blocos', 'continuo'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
-export function themeSource(t: ThemeChoice): 'system' | 'light' | 'dark' {
-  return t === 'claro' ? 'light' : t === 'escuro' ? 'dark' : 'system'
+/** Aparência guardada; valores antigos ou estranhos caem no padrão (escuro, vidro, blocos). */
+export function readAppearance(db: Db): Appearance {
+  const pick = <T extends string>(key: string, opts: readonly T[], fallback: T): T => {
+    const v = repo.getSyncState(db, key)
+    return opts.includes(v as T) ? (v as T) : fallback
+  }
+  // a definição antiga "claro" passa a ser o claro suave novo; "sistema" e "escuro" ficam escuro
+  const legacy = repo.getSyncState(db, 'theme') === 'claro' ? 'claro' : 'escuro'
+  return {
+    mode: pick('appearance_mode', MODES, legacy),
+    look: pick('appearance_look', LOOKS, 'vidro'),
+    layout: pick('appearance_layout', LAYOUTS, 'blocos')
+  }
 }
 
 function parseStringArray(raw: string | null): string[] {
@@ -102,9 +121,21 @@ export function createHandlers(deps: IpcDeps): Handlers {
     }
   }
 
-  function savedTheme(): ThemeChoice {
-    const t = repo.getSyncState(db, 'theme')
-    return THEMES.includes(t as ThemeChoice) ? (t as ThemeChoice) : 'sistema'
+  const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
+  const titlesNow = (): string[] => [...levelTitlesFor(level()), ...titlesFor(currentBadges(db))]
+
+  function fullProfile(): ProfileView {
+    const p = profileView(db)
+    const dir = deps.mediaDir
+    const bannerFile = repo.getSyncState(db, 'profile_banner') === 'file' && dir ? loadMedia(dir, 'banner') : null
+    const preset = repo.getSyncState(db, 'profile_banner')
+    const presetKey = BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key
+    return {
+      ...p,
+      availableTitles: [...new Set(titlesNow())],
+      banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: presetKey },
+      customAvatarUrl: dir ? loadMedia(dir, 'avatar') : null
+    }
   }
 
   async function runLaunch(
@@ -149,7 +180,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getHome: async () => homeView(db),
     getLibrary: async (filter) => libraryView(db, filter ?? {}),
     getGame: async (id) => gameView(db, requireId(id)),
-    getProfile: async () => profileView(db),
+    getProfile: async () => fullProfile(),
     getTimeline: async (limit) => timelineView(db, limit),
     getAllAchievements: async (filter) => allAchievementsView(db, filter ?? {}),
 
@@ -163,7 +194,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getSettings(): Promise<SettingsView> {
       const s = repo.getSyncState(db, 'steam_status')
       return {
-        theme: savedTheme(),
+        appearance: readAppearance(db),
         steamStatus: STATUSES.includes(s as SteamStatus) ? (s as SteamStatus) : 'sem-chave',
         steamErrors: parseStringArray(repo.getSyncState(db, 'steam_errors')),
         hasKey: loadSteamKey(deps.store, deps.cipher) !== null,
@@ -264,27 +295,57 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.updates?.install()
     },
     async setProfileLook(look) {
-      const level = levelFromXp(repo.getProfile(db).xpTotal).level
+      const lv = level()
       const emblem = look?.emblem ?? null
       const tags = Array.isArray(look?.tags) ? [...new Set(look.tags)] : []
       if (emblem !== null) {
         const e = EMBLEMS.find((x) => x.key === emblem)
-        if (!e || e.level > level) throw new Error('Emblema não disponível')
+        if (!e || e.level > lv) throw new Error('Emblema não disponível')
       }
       if (tags.length > MAX_TAGS) throw new Error(`No máximo ${MAX_TAGS} etiquetas`)
       for (const k of tags) {
         const x = TAGS.find((y) => y.key === k)
-        if (!x || x.level > level) throw new Error(`Etiqueta não disponível: ${String(k)}`)
+        if (!x || x.level > lv) throw new Error(`Etiqueta não disponível: ${String(k)}`)
       }
       repo.setSyncState(db, 'profile_emblem', emblem ?? '')
       repo.setSyncState(db, 'profile_tags', JSON.stringify(tags))
       deps.onChanged?.()
     },
 
-    async setTheme(t) {
-      if (!THEMES.includes(t)) throw new Error('Tema inválido')
-      repo.setSyncState(db, 'theme', t)
-      deps.applyTheme(themeSource(t))
+    async setAppearance(a) {
+      if (!a || !MODES.includes(a.mode) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout)) throw new Error('Aparência inválida')
+      repo.setSyncState(db, 'appearance_mode', a.mode)
+      repo.setSyncState(db, 'appearance_look', a.look)
+      repo.setSyncState(db, 'appearance_layout', a.layout)
+      deps.applyAppearance({ mode: a.mode, look: a.look, layout: a.layout })
+      deps.onChanged?.()
+    },
+
+    async setTitleEffect(effect) {
+      const e = TITLE_EFFECTS.find((x) => x.key === effect)
+      if (!e || e.level > level()) throw new Error('Efeito não disponível')
+      repo.setSyncState(db, 'title_effect', e.key)
+      deps.onChanged?.()
+    },
+
+    async setBannerPreset(key) {
+      if (!BANNER_PRESETS.some((b) => b.key === key)) throw new Error('Banner inválido')
+      repo.setSyncState(db, 'profile_banner', key)
+      deps.onChanged?.()
+    },
+
+    async setProfileMedia(kind: MediaKind, file) {
+      if (!deps.mediaDir) throw new Error('Sem pasta para imagens')
+      try {
+        saveMedia(deps.mediaDir, kind, file === null ? null : file?.base64)
+      } catch (e) {
+        if (e instanceof MediaError) throw new Error(e.message)
+        throw e
+      }
+      if (kind === 'banner') {
+        if (file !== null) repo.setSyncState(db, 'profile_banner', 'file')
+        else if (repo.getSyncState(db, 'profile_banner') === 'file') repo.setSyncState(db, 'profile_banner', BANNER_PRESETS[0].key)
+      }
       deps.onChanged?.()
     },
 
@@ -301,10 +362,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
     },
 
-    async setTitle(t) {
-      if (t !== null && !titlesFor(currentBadges(db)).includes(t)) throw new Error('Título não disponível')
+    async setTitle(t, custom = false) {
+      if (t !== null && typeof t !== 'string') throw new Error('Título inválido')
+      if (t !== null && custom) {
+        t = t.replace(/[\u0000-\u001f\u007f]/g, '').trim()
+        if (t.length === 0 || t.length > MAX_CUSTOM_TITLE) throw new Error(`O título tem de ter entre 1 e ${MAX_CUSTOM_TITLE} caracteres`)
+      } else if (t !== null && !titlesNow().includes(t)) throw new Error('Título não disponível')
       repo.saveProfile(db, { title: t })
       repo.setSyncState(db, 'title_chosen', '1')
+      repo.setSyncState(db, 'title_custom', t !== null && custom ? '1' : '')
       deps.onChanged?.()
     }
   }

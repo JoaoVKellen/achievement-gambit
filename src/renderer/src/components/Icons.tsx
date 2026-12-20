@@ -30,3 +30,9 @@ export const IconBack = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={
 export const IconClock = ({ size = 18 }: P): JSX.Element => <Svg size={size} sw={2}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></Svg>
 export const IconUser = (p: P): JSX.Element => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></Svg>
 export const IconLink = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={2}><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></Svg>
+export const IconMoon = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={1.9}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></Svg>
+export const IconSun = ({ size = 16 }: P): JSX.Element => (
+  <Svg size={size} sw={1.9}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></Svg>
+)
+export const IconImage = ({ size = 16 }: P): JSX.Element => <Svg size={size}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 16 5-5 4 4 3-3 6 6" /></Svg>
+export const IconChat = ({ size = 16 }: P): JSX.Element => <Svg size={size}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></Svg>

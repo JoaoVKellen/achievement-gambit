@@ -1,12 +1,11 @@
-import { useState } from 'react'
-import type { SteamStatus, ThemeChoice } from '../../../shared/api'
+import type { Appearance, LayoutChoice, LookChoice, ModeChoice, SteamStatus } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
-import { useTheme } from '../theme'
+import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { AccountRow } from './Accounts'
-import { glass } from '../glass'
+import { glass, pane } from '../glass'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -25,34 +24,54 @@ export const STEAM_ERROR_MESSAGES: Record<string, string> = {
   erro: 'Erro inesperado ao falar com a Steam.'
 }
 
-const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
-  { value: 'sistema', label: 'Sistema' },
-  { value: 'claro', label: 'Claro' },
-  { value: 'escuro', label: 'Escuro' }
+const MODE_OPTIONS: { value: ModeChoice; label: string }[] = [
+  { value: 'escuro', label: 'Escuro' },
+  { value: 'claro', label: 'Claro' }
+]
+const LOOK_OPTIONS: { value: LookChoice; label: string }[] = [
+  { value: 'vidro', label: 'Vidro' },
+  { value: 'solido', label: 'Sólido' }
+]
+const LAYOUT_OPTIONS: { value: LayoutChoice; label: string }[] = [
+  { value: 'blocos', label: 'Blocos' },
+  { value: 'continuo', label: 'Contínuo' }
 ]
 
-export function Settings({ onThemeChange }: { onThemeChange?: (c: ThemeChoice) => void }): JSX.Element {
+export function Settings({ appearance: shown, onAppearanceChange }: { appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void }): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getSettings(), [])
-  const [chosen, setChosen] = useState<ThemeChoice | null>(null)
+  const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
+  const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
   if (!data) return <Screen>{null}</Screen>
   const bad = data.steamStatus !== 'ok'
   return (
     <Screen>
       <PageTitle>Definições</PageTitle>
 
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <SectionTitle>Aparência</SectionTitle>
-        <Segmented
-          label="Tema" value={chosen ?? data.theme}
-          onChange={(c) => { setChosen(c); onThemeChange?.(c); void api().setTheme(c) }}
-          options={THEME_OPTIONS}
-        />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Tema</span>
+            <Segmented label="Tema" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
+            <span style={{ fontSize: 12, color: t.sub }}>Também na lua/sol da barra de cima.</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Material</span>
+            <Segmented label="Material" value={appearance.look} onChange={(look) => change({ ...appearance, look })} options={LOOK_OPTIONS} />
+            <span style={{ fontSize: 12, color: t.sub }}>Vidro fosco translúcido ou painéis sólidos.</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Disposição</span>
+            <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
+            <span style={{ fontSize: 12, color: t.sub }}>Painéis separados, ou tudo num só painel com linhas.</span>
+          </div>
+        </div>
       </section>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Steam</SectionTitle>
-        <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t), ...(bad ? { background: t.warnSoft } : {}) }}>
+        <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t), ...(bad ? { background: t.warnSoft } : {}) }}>
           {data.steamName && <span style={{ fontSize: 13, color: t.sub }}>Conta: {data.steamName}</span>}
           <p role={bad ? 'status' : undefined} style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: bad ? t.warn : t.text }}>
             {STEAM_MESSAGES[data.steamStatus]}

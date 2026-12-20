@@ -7,7 +7,7 @@ import { RarityPill } from '../components/RarityPill'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, SectionTitle, Segmented, StatTile } from '../components/ui'
 import { useData } from '../data'
 import { fmtDay, fmtNum } from '../format'
-import { glass } from '../glass'
+import { glass, pane } from '../glass'
 import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
 type Status = 'todas' | 'desbloqueadas' | 'por-fazer' | 'por-confirmar'
@@ -68,7 +68,7 @@ export function Achievements(): JSX.Element {
         <SearchBox value={search} onChange={setSearch} placeholder="Procurar conquista ou jogo" />
       </header>
 
-      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: 28, ...glass(t) }}>
+      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: 20, ...pane(t) }}>
         <div className="ag-pop" style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
           <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={`Nível ${p?.level ?? 1}, ${Math.round(pct * 100)}% do caminho para o nível seguinte`}>
             <circle cx="64" cy="64" r={R} fill="none" stroke={t.fill} strokeWidth="12" />
