@@ -31,7 +31,8 @@ export const settings: SettingsView = {
   appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
   notifications: { enabled: true, position: 'inferior-direito' },
-  gameFolders: { auto: ['D:\\Games'], custom: [] }
+  gameFolders: { auto: ['D:\\Games'], custom: [] },
+  priceKeys: { itad: false, ggdeals: false }
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
@@ -43,6 +44,10 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getLibrary: vi.fn(async () => []),
     getGame: vi.fn(async () => game),
     getGameDetails: vi.fn(async () => null),
+    getGamePrices: vi.fn(async () => null),
+    openPriceOffer: vi.fn(async () => undefined),
+    setPriceKey: vi.fn(async () => ({ ok: true as const, checked: true })),
+    clearPriceKey: vi.fn(async () => undefined),
     getProfile: vi.fn(async () => profile),
     getTimeline: vi.fn(async () => []),
     getAllAchievements: vi.fn(async () => []),

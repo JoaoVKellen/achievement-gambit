@@ -255,7 +255,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, priceKeys: { itad: false, ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -361,6 +361,46 @@ describe('pastas de jogos', () => {
     await h.removeGameFolder('d:\\retro')
     expect((await h.getSettings()).gameFolders.custom).toEqual([])
     await expect(h.removeGameFolder(3 as unknown as string)).rejects.toThrow('Pasta inválida')
+  })
+})
+
+describe('preços', () => {
+  const okHttp: NonNullable<IpcDeps['http']> = async (url) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.includes('steampowered')
+        ? { '374320': { success: true, data: { price_overview: { currency: 'EUR', initial: 3999, final: 999, discount_percent: 75 } } } }
+        : { found: true, game: { id: 'x' } }
+  })
+  it('guarda a chave só depois de a fonte a aceitar, e tira-a', async () => {
+    h = createHandlers({ ...deps, http: async () => ({ ok: false, status: 401, json: async () => ({}) }) })
+    expect(await h.setPriceKey('itad', 'curta')).toEqual({ ok: false, error: 'formato' })
+    expect(await h.setPriceKey('itad', 'chave-recusada-1234567890')).toEqual({ ok: false, error: 'invalida' })
+    expect((await h.getSettings()).priceKeys).toEqual({ itad: false, ggdeals: false })
+    h = createHandlers({ ...deps, http: okHttp })
+    expect(await h.setPriceKey('ggdeals', '  chave-boa-1234567890  ')).toEqual({ ok: true, checked: true })
+    expect((await h.getSettings()).priceKeys).toEqual({ itad: false, ggdeals: true })
+    await h.clearPriceKey('ggdeals')
+    expect((await h.getSettings()).priceKeys.ggdeals).toBe(false)
+    await expect(h.setPriceKey('g2a' as 'itad', 'chave-boa-1234567890')).rejects.toThrow('Fonte de preços inválida')
+  })
+  it('sem rede guarda a chave sem a confirmar', async () => {
+    h = createHandlers({ ...deps, http: async () => { throw new Error('offline') } })
+    expect(await h.setPriceKey('itad', 'chave-boa-1234567890')).toEqual({ ok: true, checked: false })
+    expect((await h.getSettings()).priceKeys.itad).toBe(true)
+  })
+  it('Comprar só abre endereços dos preços lidos; a Steam abre na app quando está instalada', async () => {
+    h = createHandlers({ ...deps, http: okHttp })
+    const v = await h.getGamePrices(gameId)
+    expect(v?.official.map((o) => [o.shop, o.price])).toEqual([['Steam', 9.99]])
+    expect(v?.owned).toEqual(['epic', 'steam'])
+    await expect(h.openPriceOffer(gameId, 'https://evil.example.com/')).rejects.toThrow('Endereço de compra desconhecido')
+    await h.openPriceOffer(gameId, 'https://store.steampowered.com/app/374320/')
+    expect(opened).toEqual(['steam://store/374320'])
+  })
+  it('sem pedidos de rede configurados, não há preços', async () => {
+    expect(await createHandlers({ ...deps, http: undefined }).getGamePrices(gameId)).toBeNull()
   })
 })
 

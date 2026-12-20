@@ -83,3 +83,9 @@ CREATE TABLE IF NOT EXISTS game_details (
   fetched_at INTEGER NOT NULL,
   json TEXT
 );
+
+-- separador Comprar: preços por fonte (Steam, IsThereAnyDeal, GG.deals), cada uma com a sua hora
+CREATE TABLE IF NOT EXISTS game_prices (
+  game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+  json TEXT NOT NULL
+);
