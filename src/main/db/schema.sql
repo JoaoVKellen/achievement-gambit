@@ -76,3 +76,10 @@ BEGIN
   INSERT INTO unlock_feed (achievement_id, detected_at)
   VALUES (NEW.achievement_id, CAST(strftime('%s', 'now') AS INTEGER));
 END;
+
+-- página da loja (Acerca de, galeria, requisitos); json NULL = a loja não tem página
+CREATE TABLE IF NOT EXISTS game_details (
+  app_id INTEGER PRIMARY KEY,
+  fetched_at INTEGER NOT NULL,
+  json TEXT
+);

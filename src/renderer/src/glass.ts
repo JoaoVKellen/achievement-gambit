@@ -71,6 +71,12 @@ export const GLASS_CSS = `
 [data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
 [data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
 [data-theme=light] .ag-fx-brasa{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
+.ag-rich h3{font-size:17px;font-weight:700;margin:20px 0 8px}
+.ag-rich h3:first-child{margin-top:0}
+.ag-rich h4{font-size:15px;font-weight:700;margin:16px 0 6px}
+.ag-rich p{margin:0 0 10px}
+.ag-rich ul,.ag-rich ol{margin:0 0 10px;padding-left:22px}
+.ag-rich li{margin:2px 0}
 .ag-indeterminate{position:relative;overflow:hidden;background:rgba(127,127,150,.18)}
 .ag-indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:#3D63D6;animation:agIndet 1.4s ease-in-out infinite}
 @keyframes agIndet{from{transform:translateX(-100%)}to{transform:translateX(300%)}}

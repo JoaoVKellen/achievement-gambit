@@ -41,6 +41,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     openNews: vi.fn(async () => undefined),
     getLibrary: vi.fn(async () => []),
     getGame: vi.fn(async () => game),
+    getGameDetails: vi.fn(async () => null),
     getProfile: vi.fn(async () => profile),
     getTimeline: vi.fn(async () => []),
     getAllAchievements: vi.fn(async () => []),

@@ -1,6 +1,7 @@
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
 import { readNotificationSettings, saveNotificationSettings } from './notify/feed'
+import { gameDetails } from './store/details'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
@@ -234,6 +235,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     getLibrary: async (filter) => libraryView(db, filter ?? {}),
     getGame: async (id) => gameView(db, requireId(id)),
+    getGameDetails: async (id) => {
+      const gameId = requireId(id)
+      if (!deps.http) return null
+      return gameDetails(db, gameId, { http: deps.http, nowSec: Math.floor(deps.now() / 1000) })
+    },
     getProfile: async () => fullProfile(),
     getTimeline: async (limit) => timelineView(db, limit),
     getAllAchievements: async (filter) => allAchievementsView(db, filter ?? {}),

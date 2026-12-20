@@ -382,3 +382,20 @@ describe('notificações', () => {
     expect(tests).toBe(1)
   })
 })
+
+describe('getGameDetails', () => {
+  it('sem acesso à rede devolve null; com rede pede a página da Steam do jogo', async () => {
+    expect(await h.getGameDetails(gameId)).toBeNull()
+    const urls: string[] = []
+    h = createHandlers({
+      ...deps,
+      http: async (url) => {
+        urls.push(url)
+        return { ok: true, status: 200, json: async () => ({ '374320': { success: true, data: { name: 'DARK SOULS III' } } }) }
+      }
+    })
+    expect((await h.getGameDetails(gameId))?.name).toBe('DARK SOULS III')
+    expect(urls).toEqual(['https://store.steampowered.com/api/appdetails?appids=374320&l=portuguese'])
+    await expect(h.getGameDetails('x' as never)).rejects.toThrow()
+  })
+})

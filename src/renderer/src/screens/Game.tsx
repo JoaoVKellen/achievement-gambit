@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { GameView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
+import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails'
 import { IconBack, IconPlay } from '../components/Icons'
 import { OriginBadge } from '../components/OriginBadge'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
@@ -10,6 +11,7 @@ import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
 type Filter = 'todas' | 'desbloqueadas' | 'por-fazer'
+type Tab = 'conquistas' | 'acerca' | 'galeria' | 'requisitos'
 
 const steamImg = (appId: number, file: string): string =>
   `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -43,6 +45,11 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id])
   const [filter, setFilter] = useState<Filter>('todas')
+  const [tab, setTab] = useState<Tab>('conquistas')
+  // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
+  const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id])
+  const details = store.data?.d ?? null
+  useEffect(() => setTab('conquistas'), [id])
   const launch = useLauncher()
 
   if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
@@ -71,6 +78,11 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
           <span style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
         <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
+        {details?.shortDescription && (
+          <p style={{ position: 'relative', margin: 0, maxWidth: 720, color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {details.shortDescription}
+          </p>
+        )}
         <div style={{ position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {game.installed ? (
             <button type="button" onClick={() => void launch.start(game, 'play')}
@@ -117,6 +129,23 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
       </div>
 
       <Segmented
+        label="Secções do jogo" value={tab} onChange={setTab}
+        options={[
+          { value: 'conquistas', label: 'Conquistas' },
+          { value: 'acerca', label: 'Acerca de' },
+          { value: 'galeria', label: details ? `Galeria (${details.movies.length + details.screenshots.length})` : 'Galeria' },
+          { value: 'requisitos', label: 'Requisitos' }
+        ]}
+      />
+
+      {tab !== 'conquistas' && store.data === null && !store.error && <Panel><Empty>A carregar a página da loja…</Empty></Panel>}
+      {tab !== 'conquistas' && store.data === null && store.error && <Panel><Empty>Não foi possível ler a página da loja. Tenta mais tarde.</Empty></Panel>}
+      {tab === 'acerca' && store.data !== null && <AboutTab details={details} />}
+      {tab === 'galeria' && store.data !== null && <GalleryTab details={details} />}
+      {tab === 'requisitos' && store.data !== null && <RequirementsTab details={details} />}
+
+      {tab === 'conquistas' && (<>
+      <Segmented
         label="Filtrar conquistas" value={filter} onChange={setFilter}
         options={[{ value: 'todas', label: 'Todas' }, { value: 'desbloqueadas', label: 'Desbloqueadas' }, { value: 'por-fazer', label: 'Por fazer' }]}
       />
@@ -145,6 +174,7 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
           </Panel>
         </section>
       </div>
+      </>)}
     </Screen>
   )
 }

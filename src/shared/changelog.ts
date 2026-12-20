@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.7.0',
+    items: [
+      'Página do jogo com separadores: Conquistas, Acerca de, Galeria e Requisitos, com os dados da loja da Steam (em português quando existem).',
+      'Acerca de: a descrição da loja, quem criou e editou o jogo, a data de lançamento, os géneros e a nota do Metacritic.',
+      'Galeria: trailers e imagens em ecrã grande, com as setas do teclado para passar de uma para a outra.',
+      'Requisitos mínimos e recomendados lado a lado.'
+    ]
+  },
+  {
     version: '0.6.1',
     items: [
       'Início novo, com um banner de destaque e as notícias da Steam dos teus jogos.',

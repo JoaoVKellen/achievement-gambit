@@ -77,6 +77,43 @@ export interface GameView extends GameCard {
   app: AchievementView[]
 }
 
+export interface RequirementLine {
+  /** "SO", "Processador"… (null quando a loja não separa) */
+  label: string | null
+  value: string
+}
+
+export interface GameMovie {
+  id: number
+  name: string
+  thumb: string
+  /** ficheiro de vídeo direto (mp4/webm), quando a Steam ainda o dá */
+  file: string | null
+  /** lista HLS (os trailers novos da Steam só vêm assim) */
+  hls: string | null
+}
+
+/** Página da loja: Acerca de, galeria e requisitos (vindos da Steam, em português quando existe). */
+export interface GameDetailsView {
+  appId: number
+  name: string | null
+  shortDescription: string | null
+  /** HTML da Steam; a interface só mostra etiquetas seguras (parágrafos, listas, títulos, imagens) */
+  aboutHtml: string | null
+  developers: string[]
+  publishers: string[]
+  releaseDate: string | null
+  comingSoon: boolean
+  genres: string[]
+  metacritic: { score: number; url: string | null } | null
+  screenshots: { thumb: string; full: string }[]
+  movies: GameMovie[]
+  requirements: { minimum: RequirementLine[]; recommended: RequirementLine[] }
+  storeUrl: string
+  /** segundos desde epoch */
+  fetchedAt: number
+}
+
 export interface BadgeView {
   id: string
   name: string
@@ -230,6 +267,8 @@ export interface GambitApi {
   openNews(steamAppId: number, id: string): Promise<void>
   getLibrary(filter: LibraryFilter): Promise<GameCard[]>
   getGame(id: number): Promise<GameView>
+  /** Acerca de, galeria e requisitos (null se o jogo não tem página na Steam) */
+  getGameDetails(id: number): Promise<GameDetailsView | null>
   getProfile(): Promise<ProfileView>
   getTimeline(limit: number): Promise<TimelineItem[]>
   getAllAchievements(filter: AchievementFilter): Promise<AchievementView[]>
@@ -322,6 +361,7 @@ export const INVOKE_METHODS = [
   'openNews',
   'getLibrary',
   'getGame',
+  'getGameDetails',
   'getProfile',
   'getTimeline',
   'getAllAchievements',
