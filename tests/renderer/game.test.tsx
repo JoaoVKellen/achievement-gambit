@@ -32,7 +32,7 @@ describe('Game', () => {
     ;(api.play as ReturnType<typeof import('vitest').vi.fn>).mockResolvedValue({ ok: false, error: 'sem-executavel' })
     render(<Game id={game.id} onBack={() => undefined} />, { wrapper: LaunchProvider })
     fireEvent.click(await screen.findByRole('button', { name: /Jogar/ }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Não encontrei o executável deste jogo.'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Este jogo não tem executável. Na página do jogo, usa Escolher executável.'))
   })
 })
 

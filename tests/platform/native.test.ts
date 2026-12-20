@@ -26,7 +26,7 @@ const FILES = {
 }
 
 describe('jogos sem loja', () => {
-  it('procura Games/Jogos em todos os discos e as pastas juntadas; ignora lojas, cracks e pastas sem jogo', async () => {
+  it('procura Games/Jogos em todos os discos e as pastas juntadas; ignora pastas de lojas, cracks e pastas sem jogo', async () => {
     const roots: string[][] = []
     const detect = createNativeDetector({ customRoots: () => ['F:\\Coisas'], onRoots: (r) => void roots.push(r), now: () => 0 })
     const games = await detect({ fs: treeFs(FILES), reg, log })
@@ -34,6 +34,8 @@ describe('jogos sem loja', () => {
     expect(games.map((g) => [g.name, g.exePath])).toEqual([
       ['Hollow Knight', 'D:\\Games\\Hollow Knight\\hollow_knight.exe'],
       ['Witcher 3', 'D:\\Games\\Witcher 3\\bin\\x64\\witcher3.exe'],
+      // pasta com marcas da Epic: entra como jogo sem loja, e sai se a Epic a conhecer (dropNativeInsideStores)
+      ['Fortnite', 'D:\\Games\\Fortnite\\FortniteLauncher.exe'],
       ['Celeste', 'E:\\Jogos\\Celeste\\Celeste.exe'],
       ['Doom Classic', 'F:\\Coisas\\Doom Classic\\doom.exe']
     ])

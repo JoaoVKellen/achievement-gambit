@@ -100,7 +100,8 @@ export async function launch(target: LaunchTarget, opener: Opener): Promise<void
   if (target.kind === 'uri') {
     await opener.openExternal(target.value)
   } else {
-    await opener.spawnDetached(target.value, win32.dirname(target.value), target.args)
+    if (target.args && target.args.length > 0) await opener.spawnDetached(target.value, win32.dirname(target.value), target.args)
+    else await opener.spawnDetached(target.value, win32.dirname(target.value))
   }
 }
 
