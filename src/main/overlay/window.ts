@@ -36,6 +36,8 @@ export function createOverlay(opts: {
       skipTaskbar: true,
       alwaysOnTop: true,
       hasShadow: false,
+      // sem moldura invisível do Windows: a janela tem exatamente o tamanho do ecrã
+      thickFrame: false,
       show: false,
       title: 'Achievement Gambit',
       webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
@@ -63,7 +65,15 @@ export function createOverlay(opts: {
     w.setBounds(bounds)
     // os dados (sessão, conquistas) refrescam a cada abertura
     w.webContents.send(DATA_CHANGED_CHANNEL)
-    const reveal = (): void => { if (!w.isDestroyed()) { w.show(); w.focus(); opts.onShow?.() } }
+    const reveal = (): void => {
+      if (w.isDestroyed()) return
+      w.show()
+      // no Windows, com escalas diferentes entre ecrãs, o tamanho dado à janela escondida pode sair
+      // errado (fica maior que o ecrã e o conteúdo sai pelas bordas): volta a pôr depois de mostrar
+      w.setBounds(bounds)
+      w.focus()
+      opts.onShow?.()
+    }
     if (w.webContents.isLoading()) w.once('ready-to-show', reveal)
     else reveal()
   }

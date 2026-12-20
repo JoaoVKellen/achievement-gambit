@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Db } from '../../src/main/db/database'
 import { openDatabase } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
-import { SessionWatcher, parseCimJson, psListProcesses } from '../../src/main/launch/sessions'
+import { AUTO_SCAN_MS, SessionWatcher, parseCimJson, psListProcesses, usableDirs } from '../../src/main/launch/sessions'
 
 type Proc = { pid: number; path?: string; name: string }
 
@@ -206,6 +206,88 @@ describe('tick sem jogos vigiados', () => {
     const w2 = new SessionWatcher({ listProcesses: list, now: () => 0, db, onGameClosed: () => {} })
     await w2.tick()
     expect(list).not.toHaveBeenCalled()
+  })
+})
+
+describe('jogos abertos fora do Gambit', () => {
+  let dirs: { gameId: number; dir: string }[]
+  let started: number[]
+  let list: ReturnType<typeof vi.fn>
+  let auto: SessionWatcher
+  let rune: number
+
+  beforeEach(() => {
+    rune = mkGame('RuneScape: Dragonwilds')
+    dirs = [
+      { gameId, dir: 'C:\\Games\\DS' },
+      { gameId: rune, dir: 'D:\\SteamLibrary\\steamapps\\common\\RuneScape Dragonwilds' }
+    ]
+    started = []
+    list = vi.fn(async () => procs)
+    auto = new SessionWatcher({
+      listProcesses: list as unknown as () => Promise<Proc[]>, now: () => nowMs, db,
+      onGameClosed: (id) => closed.push(id), installedDirs: () => dirs, onSessionStarted: (id) => started.push(id)
+    })
+  })
+
+  it('abre sessão para um jogo aberto pela Steam e fecha-a quando o jogo sai', async () => {
+    procs = [{ pid: 7, name: 'RSDragonwilds.exe', path: 'D:\\SteamLibrary\\steamapps\\common\\RuneScape Dragonwilds\\RSDragonwilds\\Binaries\\Win64\\RSDragonwilds.exe' }]
+    await auto.tick()
+    expect(auto.runningGames()).toEqual([rune])
+    expect(started).toEqual([rune])
+    expect(rows()).toEqual([{ game_id: rune, started_at: 1000, ended_at: null }])
+    nowMs += 60_000
+    procs = []
+    await auto.tick()
+    expect(auto.runningGames()).toEqual([])
+    expect(rows()[0].ended_at).toBe(1060)
+    expect(closed).toEqual([rune])
+  })
+
+  it('sem jogos vigiados só lê os processos de 30 em 30 s, a não ser que se peça já', async () => {
+    await auto.tick()
+    expect(list).toHaveBeenCalledTimes(1)
+    nowMs += 5_000
+    await auto.tick()
+    expect(list).toHaveBeenCalledTimes(1)
+    await auto.tick({ scan: true })
+    expect(list).toHaveBeenCalledTimes(2)
+    nowMs += AUTO_SCAN_MS
+    await auto.tick()
+    expect(list).toHaveBeenCalledTimes(3)
+  })
+
+  it('um jogo lançado pelo Gambit não fica com duas sessões', async () => {
+    auto.watch(gameId, 'C:\\Games\\DS')
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await auto.tick()
+    await auto.tick()
+    expect(rows()).toHaveLength(1)
+    expect(started).toEqual([gameId])
+  })
+
+  it('relatórios de erro, launchers e o Wallpaper Engine não contam como jogo aberto', async () => {
+    procs = [
+      { pid: 2, name: 'CrashReportClient.exe', path: 'C:\\Games\\DS\\Engine\\CrashReportClient.exe' },
+      { pid: 3, name: 'wallpaper32.exe', path: 'D:\\SteamLibrary\\steamapps\\common\\RuneScape Dragonwilds\\wallpaper32.exe' }
+    ]
+    await auto.tick({ scan: true })
+    expect(auto.runningGames()).toEqual([])
+    expect(rows()).toHaveLength(0)
+  })
+
+  it('pastas rasas ou que contêm outro jogo não servem', () => {
+    expect(usableDirs([
+      { gameId: 1, dir: 'C:\\Jogos' },
+      { gameId: 2, dir: 'C:\\Jogos\\Hades' },
+      { gameId: 3, dir: 'C:\\Program Files\\Rockstar Games' },
+      { gameId: 4, dir: 'C:\\Program Files\\Rockstar Games\\GTA V\\' },
+      { gameId: 5, dir: 'c:\\jogos\\hades' },
+      { gameId: 6, dir: '' }
+    ])).toEqual([
+      { gameId: 2, dir: 'c:\\jogos\\hades' },
+      { gameId: 4, dir: 'c:\\program files\\rockstar games\\gta v' }
+    ])
   })
 })
 

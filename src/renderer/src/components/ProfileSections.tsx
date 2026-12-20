@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import type {
   AchievementView, GameCard, ProfilePageView, RecentActivity, ShowcaseEntry, ShowcaseRef
 } from '../../../shared/api'
@@ -339,7 +339,8 @@ export function Showcase({ page, editing, onOpenGame }: {
       {page.showcase.length === 0 && !editing ? (
         <span style={{ fontSize: 13, color: t.sub }}>Ainda não há nada para mostrar. Em "Editar perfil" escolhes até {MAX_SHOWCASE} jogos ou conquistas.</span>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
+        // auto-fit: as peças esticam e ocupam a linha toda, sem buracos à direita
+        <div data-testid="vitrine" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
           {page.showcase.map((e, i) => (
             <ShowcaseTile key={`${e.kind}-${refOf(e).id}`} e={e} editing={editing} onOpenGame={onOpenGame}
               onSwap={() => setPicking(i)} onRemove={() => save(refs.filter((_, j) => j !== i))} />
@@ -625,33 +626,93 @@ export function RecentFeed({ items, onSeeAll }: { items: RecentActivity[]; onSee
 
 /* ───────────────────────── jogos a 100% ───────────────────────── */
 
-export function CompletedGames({ items, onOpenGame }: { items: ProfilePageView['completed']; onOpenGame?: (id: number) => void }): JSX.Element {
+const TILE_MIN = 140
+const TILE_GAP = 12
+
+/** Colunas que cabem na grelha (para encher linhas inteiras); sem ResizeObserver, 6. */
+function useColumns(): [RefObject<HTMLDivElement>, number] {
+  const ref = useRef<HTMLDivElement>(null)
+  const [cols, setCols] = useState(6)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = (): void => {
+      const w = el.clientWidth
+      if (w > 0) setCols(Math.max(1, Math.floor((w + TILE_GAP) / (TILE_MIN + TILE_GAP))))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, cols]
+}
+
+/**
+ * Quantos de cada se mostram: até duas linhas de jogos a 100%; os mais perto dos 100% acabam a
+ * última linha (ou fazem uma linha inteira, se os 100% a encheram).
+ */
+export function completedLayout(cols: number, completed: number, near: number): { completed: number; near: number } {
+  const c = Math.min(completed, cols * 2)
+  const rest = c % cols
+  return { completed: c, near: Math.min(near, rest === 0 ? cols : cols - rest) }
+}
+
+export function CompletedGames({ items, near = [], onOpenGame }: {
+  items: ProfilePageView['completed']; near?: ProfilePageView['nearComplete']; onOpenGame?: (id: number) => void
+}): JSX.Element {
   const t = useTheme()
-  const shown = items.slice(0, 12)
+  const [ref, cols] = useColumns()
+  const n = completedLayout(cols, items.length, near.length)
+  const st: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, padding: 0, border: 0, background: 'none', color: t.text, font: 'inherit', textAlign: 'left' }
+  const tile = (game: GameCard, key: string, art: ReactNode, under: ReactNode, label: string): JSX.Element => {
+    const inner = (
+      <>
+        <span style={{ position: 'relative', display: 'block', height: 84, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.10)' }}>
+          <GameArt game={game} />
+          {art}
+        </span>
+        <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{game.name}</span>
+        {under}
+      </>
+    )
+    return onOpenGame
+      ? <button key={key} type="button" className="ag-card" aria-label={`Abrir ${label}`} onClick={() => onOpenGame(game.id)} style={{ ...st, cursor: 'pointer' }}>{inner}</button>
+      : <div key={key} className="ag-card" role="group" aria-label={label} style={st}>{inner}</div>
+  }
+  const head = [
+    items.length > 0 ? (items.length === 1 ? '1 jogo' : `${fmtNum(items.length)} jogos`) : null,
+    n.near > 0 ? 'a seguir, os mais perto' : null
+  ].filter(Boolean).join(' · ')
   return (
     <section aria-labelledby="cem-h" style={box(t)}>
       <SectionHead id="cem-h" title="Jogos a 100%">
-        {items.length > 0 && <span>{items.length === 1 ? '1 jogo' : `${fmtNum(items.length)} jogos`} · do mais recente</span>}
+        {head && <span>{head}</span>}
       </SectionHead>
-      {items.length === 0 ? (
+      {items.length === 0 && (
         <span style={{ fontSize: 13, color: t.sub }}>Quando desbloqueares todas as conquistas de um jogo, ele aparece aqui.</span>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
-          {shown.map(({ game, at }) => {
-            const inner = (
-              <>
-                <span style={{ position: 'relative', display: 'block', height: 84, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.10)' }}>
-                  <GameArt game={game} />
-                  <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: 6, width: 20, height: 20, borderRadius: '50%', background: t.gold, color: '#1A1406', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconCheck size={12} /></span>
+      )}
+      {(n.completed > 0 || n.near > 0) && (
+        <div ref={ref} data-testid="cem-grid" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: TILE_GAP }}>
+          {items.slice(0, n.completed).map(({ game, at }) => tile(
+            game, `c-${game.id}`,
+            <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: 6, width: 20, height: 20, borderRadius: '50%', background: t.gold, color: '#1A1406', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconCheck size={12} /></span>,
+            <span style={{ fontSize: 11, color: t.sub }}>100%{at !== null ? ` · ${fmtDay(at)}` : ''}</span>,
+            game.name
+          ))}
+          {near.slice(0, n.near).map(({ game, left }) => {
+            const pct = Math.floor((game.achievementsUnlocked / game.achievementsTotal) * 100)
+            return tile(
+              game, `n-${game.id}`,
+              <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 7px', borderRadius: 999, background: 'rgba(10,11,14,0.78)', border: '1px solid rgba(255,255,255,0.22)', color: '#FFFFFF', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center' }}>{pct}%</span>,
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span aria-hidden="true" style={{ height: 3, borderRadius: 3, background: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(20,26,40,0.12)', overflow: 'hidden' }}>
+                  <span style={{ display: 'block', width: `${pct}%`, height: '100%', background: t.accentText }} />
                 </span>
-                <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{game.name}</span>
-                <span style={{ fontSize: 11, color: t.sub }}>100%{at !== null ? ` · ${fmtDay(at)}` : ''}</span>
-              </>
+                <span style={{ fontSize: 11, color: t.sub }}>{left === 1 ? 'Falta 1 conquista' : `Faltam ${fmtNum(left)} conquistas`}</span>
+              </span>,
+              `${game.name}, ${pct}% feito`
             )
-            const st: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, padding: 0, border: 0, background: 'none', color: t.text, font: 'inherit', textAlign: 'left' }
-            return onOpenGame
-              ? <button key={game.id} type="button" className="ag-card" aria-label={`Abrir ${game.name}`} onClick={() => onOpenGame(game.id)} style={{ ...st, cursor: 'pointer' }}>{inner}</button>
-              : <div key={game.id} className="ag-card" style={st}>{inner}</div>
           })}
         </div>
       )}

@@ -2,7 +2,7 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FocusEvent, type MouseEvent } from 'react'
 import type { AmbientPalette, OverlayView } from '../../shared/api'
 import { api } from './data'
 import { IconChat, IconTrophy } from './components/Icons'
@@ -23,6 +23,9 @@ html,body{margin:0;background:transparent;overflow:hidden}
 .ov-island{transition:width .4s cubic-bezier(.34,1.3,.64,1),height .4s cubic-bezier(.34,1.3,.64,1),border-radius .4s ease}
 .ov-btn{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:999px}
 .ov-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ov-frame{position:absolute;inset:clamp(20px,4vh,44px) clamp(24px,3.2vw,56px);display:grid;grid-template-rows:auto 1fr auto;pointer-events:none}
+.ov-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:20px}
+.ov-island:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 @media (prefers-reduced-motion: reduce){.ov-in,.ov-island{animation:none;transition:none}}
 `
 
@@ -47,12 +50,19 @@ export function OverlayView(): JSX.Element {
 
   useEffect(() => {
     const load = (): void => {
-      setRound((r) => r + 1)
       setNow(new Date())
       void api().getOverlay().then(setView).catch(() => undefined)
     }
+    // cada abertura (a janela volta a ficar visível) anima a entrada; os dados novos não
+    const shown = (): void => {
+      if (document.visibilityState !== 'visible') return
+      setRound((r) => r + 1)
+      setOpen(false)
+    }
     load()
-    return api().onDataChanged(load)
+    document.addEventListener('visibilitychange', shown)
+    const off = api().onDataChanged(load)
+    return () => { document.removeEventListener('visibilitychange', shown); off() }
   }, [])
 
   useEffect(() => {
@@ -76,6 +86,18 @@ export function OverlayView(): JSX.Element {
   const sessionSecs = view?.sessionStartedAt ? Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt) : 0
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   const label: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.66)' }
+  // a ilha abre ao passar o rato (ou ao receber o foco do teclado) e volta a fechar quando sai
+  const leaveIsland = (e: FocusEvent<HTMLDivElement>): void => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
+  }
+  const ach = view?.achievements ?? { total: 0, unlocked: 0 }
+  const noNext = !view?.game
+    ? 'Sem jogo para mostrar.'
+    : ach.total === 0
+      ? 'Ainda não há lista de conquistas para este jogo.'
+      : ach.unlocked >= ach.total
+        ? `Já tens as ${fmtNum(ach.total)} conquistas deste jogo.`
+        : `Faltam ${fmtNum(ach.total - ach.unlocked)} conquistas.`
 
   return (
     <div
@@ -85,91 +107,97 @@ export function OverlayView(): JSX.Element {
     >
       <style>{CSS + ISLAND_CSS}</style>
 
-      {/* data e hora, à maneira do ecrã bloqueado do iPhone */}
-      <div className="ov-in" style={{ position: 'absolute', left: 56, top: 44, textShadow: '0 2px 18px rgba(0,0,0,0.35)' }}>
-        <div style={{ fontSize: 20, fontWeight: 500, color: 'rgba(255,255,255,0.88)' }}>{fmtLongDate(now)}</div>
-        <div data-testid="overlay-time" style={{ fontSize: 96, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{time}</div>
-      </div>
-
-      {/* ilha da música */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 36, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-        <div
-          role="button" tabIndex={0} aria-label={media ? `${media.title}, ${media.artist}` : 'Nada a tocar'} aria-expanded={open}
-          className={`ov-island ov-w ov-in${media?.playing ? '' : ' ag-paused'}`}
-          onClick={(e) => { stop(e); setOpen((o) => !o) }}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o) } }}
-          style={{ pointerEvents: 'auto', cursor: 'pointer', overflow: 'hidden',
-            width: open ? 400 : 280, height: open ? 112 : 40, borderRadius: open ? 24 : 20 }}
-        >
-          {!open ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px' }}>
-              <Cover src={media?.cover ?? null} size={24} radius={6} />
-              <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? '#fff' : 'rgba(255,255,255,0.6)' }}>
-                {media ? `${media.title}${media.artist ? ` · ${media.artist}` : ''}` : 'Nada a tocar'}
-              </div>
-              {media && <Eq height={16} />}
-            </div>
-          ) : (
-            <IslandPanel media={media} onControl={control} />
-          )}
-        </div>
-      </div>
-
-      <button type="button" className="ov-btn ov-w ov-in" onClick={(e) => { stop(e); close() }}
-        style={{ position: 'absolute', right: 40, top: 44, padding: '10px 16px', fontSize: 13, fontWeight: 600 }}>
-        Fechar · {view?.hotkey ?? 'Ctrl+Shift+G'}
-      </button>
-
-      {/* widgets */}
-      <div onClick={stop} style={{ position: 'absolute', left: 56, right: 56, bottom: 44, display: 'grid', gridTemplateColumns: '1fr 1.15fr 1.3fr', gap: 20, alignItems: 'end' }}>
-        <section className="ov-w ov-in d1" aria-label="Esta sessão" style={{ padding: 22 }}>
-          <div style={label}>ESTA SESSÃO</div>
-          {view?.running ? (
-            <>
-              <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 6 }}>{duration(sessionSecs)}</div>
-              <div style={{ display: 'flex', gap: 18, marginTop: 10, fontSize: 14, color: 'rgba(255,255,255,0.88)' }}>
-                <span>{view.sessionUnlocks === 1 ? '1 conquista' : `${fmtNum(view.sessionUnlocks)} conquistas`}</span>
-                <span style={{ color: 'var(--acc)', fontWeight: 600 }}>+{fmtNum(view.sessionXp)} XP</span>
-              </div>
-            </>
-          ) : (
-            <div style={{ fontSize: 15, marginTop: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}>Nenhum jogo aberto pelo Gambit.{view?.game ? ' A mostrar o último jogado.' : ''}</div>
-          )}
-          {view?.game && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 10 }}>{view.game.name}</div>}
-        </section>
-
-        <section className="ov-w ov-in d2" aria-label="Próxima conquista" style={{ padding: 22 }}>
-          <div style={label}>PRÓXIMA CONQUISTA</div>
-          {view?.next ? (
-            <>
-              <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 12 }}>
-                {view.next.iconUrl
-                  ? <img src={view.next.iconUrl} alt="" width={52} height={52} style={{ borderRadius: 14, flex: '0 0 auto' }} />
-                  : <div style={{ width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg, var(--btn), var(--acc))', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}><IconTrophy size={24} /></div>}
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 700 }}>{view.next.name}</div>
-                  {view.next.rarityPct !== null && <div style={{ fontSize: 12, color: 'var(--acc)', fontWeight: 600 }}>{fmtPct(view.next.rarityPct)} dos jogadores têm</div>}
-                </div>
-              </div>
-              {view.next.progress ? (
-                <div style={{ marginTop: 14, height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
-                  <div style={{ width: `${Math.round((view.next.progress.current / view.next.progress.total) * 100)}%`, height: '100%', borderRadius: 6, background: 'var(--acc)' }} />
-                </div>
-              ) : view.next.description && (
-                <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 12, lineHeight: 1.45 }}>{view.next.description}</div>
-              )}
-            </>
-          ) : (
-            <div style={{ fontSize: 15, marginTop: 10, color: 'rgba(255,255,255,0.8)' }}>{view?.game ? 'Já tens todas as conquistas deste jogo.' : 'Sem jogo para mostrar.'}</div>
-          )}
-        </section>
-
-        <section className="ov-w ov-in d3" aria-label="Discord" style={{ padding: '20px 22px' }}>
-          <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 8 }}><IconChat size={14} /> DISCORD</div>
-          <div style={{ fontSize: 14, marginTop: 12, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5 }}>
-            Os amigos online e as mensagens aparecem aqui quando ligares a conta do Discord.
+      <div className="ov-frame">
+        <div className="ov-top">
+          {/* data e hora, à maneira do ecrã bloqueado do iPhone */}
+          <div className="ov-in" style={{ justifySelf: 'start', minWidth: 0, textShadow: '0 2px 18px rgba(0,0,0,0.35)' }}>
+            <div style={{ fontSize: 'clamp(15px, 1.4vw, 20px)', fontWeight: 500, color: 'rgba(255,255,255,0.88)', lineHeight: '40px', whiteSpace: 'nowrap' }}>{fmtLongDate(now)}</div>
+            <div data-testid="overlay-time" style={{ fontSize: 'clamp(56px, 6.6vw, 96px)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{time}</div>
           </div>
-        </section>
+
+          {/* ilha da música: abre ao passar o rato, fecha quando o rato sai */}
+          <div
+            role="group" tabIndex={0} data-testid="overlay-island"
+            aria-label={media ? `Música: ${media.title}${media.artist ? `, ${media.artist}` : ''}` : 'Música: nada a tocar'}
+            className={`ov-island ov-w ov-in${media?.playing ? '' : ' ag-paused'}`}
+            onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+            onFocus={() => setOpen(true)} onBlur={leaveIsland}
+            onClick={(e) => { stop(e); setOpen(true) }}
+            style={{ pointerEvents: 'auto', cursor: 'default', overflow: 'hidden', justifySelf: 'center',
+              width: open ? 400 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}
+          >
+            {!open ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
+                <Cover src={media?.cover ?? null} size={26} radius={13} />
+                <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: media ? '#fff' : 'rgba(255,255,255,0.6)' }}>
+                  {media ? <>{media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}</> : 'Nada a tocar'}
+                </div>
+                {media && <Eq height={16} />}
+              </div>
+            ) : (
+              <IslandPanel media={media} onControl={control} />
+            )}
+          </div>
+
+          <button type="button" className="ov-btn ov-w ov-in" onClick={(e) => { stop(e); close() }}
+            style={{ justifySelf: 'end', pointerEvents: 'auto', height: 40, padding: '0 16px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>
+            Fechar · {view?.hotkey ?? 'Ctrl+Shift+G'}
+          </button>
+        </div>
+        <div />
+
+        {/* widgets */}
+        <div onClick={stop} style={{ pointerEvents: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.3fr)', gap: 20, alignItems: 'end' }}>
+          <section className="ov-w ov-in d1" aria-label="Esta sessão" style={{ padding: 22 }}>
+            <div style={label}>ESTA SESSÃO</div>
+            {view?.running ? (
+              <>
+                <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 6 }}>{duration(sessionSecs)}</div>
+                <div style={{ display: 'flex', gap: 18, marginTop: 10, fontSize: 14, color: 'rgba(255,255,255,0.88)' }}>
+                  <span>{view.sessionUnlocks === 1 ? '1 conquista' : `${fmtNum(view.sessionUnlocks)} conquistas`}</span>
+                  <span style={{ color: 'var(--acc)', fontWeight: 600 }}>+{fmtNum(view.sessionXp)} XP</span>
+                </div>
+              </>
+            ) : (
+              <div style={{ fontSize: 15, marginTop: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}>Nenhum jogo aberto.{view?.game ? ' A mostrar o último que jogaste.' : ''}</div>
+            )}
+            {view?.game && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 10 }}>{view.game.name}</div>}
+          </section>
+
+          <section className="ov-w ov-in d2" aria-label="Próxima conquista" style={{ padding: 22 }}>
+            <div style={label}>PRÓXIMA CONQUISTA</div>
+            {view?.next ? (
+              <>
+                <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 12 }}>
+                  {view.next.iconUrl
+                    ? <img src={view.next.iconUrl} alt="" width={52} height={52} style={{ borderRadius: 14, flex: '0 0 auto' }} />
+                    : <div style={{ width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg, var(--btn), var(--acc))', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}><IconTrophy size={24} /></div>}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>{view.next.name}</div>
+                    {view.next.rarityPct !== null && <div style={{ fontSize: 12, color: 'var(--acc)', fontWeight: 600 }}>{fmtPct(view.next.rarityPct)} dos jogadores têm</div>}
+                    {ach.total > 0 && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{fmtNum(ach.unlocked)} de {fmtNum(ach.total)} feitas</div>}
+                  </div>
+                </div>
+                {view.next.progress ? (
+                  <div style={{ marginTop: 14, height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
+                    <div style={{ width: `${Math.round((view.next.progress.current / view.next.progress.total) * 100)}%`, height: '100%', borderRadius: 6, background: 'var(--acc)' }} />
+                  </div>
+                ) : view.next.description && (
+                  <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 12, lineHeight: 1.45 }}>{view.next.description}</div>
+                )}
+              </>
+            ) : (
+              <div style={{ fontSize: 15, marginTop: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}>{noNext}</div>
+            )}
+          </section>
+
+          <section className="ov-w ov-in d3" aria-label="Discord" style={{ padding: '20px 22px' }}>
+            <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 8 }}><IconChat size={14} /> DISCORD</div>
+            <div style={{ fontSize: 14, marginTop: 12, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5 }}>
+              Os amigos online e as mensagens aparecem aqui quando ligares a conta do Discord.
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   )

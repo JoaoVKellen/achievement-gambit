@@ -27,8 +27,8 @@ export function Tag({ k }: { k: string }): JSX.Element {
 }
 
 /** Título do perfil com o efeito escolhido (as animações param com "reduzir movimento"). */
-export function TitleText({ text, effect, size = 17 }: { text: string; effect: string; size?: number }): JSX.Element {
-  return <span className={`ag-fx ag-fx-${effect}`} style={{ fontSize: size, fontWeight: 700, letterSpacing: '0.01em', alignSelf: 'flex-start' }}>{text}</span>
+export function TitleText({ text, effect, size = 17, align = 'flex-start' }: { text: string; effect: string; size?: number; align?: CSSProperties['alignSelf'] }): JSX.Element {
+  return <span className={`ag-fx ag-fx-${effect}`} style={{ fontSize: size, fontWeight: 700, letterSpacing: '0.01em', alignSelf: align }}>{text}</span>
 }
 
 /** Foto da Steam (ou inicial) com o emblema escolhido no canto. */

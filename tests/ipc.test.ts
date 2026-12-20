@@ -244,14 +244,14 @@ describe('quick overlay (ipc)', () => {
   })
   it('passa os comandos ao leitor e fecha', async () => {
     const got: string[] = []
-    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(c), close: () => void got.push('fechar') } })
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(c), close: () => void got.push('fechar') } })
     await hh.mediaControl('next')
     await hh.closeOverlay()
     expect(got).toEqual(['next', 'fechar'])
   })
   it('o atalho guarda-se, é recusado se for estranho e fica o anterior se estiver ocupado', async () => {
     const taken = new Set(['Alt+F4'])
-    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }), media: () => null, control: () => undefined, close: () => undefined, setHotkey: (a) => !taken.has(a) } })
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => null, control: () => undefined, close: () => undefined, setHotkey: (a) => !taken.has(a) } })
     expect((await hh.getSettings()).overlayHotkey).toBe('CommandOrControl+Shift+G')
     expect((await hh.getOverlay()).hotkey).toBe('Ctrl+Shift+G')
     expect(await hh.setOverlayHotkey('Ctrl+Alt+O')).toEqual({ ok: true, hotkey: 'CommandOrControl+Alt+O' })
@@ -273,7 +273,7 @@ describe('quick overlay (ipc)', () => {
       state: () => spMedia,
       control: async (c: string) => void got.push(`spotify ${c}`)
     }
-    const hh = createHandlers({ ...deps, spotify, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }), media: () => winMedia, control: (c) => void got.push(`windows ${c}`), close: () => undefined } })
+    const hh = createHandlers({ ...deps, spotify, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => winMedia, control: (c) => void got.push(`windows ${c}`), close: () => undefined } })
     expect((await hh.getSettings()).music).toEqual({ source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' })
     expect((await hh.getMedia())?.app).toBe('Chrome')
 

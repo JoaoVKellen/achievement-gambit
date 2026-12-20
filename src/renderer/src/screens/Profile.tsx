@@ -163,9 +163,10 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
             <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={96} />
           </div>
           <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>{name}</h1>
-              {shownTitle && <TitleText text={shownTitle} effect={data.titleEffect} size={15} />}
+            {/* nome, título e nível na mesma linha de texto */}
+            <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap' }}>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
+              {shownTitle && <TitleText text={shownTitle} effect={data.titleEffect} size={15} align="baseline" />}
               <span style={{ fontSize: 13, color: t.sub }}>Nível {data.level}</span>
             </div>
             {tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map((k) => <Tag key={k} k={k} />)}</div>}
@@ -353,7 +354,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
             <StoreHours stores={page.data.stores} />
             <RecentFeed items={page.data.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
           </div>
-          <CompletedGames items={page.data.completed} onOpenGame={onOpenGame} />
+          <CompletedGames items={page.data.completed} near={page.data.nearComplete} onOpenGame={onOpenGame} />
         </>
       )}
       {page.error && !page.data && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Não foi possível carregar as estatísticas do perfil.</p>}

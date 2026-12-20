@@ -453,7 +453,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     getNews: () => news(),
     async getOverlay() {
-      const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }
+      const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
       return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)) }
     },
     async setOverlayHotkey(raw) {

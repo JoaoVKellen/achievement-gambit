@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profile } from '../../src/renderer/src/screens/Profile'
+import { completedLayout } from '../../src/renderer/src/components/ProfileSections'
 import { installFakeApi, profile } from './fakeApi'
 
 /** A personalização só aparece depois de carregar em "Editar perfil". */
@@ -127,7 +128,13 @@ describe('Profile v6', () => {
     const recent = screen.getByRole('region', { name: 'Atividade recente' })
     expect(recent.textContent).toContain('Desbloqueaste «Sem um arranhão» em')
     expect(recent.textContent).toContain('Sessão de 2h 14m em')
-    expect(screen.getByRole('region', { name: 'Jogos a 100%' }).textContent).toContain('Hades')
+    const cem = screen.getByRole('region', { name: 'Jogos a 100%' })
+    expect(cem.textContent).toContain('Hades')
+    // a seguir aos 100%, os mais perto, com a percentagem e o que falta
+    expect(within(cem).getByRole('group', { name: 'Celeste, 93% feito' }).textContent).toContain('Faltam 2 conquistas')
+    expect(cem.textContent).toContain('a seguir, os mais perto')
+    // a vitrine estica as peças para ocupar a linha toda
+    expect(screen.getByTestId('vitrine').style.gridTemplateColumns).toContain('auto-fit')
     expect(screen.getByText('Disponível')).toBeTruthy()
     expect(screen.getByText('Caçador de platinas.')).toBeTruthy()
     expect(screen.getByRole('img', { name: 'PlayStation, por ligar' })).toBeTruthy()
@@ -196,5 +203,18 @@ describe('Profile v6', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conquistas' }))
     fireEvent.click(await within(dialog).findByRole('button', { name: /Rei da pista/ }))
     expect(api.setShowcase).toHaveBeenLastCalledWith([{ kind: 'game', id: 1 }, { kind: 'achievement', id: 1 }, { kind: 'achievement', id: 5 }])
+  })
+})
+
+describe('jogos a 100% e os mais perto', () => {
+  it('até duas linhas de 100%; os mais perto acabam a última linha ou fazem uma inteira', () => {
+    // 21 jogos a 100% em 10 colunas: mostra 20 (2 linhas) e uma linha dos mais perto
+    expect(completedLayout(10, 21, 30)).toEqual({ completed: 20, near: 10 })
+    // 12 em 10 colunas: a segunda linha fica com 2 e os mais perto enchem as outras 8
+    expect(completedLayout(10, 12, 30)).toEqual({ completed: 12, near: 8 })
+    // poucos jogos quase lá: mostra os que há
+    expect(completedLayout(6, 3, 1)).toEqual({ completed: 3, near: 1 })
+    // nenhum a 100%: uma linha dos mais perto
+    expect(completedLayout(6, 0, 9)).toEqual({ completed: 0, near: 6 })
   })
 })

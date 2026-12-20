@@ -206,11 +206,13 @@ export interface ProfilePageView {
   recent: RecentActivity[]
   /** do mais recente para o mais antigo */
   completed: { game: GameCard; at: number | null }[]
+  /** os mais perto dos 100% (com pelo menos uma conquista feita), da maior percentagem para a menor */
+  nearComplete: { game: GameCard; left: number }[]
 }
 
 /** Quick overlay (Ctrl+Shift+G por cima do jogo). */
 export interface OverlayView {
-  /** jogo aberto pelo Gambit; se nenhum estiver aberto, o último jogado */
+  /** jogo aberto (pelo Gambit, pela loja ou por atalho); se nenhum estiver aberto, o último jogado */
   game: { id: number; name: string; steamAppId: number | null; coverUrl: string | null } | null
   /** há uma sessão aberta neste momento */
   running: boolean
@@ -220,6 +222,8 @@ export interface OverlayView {
   sessionXp: number
   /** a conquista que falta mais fácil: com progresso, a mais perto do fim; senão, a mais comum */
   next: { name: string; description: string | null; iconUrl: string | null; rarityPct: number | null; progress: { current: number; total: number } | null } | null
+  /** conquistas oficiais do jogo: sem next, total 0 = ainda não há lista; unlocked = total = todas feitas */
+  achievements: { total: number; unlocked: number }
   hotkey: string
 }
 

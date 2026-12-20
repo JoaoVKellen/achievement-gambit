@@ -15,6 +15,13 @@ export interface SessionWatcherDeps {
   now(): number
   db: Db
   onGameClosed(gameId: number): void
+  /**
+   * Pastas dos jogos instalados. Com ela, o vigia também dá pelos jogos abertos fora do Gambit
+   * (pela Steam, pela Epic, por um atalho…) e abre-lhes uma sessão como aos outros.
+   */
+  installedDirs?(): { gameId: number; dir: string }[]
+  /** Uma sessão abriu (jogo lançado pelo Gambit ou encontrado aberto). */
+  onSessionStarted?(gameId: number): void
 }
 
 interface Watched {
@@ -24,6 +31,23 @@ interface Watched {
 }
 
 const LAUNCH_TIMEOUT_MS = 120_000
+/** Sem jogos vigiados, a lista de processos (PowerShell, caro) só é lida de 30 em 30 s. */
+export const AUTO_SCAN_MS = 30_000
+
+/**
+ * Executáveis que vivem na pasta de um jogo mas não são o jogo (relatórios de erro, launchers e
+ * serviços das lojas). Não abrem sessão sozinhos.
+ */
+const NOT_THE_GAME = new Set([
+  'crashreportclient.exe', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'crashpad_handler.exe',
+  'crashhandler.exe', 'bugsplat.exe', 'bssndrpt.exe', 'werfault.exe', 'unins000.exe', 'setup.exe',
+  'steam.exe', 'steamwebhelper.exe', 'steamservice.exe', 'epicgameslauncher.exe', 'epicwebhelper.exe',
+  'eadesktop.exe', 'eabackgroundservice.exe', 'upc.exe', 'ubisoftconnect.exe', 'uplaywebcore.exe',
+  'galaxyclient.exe', 'galaxyclientservice.exe', 'battle.net.exe', 'agent.exe', 'rockstarservice.exe',
+  'socialclubhelper.exe', 'launcherpatcher.exe', 'gamingservices.exe', 'xboxpcapp.exe',
+  // programas da Steam que ficam sempre abertos (o Wallpaper Engine não é um jogo a decorrer)
+  'wallpaper32.exe', 'wallpaper64.exe', 'webwallpaper32.exe'
+])
 
 function norm(p: string): string {
   let n = path.win32.normalize(p).toLowerCase()
@@ -37,8 +61,24 @@ function isInside(procPath: string, dir: string): boolean {
   return p.startsWith(d)
 }
 
+/** Pastas rasas (C:\\Jogos) ou que contêm a pasta de outro jogo não servem para reconhecer um jogo. */
+export function usableDirs(list: { gameId: number; dir: string }[]): { gameId: number; dir: string }[] {
+  const seen = new Set<string>()
+  const dirs: { gameId: number; dir: string }[] = []
+  for (const x of list) {
+    if (!x.dir) continue
+    const dir = norm(x.dir)
+    // c:\\pasta\\jogo no mínimo: a raiz do disco ou uma pasta solta apanhariam tudo
+    if (dir.split('\\').filter(Boolean).length < 3 || seen.has(dir)) continue
+    seen.add(dir)
+    dirs.push({ gameId: x.gameId, dir })
+  }
+  return dirs.filter((a) => !dirs.some((b) => b !== a && b.dir.startsWith(a.dir + '\\')))
+}
+
 export class SessionWatcher {
   private watched = new Map<number, Watched>()
+  private lastScan = Number.NEGATIVE_INFINITY
 
   constructor(private deps: SessionWatcherDeps) {}
 
@@ -74,9 +114,16 @@ export class SessionWatcher {
     return this.watched.size > 0
   }
 
-  async tick(): Promise<void> {
+  /**
+   * Lê os processos e atualiza as sessões. Sem jogos vigiados, só lê de 30 em 30 s, à procura de
+   * jogos abertos fora do Gambit; `scan: true` procura já (ao abrir o quick overlay).
+   */
+  async tick(opts: { scan?: boolean } = {}): Promise<void> {
     try {
-      if (this.watched.size === 0) return
+      const startMs = this.deps.now()
+      const canScan = !!this.deps.installedDirs
+      const scanDue = canScan && (opts.scan === true || startMs - this.lastScan >= AUTO_SCAN_MS)
+      if (this.watched.size === 0 && !scanDue) return
       let procs: ProcInfo[]
       try {
         procs = await this.deps.listProcesses()
@@ -85,11 +132,17 @@ export class SessionWatcher {
       }
       const nowMs = this.deps.now()
       const nowSec = Math.floor(nowMs / 1000) // a BD guarda segundos
+      // com a lista já lida, procurar jogos abertos fora do Gambit não custa nada
+      if (canScan) {
+        this.lastScan = nowMs
+        this.detect(procs, nowSec)
+      }
       for (const [gameId, w] of [...this.watched]) {
         const running = procs.some((p) => p.path && isInside(p.path, w.dir))
         if (w.sessionId === null) {
           if (running) {
             w.sessionId = startSession(this.deps.db, gameId, nowSec)
+            this.started(gameId)
           } else if (nowMs > w.deadline) {
             this.watched.delete(gameId)
           }
@@ -102,6 +155,31 @@ export class SessionWatcher {
     } catch {
       // tick nunca lança
     }
+  }
+
+  /** Jogos instalados com um processo aberto e que ninguém está a vigiar: sessão aberta agora. */
+  private detect(procs: ProcInfo[], nowSec: number): void {
+    let dirs: { gameId: number; dir: string }[]
+    try {
+      dirs = usableDirs(this.deps.installedDirs?.() ?? [])
+    } catch {
+      return
+    }
+    if (dirs.length === 0) return
+    const paths = procs
+      .filter((p) => p.path && !NOT_THE_GAME.has(p.name.toLowerCase()) && !NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))
+      .map((p) => p.path as string)
+    if (paths.length === 0) return
+    for (const { gameId, dir } of dirs) {
+      if (this.watched.has(gameId)) continue
+      if (!paths.some((p) => isInside(p, dir))) continue
+      this.watched.set(gameId, { dir, deadline: Number.POSITIVE_INFINITY, sessionId: startSession(this.deps.db, gameId, nowSec) })
+      this.started(gameId)
+    }
+  }
+
+  private started(gameId: number): void {
+    try { this.deps.onSessionStarted?.(gameId) } catch { /* o aviso não pode parar o vigia */ }
   }
 }
 

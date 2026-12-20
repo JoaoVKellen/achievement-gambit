@@ -36,7 +36,20 @@ describe('quick overlay: dados da sessão', () => {
     expect(v.sessionUnlocks).toBe(2)
     expect(v.sessionXp).toBe(150)
     expect(v.next?.name).toBe('rara')
+    expect(v.achievements).toEqual({ total: 4, unlocked: 3 })
     expect(v.hotkey).toBe('')
+  })
+
+  it('distingue "sem lista de conquistas" de "todas feitas" (as da app não contam)', () => {
+    repo.startSession(db, gameId, 10)
+    repo.upsertAchievement(db, { gameId, origin: 'app', platform: null, apiName: 'app-1h', name: '1 hora', description: null, iconUrl: null, rarityPct: null, xp: 10 })
+    let v = overlayView(db, [gameId])
+    expect(v.next).toBeNull()
+    expect(v.achievements).toEqual({ total: 0, unlocked: 0 })
+    repo.unlock(db, ach('fim', 30), 20)
+    v = overlayView(db, [gameId])
+    expect(v.next).toBeNull()
+    expect(v.achievements).toEqual({ total: 1, unlocked: 1 })
   })
 
   it('a próxima conquista é a mais comum que falta', () => {

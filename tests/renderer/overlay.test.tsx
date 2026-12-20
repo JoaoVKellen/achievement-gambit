@@ -20,20 +20,42 @@ describe('quick overlay', () => {
     expect(session.textContent).toContain('+150 XP')
     expect(session.textContent).toContain('Dark Souls')
     expect((await screen.findByRole('region', { name: 'Próxima conquista' })).textContent).toContain('Lenda nórdica')
-    expect(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' })).toBeTruthy()
+    expect((await screen.findByRole('region', { name: 'Próxima conquista' })).textContent).toContain('12 de 40 feitas')
+    expect(await screen.findByRole('group', { name: 'Música: Midnight Drive, Neon Coast' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Discord' }).textContent).toContain('Discord')
   })
 
-  it('a ilha abre e controla a música', async () => {
+  it('a ilha abre ao passar o rato, fecha quando o rato sai e controla a música', async () => {
     const api = installFakeApi()
     render(<OverlayView />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
+    const island = await screen.findByRole('group', { name: 'Música: Midnight Drive, Neon Coast' })
+    expect(screen.queryByRole('button', { name: 'Seguinte' })).toBeNull()
+    fireEvent.mouseEnter(island)
     fireEvent.click(screen.getByRole('button', { name: 'Seguinte' }))
     expect(api.mediaControl).toHaveBeenCalledWith('next')
     fireEvent.click(screen.getByRole('button', { name: 'Pausa' }))
     expect(api.mediaControl).toHaveBeenCalledWith('toggle')
     expect(screen.getByRole('button', { name: 'Tocar' })).toBeTruthy()
     expect(api.closeOverlay).not.toHaveBeenCalled()
+    fireEvent.mouseLeave(island)
+    expect(screen.queryByRole('button', { name: 'Seguinte' })).toBeNull()
+    // o teclado também a abre
+    fireEvent.focus(island)
+    expect(screen.getByRole('button', { name: 'Seguinte' })).toBeTruthy()
+  })
+
+  it('próxima conquista: sem lista não diz que já tens todas', async () => {
+    const base = { game: { id: 1, name: 'Child of Light', steamAppId: null, coverUrl: null }, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: 'Ctrl+Shift+G' }
+    installFakeApi({ getOverlay: async () => ({ ...base, achievements: { total: 0, unlocked: 0 } }) })
+    const { unmount } = render(<OverlayView />)
+    const next = await screen.findByRole('region', { name: 'Próxima conquista' })
+    await screen.findByText('Ainda não há lista de conquistas para este jogo.')
+    expect(next.textContent).not.toContain('Já tens')
+    expect(screen.getByRole('region', { name: 'Esta sessão' }).textContent).toContain('A mostrar o último que jogaste')
+    unmount()
+    installFakeApi({ getOverlay: async () => ({ ...base, achievements: { total: 25, unlocked: 25 } }) })
+    render(<OverlayView />)
+    expect(await screen.findByText('Já tens as 25 conquistas deste jogo.')).toBeTruthy()
   })
 
   it('fecha no botão ou ao clicar fora dos cartões', async () => {
@@ -50,10 +72,10 @@ describe('quick overlay', () => {
   it('sem nada a tocar e sem jogo aberto', async () => {
     installFakeApi({
       getMedia: async () => null,
-      getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: 'Ctrl+Shift+G' })
+      getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' })
     })
     render(<OverlayView />)
-    expect(await screen.findByRole('button', { name: 'Nada a tocar' })).toBeTruthy()
+    expect(await screen.findByRole('group', { name: 'Música: nada a tocar' })).toBeTruthy()
     expect((await screen.findByRole('region', { name: 'Esta sessão' })).textContent).toContain('Nenhum jogo aberto')
   })
 })
@@ -88,7 +110,7 @@ describe('atalho do quick overlay em Definições', () => {
   })
 
   it('o overlay mostra o atalho escolhido', async () => {
-    installFakeApi({ getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: 'Alt+O' }) })
+    installFakeApi({ getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Alt+O' }) })
     render(<OverlayView />)
     expect(await screen.findByRole('button', { name: 'Fechar · Alt+O' })).toBeTruthy()
   })

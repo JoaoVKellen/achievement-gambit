@@ -211,7 +211,12 @@ async function cycle(): Promise<void> {
 
 const mediaBridge = createMediaBridge()
 // sem janela principal (o jogo continua e a app fica a vigiar) o overlay ainda abre, mas não fica escondido a segurar a app
-const overlay = createOverlay({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
+const overlay = createOverlay({
+  preload: join(__dirname, '../preload/index.js'),
+  keepWindow: () => !needsWindow(mainWindow),
+  // o jogo pode ter sido aberto pela Steam há menos de 30 s: procura já
+  onShow: () => { if (watcher && watcher.runningGames().length === 0) void watchTick(true) }
+})
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
 const toaster = createToaster({ position: () => readNotificationSettings(db).position, preload: join(__dirname, '../preload/index.js') })
 
@@ -303,6 +308,9 @@ function startBackground(): void {
     listProcesses: psListProcesses,
     now: Date.now,
     db,
+    // jogos abertos pela Steam, pela Epic ou por atalho também contam
+    installedDirs: () => repo.installedGameDirs(db),
+    onSessionStarted: () => notifyDataChanged(),
     onGameClosed: (gameId) => {
       pendingCloseSyncs++
       void (async () => {
@@ -367,17 +375,23 @@ function startBackground(): void {
     })()
   }, LIVE_SYNC_INTERVAL_MS)
 
-  // powershell é caro: nunca sobrepor ticks
-  let ticking = false
-  setInterval(() => {
-    if (ticking) return
-    ticking = true
-    void watcher.tick().finally(() => {
-      ticking = false
-      // vigia pendente que expirou sem janela aberta: nada mais a esperar
-      quitIfIdle()
-    })
-  }, WATCH_INTERVAL_MS)
+  setInterval(() => void watchTick(), WATCH_INTERVAL_MS)
+}
+
+// powershell é caro: nunca sobrepor ticks
+let ticking = false
+let scanAfter = false
+/** Um tick do vigia de processos. `scan`: procurar já jogos abertos fora do Gambit (ao abrir o overlay). */
+function watchTick(scan = false): Promise<void> {
+  if (!watcher) return Promise.resolve()
+  if (ticking) { scanAfter ||= scan; return Promise.resolve() }
+  ticking = true
+  return watcher.tick({ scan }).finally(() => {
+    ticking = false
+    // vigia pendente que expirou sem janela aberta: nada mais a esperar
+    quitIfIdle()
+    if (scanAfter) { scanAfter = false; void watchTick(true) }
+  })
 }
 
 function applyAppearance(a: Appearance): void {

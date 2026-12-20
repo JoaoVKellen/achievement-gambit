@@ -43,6 +43,14 @@ beforeEach(() => {
 })
 
 describe('perfil (v6)', () => {
+  it('os mais perto dos 100%: maior percentagem primeiro; empate, menos conquistas em falta', () => {
+    // Celeste: 3 de 4 (75%) fica à frente do Dark Souls (50%)
+    for (const k of ['C1', 'C2', 'C3']) repo.unlock(db, ach(celeste, k, 20), NOW - DAY)
+    ach(celeste, 'C4', 2)
+    const p = profilePageView(db, { now: NOW, running: null })
+    expect(p.nearComplete.map((c) => [c.game.name, c.left])).toEqual([['Celeste', 1], ['Dark Souls III', 1]])
+  })
+
   it('conta jogos, lojas, horas, conquistas e a conclusão média', () => {
     const p = profilePageView(db, { now: NOW, running: null })
     expect(p.numbers).toMatchObject({ games: 3, stores: 2, achievements: 4, complete: 1 })
@@ -58,6 +66,8 @@ describe('perfil (v6)', () => {
     const p = profilePageView(db, { now: NOW, running: null })
     expect(p.rarest?.name).toBe('A1')
     expect(p.completed.map((c) => [c.game.name, c.at])).toEqual([['Hades', NOW - 10 * DAY]])
+    // os mais perto dos 100%: só o Dark Souls (1 de 2); o Celeste não tem conquistas e o Hades já está feito
+    expect(p.nearComplete.map((c) => [c.game.name, c.left])).toEqual([['Dark Souls III', 1]])
   })
 
   it('mapa de atividade por dia, com horas e desbloqueios', () => {

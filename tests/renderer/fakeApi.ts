@@ -67,7 +67,11 @@ export const profilePage: ProfilePageView = {
     { kind: 'unlock', at: 1_766_000_000, achievement: ach({ id: 9, name: 'Sem um arranhão', gameName: 'Dark Souls', unlockedAt: 1_766_000_000 }) },
     { kind: 'session', at: 1_765_990_000, gameId: 1, gameName: 'Dark Souls', seconds: 8040 }
   ],
-  completed: [{ game: card({ id: 2, name: 'Hades', achievementsUnlocked: 49, achievementsTotal: 49 }), at: 1_765_000_000 }]
+  completed: [{ game: card({ id: 2, name: 'Hades', achievementsUnlocked: 49, achievementsTotal: 49 }), at: 1_765_000_000 }],
+  nearComplete: [
+    { game: card({ id: 4, name: 'Celeste', achievementsUnlocked: 30, achievementsTotal: 32 }), left: 2 },
+    { game: card({ id: 1, name: 'Dark Souls', steamAppId: 570, hoursPlayed: 46, achievementsUnlocked: 30, achievementsTotal: 41 }), left: 11 }
+  ]
 }
 
 export const settings: SettingsView = {
@@ -102,7 +106,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setProfileStatus: vi.fn(async () => undefined),
     setFavoriteGame: vi.fn(async () => undefined),
     setShowcase: vi.fn(async () => undefined),
-    getOverlay: vi.fn(async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null }, running: true, sessionStartedAt: Math.floor(Date.now() / 1000) - 6120, sessionUnlocks: 2, sessionXp: 150, next: { name: 'Lenda nórdica', description: 'Vence o boss final', iconUrl: null, rarityPct: 4.2, progress: null }, hotkey: 'Ctrl+Shift+G' })),
+    getOverlay: vi.fn(async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null }, running: true, sessionStartedAt: Math.floor(Date.now() / 1000) - 6120, sessionUnlocks: 2, sessionXp: 150, next: { name: 'Lenda nórdica', description: 'Vence o boss final', iconUrl: null, rarityPct: 4.2, progress: null }, achievements: { total: 40, unlocked: 12 }, hotkey: 'Ctrl+Shift+G' })),
     getMedia: vi.fn(async () => ({ source: 'windows' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: 'Night', playing: true, position: 92, duration: 216, updatedAt: Date.now(), cover: null })),
     mediaControl: vi.fn(async () => undefined),
     closeOverlay: vi.fn(async () => undefined),

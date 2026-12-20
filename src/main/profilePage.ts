@@ -86,6 +86,9 @@ export function pickRecent(groups: RecentActivity[][], max: number): RecentActiv
   return [...firsts, ...rest.slice(0, Math.max(0, max - firsts.length))].sort(byDate)
 }
 
+/** Quantos jogos "quase a 100%" a página recebe (o ecrã mostra os que couberem). */
+const NEAR_MAX = 24
+
 export function profilePageView(db: Db, { now, running }: ProfilePageInput): ProfilePageView {
   const all = cards(db)
   const byId = new Map(all.map((g) => [g.id, g]))
@@ -175,6 +178,14 @@ export function profilePageView(db: Db, { now, running }: ProfilePageInput): Pro
     .map((g) => ({ game: g, at: lastUnlock.get(g.id) ?? null }))
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
 
+  // a seguir aos 100%: os que estão mais perto (maior percentagem; empate: menos conquistas em falta)
+  const nearComplete = all
+    .filter((g) => g.achievementsTotal > 0 && g.achievementsUnlocked > 0 && g.achievementsUnlocked < g.achievementsTotal)
+    .map((g) => ({ game: g, left: g.achievementsTotal - g.achievementsUnlocked, pct: g.achievementsUnlocked / g.achievementsTotal }))
+    .sort((a, b) => b.pct - a.pct || a.left - b.left || (b.game.lastPlayedAt ?? 0) - (a.game.lastPlayedAt ?? 0))
+    .slice(0, NEAR_MAX)
+    .map(({ game, left }) => ({ game, left }))
+
   // atividade recente: um pouco de cada tipo, do mais recente para o mais antigo
   const recentUnlocks = achievements(db, 'WHERE u.unlocked_at IS NOT NULL', [], 'ORDER BY u.unlocked_at DESC, a.id DESC LIMIT 3')
     .map((a): RecentActivity => ({ kind: 'unlock', at: a.unlockedAt as number, achievement: a }))
@@ -221,6 +232,7 @@ export function profilePageView(db: Db, { now, running }: ProfilePageInput): Pro
       .filter((s) => s.hours > 0 || s.achievements > 0)
       .sort((a, b) => b.hours - a.hours || b.achievements - a.achievements),
     recent,
-    completed
+    completed,
+    nearComplete
   }
 }
