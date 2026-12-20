@@ -300,7 +300,9 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
           : 'As atualizações só funcionam na app instalada.'
         break
       case 'error':
-        message = 'Não foi possível verificar. Confirma a ligação à internet e tenta outra vez.'
+        message = check.reason === 'a-publicar'
+          ? 'Há uma versão nova a ser publicada neste momento. Tenta outra vez daqui a uns minutos.'
+          : 'Não foi possível verificar. Confirma a ligação à internet e tenta outra vez.'
         break
     }
   }

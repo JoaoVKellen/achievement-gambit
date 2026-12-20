@@ -450,7 +450,7 @@ export type ManualCheck =
   | { status: 'downloading'; version: string }
   | { status: 'installing'; version: string }
   | { status: 'unavailable'; reason: 'dev' | 'portable' }
-  | { status: 'error' }
+  | { status: 'error'; reason?: 'a-publicar' }
 
 export interface WhatsNew {
   version: string

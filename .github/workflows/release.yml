@@ -43,13 +43,24 @@ jobs:
           # Cria a release antes do build: o instalador e a versão portátil
           # publicam em paralelo e, sem isto, os dois tentam criá-la ao mesmo
           # tempo e um falha (e o latest.yml das atualizações não é enviado).
+          # Fica em rascunho até todos os ficheiros estarem enviados: uma release
+          # publicada sem latest.yml faz o "Procurar atualizações" das apps falhar.
           if ! gh release view "$V" > /dev/null 2>&1; then
-            gh release create "$V" --title "$V" --notes "Versão ${V#v}"
+            gh release create "$V" --draft --title "$V" --notes "Versão ${V#v}"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Gerar e publicar
         run: npx electron-vite build && npx electron-builder --win nsis portable --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tornar a release pública (só com o latest.yml enviado)
+        shell: bash
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          gh release view "$V" --json assets --jq '.assets[].name' | grep -qx 'latest.yml'
+          gh release edit "$V" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
