@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.9.3',
+    items: [
+      'Perfil novo: o jogo que estás a jogar (ou o teu favorito) em destaque com as cores dele, a conquista mais rara, uma vitrine com até 5 jogos ou conquistas à tua escolha, mapa de atividade do último ano, horas por loja, atividade recente e jogos a 100%.',
+      'Também podes escrever uma bio e escolher o estado.',
+      'A ilha da música passou a ser de vidro, como o resto da app, com o título só no painel e ícones novos.'
+    ]
+  },
+  {
     version: '0.9.2',
     items: [
       'Quick overlay: o atalho (Ctrl+Shift+G ou o que escolheste em Definições) volta a abrir o overlay por cima do jogo. Também podes voltar a trocar o atalho em Definições.',
