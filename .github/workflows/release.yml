@@ -40,6 +40,14 @@ jobs:
             git tag "$V"
             git push origin "$V"
           fi
+          # Cria a release antes do build: o instalador e a versão portátil
+          # publicam em paralelo e, sem isto, os dois tentam criá-la ao mesmo
+          # tempo e um falha (e o latest.yml das atualizações não é enviado).
+          if ! gh release view "$V" > /dev/null 2>&1; then
+            gh release create "$V" --title "$V" --notes "Versão ${V#v}"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Gerar e publicar
         run: npx electron-vite build && npx electron-builder --win nsis portable --x64 --publish always
