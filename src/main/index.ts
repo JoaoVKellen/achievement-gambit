@@ -16,6 +16,7 @@ import { winRegistry } from './platform/winRegistry'
 import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
+import { checkForUpdates } from './updates'
 import { DATA_CHANGED_CHANNEL, type ThemeChoice } from '../shared/api'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -214,6 +215,7 @@ if (!app.requestSingleInstanceLock()) {
         ipcMain
       )
       mainWindow = createWindow()
+      void checkForUpdates(app.isPackaged)
     })
     .catch((e) => {
       dialog.showErrorBox('Achievement Gambit', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)

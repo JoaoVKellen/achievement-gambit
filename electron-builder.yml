@@ -1,0 +1,20 @@
+appId: pt.gambit.app
+productName: Achievement Gambit
+npmRebuild: true
+asar: true
+files:
+  - out/**
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: "Achievement Gambit Setup ${version}.${ext}"
+publish:
+  provider: github
+  owner: OWNER
+  repo: REPO
