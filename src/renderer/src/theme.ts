@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Appearance, Origin, Platform, RarityTier } from '../../shared/api'
+import type { AmbientPalette, Appearance, Origin, Platform, RarityTier } from '../../shared/api'
 import { DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, darkTone, lightTone } from '../../shared/tones'
 
 export interface Theme {
@@ -18,6 +18,8 @@ export interface Theme {
   accentText: string
   accentBtn: string
   accentSoft: string
+  /** acento para pôr sobre imagens escuras (banner), em qualquer tema */
+  accentBright: string
   gold: string
   goldSoft: string
   goldText: string
@@ -50,7 +52,7 @@ export interface Theme {
 const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' | 'edge' | 'hi'> = {
   dark: true,
   bg: '#1A1C22', side: '#16181D', surface: '#22252C', fill: 'rgba(255,255,255,0.08)', sep: 'rgba(255,255,255,0.08)',
-  text: '#E6E8EE', sub: '#A3A8B5', accentText: '#8CA9FF', accentBtn: '#3D63D6', accentSoft: 'rgba(110,149,255,0.16)',
+  text: '#E6E8EE', sub: '#A3A8B5', accentText: '#8CA9FF', accentBtn: '#3D63D6', accentSoft: 'rgba(110,149,255,0.16)', accentBright: '#A9BEFF',
   gold: '#E8C26A', goldSoft: 'rgba(232,194,106,0.14)', goldText: '#E8C26A',
   purple: '#C4AEFF', purpleSoft: 'rgba(160,130,255,0.16)',
   blue: '#8CA9FF', blueSoft: 'rgba(110,149,255,0.16)',
@@ -67,7 +69,7 @@ const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' 
 const lightBase: typeof darkBase = {
   dark: false,
   bg: '#E4E7ED', side: '#DCE0E8', surface: '#F1F3F6', fill: 'rgba(20,26,40,0.08)', sep: 'rgba(20,26,40,0.10)',
-  text: '#1B1E25', sub: '#474C58', accentText: '#2B50BE', accentBtn: '#3D63D6', accentSoft: 'rgba(61,99,214,0.12)',
+  text: '#1B1E25', sub: '#474C58', accentText: '#2B50BE', accentBtn: '#3D63D6', accentSoft: 'rgba(61,99,214,0.12)', accentBright: '#A9BEFF',
   gold: '#8A6414', goldSoft: 'rgba(200,150,40,0.16)', goldText: '#7A5710',
   purple: '#5B3DB8', purpleSoft: 'rgba(110,80,220,0.12)',
   blue: '#2B50BE', blueSoft: 'rgba(61,99,214,0.12)',
@@ -89,9 +91,34 @@ const rgba = (hex: string, a: number): string => {
 const glow = (base: string, a1: number, a2: number, a3: number): string =>
   `radial-gradient(900px 600px at 6% 4%, rgba(92,124,230,${a1}), rgba(92,124,230,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(140,100,220,${a2}), rgba(140,100,220,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(50,150,160,${a3}), rgba(50,150,160,0) 62%), ${base}`
 
+/** Com as cores do jogo, as luzes do fundo tomam a cor do acento em vez do azul e violeta da app. */
+const tintedGlow = (base: string, color: string, a1: number, a2: number): string =>
+  `radial-gradient(900px 600px at 6% 4%, ${rgba(color, a1)}, ${rgba(color, 0)} 62%), radial-gradient(800px 700px at 96% 22%, ${rgba(color, a2)}, ${rgba(color, 0)} 62%), ${base}`
+
+/** Troca o acento da app pelo acento tirado da arte do jogo. */
+function withAmbient(th: Theme, amb: AmbientPalette | null | undefined): Theme {
+  if (!amb) return th
+  const text = th.dark ? amb.accentDark : amb.accentLight
+  return {
+    ...th,
+    accentText: text,
+    accentBtn: amb.button,
+    accentBright: amb.accentDark,
+    accentSoft: th.dark ? rgba(amb.accentDark, 0.16) : rgba(amb.button, 0.12),
+    ring: text,
+    wall: th.solid ? th.wall : tintedGlow(th.bg, th.dark ? amb.button : amb.accentDark, th.dark ? 0.26 : 0.10, th.dark ? 0.18 : 0.08)
+  }
+}
+
 export const WALL_GLASS = glow('#1A1C22', 0.3, 0.24, 0.16)
 
-export function makeTheme(a: Appearance): Theme {
+/** `amb`: cores tiradas da arte do jogo em destaque; só contam com Aparência › Cores: Do jogo. */
+export function makeTheme(a: Appearance, amb?: AmbientPalette | null): Theme {
+  const th = baseTheme(a)
+  return a.colors === 'app' ? th : withAmbient(th, amb)
+}
+
+function baseTheme(a: Appearance): Theme {
   const solid = a.look === 'solido'
   const flow = a.layout === 'continuo'
   if (a.mode === 'claro') {
@@ -122,7 +149,7 @@ export function makeTheme(a: Appearance): Theme {
       }
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE }
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE }
 export const themes = { escuro: makeTheme(DEFAULT_APPEARANCE), claro: makeTheme({ ...DEFAULT_APPEARANCE, mode: 'claro' }) }
 
 export const ThemeContext = createContext<Theme>(themes.escuro)

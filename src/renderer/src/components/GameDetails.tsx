@@ -131,6 +131,7 @@ function Lightbox({
  * tocada com hls.js, carregado só quando é preciso.
  */
 export function VideoPlayer({ movie, storeUrl }: { movie: GameMovie; storeUrl: string }): JSX.Element {
+  const t = useTheme()
   const ref = useRef<HTMLVideoElement>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -168,7 +169,7 @@ export function VideoPlayer({ movie, storeUrl }: { movie: GameMovie; storeUrl: s
     return (
       <div style={{ padding: 24, color: '#FFFFFF', textAlign: 'center' }}>
         Não deu para tocar este vídeo aqui.{' '}
-        <a href={storeUrl} target="_blank" rel="noreferrer" style={{ color: '#8CA9FF' }}>Ver na Steam</a>
+        <a href={storeUrl} target="_blank" rel="noreferrer" style={{ color: t.accentBright }}>Ver na Steam</a>
       </div>
     )
   }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, shell } from 'electron'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
@@ -55,6 +55,17 @@ let db: Db
 /** Pedidos às lojas: só aos servidores da própria loja, com um identificador de cliente genérico. */
 const storeFetch: Fetch = (url, init) =>
   fetch(url, { ...init, headers: { 'User-Agent': 'AchievementGambit', ...(init?.headers ?? {}) } })
+/** Arte do jogo em píxeis pequenos (48 px de largura) para tirar as cores; imagens até 8 MB, 10 s. */
+async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra' } | null> {
+  const res = await fetch(url, { headers: { 'User-Agent': 'AchievementGambit' }, signal: AbortSignal.timeout(10_000) })
+  if (!res.ok) return null
+  const buf = Buffer.from(await res.arrayBuffer())
+  if (buf.length > 8 * 1024 * 1024) return null
+  const img = nativeImage.createFromBuffer(buf)
+  if (img.isEmpty()) return null
+  // toBitmap devolve BGRA no Windows
+  return { data: new Uint8Array(img.resize({ width: 48, quality: 'good' }).toBitmap()), order: 'bgra' }
+}
 let watcher: SessionWatcher
 let activities: ActivityTracker
 
@@ -370,6 +381,7 @@ if (!app.requestSingleInstanceLock()) {
           onChanged: notifyDataChanged,
           now: Date.now,
           http: storeFetch,
+          artPixels,
           openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
           clearSession: async (partition) => {
             rockstarPage.close()

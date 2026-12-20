@@ -6,6 +6,7 @@ import { IconBack, IconPlay } from '../components/Icons'
 import { OriginBadge } from '../components/OriginBadge'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { api, useData } from '../data'
+import { useAmbientArt } from '../ambient'
 import { launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
@@ -51,6 +52,7 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
   const details = store.data?.d ?? null
   useEffect(() => setTab('conquistas'), [id])
   const launch = useLauncher()
+  useAmbientArt(game ? (game.steamAppId !== null ? steamImg(game.steamAppId, 'header.jpg') : game.coverUrl) : null)
 
   if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
   if (!game) return <Screen>{null}</Screen>

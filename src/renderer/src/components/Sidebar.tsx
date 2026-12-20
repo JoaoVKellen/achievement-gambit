@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ProfileView } from '../../../shared/api'
 import { fmtNum } from '../format'
-import { glass } from '../glass'
 import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconGear, IconGrid, IconHome, IconList, IconTrophy, IconUser } from './Icons'
@@ -30,7 +29,7 @@ export function Sidebar({
     <div style={{ width: 248, boxSizing: 'border-box', padding: '16px 0 16px 16px', display: 'flex', minHeight: '100%' }}>
       <nav
         aria-label="Navegação principal"
-        style={{ flex: 1, boxSizing: 'border-box', padding: '14px 12px 12px', display: 'flex', flexDirection: 'column', gap: 14, borderRadius: 20, color: t.text, ...glass(t) }}
+        style={{ flex: 1, boxSizing: 'border-box', padding: '6px 4px 12px 0', display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {ITEMS.map((i) => {

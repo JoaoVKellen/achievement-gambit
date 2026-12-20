@@ -3,7 +3,8 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Appearance } from '../../shared/api'
+import type { AmbientPalette, Appearance } from '../../shared/api'
+import { AmbientArtContext } from './ambient'
 import { Sidebar, type ScreenName } from './components/Sidebar'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { useData } from './data'
@@ -20,6 +21,12 @@ import { TitleBar } from './components/TitleBar'
 import { api } from './data'
 import { LaunchProvider } from './launch'
 
+/** #RRGGBB → rgba com transparência, para o véu sobre a arte do jogo */
+const veil = (hex: string, a: number): string => {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
 export function App(): JSX.Element {
   const [screen, setScreen] = useState<ScreenName>('home')
   const scroller = useRef<HTMLDivElement>(null)
@@ -30,7 +37,19 @@ export function App(): JSX.Element {
   const settings = useData((a) => a.getSettings(), [])
   const profile = useData((a) => a.getProfile(), [])
   const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
-  const theme = makeTheme(appearance)
+
+  // cores do jogo: arte do jogo em destaque (o Início e a página do jogo dizem qual) e o acento tirado dela
+  const [art, setArt] = useState<string | null>(null)
+  const [palette, setPalette] = useState<AmbientPalette | null>(null)
+  const ambientOn = appearance.colors !== 'app'
+  useEffect(() => {
+    if (!ambientOn || !art) return
+    let live = true
+    // fica com o acento anterior até chegar o novo, para não piscar
+    void api().getArtPalette(art).then((p) => { if (live) setPalette(p) }).catch(() => undefined)
+    return () => { live = false }
+  }, [art, ambientOn])
+  const theme = makeTheme(appearance, ambientOn ? palette : null)
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   const changeAppearance = useCallback((a: Appearance) => {
     setOverride(a)
@@ -53,9 +72,20 @@ export function App(): JSX.Element {
     <ThemeContext.Provider value={theme}>
       <div
         data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout}
-        style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
+        style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
       >
         <style>{GLASS_CSS}</style>
+        {ambientOn && art && (
+          <>
+            {/* a arte do jogo, muito desfocada, por trás de toda a janela; um véu do tom escolhido por cima */}
+            <div
+              key={art} aria-hidden="true" data-testid="ambient-art" className="ag-ambient"
+              style={{ position: 'absolute', inset: -80, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${JSON.stringify(art)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(64px) saturate(140%)', opacity: theme.dark ? 0.8 : 0.5 }}
+            />
+            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
+          </>
+        )}
+        <AmbientArtContext.Provider value={setArt}>
         <LaunchProvider>
         <TitleBar
           onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
@@ -78,6 +108,7 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
+        </AmbientArtContext.Provider>
       </div>
     </ThemeContext.Provider>
   )
