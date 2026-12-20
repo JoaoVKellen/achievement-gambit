@@ -8,8 +8,8 @@ import { isAllowedExternal } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createMediaBridge } from './overlay/media'
 import { overlayView } from './overlay/data'
-import { OVERLAY_ACCELERATOR, createOverlay, registerOverlayHotkey } from './overlay/window'
-import { createHandlers, readAppearance, readFolders, registerIpc } from './ipc'
+import { createOverlay, overlayHotkey } from './overlay/window'
+import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc } from './ipc'
 import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
@@ -206,6 +206,7 @@ async function cycle(): Promise<void> {
 
 const mediaBridge = createMediaBridge()
 const overlay = createOverlay({ preload: join(__dirname, '../preload/index.js') })
+let hotkey: ReturnType<typeof overlayHotkey> | null = null
 const toaster = createToaster({ position: () => readNotificationSettings(db).position })
 
 /**
@@ -352,8 +353,8 @@ if (!app.requestSingleInstanceLock()) {
     if (needsWindow(mainWindow) || !mainWindow) {
       mainWindow = createWindow()
       // a página escondida do Social Club não pode manter a app viva sem janela
-      mainWindow.on('closed', () => { rockstarPage.close(); globalShortcut.unregister(OVERLAY_ACCELERATOR); overlay.destroy(); mediaBridge.stop() })
-      if (!registerOverlayHotkey(overlay)) console.warn('Atalho do quick overlay ocupado por outra app')
+      mainWindow.on('closed', () => { rockstarPage.close(); hotkey?.unregister(); overlay.destroy(); mediaBridge.stop() })
+      hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
       return
     }
     if (mainWindow.isMinimized()) mainWindow.restore()
@@ -406,7 +407,8 @@ if (!app.requestSingleInstanceLock()) {
             data: () => overlayView(db, watcher.runningGames()),
             media: () => mediaBridge.state(),
             control: (cmd) => mediaBridge.control(cmd),
-            close: () => overlay.hide()
+            close: () => overlay.hide(),
+            setHotkey: (accel) => hotkey?.set(accel) ?? false
           },
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),

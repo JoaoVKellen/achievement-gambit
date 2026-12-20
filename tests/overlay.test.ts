@@ -36,7 +36,7 @@ describe('quick overlay: dados da sessão', () => {
     expect(v.sessionUnlocks).toBe(2)
     expect(v.sessionXp).toBe(150)
     expect(v.next?.name).toBe('rara')
-    expect(v.hotkey).toBe('Ctrl+Shift+G')
+    expect(v.hotkey).toBe('')
   })
 
   it('a próxima conquista é a mais comum que falta', () => {

@@ -28,7 +28,7 @@ import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
-import { OVERLAY_HOTKEY } from './overlay/data'
+import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
 import {
@@ -89,7 +89,7 @@ export interface IpcDeps {
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
-  overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void }
+  overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
   /** pop-up discreto de Instalar e Jogar */
@@ -104,6 +104,11 @@ const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
+
+/** Atalho do quick overlay guardado (o de origem, Ctrl+Shift+G, se não houver ou for estranho). */
+export function readOverlayHotkey(db: Db): string {
+  return normalizeHotkey(repo.getSyncState(db, 'overlay_hotkey')) ?? DEFAULT_OVERLAY_HOTKEY
+}
 
 /** Aparência guardada; valores antigos ou estranhos caem no padrão (escuro, vidro, blocos). */
 export function readAppearance(db: Db): Appearance {
@@ -290,7 +295,16 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getHome: async () => homeView(db),
     getNews: () => news(),
     async getOverlay() {
-      return deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: OVERLAY_HOTKEY }
+      const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }
+      return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)) }
+    },
+    async setOverlayHotkey(raw) {
+      const accel = normalizeHotkey(raw)
+      if (!accel) throw new Error('Atalho inválido')
+      if (deps.overlay?.setHotkey && !deps.overlay.setHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
+      repo.setSyncState(db, 'overlay_hotkey', accel)
+      deps.onChanged?.()
+      return { ok: true, hotkey: accel }
     },
     async getMedia() {
       return deps.overlay?.media() ?? null
@@ -395,6 +409,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         appVersion: deps.appVersion ?? null,
         notifications: readNotificationSettings(db),
         gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') },
+        overlayHotkey: readOverlayHotkey(db),
         priceKeys: { itad: loadPriceKey('itad', deps.store, deps.cipher) !== null, ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
       }
     },

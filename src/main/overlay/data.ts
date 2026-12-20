@@ -1,13 +1,11 @@
 import type { Db } from '../db/database'
 import type { OverlayView } from '../../shared/api'
 
-export const OVERLAY_HOTKEY = 'Ctrl+Shift+G'
-
 interface GameRow { id: number; name: string; steamAppId: number | null; coverUrl: string | null }
 
 /**
  * Dados do quick overlay: o jogo aberto (ou o último jogado), o que se ganhou nesta sessão e a
- * conquista que falta mais fácil. `runningIds`: jogos com sessão aberta segundo o vigia de processos.
+ * conquista que falta mais fácil (o atalho é preenchido pela ipc). `runningIds`: jogos com sessão aberta segundo o vigia de processos.
  */
 export function overlayView(db: Db, runningIds: number[]): OverlayView {
   const open = db.prepare(
@@ -18,7 +16,7 @@ export function overlayView(db: Db, runningIds: number[]): OverlayView {
   const gameId = live?.gameId ?? (db.prepare(
     `SELECT game_id AS gameId FROM sessions ORDER BY COALESCE(ended_at, started_at) DESC LIMIT 1`
   ).get() as { gameId: number } | undefined)?.gameId ?? null
-  const empty: OverlayView = { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: OVERLAY_HOTKEY }
+  const empty: OverlayView = { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }
   if (gameId === null) return empty
   const game = gameRow(db, gameId)
   if (!game) return empty
@@ -47,7 +45,7 @@ export function overlayView(db: Db, runningIds: number[]): OverlayView {
     ? { name: pick.name, description: pick.description, iconUrl: pick.iconUrl, rarityPct: pick.rarityPct, progress: pick.tot && pick.cur !== null ? { current: pick.cur, total: pick.tot } : null }
     : null
 
-  return { game, running: !!live, sessionStartedAt: live?.startedAt ?? null, sessionUnlocks, sessionXp, next, hotkey: OVERLAY_HOTKEY }
+  return { game, running: !!live, sessionStartedAt: live?.startedAt ?? null, sessionUnlocks, sessionXp, next, hotkey: '' }
 }
 
 function gameRow(db: Db, id: number): GameRow | null {

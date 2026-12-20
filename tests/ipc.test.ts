@@ -249,6 +249,17 @@ describe('quick overlay (ipc)', () => {
     await hh.closeOverlay()
     expect(got).toEqual(['next', 'fechar'])
   })
+  it('o atalho guarda-se, é recusado se for estranho e fica o anterior se estiver ocupado', async () => {
+    const taken = new Set(['Alt+F4'])
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }), media: () => null, control: () => undefined, close: () => undefined, setHotkey: (a) => !taken.has(a) } })
+    expect((await hh.getSettings()).overlayHotkey).toBe('CommandOrControl+Shift+G')
+    expect((await hh.getOverlay()).hotkey).toBe('Ctrl+Shift+G')
+    expect(await hh.setOverlayHotkey('Ctrl+Alt+O')).toEqual({ ok: true, hotkey: 'CommandOrControl+Alt+O' })
+    expect((await hh.getSettings()).overlayHotkey).toBe('CommandOrControl+Alt+O')
+    expect((await hh.getOverlay()).hotkey).toBe('Ctrl+Alt+O')
+    expect(await hh.setOverlayHotkey('Alt+F4')).toEqual({ ok: false, hotkey: 'CommandOrControl+Alt+O' })
+    await expect(hh.setOverlayHotkey('G')).rejects.toThrow('Atalho inválido')
+  })
 })
 
 describe('tema e definições', () => {
@@ -293,7 +304,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, priceKeys: { itad: false, ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', priceKeys: { itad: false, ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))

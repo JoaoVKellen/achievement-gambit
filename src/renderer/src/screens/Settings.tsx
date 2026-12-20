@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
@@ -9,6 +9,7 @@ import { AccountRow, AutoDetectRow } from './Accounts'
 import { PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
+import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -85,6 +86,7 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
       </section>
 
       <NotificationsSection value={data.notifications} />
+      <OverlaySection hotkey={data.overlayHotkey} />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Steam</SectionTitle>
@@ -257,6 +259,62 @@ export const RELEASES_URL = 'https://github.com/JoaoVKellen/achievement-gambit/r
 type CheckUi = ManualCheck | { status: 'checking' } | null
 
 /** Versão instalada e botão "Procurar atualizações", que descarrega e instala logo a versão nova. */
+/** Quick overlay: escolher o atalho que o abre por cima do jogo. */
+export function OverlaySection({ hotkey }: { hotkey: string }): JSX.Element {
+  const t = useTheme()
+  const [current, setCurrent] = useState(hotkey)
+  const [listening, setListening] = useState(false)
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'erro' | 'dica'; text: string } | null>(null)
+  useEffect(() => setCurrent(hotkey), [hotkey])
+
+  const save = (accel: string): void => {
+    setListening(false)
+    void api().setOverlayHotkey(accel).then((r) => {
+      setCurrent(r.hotkey)
+      setMsg(r.ok ? { kind: 'ok', text: `Guardado: ${hotkeyLabel(r.hotkey)}.` } : { kind: 'erro', text: `${hotkeyLabel(accel)} já está a ser usado por outra app. Fica ${hotkeyLabel(r.hotkey)}.` })
+    }).catch(() => setMsg({ kind: 'erro', text: 'Não foi possível guardar este atalho.' }))
+  }
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (!listening) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.key === 'Escape') { setListening(false); setMsg(null); return }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
+    const accel = hotkeyFromEvent(e)
+    if (accel) save(accel)
+    else setMsg({ kind: 'dica', text: 'Usa Ctrl, Alt ou Ctrl+Shift com uma letra, um número ou uma tecla F (ou uma tecla F sozinha).' })
+  }
+  const keyCap = { display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: 8, background: t.fill, border: `1px solid ${t.edge}`, fontWeight: 700, fontSize: 14 } as const
+  return (
+    <section id="overlay" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Quick overlay</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+          Abre por cima do jogo a hora, a música, a sessão e a próxima conquista. Funciona em jogos em janela ou em ecrã inteiro sem bordas.
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Atalho</span>
+          <span data-testid="overlay-hotkey" style={keyCap}>{hotkeyLabel(current)}</span>
+          <button
+            type="button" className="ag-btn" aria-pressed={listening}
+            onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
+            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
+          >
+            {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
+          </button>
+          {current !== DEFAULT_OVERLAY_HOTKEY && (
+            <button type="button" className="ag-btn" onClick={() => save(DEFAULT_OVERLAY_HOTKEY)}
+              style={{ height: 34, padding: '0 12px', borderRadius: 10, border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
+              Repor {hotkeyLabel(DEFAULT_OVERLAY_HOTKEY)}
+            </button>
+          )}
+        </div>
+        {msg && <span role={msg.kind === 'erro' ? 'alert' : 'status'} style={{ fontSize: 13, color: msg.kind === 'erro' ? t.warn : msg.kind === 'ok' ? t.green : t.sub }}>{msg.text}</span>}
+      </Panel>
+    </section>
+  )
+}
+
 export function UpdatesSection({ appVersion }: { appVersion?: string | null }): JSX.Element {
   const t = useTheme()
   const [check, setCheck] = useState<CheckUi>(null)

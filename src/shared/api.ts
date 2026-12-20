@@ -266,6 +266,8 @@ export interface SettingsView {
   gameFolders: { auto: string[]; custom: string[] }
   /** chaves das fontes de preços guardadas neste PC */
   priceKeys: Record<PriceSourceId, boolean>
+  /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
+  overlayHotkey: string
 }
 
 export const TOAST_POSITIONS = [
@@ -354,6 +356,8 @@ export interface GambitApi {
   mediaControl(cmd: MediaCommand): Promise<void>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
+  /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
+  setOverlayHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
   /** abre a notícia na loja da Steam */
   openNews(steamAppId: number, id: string): Promise<void>
   getLibrary(filter: LibraryFilter): Promise<GameCard[]>
@@ -464,6 +468,7 @@ export const INVOKE_METHODS = [
   'getMedia',
   'mediaControl',
   'closeOverlay',
+  'setOverlayHotkey',
   'getArtPalette',
   'openNews',
   'getLibrary',
