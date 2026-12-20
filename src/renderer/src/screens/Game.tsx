@@ -4,6 +4,7 @@ import { AchievementRow } from '../components/AchievementRow'
 import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails'
 import { BuyTab } from '../components/BuyTab'
 import { IconBack, IconPlay } from '../components/Icons'
+import { NativeOptions } from '../components/NativeOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { api, useData } from '../data'
@@ -48,6 +49,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   const { data: game, error } = useData((a) => a.getGame(id), [id])
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
+  const [showOptions, setShowOptions] = useState(false)
   // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
   const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id])
   const details = store.data?.d ?? null
@@ -92,6 +94,11 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
               <IconPlay />Jogar
             </button>
+          ) : game.native ? (
+            <button type="button" onClick={() => void launch.start(game)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+              Escolher executável
+            </button>
           ) : choices.length > 0 ? (
             <button type="button" onClick={() => void launch.start(game, 'install')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
@@ -104,6 +111,12 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               Jogar na {PLATFORM_NAMES[p]}
             </button>
           ))}
+          {game.native && (
+            <button type="button" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}
+              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: showOptions ? 'rgba(255,255,255,0.16)' : 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              Opções
+            </button>
+          )}
           {game.steamAppId !== null && (
             <a href={`https://steamdb.info/app/${game.steamAppId}/`} target="_blank" rel="noreferrer"
               style={{ display: 'inline-flex', alignItems: 'center', height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
@@ -123,6 +136,8 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
           </p>
         )}
       </section>
+
+      {game.native && showOptions && <NativeOptions game={game} onRemoved={onBack} />}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />

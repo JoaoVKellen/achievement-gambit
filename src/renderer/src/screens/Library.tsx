@@ -3,7 +3,7 @@ import type { Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
-import { useData } from '../data'
+import { api, nativeExeMessage, useData } from '../data'
 import { useLauncher } from '../launch'
 import { PLATFORM_SHORT, useTheme } from '../theme'
 
@@ -27,6 +27,21 @@ export function Library({
   const [state, setState] = useState<State>(initial.state)
   useEffect(() => onFiltersChange?.({ search, platform, state }), [search, platform, state, onFiltersChange])
   const launch = useLauncher()
+  const [addMsg, setAddMsg] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  async function addGame(): Promise<void> {
+    setAddMsg(null)
+    setAdding(true)
+    try {
+      const r = await api().addNativeGame()
+      if (r.ok) onOpenGame(r.gameId)
+      else setAddMsg(nativeExeMessage(r))
+    } catch {
+      setAddMsg('Não foi possível adicionar o jogo.')
+    } finally {
+      setAdding(false)
+    }
+  }
   const { data } = useData(
     (a) => a.getLibrary({ search: search || undefined, platform: platform === 'todas' ? undefined : platform, installedOnly: state === 'instalados' || undefined, notInstalledOnly: state === 'nao-instalados' || undefined }),
     [search, platform, state]
@@ -36,10 +51,17 @@ export function Library({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <PageTitle>Biblioteca</PageTitle>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <button
+            type="button" onClick={() => void addGame()} disabled={adding} title="Junta um jogo sem loja escolhendo o executável"
+            style={{ height: 36, padding: '0 16px', borderRadius: 999, border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: adding ? 'default' : 'pointer' }}
+          >
+            {adding ? 'A escolher…' : 'Adicionar jogo'}
+          </button>
           <RefreshButton />
           <SearchBox value={search} onChange={setSearch} />
         </div>
       </div>
+      {addMsg && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{addMsg}</p>}
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <Segmented
           label="Filtrar por estado" value={state} onChange={setState}

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ActivityView, GameCard, Platform } from '../../shared/api'
 import { ProgressBar } from './components/ProgressBar'
-import { api, launchMessage } from './data'
+import { api, launchMessage, nativeExeMessage } from './data'
 import { glass } from './glass'
 import { PLATFORM_NAMES, PLATFORM_SHORT, solidFor, useTheme } from './theme'
 
@@ -33,9 +33,15 @@ export function pickPlatform(g: LaunchGame, kind: LaunchKind): Platform | 'pergu
 /** Lojas de consola: os jogos não se lançam no PC, o botão abre a loja da consola. */
 export const CONSOLE_PLATFORMS: Platform[] = ['psn', 'nintendo']
 
-/** "Jogar", "Instalar" ou, para jogos só de consola, "Ver na loja". */
-export function actionLabel(g: LaunchGame): 'Jogar' | 'Instalar' | 'Ver na loja' {
+/** Jogo só sem loja (secção Nativo): lança-se pelo executável escolhido. */
+export function isNativeOnly(g: Pick<LaunchGame, 'platforms'>): boolean {
+  return g.platforms.every((p) => p === 'native')
+}
+
+/** "Jogar", "Instalar", "Escolher executável" (jogo sem loja sem .exe) ou, para jogos só de consola, "Ver na loja". */
+export function actionLabel(g: LaunchGame): 'Jogar' | 'Instalar' | 'Ver na loja' | 'Escolher executável' {
   if (g.installed) return 'Jogar'
+  if (isNativeOnly(g)) return 'Escolher executável'
   const c = launchChoices(g, 'install')
   return c.length > 0 && c.every((p) => CONSOLE_PLATFORMS.includes(p)) ? 'Ver na loja' : 'Instalar'
 }
@@ -96,6 +102,16 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   const start = useCallback(
     async (g: LaunchGame, kind: LaunchKind = g.installed ? 'play' : 'install', platform?: Platform): Promise<void> => {
+      // jogo sem loja e sem executável: escolhe-se o .exe (depois o botão passa a Jogar)
+      if (!g.installed && isNativeOnly(g)) {
+        setError(null)
+        try {
+          setError(nativeExeMessage(await api().chooseGameExe(g.id)))
+        } catch {
+          setError('Não foi possível escolher o executável.')
+        }
+        return
+      }
       if (platform) return run(g, kind, platform)
       const pick = pickPlatform(g, kind)
       if (pick === 'perguntar') {

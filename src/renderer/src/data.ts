@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GambitApi, LaunchResult } from '../../shared/api'
+import type { GambitApi, LaunchResult, NativeExeError } from '../../shared/api'
 
 export const api = (): GambitApi => (window as unknown as { gambit: GambitApi }).gambit
 
@@ -30,9 +30,22 @@ export function useData<T>(load: (a: GambitApi) => Promise<T>, deps: unknown[]):
 }
 
 const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {
-  'sem-executavel': 'Não encontrei o executável deste jogo.',
+  'sem-executavel': 'Este jogo não tem executável. Na página do jogo, usa Escolher executável.',
   launcher: 'Não foi possível abrir o launcher.',
   'nao-encontrado': 'Este jogo já não está disponível nesta plataforma.'
+}
+
+const NATIVE_EXE_ERRORS: Record<NativeExeError, string | null> = {
+  cancelado: null,
+  'nao-exe': 'Escolhe o ficheiro .exe do jogo.',
+  'nao-encontrado': 'Não foi possível encontrar esse ficheiro.',
+  proibido: 'Esta pasta tem ficheiros de cracks ou de emuladores da Steam: o Gambit não junta jogos assim.',
+  loja: 'Este jogo abre pela loja onde o tens.'
+}
+
+/** Mensagem de Escolher executável / Adicionar jogo (null quando correu bem ou foi cancelado). */
+export function nativeExeMessage(r: { ok: true } | { ok: false; error: NativeExeError }): string | null {
+  return r.ok ? null : NATIVE_EXE_ERRORS[r.error]
 }
 
 export function launchMessage(r: LaunchResult): string | null {
