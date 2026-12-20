@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.6',
+    items: [
+      'Cinco tons para o tema escuro e cinco para o claro, à escolha em Definições › Aparência.',
+      'Tema claro mais escuro, para não cansar a vista.',
+      'Só o conteúdo desliza: a barra de deslocamento já não fica por baixo do botão de fechar.',
+      'Pesquisa nova na barra de título (saiu a do Início).'
+    ]
+  },
+  {
     version: '0.5.5',
     items: [
       'As atualizações automáticas e o botão "Procurar atualizações" passam a funcionar. A partir desta versão, as versões novas chegam sozinhas.'
