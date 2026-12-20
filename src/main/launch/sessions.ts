@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { execFile } from 'node:child_process'
 import type { Db } from '../db/database'
 import { startSession, endSession } from '../db/repo'
 
@@ -81,9 +82,42 @@ export class SessionWatcher {
   }
 }
 
-/** Lista real de processos (ps-list é ESM; import dinâmico). */
-export async function psListProcesses(): Promise<ProcInfo[]> {
-  const { default: psList } = await import('ps-list')
-  const list = await psList()
-  return list.map((p) => ({ pid: p.pid, path: p.path, name: p.name }))
+/** Converte a saída JSON do Get-CimInstance Win32_Process. */
+export function parseCimJson(text: string): ProcInfo[] {
+  const t = text.replace(/^\uFEFF/, '').trim()
+  if (!t) return []
+  const data = JSON.parse(t) as unknown
+  const arr = Array.isArray(data) ? data : [data]
+  const out: ProcInfo[] = []
+  for (const r of arr as { ProcessId?: number; Name?: string; ExecutablePath?: string | null }[]) {
+    if (!r || typeof r.ProcessId !== 'number') continue
+    out.push({
+      pid: r.ProcessId,
+      name: r.Name ?? '',
+      path: r.ExecutablePath ? r.ExecutablePath : undefined
+    })
+  }
+  return out
+}
+
+const CIM_COMMAND =
+  '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' +
+  'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,ExecutablePath | ConvertTo-Json -Compress'
+
+export type ExecText = (file: string, args: string[]) => Promise<string>
+
+const defaultExec: ExecText = (file, args) =>
+  new Promise((resolve, reject) => {
+    execFile(
+      file,
+      args,
+      { windowsHide: true, timeout: 15000, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
+      (err, stdout) => (err ? reject(err) : resolve(stdout))
+    )
+  })
+
+/** Lista real de processos no Windows (ps-list não devolve path no Windows). */
+export async function psListProcesses(exec: ExecText = defaultExec): Promise<ProcInfo[]> {
+  const out = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', CIM_COMMAND])
+  return parseCimJson(out)
 }

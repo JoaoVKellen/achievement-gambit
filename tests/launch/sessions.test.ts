@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Db } from '../../src/main/db/database'
 import { openDatabase } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
-import { SessionWatcher } from '../../src/main/launch/sessions'
+import { SessionWatcher, parseCimJson, psListProcesses } from '../../src/main/launch/sessions'
 
 type Proc = { pid: number; path?: string; name: string }
 
@@ -150,5 +150,39 @@ describe('SessionWatcher', () => {
     procs = [{ pid: 1, name: 'a', path: 'C:\\Games\\DS\\a.exe' }]
     await w.tick()
     expect(rows()).toHaveLength(1)
+  })
+})
+
+describe('tick sem jogos vigiados', () => {
+  it('não chama listProcesses', async () => {
+    const list = vi.fn(async () => [] as Proc[])
+    const w2 = new SessionWatcher({ listProcesses: list, now: () => 0, db, onGameClosed: () => {} })
+    await w2.tick()
+    expect(list).not.toHaveBeenCalled()
+  })
+})
+
+describe('parseCimJson', () => {
+  it('array, com caminho acentuado e ExecutablePath null', () => {
+    const txt = JSON.stringify([
+      { ProcessId: 4, Name: 'System', ExecutablePath: null },
+      { ProcessId: 9, Name: 'jogo.exe', ExecutablePath: 'C:\\Jogos\\Ação\\jogo.exe' }
+    ])
+    expect(parseCimJson(txt)).toEqual([
+      { pid: 4, name: 'System', path: undefined },
+      { pid: 9, name: 'jogo.exe', path: 'C:\\Jogos\\Ação\\jogo.exe' }
+    ])
+  })
+  it('objeto único e saída vazia', () => {
+    expect(parseCimJson(String.raw`{"ProcessId":1,"Name":"a","ExecutablePath":"C:\\a.exe"}`)).toEqual([
+      { pid: 1, name: 'a', path: 'C:\\a.exe' }
+    ])
+    expect(parseCimJson('  \n')).toEqual([])
+  })
+  it('psListProcesses usa powershell e rejeita se o exec falha', async () => {
+    const ok = vi.fn(async (_f: string, _a: string[]) => '[{"ProcessId":2,"Name":"b","ExecutablePath":null}]')
+    expect(await psListProcesses(ok)).toEqual([{ pid: 2, name: 'b', path: undefined }])
+    expect(ok.mock.calls[0][0]).toBe('powershell.exe')
+    await expect(psListProcesses(async () => { throw new Error('x') })).rejects.toThrow('x')
   })
 })
