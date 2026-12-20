@@ -11,7 +11,7 @@ import { useData } from './data'
 import { Achievements, type AchievementsTab } from './screens/Achievements'
 import { Game } from './screens/Game'
 import { Home } from './screens/Home'
-import { Library } from './screens/Library'
+import { DEFAULT_LIBRARY_FILTERS, Library, type LibraryFilters } from './screens/Library'
 import { Profile } from './screens/Profile'
 import { Settings } from './screens/Settings'
 import { Discover } from './screens/Discover'
@@ -27,12 +27,22 @@ const veil = (hex: string, a: number): string => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
 
+const BACK_LABELS: Record<ScreenName, string> = {
+  home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Descobrir', profile: 'Perfil', settings: 'Definições'
+}
+
 export function App(): JSX.Element {
   const [screen, setScreen] = useState<ScreenName>('home')
   const scroller = useRef<HTMLDivElement>(null)
   const [gameId, setGameId] = useState<number | null>(null)
   const [achTab, setAchTab] = useState<AchievementsTab>('todas')
-  const [search, setSearch] = useState('')
+  const [libFilters, setLibFilters] = useState<LibraryFilters>(DEFAULT_LIBRARY_FILTERS)
+  // de onde se abriu a página do jogo, para "voltar" ir para lá, no mesmo sítio da lista
+  const [gameFrom, setGameFrom] = useState<ScreenName>('library')
+  const screenRef = useRef<ScreenName>('home')
+  screenRef.current = screen
+  const scrollMemo = useRef<Partial<Record<ScreenName, number>>>({})
+  const restoreTo = useRef<number | null>(null)
   const [override, setOverride] = useState<Appearance | null>(null)
 
   const settings = useData((a) => a.getSettings(), [])
@@ -57,8 +67,20 @@ export function App(): JSX.Element {
     void api().setAppearance(a).catch(() => setOverride(null))
   }, [])
 
-  const openGame = useCallback((id: number) => { setGameId(id); setScreen('game') }, [])
-  const go = useCallback((s: ScreenName) => { if (s === 'library') setSearch(''); if (s === 'achievements') setAchTab('todas'); setScreen(s) }, [])
+  const openGame = useCallback((id: number) => {
+    const from = screenRef.current
+    if (from !== 'game') {
+      setGameFrom(from)
+      scrollMemo.current[from] = scroller.current?.scrollTop ?? 0
+    }
+    setGameId(id)
+    setScreen('game')
+  }, [])
+  const backFromGame = useCallback(() => {
+    restoreTo.current = scrollMemo.current[gameFrom] ?? 0
+    setScreen(gameFrom)
+  }, [gameFrom])
+  const go = useCallback((s: ScreenName) => { if (s === 'achievements') setAchTab('todas'); setScreen(s) }, [])
   const openBacklog = useCallback(() => { setAchTab('backlog'); setScreen('achievements') }, [])
   // do separador Comprar para Definições › Preços
   const openPriceSettings = useCallback(() => {
@@ -73,8 +95,24 @@ export function App(): JSX.Element {
     window.setTimeout(find, 50)
   }, [])
 
-  // cada ecrã novo abre no topo
-  useEffect(() => { scroller.current?.scrollTo?.({ top: 0 }) }, [screen])
+  // cada ecrã novo abre no topo; ao voltar de um jogo, no sítio onde estava (quando a lista já carregou)
+  useEffect(() => {
+    const el = scroller.current
+    const target = restoreTo.current
+    restoreTo.current = null
+    if (!target || !el) {
+      el?.scrollTo?.({ top: 0 })
+      return
+    }
+    let tries = 0
+    let timer = 0
+    const tryRestore = (): void => {
+      if (el.scrollHeight - el.clientHeight >= target || ++tries >= 30) el.scrollTo?.({ top: target })
+      else timer = window.setTimeout(tryRestore, 50)
+    }
+    tryRestore()
+    return () => window.clearTimeout(timer)
+  }, [screen])
 
   useEffect(() => {
     document.body.style.margin = '0'
@@ -111,8 +149,8 @@ export function App(): JSX.Element {
           </div>
           <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
           {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenBacklog={openBacklog} />}
-          {screen === 'library' && <Library key={search} initialSearch={search} onOpenGame={openGame} />}
-          {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} onOpenSettings={openPriceSettings} />}
+          {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
+          {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} />}
           {screen === 'discover' && <Discover />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
