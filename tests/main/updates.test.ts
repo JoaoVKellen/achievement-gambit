@@ -129,6 +129,12 @@ describe('Procurar atualizações (botão)', () => {
     expect(s.u.installs).toBe(1)
   })
 
+  it('release ainda sem latest.yml: diz que há uma versão a ser publicada', async () => {
+    const s0 = await import('../../src/main/updates')
+    expect(s0.publishing(new Error('Cannot find latest.yml in the latest release artifacts (https://github.com/x/y/releases/download/v0.8.1/latest.yml): HttpError: 404'))).toBe(true)
+    expect(s0.publishing(new Error('net::ERR_INTERNET_DISCONNECTED'))).toBe(false)
+  })
+
   it('na versão Portátil e em desenvolvimento não procura', async () => {
     const s = await setup()
     expect(await s.mod.checkNow(true)).toEqual({ status: 'unavailable', reason: 'portable' })

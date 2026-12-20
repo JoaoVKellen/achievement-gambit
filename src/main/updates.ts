@@ -100,8 +100,14 @@ export async function checkNow(portable = isPortable(), log: (...a: unknown[]) =
   } catch (e) {
     installWhenReady = false
     log('Atualizações: não foi possível verificar', e)
-    return { status: 'error' }
+    return publishing(e) ? { status: 'error', reason: 'a-publicar' } : { status: 'error' }
   }
+}
+
+/** A release mais recente ainda não tem o latest.yml (está a ser publicada neste momento). */
+export function publishing(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e)
+  return /latest\.yml|HttpError: 404|status code 404/i.test(msg)
 }
 
 /** Fecha a app, instala e volta a abrir. */
