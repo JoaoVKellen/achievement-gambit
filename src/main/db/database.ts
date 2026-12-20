@@ -48,5 +48,28 @@ export function openDatabase(path: string): Db {
   if (!gameCols.includes('launch_args')) {
     db.exec('ALTER TABLE games ADD COLUMN launch_args TEXT')
   }
+  cacheStatements(db)
   return db
+}
+
+/** quantas frases SQL diferentes ficam preparadas (as construídas com listas variáveis não enchem a memória) */
+const MAX_CACHED = 400
+
+/**
+ * Guarda as frases SQL já preparadas. Cada db.prepare compilava a frase de novo: no recálculo do
+ * progresso eram milhares por ciclo. As frases do better-sqlite3 podem reutilizar-se à vontade
+ * (aqui nenhuma usa pluck, raw ou iterate, que mudariam o estado de uma frase partilhada).
+ */
+function cacheStatements(db: Db): void {
+  const prepare = db.prepare.bind(db)
+  const cache = new Map<string, Database.Statement>()
+  db.prepare = ((sql: string) => {
+    let st = cache.get(sql)
+    if (!st) {
+      if (cache.size >= MAX_CACHED) cache.clear()
+      st = prepare(sql)
+      cache.set(sql, st)
+    }
+    return st
+  }) as Db['prepare']
 }

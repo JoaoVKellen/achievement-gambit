@@ -288,7 +288,14 @@ export interface MusicTrack {
   artist: string
   /** segundos */
   duration: number
+  /** capa do álbum (só nos resultados da pesquisa) */
+  cover?: string | null
 }
+
+/** Pesquisa no Spotify inteiro: até 10 músicas e 10 playlists. */
+export type MusicSearch =
+  | { state: 'ok'; tracks: MusicTrack[]; playlists: MusicPlaylist[] }
+  | { state: 'windows' | 'reconnect' | 'offline' }
 
 /**
  * As playlists para a ilha: ok; windows = a fonte é o Windows (ou o Spotify não está ligado);
@@ -761,8 +768,13 @@ export interface GambitApi {
   getMusicLibrary(): Promise<MusicLibrary>
   /** as músicas de uma playlist (até 100) */
   getPlaylistTracks(id: string): Promise<MusicTrack[]>
-  /** põe uma playlist a tocar, desde o início ou a partir de uma música; abre o Spotify se estiver fechado */
-  playMusic(playlistUri: string, trackUri?: string | null): Promise<PlayResult>
+  /** procura músicas e playlists em todo o Spotify */
+  searchMusic(query: string): Promise<MusicSearch>
+  /**
+   * Põe uma playlist a tocar, desde o início ou a partir de uma música; sem playlist (null), toca só a
+   * música. Abre o Spotify se estiver fechado.
+   */
+  playMusic(playlistUri: string | null, trackUri?: string | null): Promise<PlayResult>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
@@ -984,6 +996,7 @@ export const INVOKE_METHODS = [
   'openMusicApp',
   'getMusicLibrary',
   'getPlaylistTracks',
+  'searchMusic',
   'playMusic',
   'closeOverlay',
   'setOverlayHotkey',

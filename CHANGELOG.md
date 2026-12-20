@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.10.10
+
+- Ilha da música: clica numa playlist para veres as músicas (o ▶ na capa põe-na a tocar logo).
+- A pesquisa procura agora em todo o Spotify: escreve o nome de uma música ou de uma playlist e toca-a dali.
+- A app está mais leve: a Biblioteca, a página do jogo, o Início e o recálculo do progresso ficaram 2 a 5 vezes mais rápidos, e os cartões da Biblioteca pesam menos à placa gráfica.
+- A procura de jogos abertos usa uma só PowerShell sempre aberta, em vez de abrir uma nova a cada 30 segundos.
+
 ## 0.10.9
 
 - Ilha da música: com o Spotify ligado, o botão das playlists mostra as tuas playlists. Clica numa para a pôr a tocar, ou na seta para escolher a música.

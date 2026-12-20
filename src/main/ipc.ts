@@ -122,7 +122,7 @@ export interface IpcDeps {
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
   /** conta do Spotify (fonte de música à escolha) */
-  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'> & Partial<Pick<Spotify, 'canBrowse' | 'playlists' | 'playlistTracks' | 'play'>>
+  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'> & Partial<Pick<Spotify, 'canBrowse' | 'playlists' | 'playlistTracks' | 'search' | 'play'>>
   /** abre a app do Spotify (ou o leitor no navegador) */
   musicApp?: { open(): Promise<unknown> }
   overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
@@ -556,9 +556,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!useSpotify() || !deps.spotify?.playlistTracks) return []
       return deps.spotify.playlistTracks(id)
     },
+    async searchMusic(query) {
+      if (typeof query !== 'string' || query.length > 200) throw new Error('Pesquisa inválida')
+      if (!useSpotify() || !deps.spotify?.search) return { state: 'windows' }
+      return deps.spotify.search(query)
+    },
     async playMusic(playlistUri, trackUri) {
-      if (!isContextUri(playlistUri)) throw new Error('Playlist inválida')
+      if (playlistUri !== null && !isContextUri(playlistUri)) throw new Error('Playlist inválida')
       if (trackUri != null && !isItemUri(trackUri)) throw new Error('Música inválida')
+      if (playlistUri === null && trackUri == null) throw new Error('Música inválida')
       if (!useSpotify() || !deps.spotify?.play) return 'reconnect'
       const launch = deps.musicApp ? () => deps.musicApp!.open() : undefined
       return deps.spotify.play({ playlistUri, trackUri: trackUri ?? null }, launch)

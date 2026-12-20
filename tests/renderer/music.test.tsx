@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
 import { TitleBarIsland } from '../../src/renderer/src/components/MusicIsland'
 import { MusicSection } from '../../src/renderer/src/screens/Settings'
-import type { MusicLibrary, MusicPlaylist, MusicTrack, PlayResult } from '../../src/shared/api'
+import type { MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, PlayResult } from '../../src/shared/api'
 import { installFakeApi, settings } from './fakeApi'
 
 describe('dynamic island da barra de cima', () => {
@@ -175,12 +175,13 @@ describe('playlists do Spotify na ilha', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Playlists' }))
     // a que está a tocar fica marcada
-    expect(await screen.findByRole('button', { name: 'Para jogar, a tocar' })).toBeTruthy()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Procurar nas playlists' }), { target: { value: 'boss' } })
+    expect(await screen.findByRole('button', { name: 'Para jogar, a tocar. Tocar outra vez' })).toBeTruthy()
+    const search = screen.getByRole('textbox', { name: 'Procurar músicas e playlists' })
+    fireEvent.change(search, { target: { value: 'boss' } })
     expect(screen.getByRole('list', { name: 'As tuas playlists' }).querySelectorAll('[role="listitem"]')).toHaveLength(1)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Procurar nas playlists' }), { target: { value: 'zzz' } })
-    expect(screen.getByText('Nenhuma playlist com "zzz".')).toBeTruthy()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Procurar nas playlists' }), { target: { value: '' } })
+    fireEvent.change(search, { target: { value: 'zzz' } })
+    expect(await screen.findByText('Nada encontrado para "zzz".')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar a pesquisa' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ver as músicas de Para jogar' }))
     const tracks = await screen.findByRole('list', { name: 'Músicas de Para jogar' })
     await waitFor(() => expect(tracks.textContent).toContain('Overclocked'))
@@ -232,5 +233,48 @@ describe('playlists do Spotify na ilha', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ligar outra vez' }))
     expect(api.connectSpotify).toHaveBeenCalledWith(id)
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ligar outra vez' })).toBeNull())
+  })
+})
+
+describe('ilha: pesquisa no Spotify inteiro', () => {
+  it('procura músicas e playlists; clicar numa música toca-a, clicar numa playlist abre-a', async () => {
+    const found = PL(9, 'Vida Loka mix')
+    const api = installFakeApi({
+      getMusicLibrary: library,
+      searchMusic: vi.fn(async (q: string): Promise<MusicSearch> => ({ state: 'ok', tracks: [{ ...TRACK(5, `Vida Loka, Pt. 1`), artist: 'Racionais MCs', cover: null }, TRACK(6, 'Vida Loka, Pt. 2')], playlists: q.includes('vida') ? [found] : [] })),
+      getPlaylistTracks: async () => [TRACK(7, 'Negro Drama')]
+    })
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Playlists' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Procurar músicas e playlists' }), { target: { value: 'vida loka' } })
+    const songs = await screen.findByRole('list', { name: 'Músicas encontradas' })
+    expect(songs.querySelectorAll('[role="listitem"]')).toHaveLength(2)
+    expect(api.searchMusic).toHaveBeenCalledWith('vida loka')
+    expect(screen.getByRole('list', { name: 'Playlists encontradas' }).textContent).toContain('Vida Loka mix')
+    // uma música da pesquisa toca sozinha (sem playlist)
+    fireEvent.click(screen.getByRole('button', { name: 'Tocar Vida Loka, Pt. 1, de Racionais MCs' }))
+    await waitFor(() => expect(api.playMusic).toHaveBeenCalledWith(null, TRACK(5, '').uri))
+    // o ▶ da playlist toca-a; clicar na linha abre-a
+    fireEvent.click(screen.getByRole('button', { name: 'Tocar Vida Loka mix' }))
+    await waitFor(() => expect(api.playMusic).toHaveBeenLastCalledWith(found.uri, null))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver as músicas de Vida Loka mix' }))
+    expect((await screen.findByRole('list', { name: 'Músicas de Vida Loka mix' })).textContent).toContain('Negro Drama')
+    // voltar leva à pesquisa, com o que estava escrito
+    fireEvent.click(screen.getByRole('button', { name: '‹ Pesquisa' }))
+    expect((screen.getByRole('textbox', { name: 'Procurar músicas e playlists' }) as HTMLInputElement).value).toBe('vida loka')
+  })
+
+  it('com uma letra só procura nas tuas playlists; sem resposta do Spotify avisa', async () => {
+    const api = installFakeApi({ getMusicLibrary: library, searchMusic: vi.fn(async (): Promise<MusicSearch> => ({ state: 'offline' })) })
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Playlists' }))
+    const search = await screen.findByRole('textbox', { name: 'Procurar músicas e playlists' })
+    fireEvent.change(search, { target: { value: 'x' } })
+    expect(screen.getByText('Escreve mais uma letra para procurar no Spotify.')).toBeTruthy()
+    expect(api.searchMusic).not.toHaveBeenCalled()
+    fireEvent.change(search, { target: { value: 'xq' } })
+    expect(await screen.findByText('O Spotify não respondeu à pesquisa.')).toBeTruthy()
   })
 })
