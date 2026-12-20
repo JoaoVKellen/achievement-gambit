@@ -4,7 +4,7 @@ import { api } from '../data'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
 
-export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox' }
+export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app' }
 
 const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
   cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
@@ -33,7 +33,7 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
   return {
     gog: {
       gives: 'A biblioteca completa da conta GOG (jogos instalados e não instalados), com as capas.',
-      missing: 'As conquistas e as horas da GOG ainda não chegam por esta ligação: as horas são as medidas pela app.',
+      missing: 'As horas da GOG ainda não chegam: ficam as medidas pela app. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".',
       steps: [
         <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da GOG (auth.gog.com).</>,
         <>Entra com o teu e-mail e palavra-passe da GOG, como no site. A app nunca vê a palavra-passe.</>,
@@ -44,7 +44,7 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
     },
     epic: {
       gives: 'A biblioteca completa da conta Epic (incluindo os jogos grátis que resgataste), com as capas e as horas oficiais da Epic.',
-      missing: 'As conquistas da Epic ainda não chegam por esta ligação.',
+      missing: 'As conquistas da Epic não chegam por esta ligação: vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".',
       steps: [
         <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Epic Games (epicgames.com).</>,
         <>Entra como no site: e-mail e palavra-passe, ou o botão da conta que usas (Google, Xbox, PlayStation, Steam…). A app nunca vê a palavra-passe.</>,
@@ -63,6 +63,28 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
         <>A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;gamertag&gt;</strong>. As conquistas aparecem no ecrã Conquistas com a etiqueta Xbox.</>
       ],
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para retirar também o acesso do lado da Microsoft, vai a {link('https://account.live.com/consent/Manage', 'account.live.com › Aplicações com acesso')}.</>
+    },
+    ubisoft: {
+      gives: 'A biblioteca da conta Ubisoft (jogos de PC). Os jogos do Ubisoft+ aparecem com a etiqueta "Subscrição".',
+      missing: 'As horas da Ubisoft ainda não chegam: ficam as medidas pela app. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar". As capas aparecem quando o jogo está instalado ou também existe noutra loja.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Ubisoft (connect.ubisoft.com).</>,
+        <>Entra com o e-mail e a palavra-passe da Ubisoft. A app nunca vê a palavra-passe.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código. Marca <strong>Lembrar-me</strong>, para a Ubisoft não pedir o código outra vez tão cedo.</>,
+        <>Quando a página da Ubisoft abrir com a tua conta, a janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nome&gt;</strong>.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a sessão deste PC. Para terminar também as sessões do lado da Ubisoft, muda a palavra-passe em {link('https://account.ubisoft.com/security-settings', 'account.ubisoft.com › Segurança')}.</>
+    },
+    ea: {
+      gives: 'A biblioteca da conta EA (jogos de PC comprados na EA app), com as horas oficiais. Os jogos do EA Play aparecem com a etiqueta "Subscrição".',
+      missing: 'Os jogos EA comprados na Steam ou na Epic aparecem pelas contas dessas lojas. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da EA (accounts.ea.com), a mesma da EA app.</>,
+        <>Entra com o e-mail e a palavra-passe da EA, ou com a conta que usas para entrar (Google, Xbox, PlayStation, Steam…). A app nunca vê a palavra-passe.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código que a EA te enviar.</>,
+        <>A janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;nome&gt;</strong>.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. Para terminar também as sessões do lado da EA, usa {link('https://myaccount.ea.com/cp-ui/security/index', 'myaccount.ea.com › Segurança')}.</>
     }
   }
 }

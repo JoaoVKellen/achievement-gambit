@@ -78,6 +78,10 @@ export function Settings({ onThemeChange }: { onThemeChange?: (c: ThemeChoice) =
         <SectionTitle>Chave da Steam</SectionTitle>
         <SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} />
       </section>
+
+      <p style={{ margin: 0, fontSize: 13, color: t.sub }}>
+        Achievement Gambit {data.appVersion ? `versão ${data.appVersion}` : '(versão de desenvolvimento)'}
+      </p>
     </Screen>
   )
 }

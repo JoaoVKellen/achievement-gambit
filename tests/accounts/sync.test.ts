@@ -154,3 +154,19 @@ describe('conquistas das contas', () => {
     expect(rows[1].xp).toBeGreaterThan(rows[0].xp)
   })
 })
+
+describe('jogos de subscrição', () => {
+  it('ficam com a etiqueta só quando não há compra noutra loja', async () => {
+    const { mergeAccountGames } = await import('../../src/main/accounts/sync')
+    const ubi = { ...gogProvider, id: 'ubisoft' as const, platform: 'ubisoft' as const }
+    mergeAccountGames(db, ubi, [
+      { platformGameId: '1', name: 'Far Cry 6', coverUrl: null, playtimeMinutes: null, subscription: true },
+      { platformGameId: '2', name: 'Anno 1800', coverUrl: null, playtimeMinutes: null, subscription: true }
+    ])
+    const anno = repo.findGameIdByName(db, 'Anno 1800') as number
+    repo.addPlatformLink(db, anno, { platform: 'steam', platformGameId: '916440', installDir: null })
+    const cards = libraryView(db, {})
+    expect(cards.find((g) => g.name === 'Far Cry 6')?.subscription).toBe(true)
+    expect(cards.find((g) => g.name === 'Anno 1800')?.subscription).toBe(false)
+  })
+})

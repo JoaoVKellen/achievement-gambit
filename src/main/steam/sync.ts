@@ -46,7 +46,7 @@ async function syncApp(
     throw e
   }
   const stored = db
-    .prepare("SELECT api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam'")
+    .prepare("SELECT api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam' AND fallback=0")
     .all(gameId) as { apiName: string }[]
   const known = new Set(stored.map((s) => s.apiName))
   const last = Number(repo.getSyncState(db, `steam_schema_${appId}`) ?? 0)
@@ -80,7 +80,7 @@ async function syncApp(
       repo.setSyncState(db, `steam_schema_${appId}`, String(now))
     } else {
       const rows = db
-        .prepare("SELECT id, api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam'")
+        .prepare("SELECT id, api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam' AND fallback=0")
         .all(gameId) as { id: number; apiName: string }[]
       for (const r of rows) ids.set(r.apiName, r.id)
     }
@@ -228,7 +228,7 @@ export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
     .prepare(
       `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
        FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
-       WHERE a.game_id = ? AND a.origin = 'platform' AND a.platform = 'steam'`
+       WHERE a.game_id = ? AND a.origin = 'platform' AND a.fallback = 0`
     )
     .get(gameId) as { total: number; unlocked: number }
   return {
@@ -280,7 +280,7 @@ export function recomputeProgress(db: Db, nowSec: number): void {
         .prepare(
           `SELECT COUNT(*) AS n FROM (
              SELECT a.game_id FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
-             WHERE a.origin = 'platform' AND a.platform = 'steam'
+             WHERE a.origin = 'platform' AND a.fallback = 0
              GROUP BY a.game_id HAVING COUNT(*) > 0 AND COUNT(u.achievement_id) = COUNT(*))`
         )
         .get() as { n: number }

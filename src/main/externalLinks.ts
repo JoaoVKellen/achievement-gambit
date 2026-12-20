@@ -6,7 +6,9 @@ export const EXTERNAL_HOSTS = [
   'steamdb.info',
   'www.gog.com',
   'www.epicgames.com',
-  'account.live.com'
+  'account.live.com',
+  'account.ubisoft.com',
+  'myaccount.ea.com'
 ]
 
 export function isAllowedExternal(url: string): boolean {

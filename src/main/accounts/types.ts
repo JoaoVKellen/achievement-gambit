@@ -64,7 +64,12 @@ export interface AccountProvider {
    * Lojas que devolvem o código numa página JSON própria (Epic): diz se este endereço é essa página,
    * e lê o código do texto dela. Só é usado nesse endereço exato da loja.
    */
-  codePage?: { matches(url: string): boolean; parse(text: string): string | null }
+  codePage?: {
+    matches(url: string): boolean
+    /** o que ler na página (por omissão, o texto dela); a Ubisoft guarda a sessão no armazenamento local */
+    script?: string
+    parse(text: string): string | null
+  }
   exchange(code: string, http: Fetch, nowSec: number): Promise<Credentials>
   refresh(c: Credentials, http: Fetch, nowSec: number): Promise<Credentials>
   userName(c: Credentials, http: Fetch): Promise<string>

@@ -18,7 +18,7 @@ import { winRegistry } from './platform/winRegistry'
 import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
-import { installUpdate, startUpdates, updateReady } from './updates'
+import { installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
 import type { Fetch } from './accounts/types'
@@ -115,7 +115,8 @@ async function cycle(): Promise<void> {
     accounts: {
       providers: Object.values(PROVIDERS),
       deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
-    }
+    },
+    fallback: { http: storeFetch }
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
@@ -227,7 +228,8 @@ if (!app.requestSingleInstanceLock()) {
           now: Date.now,
           http: storeFetch,
           openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
-          updates: { ready: updateReady, install: installUpdate }
+          updates: { state: updateState, install: installUpdate },
+          appVersion: app.isPackaged ? app.getVersion() : undefined
         }),
         ipcMain
       )

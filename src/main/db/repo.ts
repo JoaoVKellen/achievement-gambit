@@ -33,6 +33,8 @@ export interface AchievementRow {
   iconUrl: string | null
   rarityPct: number | null
   xp: number
+  /** veio do plano de recurso (lista de outra loja): fica "por confirmar" até desbloquear */
+  fallback?: boolean
 }
 
 export interface AchievementWithUnlock extends AchievementRow {
@@ -133,12 +135,12 @@ export function totalSeconds(db: Db, gameId: number): number {
 export function upsertAchievement(db: Db, a: AchievementRow): number {
   db.prepare(
     `INSERT INTO achievements
-       (game_id, origin, platform, api_name, name, description, icon_url, rarity_pct, xp)
-     VALUES (@gameId, @origin, @platform, @apiName, @name, @description, @iconUrl, @rarityPct, @xp)
+       (game_id, origin, platform, api_name, name, description, icon_url, rarity_pct, xp, fallback)
+     VALUES (@gameId, @origin, @platform, @apiName, @name, @description, @iconUrl, @rarityPct, @xp, @fallback)
      ON CONFLICT(game_id, origin, api_name) DO UPDATE SET
        platform=excluded.platform, name=excluded.name, description=excluded.description,
-       icon_url=excluded.icon_url, rarity_pct=excluded.rarity_pct, xp=excluded.xp`
-  ).run(a)
+       icon_url=excluded.icon_url, rarity_pct=excluded.rarity_pct, xp=excluded.xp, fallback=excluded.fallback`
+  ).run({ ...a, fallback: a.fallback ? 1 : 0 })
   const row = db
     .prepare('SELECT id FROM achievements WHERE game_id=? AND origin=? AND api_name=?')
     .get(a.gameId, a.origin, a.apiName) as { id: number }
@@ -256,10 +258,10 @@ export function steamAppIdOf(db: Db, gameId: number): number | null {
 }
 
 /** Marca uma ligação como vinda da conta da loja (e já não "conta desligada"). */
-export function markInAccount(db: Db, platform: Platform, platformGameId: string): void {
+export function markInAccount(db: Db, platform: Platform, platformGameId: string, subscription = false): void {
   db.prepare(
-    'UPDATE game_platforms SET in_account = 1, account_lost = 0 WHERE platform = ? AND platform_game_id = ?'
-  ).run(platform, platformGameId)
+    'UPDATE game_platforms SET in_account = 1, account_lost = 0, subscription = ? WHERE platform = ? AND platform_game_id = ?'
+  ).run(subscription ? 1 : 0, platform, platformGameId)
 }
 
 /** Ligações desta loja que vinham da conta e já não aparecem nela. */
@@ -317,14 +319,16 @@ export interface LinkAccountState {
   platform: Platform
   inAccount: boolean
   accountLost: boolean
+  /** na conta só por subscrição (Ubisoft+, EA Play) */
+  subscription: boolean
 }
 
 export function linkAccountStates(db: Db): LinkAccountState[] {
   return (
     db
       .prepare(
-        `SELECT game_id AS gameId, platform, in_account AS inAccount, account_lost AS accountLost FROM game_platforms`
+        `SELECT game_id AS gameId, platform, in_account AS inAccount, account_lost AS accountLost, subscription FROM game_platforms`
       )
-      .all() as { gameId: number; platform: Platform; inAccount: number; accountLost: number }[]
-  ).map((r) => ({ ...r, inAccount: r.inAccount === 1, accountLost: r.accountLost === 1 }))
+      .all() as { gameId: number; platform: Platform; inAccount: number; accountLost: number; subscription: number }[]
+  ).map((r) => ({ ...r, inAccount: r.inAccount === 1, accountLost: r.accountLost === 1, subscription: r.subscription === 1 }))
 }

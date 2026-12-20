@@ -49,6 +49,7 @@ export function GameCard({
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
           {platform && <Pill>{PLATFORM_NAMES[platform]}</Pill>}
           {!game.installed && <Pill>{game.accountLost ? 'Conta desligada' : 'Não instalado'}</Pill>}
+          {game.subscription && <Pill>Subscrição</Pill>}
         </div>
         {onPlay && (
           <button

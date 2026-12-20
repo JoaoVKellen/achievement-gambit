@@ -12,13 +12,13 @@ export const profile: ProfileView = {
 export function ach(p: Partial<AchievementView> & { id: number; name: string }): AchievementView {
   return {
     gameId: 1, gameName: 'Jogo', origin: 'platform', platform: 'steam', description: null, iconUrl: null,
-    rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, ...p
+    rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, pending: false, ...p
   }
 }
 
 export const game: GameView = {
   id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', installed: true,
-  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false,
+  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false, subscription: false,
   official: [
     ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
     ach({ id: 2, name: 'Lenda nórdica', rarityPct: 0.8, rarityTier: 'lendaria', xp: 200 })
@@ -28,7 +28,7 @@ export const game: GameView = {
 
 export const settings: SettingsView = {
   theme: 'sistema', steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
-  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }]
+  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], appVersion: '0.4.0'
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
@@ -51,7 +51,9 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     connectAccount: vi.fn(async () => ({ ok: true, name: 'joao_gog' })),
     disconnectAccount: vi.fn(async () => undefined),
     setProfileLook: vi.fn(async () => undefined),
-    getUpdateReady: vi.fn(async () => null),
+    getUpdateState: vi.fn(async () => null),
+    getWhatsNew: vi.fn(async () => null),
+    dismissWhatsNew: vi.fn(async () => undefined),
     installUpdate: vi.fn(async () => undefined),
     onDataChanged: vi.fn(() => () => undefined),
     ...over

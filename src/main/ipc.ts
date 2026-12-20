@@ -1,4 +1,5 @@
 import type { Db } from './db/database'
+import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
 import { installTarget, launch, playTarget, type Opener } from './launch/launcher'
 import { clearSteamKey, isValidSteamKeyFormat, loadSteamKey, saveSteamKey, type Cipher, type SecretStore } from './secrets'
@@ -22,6 +23,7 @@ import {
   type LaunchResult,
   type Platform,
   type SettingsView,
+  type UpdateState,
   type SetSteamKeyResult,
   type SteamStatus,
   type ThemeChoice
@@ -48,7 +50,9 @@ export interface IpcDeps {
   openLogin?(provider: AccountProvider): Promise<string | null>
   providers?: Record<AccountId, AccountProvider>
   /** atualização automática (só na versão instalada) */
-  updates?: { ready(): string | null; install(): void }
+  updates?: { state(): UpdateState | null; install(): void }
+  /** versão instalada da app */
+  appVersion?: string
 }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged'>
@@ -164,7 +168,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
         steamErrors: parseStringArray(repo.getSyncState(db, 'steam_errors')),
         hasKey: loadSteamKey(deps.store, deps.cipher) !== null,
         steamName: repo.getProfile(db).name,
-        accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null))
+        accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null)),
+        appVersion: deps.appVersion ?? null
       }
     },
 
@@ -245,8 +250,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
     },
 
-    async getUpdateReady() {
-      return deps.updates?.ready() ?? null
+    async getUpdateState() {
+      return deps.updates?.state() ?? null
+    },
+    async getWhatsNew() {
+      if (!deps.appVersion) return null
+      return whatsNewSince(repo.getSyncState(db, 'last_seen_version'), deps.appVersion)
+    },
+    async dismissWhatsNew() {
+      if (deps.appVersion) repo.setSyncState(db, 'last_seen_version', deps.appVersion)
     },
     async installUpdate() {
       deps.updates?.install()

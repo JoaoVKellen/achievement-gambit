@@ -47,7 +47,7 @@ export function mergeAccountGames(db: Db, provider: AccountProvider, games: Acco
           repo.upsertGame(db, { name: g.name, coverUrl: g.coverUrl, preferredPlatform: platform, exePath: null, installed: false })
         repo.addPlatformLink(db, id, { platform, platformGameId: g.platformGameId, installDir: null })
       }
-      repo.markInAccount(db, platform, g.platformGameId)
+      repo.markInAccount(db, platform, g.platformGameId, g.subscription === true)
       if (g.playtimeMinutes !== null) repo.setPlaytimeMinutes(db, platform, g.platformGameId, g.playtimeMinutes)
       if (g.coverUrl) repo.setCoverIfMissing(db, id, g.coverUrl)
     }

@@ -70,11 +70,12 @@ interface AchRow {
   unlockedAt: number | null
   progressCurrent: number | null
   progressTotal: number | null
+  fallback: number
 }
 
 const ACH_SELECT = `SELECT a.id, a.game_id AS gameId, g.name AS gameName, a.origin, a.platform,
     a.api_name AS apiName, a.name, a.description, a.icon_url AS iconUrl, a.rarity_pct AS rarityPct,
-    a.xp, u.unlocked_at AS unlockedAt, u.progress_current AS progressCurrent,
+    a.xp, a.fallback, u.unlocked_at AS unlockedAt, u.progress_current AS progressCurrent,
     u.progress_total AS progressTotal
   FROM achievements a JOIN games g ON g.id = a.game_id
   LEFT JOIN unlocks u ON u.achievement_id = a.id`
@@ -115,7 +116,8 @@ function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
       rarityTier: rarityTier(r.rarityPct),
       xp: r.xp,
       unlockedAt: r.unlockedAt,
-      progress
+      progress,
+      pending: r.fallback === 1 && r.unlockedAt === null
     }
   }
 }
@@ -161,6 +163,13 @@ function cards(db: Db): GameCard[] {
       .filter((l) => l.accountLost && !states.some((o) => o.gameId === l.gameId && o.inAccount && !o.accountLost))
       .map((l) => l.gameId)
   )
+  // só de subscrição: tem uma ligação de subscrição e nenhuma compra (nem Steam ou nativo)
+  const subscription = new Set(
+    states
+      .filter((l) => l.subscription && l.inAccount)
+      .filter((l) => !states.some((o) => o.gameId === l.gameId && (o.platform === 'steam' || o.platform === 'native' || (o.inAccount && !o.subscription))))
+      .map((l) => l.gameId)
+  )
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
     const time = repo.playTime(db, g.id)
@@ -175,6 +184,7 @@ function cards(db: Db): GameCard[] {
       hoursPlayed: Math.round((time.seconds / 3600) * 10) / 10,
       hoursSource: time.source,
       accountLost: !g.installed && lost.has(g.id),
+      subscription: subscription.has(g.id),
       lastPlayedAt: last.get(g.id) ?? null,
       achievementsUnlocked: c?.unlocked ?? 0,
       achievementsTotal: c?.total ?? 0

@@ -59,3 +59,23 @@ describe('startUpdates', () => {
     expect(loaded).toBe(false)
   })
 })
+
+describe('estado da atualização', () => {
+  it('avisa logo que encontra uma versão e mostra o progresso', async () => {
+    const mod = await import('../../src/main/updates')
+    mod.resetUpdatesForTests()
+    const handlers: Record<string, (x: unknown) => void> = {}
+    const u = { autoInstallOnAppQuit: false, on(ev: string, cb: (x: unknown) => void) { handlers[ev] = cb }, async checkForUpdates() {}, quitAndInstall() {} }
+    const pings: string[] = []
+    await mod.startUpdates(true, (v) => pings.push(v), () => undefined, async () => u as never, () => undefined)
+    handlers['update-available']({ version: '0.5.0' })
+    expect(pings).toEqual(['0.5.0'])
+    handlers['download-progress']({ percent: 42.4 })
+    handlers['download-progress']({ percent: 44 })
+    expect(pings).toHaveLength(2) // só de 10 em 10%
+    const s = mod.updateState()
+    expect(s?.version).toBe('0.5.0')
+    expect(s?.percent).toBe(44)
+    expect(s?.ready).toBe(false)
+  })
+})

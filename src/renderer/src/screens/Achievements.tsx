@@ -10,7 +10,7 @@ import { fmtDay, fmtNum } from '../format'
 import { glass } from '../glass'
 import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
-type Status = 'todas' | 'desbloqueadas' | 'por-fazer'
+type Status = 'todas' | 'desbloqueadas' | 'por-fazer' | 'por-confirmar'
 type Store = Platform | 'todas' | 'app'
 const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea']
 const RARE = new Set(['rara', 'epica', 'lendaria'])
@@ -27,6 +27,7 @@ export function Achievements(): JSX.Element {
 
   const official = list.filter((a) => a.origin !== 'app')
   const unlocked = official.filter((a) => a.unlockedAt !== null)
+  const pending = official.filter((a) => a.pending).length
   const rare = unlocked.filter((a) => RARE.has(a.rarityTier)).length
   const complete = useMemo(() => {
     const byGame = new Map<number, { n: number; done: number }>()
@@ -46,7 +47,8 @@ export function Achievements(): JSX.Element {
 
   const q = search.trim().toLowerCase()
   const rows = list.filter((a) =>
-    (status === 'todas' || (status === 'desbloqueadas') === (a.unlockedAt !== null)) &&
+    (status === 'todas' ||
+      (status === 'por-confirmar' ? a.pending : status === 'desbloqueadas' ? a.unlockedAt !== null : a.unlockedAt === null && !a.pending)) &&
     (store === 'todas' || (store === 'app' ? a.origin === 'app' : a.origin !== 'app' && a.platform === store)) &&
     (!q || a.name.toLowerCase().includes(q) || a.gameName.toLowerCase().includes(q))
   ).sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0)).slice(0, 300)
@@ -84,6 +86,7 @@ export function Achievements(): JSX.Element {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
             <StatTile label="Desbloqueadas" value={`${fmtNum(unlocked.length)} de ${fmtNum(official.length)}`} />
+            <StatTile label="Por confirmar" value={fmtNum(pending)} color={t.purple} />
             <StatTile label="Raras ou melhores" value={fmtNum(rare)} color={t.blue} />
             <StatTile label="Jogos a 100%" value={fmtNum(complete)} color={t.goldText} />
             <StatTile label="XP total" value={fmtNum(p?.xpTotal ?? 0)} color={t.accentText} />
@@ -105,7 +108,7 @@ export function Achievements(): JSX.Element {
           <SectionTitle>Todas as conquistas</SectionTitle>
           <Segmented
             label="Filtrar por estado" value={status} onChange={setStatus}
-            options={[{ value: 'todas', label: 'Todas' }, { value: 'desbloqueadas', label: 'Desbloqueadas' }, { value: 'por-fazer', label: 'Por fazer' }]}
+            options={[{ value: 'todas', label: 'Todas' }, { value: 'desbloqueadas', label: 'Desbloqueadas' }, { value: 'por-fazer', label: 'Por fazer' }, { value: 'por-confirmar', label: 'Por confirmar' }]}
           />
           <Chips
             label="Filtrar por loja" value={store} onChange={setStore}

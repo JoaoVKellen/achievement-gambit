@@ -14,7 +14,9 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
   const circle = done ? { bg: t.greenSoft, fg: t.green } : { bg: t.fill, fg: t.sub }
   const sub = done
     ? `${showGame ? `${a.gameName} · ` : ''}Desbloqueada ${fmtDay(a.unlockedAt as number)}`
-    : `${showGame ? `${a.gameName} · ` : ''}Por desbloquear`
+    : a.pending
+      ? `${showGame ? `${a.gameName} · ` : ''}Lista da ${a.platform === 'xbox' ? 'Xbox' : 'Steam'}: dá XP quando for confirmada`
+      : `${showGame ? `${a.gameName} · ` : ''}Por desbloquear`
   return (
     <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
       {a.iconUrl ? (
@@ -45,6 +47,11 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
           <span style={{ fontSize: 12, color: t.sub }}>{sub}</span>
         )}
       </div>
+      {a.pending && (
+        <span title="Conquista da lista de outra loja. Passa a contar quando uma fonte confirmar o desbloqueio." style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 10px', borderRadius: 999, background: t.purpleSoft, color: t.purple, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
+          <IconClock size={12} /> Por confirmar
+        </span>
+      )}
       {a.origin !== 'app' && <RarityPill pct={a.rarityPct} tier={a.rarityTier} />}
       {showGame && <OriginBadge origin={a.origin} platform={a.platform} />}
       <span style={{ width: 56, textAlign: 'right', fontSize: 13, fontWeight: 600, color: done ? t.accentText : t.sub }}>+{fmtNum(a.xp)} XP</span>

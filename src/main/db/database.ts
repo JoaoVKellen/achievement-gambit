@@ -24,5 +24,13 @@ export function openDatabase(path: string): Db {
   if (!linkCols.includes('playtime_minutes')) {
     db.exec('ALTER TABLE game_platforms ADD COLUMN playtime_minutes INTEGER')
   }
+  if (!linkCols.includes('subscription')) {
+    db.exec('ALTER TABLE game_platforms ADD COLUMN subscription INTEGER NOT NULL DEFAULT 0')
+  }
+  // migração: conquistas do plano de recurso (lista de outra loja, "por confirmar")
+  const achCols = (db.prepare('PRAGMA table_info(achievements)').all() as { name: string }[]).map((c) => c.name)
+  if (!achCols.includes('fallback')) {
+    db.exec('ALTER TABLE achievements ADD COLUMN fallback INTEGER NOT NULL DEFAULT 0')
+  }
   return db
 }

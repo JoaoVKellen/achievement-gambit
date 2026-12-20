@@ -5,7 +5,8 @@ import type { Detector, FileSystem, RegistryReader } from './platform/types'
 import type { SteamApi } from './steam/api'
 import { recomputeProgress, syncSteam } from './steam/sync'
 import { syncAccount, type AccountDeps } from './accounts/sync'
-import type { AccountProvider } from './accounts/types'
+import type { AccountProvider, Fetch } from './accounts/types'
+import { runFallback } from './achievements/fallback'
 
 export interface SteamAccess {
   api: SteamApi
@@ -27,6 +28,8 @@ export interface CycleDeps {
   onStep?: () => void
   /** Contas das lojas ligadas por login (cada uma isolada: uma falha não pára as outras). */
   accounts?: { providers: AccountProvider[]; deps: Omit<AccountDeps, 'db' | 'log' | 'nowSec'> }
+  /** Plano de recurso de conquistas (lista da Steam para jogos de outras lojas); precisa da chave Steam. */
+  fallback?: { http: Fetch }
 }
 
 function step(deps: CycleDeps): void {
@@ -71,6 +74,14 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
     }
   }
   if (deps.accounts?.providers.length) step(deps)
+  if (deps.fallback && deps.steam) {
+    try {
+      const n = await runFallback({ db, http: deps.fallback.http, steam: deps.steam.api, nowSec, log: deps.log })
+      if (n > 0) step(deps)
+    } catch (e) {
+      deps.log(`Plano de recurso falhou: ${String(e)}`)
+    }
+  }
   try {
     recomputeProgress(db, nowSec)
   } catch (e) {

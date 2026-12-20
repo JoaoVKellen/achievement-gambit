@@ -5,7 +5,7 @@ import '@fontsource/inter/700.css'
 import { useCallback, useEffect, useState } from 'react'
 import type { ThemeChoice } from '../../shared/api'
 import { Sidebar, type ScreenName } from './components/Sidebar'
-import { UpdateBanner } from './components/UpdateBanner'
+import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { useData } from './data'
 import { Achievements } from './screens/Achievements'
 import { Badges } from './screens/Badges'
@@ -59,6 +59,7 @@ export function App(): JSX.Element {
         {screen === 'profile' && <Profile />}
         {screen === 'settings' && <Settings onThemeChange={setOverride} />}
         <UpdateBanner />
+        <WhatsNew />
       </div>
     </ThemeContext.Provider>
   )

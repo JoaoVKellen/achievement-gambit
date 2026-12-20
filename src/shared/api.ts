@@ -21,6 +21,8 @@ export interface AchievementView {
   /** segundos desde epoch */
   unlockedAt: number | null
   progress: { current: number; total: number } | null
+  /** lista vinda de outra loja (plano de recurso): ainda ninguém confirmou o desbloqueio */
+  pending: boolean
 }
 
 export interface GameCard {
@@ -41,6 +43,8 @@ export interface GameCard {
   hoursSource: Platform | 'app'
   /** não instalado e só conhecido por uma conta que foi desligada */
   accountLost: boolean
+  /** jogo na biblioteca só por subscrição (Ubisoft+, EA Play) */
+  subscription: boolean
 }
 
 export interface GameView extends GameCard {
@@ -105,8 +109,8 @@ export interface AchievementFilter {
 }
 
 /** Lojas que se ligam por login na página oficial (a Steam continua com a chave pessoal). */
-export type AccountId = 'gog' | 'epic' | 'xbox'
-export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox']
+export type AccountId = 'gog' | 'epic' | 'xbox' | 'ubisoft' | 'ea'
+export const ACCOUNT_IDS: AccountId[] = ['gog', 'epic', 'xbox', 'ubisoft', 'ea']
 export type AccountStatus = 'desligado' | 'ligado' | 'expirada' | 'erro'
 
 export interface AccountView {
@@ -128,6 +132,8 @@ export interface SettingsView {
   hasKey: boolean
   steamName: string | null
   accounts: AccountView[]
+  /** versão instalada (null em desenvolvimento) */
+  appVersion: string | null
 }
 
 export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
@@ -157,8 +163,11 @@ export interface GambitApi {
   connectAccount(id: AccountId): Promise<ConnectAccountResult>
   disconnectAccount(id: AccountId): Promise<void>
   setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
-  /** versão já descarregada e pronta a instalar, ou null */
-  getUpdateReady(): Promise<string | null>
+  /** atualização encontrada (a descarregar ou pronta), ou null */
+  getUpdateState(): Promise<UpdateState | null>
+  /** novidades da versão instalada, se ainda não foram vistas */
+  getWhatsNew(): Promise<WhatsNew | null>
+  dismissWhatsNew(): Promise<void>
   /** fecha a app, instala a atualização e volta a abrir */
   installUpdate(): Promise<void>
   /** Devolve a função que cancela a subscrição. */
@@ -166,6 +175,18 @@ export interface GambitApi {
 }
 
 /** Métodos que passam por ipcRenderer.invoke (todos menos onDataChanged). */
+export interface UpdateState {
+  version: string
+  /** 0 a 100 enquanto descarrega */
+  percent: number
+  ready: boolean
+}
+
+export interface WhatsNew {
+  version: string
+  items: string[]
+}
+
 export const INVOKE_METHODS = [
   'getHome',
   'getLibrary',
@@ -184,7 +205,9 @@ export const INVOKE_METHODS = [
   'connectAccount',
   'disconnectAccount',
   'setProfileLook',
-  'getUpdateReady',
+  'getUpdateState',
+  'getWhatsNew',
+  'dismissWhatsNew',
   'installUpdate'
 ] as const
 

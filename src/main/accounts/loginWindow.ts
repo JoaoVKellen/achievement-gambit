@@ -46,17 +46,24 @@ export async function openLoginWindow(provider: AccountProvider, parent?: unknow
       if (code) finish(code)
     })
     // Epic: o código vem no texto de uma página JSON da própria loja (só nesse endereço).
-    win.webContents.on('did-finish-load', () => {
+    // Ubisoft: a sessão fica no armazenamento local da página da loja depois do login.
+    const readPage = (): void => {
       const page = provider.codePage
+      if (done || win.isDestroyed() || !page) return
       const url = win.webContents.getURL()
-      if (!page || !page.matches(url)) return
+      if (!page.matches(url)) return
       void win.webContents
-        .executeJavaScript('document.body ? document.body.innerText : ""')
+        .executeJavaScript(page.script ?? 'document.body ? document.body.innerText : ""')
         .then((text: unknown) => {
           const code = typeof text === 'string' ? page.parse(text) : null
           if (code) finish(code)
         })
         .catch(() => undefined)
+    }
+    win.webContents.on('did-finish-load', readPage)
+    const poll = provider.codePage?.script ? setInterval(readPage, 1000) : null
+    win.on('closed', () => {
+      if (poll) clearInterval(poll)
     })
     win.on('closed', () => finish(null))
     void win.loadURL(provider.loginUrl)

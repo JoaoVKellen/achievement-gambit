@@ -84,11 +84,28 @@ describe('Contas: Epic e Xbox', () => {
 describe('Aviso de atualização', () => {
   it('aparece quando há versão pronta e reinicia a pedido', async () => {
     const { UpdateBanner } = await import('../../src/renderer/src/components/UpdateBanner')
-    const api = installFakeApi({ getUpdateReady: async () => '0.3.0' })
+    const api = installFakeApi({ getUpdateState: async () => ({ version: '0.3.0', percent: 100, ready: true }) })
     render(<UpdateBanner />)
     expect(await screen.findByText('Versão 0.3.0 pronta')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Reiniciar e atualizar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar agora' }))
     expect(api.installUpdate).toHaveBeenCalled()
+  })
+  it('ao encontrar uma versão mostra logo o aviso com o download', async () => {
+    const { UpdateBanner } = await import('../../src/renderer/src/components/UpdateBanner')
+    installFakeApi({ getUpdateState: async () => ({ version: '0.4.0', percent: 40, ready: false }) })
+    render(<UpdateBanner />)
+    expect(await screen.findByText('Há uma versão nova: 0.4.0')).toBeTruthy()
+    expect(screen.getByText('A descarregar… 40%')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Instalar agora' })).toBeNull()
+  })
+  it('novidades aparecem uma vez e fecham', async () => {
+    const { WhatsNew } = await import('../../src/renderer/src/components/UpdateBanner')
+    const api = installFakeApi({ getWhatsNew: async () => ({ version: '0.4.0', items: ['Ubisoft e EA'] }) })
+    render(<WhatsNew />)
+    expect(await screen.findByRole('dialog', { name: 'Novidades da versão 0.4.0' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Fixe' }))
+    expect(api.dismissWhatsNew).toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
   it('sem versão pronta não mostra nada', async () => {
     const { UpdateBanner } = await import('../../src/renderer/src/components/UpdateBanner')

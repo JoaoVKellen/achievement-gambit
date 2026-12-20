@@ -48,7 +48,9 @@ describe('contas pela interface', () => {
     expect((await h.getSettings()).accounts).toEqual([
       { id: 'gog', status: 'ligado', userName: 'joao_gamer', gameCount: 1 },
       { id: 'epic', status: 'desligado', userName: null, gameCount: null },
-      { id: 'xbox', status: 'desligado', userName: null, gameCount: null }
+      { id: 'xbox', status: 'desligado', userName: null, gameCount: null },
+      { id: 'ubisoft', status: 'desligado', userName: null, gameCount: null },
+      { id: 'ea', status: 'desligado', userName: null, gameCount: null }
     ])
     await h.disconnectAccount('gog')
     expect((await h.getSettings()).accounts[0].status).toBe('desligado')

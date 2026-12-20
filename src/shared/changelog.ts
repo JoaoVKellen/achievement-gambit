@@ -1,0 +1,51 @@
+/** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
+export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.4.0',
+    items: [
+      'Ubisoft Connect e EA app: liga as contas em Definições › Contas das lojas para ver a biblioteca completa.',
+      'Jogos de Ubisoft+ e EA Play aparecem com a etiqueta "Subscrição".',
+      'Plano de recurso: jogos sem conquistas na sua loja recebem a lista da Steam, marcada "Por confirmar".',
+      'Ao abrir, a app avisa quando há uma versão nova e deixa instalar logo.'
+    ]
+  },
+  {
+    version: '0.3.0',
+    items: [
+      'Epic Games: biblioteca completa, capas e horas oficiais.',
+      'Xbox: jogos de PC, horas oficiais e conquistas com raridade.',
+      'A app procura atualizações de hora a hora.'
+    ]
+  },
+  {
+    version: '0.2.0',
+    items: [
+      'Interface nova em vidro, com barra lateral nova e o ecrã Conquistas.',
+      'Contas das lojas, a começar pela GOG, com guia passo a passo.',
+      'Horas oficiais da Steam.'
+    ]
+  }
+]
+
+/** Compara versões "a.b.c" (negativo se a < b). */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+/** Novidades a mostrar: as entradas desde a última versão vista até à instalada (todas, se nunca viu). */
+export function whatsNewSince(lastSeen: string | null, current: string): { version: string; items: string[] } | null {
+  if (lastSeen !== null && compareVersions(lastSeen, current) >= 0) return null
+  const entries = CHANGELOG.filter(
+    (e) => compareVersions(e.version, current) <= 0 && (lastSeen === null || compareVersions(e.version, lastSeen) > 0)
+  )
+  if (!entries.length) return null
+  // a versão instalada primeiro; das anteriores, só as três primeiras linhas de cada uma
+  const items = entries.flatMap((e, i) => (i === 0 ? e.items : e.items.slice(0, 3)))
+  return { version: current, items: items.slice(0, 8) }
+}

@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { api, useData } from '../data'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
+import { ProgressBar } from './ProgressBar'
 
-/** Aviso fixo quando há uma versão nova descarregada, com o botão para reiniciar e atualizar. */
+/** Aviso fixo assim que há uma versão nova: mostra o download e, quando pronta, o botão para instalar. */
 export function UpdateBanner(): JSX.Element | null {
   const t = useTheme()
-  const ready = useData((a) => a.getUpdateReady(), [])
+  const st = useData((a) => a.getUpdateState(), [])
   const [later, setLater] = useState(false)
   const [busy, setBusy] = useState(false)
-  if (!ready.data || later) return null
+  const u = st.data
+  if (!u || later) return null
   return (
     <div
       role="status"
@@ -20,10 +22,17 @@ export function UpdateBanner(): JSX.Element | null {
         display: 'flex', flexDirection: 'column', gap: 10, color: t.text
       }}
     >
-      <div style={{ fontWeight: 700, fontSize: 15 }}>Versão {ready.data} pronta</div>
-      <div style={{ fontSize: 13, color: t.sub }}>
-        Já está descarregada. Reinicia para atualizar agora, ou fecha a app quando quiseres e ela atualiza-se sozinha.
-      </div>
+      <div style={{ fontWeight: 700, fontSize: 15 }}>{u.ready ? `Versão ${u.version} pronta` : `Há uma versão nova: ${u.version}`}</div>
+      {u.ready ? (
+        <div style={{ fontSize: 13, color: t.sub }}>
+          Já está descarregada. Instala agora (a app reinicia sozinha) ou fecha a app quando quiseres e ela atualiza-se.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 13, color: t.sub }}>A descarregar… {u.percent}%</span>
+          <ProgressBar value={u.percent} max={100} height={5} />
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button
           type="button" onClick={() => setLater(true)}
@@ -31,12 +40,48 @@ export function UpdateBanner(): JSX.Element | null {
         >
           Mais tarde
         </button>
-        <button
-          type="button" disabled={busy} onClick={() => { setBusy(true); void api().installUpdate() }}
-          style={{ height: 34, padding: '0 14px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-        >
-          {busy ? 'A reiniciar…' : 'Reiniciar e atualizar'}
-        </button>
+        {u.ready && (
+          <button
+            type="button" disabled={busy} onClick={() => { setBusy(true); void api().installUpdate() }}
+            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+          >
+            {busy ? 'A reiniciar…' : 'Instalar agora'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Novidades da versão instalada, uma vez depois de atualizar. */
+export function WhatsNew(): JSX.Element | null {
+  const t = useTheme()
+  const wn = useData((a) => a.getWhatsNew(), [])
+  const [closed, setClosed] = useState(false)
+  const n = wn.data
+  if (!n || closed) return null
+  const close = (): void => {
+    setClosed(true)
+    void api().dismissWhatsNew()
+  }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}>
+      <div
+        role="dialog" aria-modal="true" aria-label={`Novidades da versão ${n.version}`} className="ag-pop"
+        style={{ ...glass(t, true), width: 440, maxWidth: 'calc(100vw - 48px)', padding: 24, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+      >
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Novidades da versão {n.version}</div>
+        <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+          {n.items.map((x) => <li key={x}>{x}</li>)}
+        </ul>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button" autoFocus onClick={close}
+            style={{ height: 36, padding: '0 18px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
+          >
+            Fixe
+          </button>
+        </div>
       </div>
     </div>
   )

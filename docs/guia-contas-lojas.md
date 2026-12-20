@@ -13,7 +13,7 @@ Regras para todas as lojas:
 
 **O que traz:** a biblioteca completa da conta GOG (jogos instalados e não instalados), com as capas.
 
-**O que ainda não traz:** as conquistas e as horas da GOG. As horas destes jogos são as medidas pela app.
+**O que ainda não traz:** as horas da GOG (ficam as medidas pela app). As conquistas vêm do plano de recurso (ver abaixo).
 
 1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da GOG (auth.gog.com).
 2. Entra com o teu e-mail e palavra-passe da GOG, como no site.
@@ -26,7 +26,7 @@ Para terminar também a sessão do lado da GOG, muda a palavra-passe em gog.com 
 
 **O que traz:** a biblioteca completa da conta Epic (incluindo os jogos grátis que resgataste), com as capas e as horas oficiais da Epic.
 
-**O que ainda não traz:** as conquistas da Epic.
+**O que ainda não traz:** as conquistas da Epic, que vêm do plano de recurso (ver abaixo).
 
 1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da Epic Games (epicgames.com).
 2. Entra como no site: e-mail e palavra-passe, ou o botão da conta que usas (Google, Xbox, PlayStation, Steam…).
@@ -50,6 +50,41 @@ Para terminar também a sessão do lado da Epic, usa epicgames.com › Conta ›
 
 Para retirar também o acesso do lado da Microsoft, vai a account.live.com › Aplicações com acesso.
 
+## Ubisoft Connect
+
+**O que traz:** a biblioteca da conta Ubisoft (jogos de PC). Os jogos do Ubisoft+ aparecem com a etiqueta "Subscrição".
+
+**O que ainda não traz:** as horas (ficam as medidas pela app) e as conquistas, que vêm do plano de recurso.
+
+1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da Ubisoft (connect.ubisoft.com).
+2. Entra com o e-mail e a palavra-passe da Ubisoft.
+3. Se tiveres a verificação em dois passos, escreve o código. Marca **Lembrar-me**, para a Ubisoft não pedir o código outra vez tão cedo.
+4. Quando a página da Ubisoft abrir com a tua conta, a janela fecha-se sozinha e a linha passa a **Ligado como &lt;nome&gt;**.
+
+Para terminar também as sessões do lado da Ubisoft, muda a palavra-passe em account.ubisoft.com › Segurança.
+
+## EA app
+
+**O que traz:** a biblioteca da conta EA (jogos de PC comprados na EA app), com as horas oficiais. Os jogos do EA Play aparecem com a etiqueta "Subscrição".
+
+**O que fica de fora:** os jogos EA comprados na Steam ou na Epic aparecem pelas contas dessas lojas. As conquistas vêm do plano de recurso.
+
+1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da EA (accounts.ea.com), a mesma da EA app.
+2. Entra com o e-mail e a palavra-passe da EA, ou com a conta que usas para entrar (Google, Xbox, PlayStation, Steam…).
+3. Se tiveres a verificação em dois passos, escreve o código que a EA te enviar.
+4. A janela fecha-se sozinha e a linha passa a **Ligado como &lt;nome&gt;**.
+
+Para terminar também as sessões do lado da EA, usa myaccount.ea.com › Segurança.
+
+## Plano de recurso de conquistas
+
+Para jogos cuja loja não dá conquistas (GOG, Epic, Ubisoft, EA), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
+
+- Essas conquistas aparecem com a etiqueta **Por confirmar** e o filtro com o mesmo nome no ecrã Conquistas.
+- Dão XP (pela raridade na Steam) quando uma fonte confirma o desbloqueio.
+- Se o jogo passar a ter conquistas próprias (por exemplo, porque também o jogaste na Xbox), a lista de recurso é substituída por essas.
+- Um jogo sem par na Steam volta a ser procurado ao fim de 7 dias.
+
 ## Steam: horas oficiais
 
 Com a chave da Steam registada (ver [guia-chave-steam.md](guia-chave-steam.md)), a app passa a usar as horas oficiais da Steam. Em cada jogo mostra o maior valor entre as horas da loja e as horas medidas pela app, e diz de onde vem: "46 h (Steam)" ou "12 h (medido pela app)".
@@ -61,4 +96,4 @@ Com a chave da Steam registada (ver [guia-chave-steam.md](guia-chave-steam.md)),
 - "Ligação expirada": a loja deixou de aceitar a autorização. Carrega em **Ligar outra vez**.
 - "Erro na última recolha": a loja pode ter mudado o serviço. Os jogos já conhecidos continuam na biblioteca.
 
-As próximas lojas (Ubisoft, EA, Battle.net e Rockstar) entram neste guia à medida que forem lançadas.
+As próximas lojas (Battle.net e Rockstar) entram neste guia à medida que forem lançadas.

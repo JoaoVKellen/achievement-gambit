@@ -18,17 +18,32 @@ export function shouldCheckForUpdates(o: { isPackaged: boolean; owner: string; r
 interface Updater {
   autoInstallOnAppQuit: boolean
   on(event: 'error', cb: (e: unknown) => void): unknown
+  on(event: 'update-available', cb: (info: { version?: string }) => void): unknown
+  on(event: 'download-progress', cb: (p: { percent?: number }) => void): unknown
   on(event: 'update-downloaded', cb: (info: { version?: string }) => void): unknown
   checkForUpdates(): Promise<unknown>
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void
 }
 
 let readyVersion: string | null = null
+let found: { version: string; percent: number } | null = null
 let updater: Updater | null = null
 
 /** Versão já descarregada e pronta a instalar. */
 export function updateReady(): string | null {
   return readyVersion
+}
+
+/** Atualização encontrada: a descarregar (com a percentagem) ou pronta. */
+export function updateState(): { version: string; percent: number; ready: boolean } | null {
+  if (readyVersion) return { version: readyVersion, percent: 100, ready: true }
+  return found ? { ...found, ready: false } : null
+}
+
+export function resetUpdatesForTests(): void {
+  readyVersion = null
+  found = null
+  updater = null
 }
 
 /** Fecha a app, instala e volta a abrir. */
@@ -38,7 +53,7 @@ export function installUpdate(): void {
 
 /**
  * Procura já e depois de hora a hora; descarrega em segundo plano e avisa a interface quando
- * estiver pronta (onReady). Instala também ao fechar a app. Nunca lança.
+ * encontra uma versão, durante o download e quando estiver pronta (onReady). Instala também ao fechar a app. Nunca lança.
  */
 export async function startUpdates(
   isPackaged: boolean,
@@ -53,8 +68,23 @@ export async function startUpdates(
     updater = u
     u.autoInstallOnAppQuit = true
     u.on('error', (e) => log('Atualizações: erro', e))
+    u.on('update-available', (info) => {
+      found = { version: info?.version ?? 'nova', percent: 0 }
+      onReady(found.version)
+    })
+    let lastStep = -1
+    u.on('download-progress', (p) => {
+      if (!found) return
+      found.percent = Math.max(0, Math.min(100, Math.round(p?.percent ?? 0)))
+      // avisa a interface de 10 em 10%
+      const step = Math.floor(found.percent / 10)
+      if (step !== lastStep) {
+        lastStep = step
+        onReady(found.version)
+      }
+    })
     u.on('update-downloaded', (info) => {
-      readyVersion = info?.version ?? 'nova'
+      readyVersion = info?.version ?? found?.version ?? 'nova'
       onReady(readyVersion)
     })
     const check = (): void => {
