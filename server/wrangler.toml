@@ -1,0 +1,10 @@
+# Servidor de perfis do Gambit. Publicado pelo workflow "Servidor de perfis" com os segredos
+# CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID do repositório.
+name = "perfis-gambit"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "PERFIS"
+# o id é criado pelo workflow na primeira publicação (wrangler kv namespace create PERFIS)
+id = "POR_CRIAR"

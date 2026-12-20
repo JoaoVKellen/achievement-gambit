@@ -1,0 +1,113 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { handle, cleanProfile, type Deps, type Env, type Kv } from '../../server/worker'
+
+function memKv(): Kv & { data: Map<string, string> } {
+  const data = new Map<string, string>()
+  return {
+    data,
+    get: async (k) => data.get(k) ?? null,
+    put: async (k, v) => void data.set(k, v),
+    delete: async (k) => void data.delete(k)
+  }
+}
+
+const USERS: Record<string, { id: string; username: string; global_name: string | null; avatar: string | null }> = {
+  'token-do-joao-123': { id: '111111111111', username: 'joao', global_name: 'João', avatar: 'a'.repeat(32) },
+  'token-do-amigo-456': { id: '222222222222', username: 'amigo', global_name: null, avatar: null }
+}
+
+let env: Env & { PERFIS: ReturnType<typeof memKv> }
+let deps: Deps
+let now: number
+let discordCalls: number
+
+beforeEach(() => {
+  env = { PERFIS: memKv() }
+  now = 1_000_000
+  discordCalls = 0
+  deps = {
+    now: () => now,
+    fetch: async (_url, init) => {
+      discordCalls++
+      const tok = (init?.headers?.authorization ?? '').replace('Bearer ', '')
+      const u = USERS[tok]
+      return { ok: !!u, status: u ? 200 : 401, json: async () => u ?? {} }
+    }
+  }
+})
+
+const req = (method: string, path: string, token?: string, body?: unknown): Request =>
+  new Request(`https://perfis.example${path}`, {
+    method,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+  })
+
+const PERFIL = {
+  level: 12, title: 'Completista', titleEffect: 'halo',
+  stats: { games: 30, hours: 410.5, achievements: 820, legendary: 4 },
+  favorite: { name: 'Elden Ring', steamAppId: 1245620, hours: 120, pct: 81 },
+  showcase: [{ name: 'Elden Lord', gameName: 'Elden Ring', iconUrl: 'https://cdn.example/x.jpg', rarityPct: 12.3 }],
+  playing: { name: 'Hades II', since: 999 },
+  steamKey: 'nunca-guardar', extra: 'x'
+}
+
+describe('servidor de perfis', () => {
+  it('sem sessão do Discord não lê nem escreve', async () => {
+    expect((await handle(req('GET', '/v1/perfis?ids=111111111111'), env, deps)).status).toBe(401)
+    expect((await handle(req('PUT', '/v1/perfil', 'token-falso-0000', PERFIL), env, deps)).status).toBe(401)
+    expect((await handle(req('GET', '/'), env, deps)).status).toBe(200)
+  })
+
+  it('guarda o perfil de quem é dono do acesso, só com os campos conhecidos', async () => {
+    const r = await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)
+    expect(r.status).toBe(200)
+    const saved = JSON.parse(env.PERFIS.data.get('perfil:111111111111') as string)
+    expect(saved).toMatchObject({ discordId: '111111111111', discordName: 'João', level: 12, title: 'Completista', playing: { name: 'Hades II', since: 999 }, updatedAt: now })
+    expect(saved.discordAvatarUrl).toBe(`https://cdn.discordapp.com/avatars/111111111111/${'a'.repeat(32)}.png?size=128`)
+    expect(JSON.stringify(saved)).not.toContain('nunca-guardar')
+    expect(saved.extra).toBeUndefined()
+    // o token não fica guardado: só o hash e o ID, por 10 min
+    expect([...env.PERFIS.data.keys()].some((k) => k.includes('token-do-joao'))).toBe(false)
+  })
+
+  it('um amigo com sessão lê os perfis pedidos; IDs estranhos são ignorados', async () => {
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)
+    const ok = await handle(req('GET', '/v1/perfis?ids=111111111111,333333333333,abc,1', 'token-do-amigo-456'), env, deps)
+    const body = (await ok.json()) as { perfis: Record<string, { level: number }> }
+    expect(Object.keys(body.perfis)).toEqual(['111111111111'])
+    expect(body.perfis['111111111111'].level).toBe(12)
+  })
+
+  it('pergunta ao Discord uma vez por acesso a cada 10 minutos', async () => {
+    await handle(req('GET', '/v1/perfil', 'token-do-amigo-456'), env, deps)
+    await handle(req('GET', '/v1/perfil', 'token-do-amigo-456'), env, deps)
+    expect(discordCalls).toBe(1)
+  })
+
+  it('escritas seguidas demais são recusadas e apagar tira o perfil', async () => {
+    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)).status).toBe(200)
+    now += 5_000
+    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)).status).toBe(429)
+    now += 60_000
+    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)).status).toBe(200)
+    expect((await handle(req('DELETE', '/v1/perfil', 'token-do-joao-123'), env, deps)).status).toBe(200)
+    expect(env.PERFIS.data.has('perfil:111111111111')).toBe(false)
+  })
+
+  it('corpo grande demais ou JSON partido', async () => {
+    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', 'x'.repeat(20_000)), env, deps)).status).toBe(413)
+    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', '{partido'), env, deps)).status).toBe(400)
+  })
+
+  it('limpa valores estranhos: imagens só https, números dentro dos limites, vitrine até 6', () => {
+    const p = cleanProfile(
+      { level: -5, stats: { hours: 'muitas' }, showcase: Array.from({ length: 9 }, (_, i) => ({ name: `C${i}`, iconUrl: 'javascript:alert(1)' })), playing: { name: '' } },
+      { id: '111111111111', name: 'João', avatarUrl: null },
+      1
+    )
+    expect(p).toMatchObject({ level: 0, stats: { hours: 0 }, playing: null, favorite: null })
+    expect(p?.showcase).toHaveLength(6)
+    expect(p?.showcase[0].iconUrl).toBeNull()
+  })
+})

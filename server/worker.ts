@@ -1,0 +1,170 @@
+/**
+ * Servidor de perfis do Gambit (Cloudflare Worker + KV).
+ *
+ * Cada pessoa guarda o seu perfil Gambit com a chave do ID do Discord. Para escrever, a app manda
+ * o acesso do Discord e o servidor pergunta ao Discord quem é: ninguém escreve o perfil de outra pessoa.
+ * Para ler, é preciso ter sessão do Discord. Não guarda tokens: só o ID a que um acesso pertence, 10 min.
+ */
+
+/** O pedaço do KV da Cloudflare que o servidor usa. */
+export interface Kv {
+  get(key: string): Promise<string | null>
+  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>
+  delete(key: string): Promise<void>
+}
+
+export interface Env {
+  PERFIS: Kv
+}
+
+export interface DiscordUser {
+  id: string
+  name: string
+  avatarUrl: string | null
+}
+
+export interface SharedProfile {
+  discordId: string
+  discordName: string
+  discordAvatarUrl: string | null
+  level: number
+  title: string | null
+  titleEffect: string | null
+  stats: { games: number; hours: number; achievements: number; legendary: number }
+  favorite: { name: string; steamAppId: number | null; hours: number; pct: number } | null
+  showcase: { name: string; gameName: string; iconUrl: string | null; rarityPct: number | null }[]
+  playing: { name: string; since: number } | null
+  updatedAt: number
+}
+
+const DISCORD_ME = 'https://discord.com/api/v10/users/@me'
+const MAX_BODY = 16 * 1024
+const MAX_IDS = 100
+const TOKEN_TTL = 600
+/** escritas do mesmo perfil: no mínimo 30 s entre elas (a app envia no máximo a cada 10 min) */
+const MIN_WRITE_GAP_MS = 30_000
+
+type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
+
+export interface Deps {
+  fetch: Fetch
+  now(): number
+}
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+
+async function sha256(s: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+const isId = (s: unknown): s is string => typeof s === 'string' && /^\d{5,25}$/.test(s)
+const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+const num = (v: unknown, max = 1e9): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, 0), max) : 0)
+const httpsUrl = (v: unknown): string | null => {
+  const s = str(v, 500)
+  return s && /^https:\/\/[^\s"'<>]+$/.test(s) ? s : null
+}
+
+/** Quem é o dono do acesso do Discord (guardado 10 min pelo hash do acesso). */
+async function whoIs(req: Request, env: Env, deps: Deps): Promise<DiscordUser | null> {
+  const auth = req.headers.get('authorization') ?? ''
+  const m = /^Bearer ([A-Za-z0-9._~+/=-]{10,400})$/.exec(auth)
+  if (!m) return null
+  const key = `tok:${await sha256(m[1])}`
+  const cached = await env.PERFIS.get(key)
+  if (cached) return JSON.parse(cached) as DiscordUser
+  const r = await deps.fetch(DISCORD_ME, { headers: { authorization: `Bearer ${m[1]}` } })
+  if (!r.ok) return null
+  const me = (await r.json()) as { id?: unknown; username?: unknown; global_name?: unknown; avatar?: unknown }
+  if (!isId(me.id)) return null
+  const avatar = typeof me.avatar === 'string' && /^(a_)?[0-9a-f]{32}$/.test(me.avatar) ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=128` : null
+  const user: DiscordUser = { id: me.id, name: str(me.global_name, 64) ?? str(me.username, 64) ?? 'Discord', avatarUrl: avatar }
+  await env.PERFIS.put(key, JSON.stringify(user), { expirationTtl: TOKEN_TTL })
+  return user
+}
+
+/** Só os campos conhecidos, com tamanhos limitados: o resto do corpo é ignorado. */
+export function cleanProfile(body: unknown, user: DiscordUser, now: number): SharedProfile | null {
+  if (!body || typeof body !== 'object') return null
+  const b = body as Record<string, unknown>
+  const st = (b.stats ?? {}) as Record<string, unknown>
+  const fav = b.favorite as Record<string, unknown> | null | undefined
+  const play = b.playing as Record<string, unknown> | null | undefined
+  const showcase = Array.isArray(b.showcase) ? b.showcase.slice(0, 6) : []
+  return {
+    discordId: user.id,
+    discordName: user.name,
+    discordAvatarUrl: user.avatarUrl,
+    level: Math.floor(num(b.level, 1000)),
+    title: str(b.title, 40),
+    titleEffect: str(b.titleEffect, 20),
+    stats: { games: num(st.games), hours: num(st.hours), achievements: num(st.achievements), legendary: num(st.legendary) },
+    favorite: fav && str(fav.name, 120)
+      ? { name: str(fav.name, 120) as string, steamAppId: typeof fav.steamAppId === 'number' && Number.isInteger(fav.steamAppId) ? fav.steamAppId : null, hours: num(fav.hours), pct: num(fav.pct, 100) }
+      : null,
+    showcase: showcase
+      .map((a) => (a && typeof a === 'object' ? (a as Record<string, unknown>) : {}))
+      .filter((a) => str(a.name, 120))
+      .map((a) => ({ name: str(a.name, 120) as string, gameName: str(a.gameName, 120) ?? '', iconUrl: httpsUrl(a.iconUrl), rarityPct: typeof a.rarityPct === 'number' ? num(a.rarityPct, 100) : null })),
+    playing: play && str(play.name, 120) ? { name: str(play.name, 120) as string, since: num(play.since, 1e13) } : null,
+    updatedAt: now
+  }
+}
+
+export async function handle(req: Request, env: Env, deps: Deps): Promise<Response> {
+  const url = new URL(req.url)
+  if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'perfis-gambit' })
+  if (!url.pathname.startsWith('/v1/')) return json(404, { erro: 'nao-existe' })
+  const user = await whoIs(req, env, deps)
+  if (!user) return json(401, { erro: 'sem-sessao' })
+
+  if (url.pathname === '/v1/perfil') {
+    const key = `perfil:${user.id}`
+    if (req.method === 'DELETE') {
+      await env.PERFIS.delete(key)
+      return json(200, { ok: true })
+    }
+    if (req.method === 'PUT') {
+      const text = await req.text()
+      if (text.length > MAX_BODY) return json(413, { erro: 'grande-demais' })
+      let body: unknown
+      try {
+        body = JSON.parse(text)
+      } catch {
+        return json(400, { erro: 'json' })
+      }
+      const prev = await env.PERFIS.get(key)
+      if (prev && deps.now() - (JSON.parse(prev) as SharedProfile).updatedAt < MIN_WRITE_GAP_MS) return json(429, { erro: 'cedo-demais' })
+      const profile = cleanProfile(body, user, deps.now())
+      if (!profile) return json(400, { erro: 'perfil' })
+      await env.PERFIS.put(key, JSON.stringify(profile))
+      return json(200, { ok: true })
+    }
+    if (req.method === 'GET') {
+      const p = await env.PERFIS.get(key)
+      return json(200, { perfil: p ? JSON.parse(p) : null, eu: user })
+    }
+    return json(405, { erro: 'metodo' })
+  }
+
+  if (url.pathname === '/v1/perfis' && req.method === 'GET') {
+    const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').filter(isId))].slice(0, MAX_IDS)
+    const perfis: Record<string, SharedProfile> = {}
+    await Promise.all(
+      ids.map(async (id) => {
+        const p = await env.PERFIS.get(`perfil:${id}`)
+        if (p) perfis[id] = JSON.parse(p) as SharedProfile
+      })
+    )
+    return json(200, { perfis })
+  }
+  return json(404, { erro: 'nao-existe' })
+}
+
+export default {
+  fetch(req: Request, env: Env): Promise<Response> {
+    return handle(req, env, { fetch: (u, i) => fetch(u, i), now: () => Date.now() }).catch(() => json(500, { erro: 'interno' }))
+  }
+}
