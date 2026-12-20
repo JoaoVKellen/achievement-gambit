@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { GameCard, NewsItem } from '../../../shared/api'
 import { fmtDay, fmtHours } from '../format'
 import { mainPlatform } from '../launch'
+import { useAmbientArt } from '../ambient'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -40,6 +41,10 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
     const h = setInterval(() => setIdx((i) => (i + 1) % n), ROTATE_MS)
     return () => clearInterval(h)
   }, [hold, n])
+  const cur = n > 0 ? slides[Math.min(idx, n - 1)] : null
+  const curApp = cur ? (cur.kind === 'game' ? cur.game.steamAppId : cur.news.steamAppId) : null
+  // o ambiente da app segue o destaque à vista (header.jpg: mais pequena, as mesmas cores)
+  useAmbientArt(curApp !== null ? steamArt(curApp, 'header.jpg') : cur?.kind === 'game' ? cur.game.coverUrl : null)
   if (n === 0) return null
   const s = slides[Math.min(idx, n - 1)]
   const appId = s.kind === 'game' ? s.game.steamAppId : s.news.steamAppId
@@ -99,23 +104,23 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
       )}
 
       <div style={{ position: 'absolute', left: 28, bottom: 26, width: 'min(500px, 56%)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: s.kind === 'game' ? '#A9BEFF' : '#8FE3B4' }}>{tag}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: s.kind === 'game' ? t.accentBright : '#8FE3B4' }}>{tag}</span>
         <h2 style={{ margin: 0, fontSize: 36, lineHeight: 1.08, fontWeight: 800, letterSpacing: '-0.02em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{title}</h2>
         {line && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: '#D3D7E0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{line}</p>}
         {pct !== null && (
           <div role="progressbar" aria-label="Conquistas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ width: 300, maxWidth: '100%', height: 5, borderRadius: 5, background: 'rgba(255,255,255,0.18)' }}>
-            <div style={{ width: `${pct}%`, height: 5, borderRadius: 5, background: '#8CA9FF' }} />
+            <div style={{ width: `${pct}%`, height: 5, borderRadius: 5, background: t.accentBright }} />
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
           {s.kind === 'game' ? (
             <>
-              <button type="button" onClick={() => onPlay(s.game)} style={{ ...btn, background: '#3D63D6', color: '#FFFFFF' }}>{s.game.installed ? '▶ Jogar' : 'Instalar'}</button>
+              <button type="button" onClick={() => onPlay(s.game)} style={{ ...btn, background: t.accentBtn, color: '#FFFFFF' }}>{s.game.installed ? '▶ Jogar' : 'Instalar'}</button>
               <button type="button" onClick={() => onOpenGame(s.game.id)} style={{ ...btn, fontWeight: 600, padding: '0 16px', background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>Detalhes</button>
             </>
           ) : (
             <>
-              <button type="button" onClick={() => onOpenNews(s.news)} style={{ ...btn, background: '#3D63D6', color: '#FFFFFF' }}>Ler notícia</button>
+              <button type="button" onClick={() => onOpenNews(s.news)} style={{ ...btn, background: t.accentBtn, color: '#FFFFFF' }}>Ler notícia</button>
               <button type="button" onClick={() => onOpenGame(s.news.gameId)} style={{ ...btn, fontWeight: 600, padding: '0 16px', background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>Abrir jogo</button>
             </>
           )}

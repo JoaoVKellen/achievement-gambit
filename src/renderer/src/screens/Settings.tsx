@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { TOAST_POSITIONS, type Appearance, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
+import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
@@ -31,6 +31,10 @@ const MODE_OPTIONS: { value: ModeChoice; label: string }[] = [
   { value: 'escuro', label: 'Escuro' },
   { value: 'claro', label: 'Claro' }
 ]
+const COLORS_OPTIONS: { value: ColorsChoice; label: string }[] = [
+  { value: 'jogo', label: 'Do jogo' },
+  { value: 'app', label: 'Da app' }
+]
 const LOOK_OPTIONS: { value: LookChoice; label: string }[] = [
   { value: 'vidro', label: 'Vidro' },
   { value: 'solido', label: 'Sólido' }
@@ -58,6 +62,11 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
             <span style={{ fontSize: 13, fontWeight: 600 }}>Tema</span>
             <Segmented label="Tema" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
             <span style={{ fontSize: 12, color: t.sub }}>Também na lua/sol da barra de cima.</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Cores</span>
+            <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS} />
+            <span style={{ fontSize: 12, color: t.sub }}>O fundo e o acento acompanham o jogo em destaque, ou ficam fixos no tom escolhido.</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 600 }}>Material</span>

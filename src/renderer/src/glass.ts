@@ -26,6 +26,9 @@ export function pane(t: Theme): CSSProperties {
  * linhas deslizam, botões e filtros crescem. Com "reduzir movimento" ficam estáticos.
  */
 export const GLASS_CSS = `
+.ag-ambient{animation:ag-ambient-in .8s ease both;will-change:opacity}
+@keyframes ag-ambient-in{from{opacity:0}}
+@media (prefers-reduced-motion: reduce){.ag-ambient{animation:none}}
 
 .ag-scroll{scrollbar-gutter:stable}
 .ag-scroll::-webkit-scrollbar{width:10px;height:10px}

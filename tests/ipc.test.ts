@@ -238,13 +238,36 @@ describe('perfil v2', () => {
 
 describe('tema e definições', () => {
   it('setAppearance guarda e aplica; valores estranhos são recusados', async () => {
-    expect(readAppearance(db)).toEqual({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
-    await h.setAppearance({ mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' })
-    expect(readAppearance(db)).toEqual({ mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' })
-    expect(themes).toEqual([{ mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' }])
+    expect(readAppearance(db)).toEqual({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
+    await h.setAppearance({ mode: 'claro', colors: 'jogo', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' })
+    expect(readAppearance(db)).toEqual({ mode: 'claro', colors: 'jogo', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' })
+    expect(themes).toEqual([{ mode: 'claro', colors: 'jogo', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra' }])
     await expect(h.setAppearance({ mode: 'rosa', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' } as never)).rejects.toThrow()
-    await expect(h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'branco', lightTone: 'nevoa' })).rejects.toThrow()
-    await expect(h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'neve' })).rejects.toThrow()
+    await expect(h.setAppearance({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'branco', lightTone: 'nevoa' })).rejects.toThrow()
+    await expect(h.setAppearance({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'neve' })).rejects.toThrow()
+    await expect(h.setAppearance({ mode: 'escuro', colors: 'neon', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' } as never)).rejects.toThrow()
+    await h.setAppearance({ mode: 'escuro', colors: 'app', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
+    expect(readAppearance(db).colors).toBe('app')
+  })
+
+  it('getArtPalette tira as cores da arte (https), guarda-as e não rebenta com imagens que falham', async () => {
+    const asked: string[] = []
+    const amber = Uint8Array.from(Array.from({ length: 40 }, () => [60, 150, 235, 255]).flat()) // BGRA
+    const hh = createHandlers({
+      ...deps,
+      artPixels: async (url) => { asked.push(url); if (url.endsWith('mal.jpg')) throw new Error('404'); return { data: amber, order: 'bgra' } }
+    })
+    const url = 'https://cdn.cloudflare.steamstatic.com/steam/apps/570/header.jpg'
+    const p = await hh.getArtPalette(url)
+    expect(p?.accentDark).toMatch(/^#[0-9A-F]{6}$/)
+    expect(p!.hue).toBeGreaterThan(20)
+    expect(p!.hue).toBeLessThan(45)
+    await hh.getArtPalette(url)
+    expect(asked).toEqual([url])
+    expect(await hh.getArtPalette('https://x.test/mal.jpg')).toBeNull()
+    expect(await hh.getArtPalette('file:///C:/Windows/x.jpg')).toBeNull()
+    expect(asked).toHaveLength(2)
+    expect(await h.getArtPalette(url)).toBeNull()
   })
 
   it('a definição antiga "claro" passa para o claro novo', async () => {
@@ -255,7 +278,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, priceKeys: { itad: false, ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, priceKeys: { itad: false, ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -420,7 +443,7 @@ describe('refresh e registo', () => {
 
 describe('onChanged', () => {
   it('é chamado depois de guardar aparência, título e distintivos, e não quando falha', async () => {
-    await h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
+    await h.setAppearance({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
     expect(changed).toBe(1)
     await h.setTitle(null)
     expect(changed).toBe(2)

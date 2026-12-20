@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.8.0',
+    items: [
+      'Separador Comprar na página de cada jogo: o mais barato agora, o mínimo histórico, as lojas oficiais com códigos de desconto e o preço mais baixo nas lojas de keys, tudo para Portugal.',
+      'Definições › Preços: junta as chaves gratuitas do IsThereAnyDeal e do GG.deals, com guia passo a passo. Sem elas, aparece só o preço da Steam.',
+      'Comprar abre a página da loja no browser; a Steam abre na própria app.',
+      'As cores da app acompanham o jogo em destaque: o fundo mostra a arte do jogo desfocada e os botões tomam a cor dele. Em Definições › Aparência › Cores podes voltar às cores fixas.'
+    ]
+  },
+  {
     version: '0.7.2',
     items: ['A barra de cima deixa de ter fundo e linha por baixo: a janela corre de ponta a ponta, sem separação.']
   },

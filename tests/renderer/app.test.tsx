@@ -15,7 +15,7 @@ describe('aparência', () => {
     expect(screen.getByTestId('title-bar')).toBeTruthy()
   })
   it('segue a escolha guardada (claro, sólido, contínuo)', async () => {
-    installFakeApi({ getSettings: async () => ({ ...settings, appearance: { mode: 'claro', look: 'solido', layout: 'continuo', darkTone: 'grafite', lightTone: 'nevoa' } }) })
+    installFakeApi({ getSettings: async () => ({ ...settings, appearance: { mode: 'claro', colors: 'jogo', look: 'solido', layout: 'continuo', darkTone: 'grafite', lightTone: 'nevoa' } }) })
     render(<App />)
     const root = await screen.findByTestId('app-root')
     await waitFor(() => expect(root.getAttribute('data-theme')).toBe('light'))
@@ -29,7 +29,7 @@ describe('aparência', () => {
     await screen.findByRole('button', { name: 'Ver biblioteca' })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar para o tema claro' }))
     expect(root.getAttribute('data-theme')).toBe('light')
-    expect(api.setAppearance).toHaveBeenCalledWith({ mode: 'claro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
+    expect(api.setAppearance).toHaveBeenCalledWith({ mode: 'claro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
   })
   it('a barra lateral já não repete o logótipo e o nome da app', async () => {
     installFakeApi()
@@ -46,9 +46,9 @@ describe('aparência', () => {
     expect(dark.querySelectorAll('[role=radio]').length).toBe(5)
     expect(screen.getByRole('radio', { name: 'Tons do escuro: Grafite' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('radio', { name: 'Tons do escuro: Ardósia' }))
-    expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'nevoa' })
+    expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'nevoa' })
     fireEvent.click(screen.getByRole('radio', { name: 'Tons do claro: Pedra' }))
-    expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'claro', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'pedra' })
+    expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'claro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'pedra' })
     expect(root.getAttribute('data-theme')).toBe('light')
   })
   it('a barra de cima já não tem pesquisa e os Distintivos saíram da barra lateral', async () => {

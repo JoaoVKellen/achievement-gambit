@@ -1,4 +1,6 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
+import type { AmbientPalette } from './ambient'
+export type { AmbientPalette } from './ambient'
 
 export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
@@ -9,8 +11,12 @@ export type LookChoice = 'vidro' | 'solido'
 export type LayoutChoice = 'blocos' | 'continuo'
 /** Tema: escuro suave ou claro suave (botão lua/sol na barra de título). */
 export type ModeChoice = 'escuro' | 'claro'
+/** Cores: tiradas da arte do jogo em destaque (por defeito) ou as cores fixas da app. */
+export type ColorsChoice = 'jogo' | 'app'
 export interface Appearance {
   mode: ModeChoice
+  /** cores do jogo ou da app (Definições › Aparência) */
+  colors: ColorsChoice
   look: LookChoice
   layout: LayoutChoice
   /** tom do tema escuro (chave de DARK_TONES) */
@@ -333,6 +339,8 @@ export interface GambitApi {
   getSettings(): Promise<SettingsView>
   setSteamKey(key: string): Promise<SetSteamKeyResult>
   setAppearance(a: Appearance): Promise<void>
+  /** acento tirado da arte de um jogo (https), ou null se a imagem for cinzenta ou não abrir */
+  getArtPalette(url: string): Promise<AmbientPalette | null>
   setFeaturedBadges(ids: string[]): Promise<void>
   /** custom = true aceita texto livre (até 24 caracteres); senão tem de ser um título desbloqueado */
   setTitle(t: string | null, custom?: boolean): Promise<void>
@@ -411,6 +419,7 @@ export interface WhatsNew {
 export const INVOKE_METHODS = [
   'getHome',
   'getNews',
+  'getArtPalette',
   'openNews',
   'getLibrary',
   'getGame',

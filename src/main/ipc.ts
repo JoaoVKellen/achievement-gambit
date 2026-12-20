@@ -28,6 +28,7 @@ import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
+import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
 import {
   INVOKE_METHODS,
@@ -83,6 +84,8 @@ export interface IpcDeps {
   pickFolder?(): Promise<string | null>
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
+  /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
+  artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
   /** pop-up discreto de Instalar e Jogar */
   activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
 }
@@ -92,6 +95,7 @@ export type Handlers = Omit<GambitApi, 'onDataChanged'>
 const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
 const LAYOUTS = ['blocos', 'continuo'] as const
+const COLORS = ['jogo', 'app'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
@@ -105,6 +109,7 @@ export function readAppearance(db: Db): Appearance {
   const legacy = repo.getSyncState(db, 'theme') === 'claro' ? 'claro' : 'escuro'
   return {
     mode: pick('appearance_mode', MODES, legacy),
+    colors: pick('appearance_colors', COLORS, 'jogo'),
     look: pick('appearance_look', LOOKS, 'vidro'),
     layout: pick('appearance_layout', LAYOUTS, 'blocos'),
     darkTone: pick('appearance_dark_tone', DARK_TONES.map((t) => t.key), DEFAULT_DARK_TONE),
@@ -168,6 +173,20 @@ export function createHandlers(deps: IpcDeps): Handlers {
   const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
   // os distintivos saíram da app: os títulos vêm só dos marcos de nível
   const titlesNow = (): string[] => levelTitlesFor(level())
+
+  /** cores tiradas da arte de cada jogo, guardadas enquanto a app está aberta (até 200 imagens) */
+  const palettes = new Map<string, Promise<AmbientPalette | null>>()
+  function artPalette(url: string): Promise<AmbientPalette | null> {
+    if (!isArtUrl(url) || !deps.artPixels) return Promise.resolve(null)
+    const hit = palettes.get(url)
+    if (hit) return hit
+    const p = deps.artPixels(url)
+      .then((px) => (px ? ambientFromPixels(px.data, px.order) : null))
+      .catch(() => null)
+    if (palettes.size >= 200) palettes.delete(palettes.keys().next().value as string)
+    palettes.set(url, p)
+    return p
+  }
 
   /** notícias guardadas 30 minutos, para o Início não pedir à Steam sempre que abre */
   let newsCache: { at: number; items: NewsItem[] } | null = null
@@ -264,6 +283,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   return {
     getHome: async () => homeView(db),
     getNews: () => news(),
+    getArtPalette: (url) => artPalette(url),
     async openNews(steamAppId, id) {
       if (!Number.isInteger(steamAppId) || steamAppId <= 0 || typeof id !== 'string' || !/^\d{1,25}$/.test(id)) throw new Error('Notícia inválida')
       await deps.opener.openExternal(newsUrl(steamAppId, id))
@@ -506,14 +526,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
 
     async setAppearance(a) {
-      if (!a || !MODES.includes(a.mode) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout) ||
+      if (!a || !MODES.includes(a.mode) || !COLORS.includes(a.colors) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout) ||
         !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone)) throw new Error('Aparência inválida')
       repo.setSyncState(db, 'appearance_mode', a.mode)
+      repo.setSyncState(db, 'appearance_colors', a.colors)
       repo.setSyncState(db, 'appearance_look', a.look)
       repo.setSyncState(db, 'appearance_layout', a.layout)
       repo.setSyncState(db, 'appearance_dark_tone', a.darkTone)
       repo.setSyncState(db, 'appearance_light_tone', a.lightTone)
-      deps.applyAppearance({ mode: a.mode, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone })
+      deps.applyAppearance({ mode: a.mode, colors: a.colors, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone })
       deps.onChanged?.()
     },
 
