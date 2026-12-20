@@ -1,0 +1,34 @@
+name: Publicar versão
+
+# Corre quando se envia uma etiqueta de versão, por exemplo v0.1.0.
+# Gera o instalador e a versão portátil num Windows do GitHub e publica-os
+# em Releases, de onde a app instalada vai buscar as atualizações.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npx vitest run
+
+      - name: Gerar e publicar
+        run: npx electron-vite build && npx electron-builder --win nsis portable --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

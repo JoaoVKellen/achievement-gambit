@@ -1,9 +1,9 @@
 /**
- * Atualizações pelo GitHub Releases. Enquanto OWNER/REPO forem marcadores de posição
+ * Atualizações pelo GitHub Releases (JoaoVKellen/achievement-gambit). Se OWNER/REPO voltarem a ser marcadores de posição
  * (iguais aos de electron-builder.yml), as atualizações ficam desligadas.
  */
-export const UPDATE_OWNER = 'OWNER'
-export const UPDATE_REPO = 'REPO'
+export const UPDATE_OWNER = 'JoaoVKellen'
+export const UPDATE_REPO = 'achievement-gambit'
 
 const PLACEHOLDERS = new Set(['OWNER', 'REPO', ''])
 

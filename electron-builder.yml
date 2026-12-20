@@ -16,5 +16,8 @@ nsis:
   artifactName: "Achievement Gambit Setup ${version}.${ext}"
 publish:
   provider: github
-  owner: OWNER
-  repo: REPO
+  owner: JoaoVKellen
+  repo: achievement-gambit
+  releaseType: release
+portable:
+  artifactName: "Achievement Gambit Portatil ${version}.${ext}"

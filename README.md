@@ -22,8 +22,14 @@ O instalador fica em `dist/Achievement Gambit Setup <versão>.exe`.
 
 ## Instalar (amigos)
 
-1. Corre `Achievement Gambit Setup <versão>.exe` e segue o assistente (podes escolher a pasta).
+1. Descarrega `Achievement Gambit Setup <versão>.exe` da página [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases/latest) e segue o assistente (podes escolher a pasta). Também há uma versão portátil, `Achievement Gambit Portatil <versão>.exe`, que abre sem instalar.
 2. Abre a app. Os jogos são detetados automaticamente.
 3. Para ver as conquistas da Steam, regista a tua chave em Definições › Steam. O guia está no ecrã e em [docs/guia-chave-steam.md](docs/guia-chave-steam.md).
 
-Depois de configurares o repositório de publicação, a app é atualizada sozinha quando houver uma nova versão publicada.
+A versão instalada atualiza-se sozinha quando há uma nova versão em Releases. A versão portátil não se atualiza: descarrega a nova à mão.
+
+## Publicar uma versão nova
+
+1. Muda `version` em `package.json` (por exemplo para `0.2.0`) e faz commit.
+2. Cria e envia a etiqueta: `git tag v0.2.0` e `git push origin v0.2.0`.
+3. O GitHub gera o instalador e a versão portátil num Windows e publica-os em Releases (separador Actions para acompanhar). As apps instaladas recebem a atualização no arranque seguinte.
