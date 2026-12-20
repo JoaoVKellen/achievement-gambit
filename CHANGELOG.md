@@ -1,0 +1,176 @@
+# Notas de versão
+
+As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
+
+## 0.10.6
+
+- O quick overlay tem as três caixas alinhadas, com a mesma largura e altura.
+- A ilha da música na barra de cima abre ao passar o rato.
+- Jogos com anti-batota, cujo caminho o Windows esconde, passam a ser reconhecidos pelo executável da pasta, e a sessão aparece no overlay.
+
+## 0.10.5
+
+- A Descobrir mostra sempre o preço mais baixo. Nas promoções, no destaque, na pesquisa e na lista de desejos aparece o preço mais barato entre a Steam e as lojas de keys, com a loja e a etiqueta KEY.
+- Quando outra loja é mais barata, o preço da Steam fica ao lado.
+
+## 0.10.4
+
+- Quando não há nada a tocar, a ilha da música fica só com a nota. Ao passar o rato diz «Põe música no Spotify» e, ao clicar, abre o Spotify.
+
+## 0.10.3
+
+- O quick overlay passa a reconhecer jogos abertos pela Steam, pela Epic ou por atalho, e não só os lançados pelo Gambit.
+- A "Próxima conquista" deixa de dizer "já tens todas" quando o jogo ainda não tem lista de conquistas.
+- No overlay, a ilha da música abre ao passar o rato e fica centrada. A hora e os cartões deixam de ser cortados nas bordas.
+- No perfil, os "Jogos a 100%" mostram a seguir os jogos mais perto dos 100%.
+- No perfil, o título fica alinhado com o nome e a vitrine ocupa a largura toda.
+
+## 0.10.2
+
+- Biblioteca: ao voltar da página de um jogo, a loja escolhida, o filtro Instalados/Não instalados, a pesquisa e o sítio da lista ficam como estavam.
+- O botão de voltar da página do jogo leva ao ecrã de onde vieste (Início, Conquistas, Perfil ou Biblioteca).
+- Com o filtro de uma loja, os jogos que tens em várias lojas mostram essa loja primeiro (por exemplo "Nintendo Switch" e "+ Epic").
+
+## 0.10.1
+
+- Descobrir substitui o Percurso: promoções da Steam, mínimos históricos e a tua lista de desejos (importada da Steam ou juntada aqui) com preço alvo e alerta. Quando o preço chega ao alvo, aparece um pop-up.
+- Nas Conquistas há uma tab Backlog com os jogos por acabar e as horas que faltam até aos 100%.
+- No Início há Desafios: 3 por semana e 1 por mês, que dão XP e um título.
+
+## 0.10.0
+
+- Conta Nintendo em Contas: os jogos de Nintendo Switch e Switch 2 em que jogaste entram na Biblioteca com as horas oficiais e a capa.
+- Os jogos da Nintendo aparecem com a etiqueta Nintendo Switch e "Ver na loja" abre a Nintendo eShop.
+- A Nintendo não tem conquistas: estes jogos contam com as conquistas da app (horas, sessões e dias seguidos).
+
+## 0.9.3
+
+- Perfil novo: o jogo que estás a jogar (ou o teu favorito) em destaque com as cores dele, a conquista mais rara, uma vitrine com até 5 jogos ou conquistas à tua escolha, mapa de atividade do último ano, horas por loja, atividade recente e jogos a 100%.
+- Também podes escrever uma bio e escolher o estado.
+- A ilha da música passou a ser de vidro, como o resto da app, com o título só no painel e ícones novos.
+
+## 0.9.2
+
+- Quick overlay: o atalho (Ctrl+Shift+G ou o que escolheste em Definições) volta a abrir o overlay por cima do jogo. Também podes voltar a trocar o atalho em Definições.
+- Separador Comprar com a Allkeyshop no lugar do IsThereAnyDeal: lojas oficiais e lojas de keys loja a loja, com códigos de desconto, edição, região de ativação e mínimos históricos. Não precisa de chave.
+- Só aparecem keys que ativam em Portugal. A chave do GG.deals continua opcional, para uma segunda opinião.
+- Os links dos guias de Definições › Preços já abrem no browser.
+
+## 0.9.1
+
+- Sons nas notificações: o pop-up de conquista toca um som retro. Em Definições › Notificações escolhes entre Bolha, Blip 8 bits, Arcada e Sino, ou nenhum, com volume e botão Ouvir.
+- Ficheiro meu: usa um som teu (MP3, WAV ou OGG, até 1 MB), guardado só neste PC.
+- As capas dos jogos e os ícones dos troféus da PlayStation já aparecem.
+
+## 0.9.0
+
+- PlayStation: liga a tua conta em Contas (login na página oficial da Sony) e os teus jogos de PS4 e PS5 entram na biblioteca com as horas jogadas.
+- Troféus da PlayStation com raridade, também de PS3 e Vita, contam para o XP como as outras conquistas.
+- Os jogos de consola mostram "Ver na loja", que abre a página na PlayStation Store.
+
+## 0.8.2
+
+- Ilha da música na barra de cima, com pausa e mudar de faixa.
+- Em Definições › Música escolhes ler a música do Windows ou ligar a tua conta Spotify.
+- Escolhe o atalho do quick overlay em Definições › Quick overlay.
+- A barra lateral já não aparece cortada.
+- Procurar atualizações: uma versão nova só aparece quando já tem todos os ficheiros, e a app avisa quando há uma a ser publicada.
+
+## 0.8.1
+
+- Quick overlay: carrega em Ctrl+Shift+G durante o jogo para veres a hora, a música que está a tocar (com tocar/pausa e mudar de música), o tempo e o XP desta sessão e a próxima conquista. Esc fecha.
+
+## 0.8.0
+
+- Separador Comprar na página de cada jogo: o mais barato agora, o mínimo histórico, as lojas oficiais com códigos de desconto e o preço mais baixo nas lojas de keys, tudo para Portugal.
+- Definições › Preços: junta as chaves gratuitas do IsThereAnyDeal e do GG.deals, com guia passo a passo. Sem elas, aparece só o preço da Steam.
+- Comprar abre a página da loja no browser; a Steam abre na própria app.
+- As cores da app acompanham o jogo em destaque: o fundo mostra a arte do jogo desfocada e os botões tomam a cor dele. Em Definições › Aparência › Cores podes voltar às cores fixas.
+
+## 0.7.2
+
+- A barra de cima deixa de ter fundo e linha por baixo: a janela corre de ponta a ponta, sem separação.
+
+## 0.7.1
+
+- Jogos sem loja: a app procura as pastas Games e Jogos na raiz de todos os discos (C:, D:, E:…), e as pastas que juntares em Definições › Pastas de jogos.
+- Jogos da app Xbox instalados em qualquer disco passam a aparecer como instalados.
+- A Epic lê os jogos instalados mesmo quando o Windows guarda os dados dos programas noutro disco.
+- Pastas com ficheiros de cracks ou emuladores ficam de fora.
+
+## 0.7.0
+
+- Página do jogo com separadores: Conquistas, Acerca de, Galeria e Requisitos, com os dados da loja da Steam (em português quando existem).
+- Acerca de: a descrição da loja, quem criou e editou o jogo, a data de lançamento, os géneros e a nota do Metacritic.
+- Galeria: trailers e imagens em ecrã grande, com as setas do teclado para passar de uma para a outra.
+- Requisitos mínimos e recomendados lado a lado.
+
+## 0.6.1
+
+- Início novo, com um banner de destaque e as notícias da Steam dos teus jogos.
+- A barra de cima fica mais limpa: a pesquisa passa a estar só na Biblioteca.
+- Os Distintivos saíram da app.
+- Perfil mais arrumado: a personalização só aparece depois de carregares em "Editar perfil".
+- Os tons escolhidos em Aparência passam a notar-se também nos painéis.
+
+## 0.6.0
+
+- Pop-up de conquista desbloqueada, por cima do jogo, com o XP ganho. Nos jogos da Steam aparece enquanto jogas; nas outras lojas, quando fechas o jogo.
+- Definições › Notificações: liga ou desliga o pop-up, escolhe um dos seis cantos do ecrã e envia uma notificação de teste.
+- Instalar e Jogar mostram um pop-up discreto no canto enquanto o launcher trabalha. Na Steam vês a percentagem e os GB, e no fim há um botão Jogar.
+- Jogo em várias lojas: a app pergunta em qual queres jogar ou instalar, com "Lembrar a escolha".
+
+## 0.5.6
+
+- Cinco tons para o tema escuro e cinco para o claro, à escolha em Definições › Aparência.
+- Tema claro mais escuro, para não cansar a vista.
+- Só o conteúdo desliza: a barra de deslocamento já não fica por baixo do botão de fechar.
+- Pesquisa nova na barra de título (saiu a do Início).
+
+## 0.5.5
+
+- As atualizações automáticas e o botão "Procurar atualizações" passam a funcionar. A partir desta versão, as versões novas chegam sozinhas.
+
+## 0.5.4
+
+- Rockstar Games: liga a conta do Social Club em Definições › Contas das lojas para teres as conquistas oficiais de GTA V, Red Dead Redemption 2, GTA IV, Max Payne 3 e L.A. Noire.
+
+## 0.5.3
+
+- Ubisoft Connect: as conquistas passam a vir da própria Ubisoft, com os teus desbloqueios, em vez da lista da Steam "Por confirmar".
+
+## 0.5.2
+
+- Design novo: tema escuro suave, aparência Vidro ou Sólido e vista em Blocos ou Contínua, em Definições › Aparência.
+- Perfil novo, com banner e avatar à tua escolha, medalhas de nível e título escolhido, e o ícone novo da app.
+- As conquistas "Por confirmar" passam a poder ser confirmadas pelo save do próprio jogo. As que o save não regista aparecem como "Não verificável".
+- Battle.net e Rockstar Games aparecem em Contas das lojas, com os jogos encontrados e o botão "Procurar agora".
+
+## 0.5.1
+
+- Definições › Atualizações: botão "Procurar atualizações". Se houver versão nova, descarrega-a e instala-a logo.
+
+## 0.5.0
+
+- Conquistas da Epic e da GOG com ícones e raridade, e da EA, com os teus desbloqueios.
+- Battle.net e Rockstar Games: os jogos instalados aparecem na biblioteca.
+- Jogos da Ubisoft e da Rockstar usam a lista da Steam do mesmo jogo, marcada "Por confirmar".
+
+## 0.4.0
+
+- Ubisoft Connect e EA app: liga as contas em Definições › Contas das lojas para ver a biblioteca completa.
+- Jogos de Ubisoft+ e EA Play aparecem com a etiqueta "Subscrição".
+- Plano de recurso: jogos sem conquistas na sua loja recebem a lista da Steam, marcada "Por confirmar".
+- Ao abrir, a app avisa quando há uma versão nova e deixa instalar logo.
+
+## 0.3.0
+
+- Epic Games: biblioteca completa, capas e horas oficiais.
+- Xbox: jogos de PC, horas oficiais e conquistas com raridade.
+- A app procura atualizações de hora a hora.
+
+## 0.2.0
+
+- Interface nova em vidro, com barra lateral nova e o ecrã Conquistas.
+- Contas das lojas, a começar pela GOG, com guia passo a passo.
+- Horas oficiais da Steam.
