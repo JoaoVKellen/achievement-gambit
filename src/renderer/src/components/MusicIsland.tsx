@@ -3,6 +3,7 @@ import type { MediaCommand, MediaState } from '../../../shared/api'
 import { api } from '../data'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
+import { PlaylistBrowser, PlaylistsToggle, canBrowse, useMusicLibrary } from './Playlists'
 
 /** Lê a música a tocar (Windows ou Spotify, conforme Definições) enquanto a janela está à vista. */
 export function useMedia(intervalMs = 1500): { media: MediaState | null; control: (cmd: MediaCommand) => void } {
@@ -74,18 +75,23 @@ export function NoteIcon({ size = 14 }: { size?: number }): JSX.Element {
 
 /**
  * Ilha sem nada a tocar: um círculo só com a nota. Ao passar o rato estica e diz
- * "Põe música no Spotify"; clicar abre o Spotify (a app ou o leitor no navegador).
+ * "Põe música no Spotify". Clicar abre o Spotify (a app ou o leitor no navegador) ou, com a conta
+ * do Spotify ligada (onOpen), mostra as playlists.
  */
-export function IdleIsland({ height, wide, fontSize, className, style, color, sub }: {
+export function IdleIsland({ height, wide, fontSize, className, style, color, sub, onOpen, expanded = false }: {
   height: number; wide: number; fontSize: number; className?: string; style?: CSSProperties; color: string; sub: string
+  onOpen?: () => void; expanded?: boolean
 }): JSX.Element {
-  const [hover, setHover] = useState(false)
+  const [hoverState, setHover] = useState(false)
+  const hover = hoverState || expanded
   return (
     <button
-      type="button" className={`ag-island-btn${className ? ` ${className}` : ''}`} aria-label="Nada a tocar. Abrir o Spotify"
+      type="button" className={`ag-island-btn${className ? ` ${className}` : ''}`}
+      aria-label={onOpen ? 'Nada a tocar. Escolher uma playlist do Spotify' : 'Nada a tocar. Abrir o Spotify'}
+      aria-expanded={onOpen ? expanded : undefined}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)} onBlur={() => setHover(false)}
-      onClick={(e) => { e.stopPropagation(); void api().openMusicApp().catch(() => undefined) }}
+      onClick={(e) => { e.stopPropagation(); if (onOpen) onOpen(); else void api().openMusicApp().catch(() => undefined) }}
       style={{
         ...style, height, width: hover ? wide : height, boxSizing: 'border-box', padding: 0, overflow: 'hidden',
         display: 'flex', alignItems: 'center', justifyContent: hover ? 'flex-start' : 'center', gap: 8,
@@ -102,13 +108,17 @@ export function IdleIsland({ height, wide, fontSize, className, style, color, su
 
 /** Cores do painel: claras sobre o vidro escuro por defeito (overlay); a barra de cima passa as do tema. */
 export interface IslandColors { text: string; sub: string; track: string; ctl: string; play: string; onPlay: string }
-const ON_DARK: IslandColors = { text: '#F2F4F8', sub: '#A3A8B5', track: 'rgba(255,255,255,0.15)', ctl: 'rgba(255,255,255,0.08)', play: '#FFFFFF', onPlay: '#06070A' }
+export const ON_DARK: IslandColors = { text: '#F2F4F8', sub: '#A3A8B5', track: 'rgba(255,255,255,0.15)', ctl: 'rgba(255,255,255,0.08)', play: '#FFFFFF', onPlay: '#06070A' }
 
 /**
  * Ilha aberta (proposta v7 B): capa à esquerda; título, artista, progresso e comandos à direita.
  * O título só aparece aqui (a pílula aberta fica só com a capa e as ondas) e não há linha da fonte.
  */
-export function IslandPanel({ media, onControl, colors = ON_DARK }: { media: MediaState | null; onControl: (cmd: MediaCommand) => void; colors?: IslandColors }): JSX.Element {
+export function IslandPanel({ media, onControl, colors = ON_DARK, playlistsOn, onTogglePlaylists }: {
+  media: MediaState | null; onControl: (cmd: MediaCommand) => void; colors?: IslandColors
+  /** com a conta do Spotify ligada: botão que mostra e esconde as playlists */
+  playlistsOn?: boolean; onTogglePlaylists?: () => void
+}): JSX.Element {
   const [, tick] = useState(0)
   useEffect(() => { const h = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(h) }, [])
   const pos = livePosition(media)
@@ -138,6 +148,9 @@ export function IslandPanel({ media, onControl, colors = ON_DARK }: { media: Med
             <MediaIcon name={media?.playing ? 'pause' : 'play'} />
           </button>
           <button type="button" className="ag-island-btn" aria-label="Seguinte" disabled={!media} onClick={click('next')} style={ctl}><MediaIcon name="next" /></button>
+          {onTogglePlaylists && (
+            <span style={{ marginLeft: 'auto' }}><PlaylistsToggle on={!!playlistsOn} onToggle={onTogglePlaylists} colors={colors} /></span>
+          )}
         </div>
       </div>
     </div>
@@ -147,22 +160,29 @@ export function IslandPanel({ media, onControl, colors = ON_DARK }: { media: Med
 /**
  * Dynamic island da barra de cima: um comprimido com a música a tocar. Passar o rato (ou o foco do
  * teclado, ou um clique) abre os comandos por baixo; sair com o rato, Esc ou um clique fora fecham.
+ * Com o Spotify ligado, o botão das playlists mostra a lista por baixo dos comandos; sem nada a tocar,
+ * a nota abre logo a lista.
  */
 export function TitleBarIsland({ accent, button }: { accent: string; button: string }): JSX.Element {
   const t = useTheme()
   const { media, control } = useMedia()
+  const { lib, reload } = useMusicLibrary()
   const [open, setOpen] = useState(false)
+  const [lists, setLists] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => { setOpen(false); setLists(false) }, [])
   useEffect(() => {
     if (!open) return
-    const out = (e: globalThis.MouseEvent): void => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape') setOpen(false) }
+    const out = (e: globalThis.MouseEvent): void => { if (box.current && !box.current.contains(e.target as Node)) close() }
+    const esc = (e: KeyboardEvent): void => { if (e.key === 'Escape') close() }
     document.addEventListener('mousedown', out)
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc) }
-  }, [open])
+  }, [open, close])
   const playing = !!media
-  useEffect(() => { if (!playing) setOpen(false) }, [playing])
+  // sem música e sem a lista aberta, o painel não tem nada para mostrar
+  useEffect(() => { if (!playing && !lists) setOpen(false) }, [playing, lists])
+  const browse = canBrowse(lib)
   const vars = { '--ag-eq': accent, '--ag-btn': button, WebkitAppRegion: 'no-drag' } as CSSProperties
   // pílula e painel no mesmo vidro dos cartões (proposta v7 B); aberta, a pílula fica só com a capa e as ondas
   const material = glass(t, true)
@@ -172,19 +192,47 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
     play: t.dark ? '#FFFFFF' : t.text, onPlay: t.dark ? '#06070A' : '#FFFFFF'
   }
   const width = open ? 64 : 250
+  const toggleLists = (): void => { setLists((v) => !v); reload() }
+  const panel = open && (media || lists) && (
+    // a faixa transparente por cima do painel liga-o à pílula: o rato passa de um para o outro sem o fechar
+    <div style={{ position: 'absolute', top: 26, left: '50%', marginLeft: -210, width: 420, paddingTop: 7, WebkitAppRegion: 'no-drag' } as CSSProperties}>
+      <div className="ag-drop" role="dialog" aria-label="Música"
+        style={{ ...material, borderRadius: 20, boxShadow: `${t.hi}, 0 18px 40px rgba(0,0,0,${t.dark ? 0.35 : 0.14})` }}>
+        {media && (
+          <IslandPanel media={media} onControl={control} colors={colors}
+            playlistsOn={lists} onTogglePlaylists={browse ? toggleLists : undefined} />
+        )}
+        {lists && browse && (
+          // por baixo da lista o vidro fica mais fechado, para o texto da página não se ler através dela
+          <div style={{
+            borderTop: media ? `1px solid ${t.dark ? 'rgba(255,255,255,0.08)' : 'rgba(20,26,40,0.08)'}` : undefined,
+            background: t.dark ? 'rgba(14,15,19,0.7)' : 'rgba(255,255,255,0.7)',
+            borderRadius: media ? '0 0 20px 20px' : 20
+          }}>
+            <PlaylistBrowser lib={lib} media={media} colors={colors} onRetry={reload} maxHeight={media ? 300 : 380} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
   if (!media) {
     return (
-      <div ref={box} data-testid="music-island" style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
+      <div ref={box} data-testid="music-island"
+        onMouseLeave={() => { if (lists) close() }}
+        style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
         <style>{ISLAND_CSS}</style>
-        <IdleIsland height={26} wide={162} fontSize={11} color={t.text} sub={t.sub} style={{ ...material, borderRadius: 13 }} />
+        <IdleIsland height={26} wide={162} fontSize={11} color={t.text} sub={t.sub} style={{ ...material, borderRadius: 13 }}
+          expanded={lists}
+          onOpen={browse ? () => { if (lists) close(); else { setLists(true); setOpen(true); reload() } } : undefined} />
+        {panel}
       </div>
     )
   }
   return (
     <div ref={box} data-testid="music-island" className={media?.playing ? '' : 'ag-paused'}
-      onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+      onMouseEnter={() => setOpen(true)} onMouseLeave={close}
       onFocus={() => setOpen(true)}
-      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close() }}
       style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
       <style>{ISLAND_CSS}</style>
       <button
@@ -200,15 +248,7 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
         )}
         {media && <Eq height={14} />}
       </button>
-      {open && (
-        // a faixa transparente por cima do painel liga-o à pílula: o rato passa de um para o outro sem o fechar
-        <div style={{ position: 'absolute', top: 26, left: '50%', marginLeft: -200, width: 400, paddingTop: 7, WebkitAppRegion: 'no-drag' } as CSSProperties}>
-          <div className="ag-drop" role="dialog" aria-label="Música"
-            style={{ ...material, borderRadius: 20, boxShadow: `${t.hi}, 0 18px 40px rgba(0,0,0,${t.dark ? 0.35 : 0.14})` }}>
-            <IslandPanel media={media} onControl={control} colors={colors} />
-          </div>
-        </div>
-      )}
+      {panel}
     </div>
   )
 }

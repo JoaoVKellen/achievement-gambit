@@ -33,7 +33,7 @@ import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
-import { SPOTIFY_REDIRECT, isSpotifyClientId, type Spotify } from './music/spotify'
+import { SPOTIFY_REDIRECT, isContextUri, isItemUri, isSpotifyClientId, isSpotifyId, type Spotify } from './music/spotify'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
@@ -118,7 +118,7 @@ export interface IpcDeps {
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
   /** conta do Spotify (fonte de música à escolha) */
-  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'>
+  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'> & Partial<Pick<Spotify, 'canBrowse' | 'playlists' | 'playlistTracks' | 'play'>>
   /** abre a app do Spotify (ou o leitor no navegador) */
   musicApp?: { open(): Promise<unknown> }
   overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
@@ -535,6 +535,22 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async openMusicApp() {
       await deps.musicApp?.open()
     },
+    async getMusicLibrary() {
+      if (!useSpotify() || !deps.spotify?.playlists) return { state: 'windows' }
+      return deps.spotify.playlists()
+    },
+    async getPlaylistTracks(id) {
+      if (!isSpotifyId(id)) throw new Error('Playlist inválida')
+      if (!useSpotify() || !deps.spotify?.playlistTracks) return []
+      return deps.spotify.playlistTracks(id)
+    },
+    async playMusic(playlistUri, trackUri) {
+      if (!isContextUri(playlistUri)) throw new Error('Playlist inválida')
+      if (trackUri != null && !isItemUri(trackUri)) throw new Error('Música inválida')
+      if (!useSpotify() || !deps.spotify?.play) return 'reconnect'
+      const launch = deps.musicApp ? () => deps.musicApp!.open() : undefined
+      return deps.spotify.play({ playlistUri, trackUri: trackUri ?? null }, launch)
+    },
     async setMusicSource(source) {
       if (source !== 'windows' && source !== 'spotify') throw new Error('Fonte inválida')
       repo.setSyncState(db, 'music_source', source)
@@ -756,7 +772,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
           source: readMusicSource(db),
           spotifyConnected: deps.spotify?.connected() ?? false,
           spotifyClientId: repo.getSyncState(db, 'spotify_client_id') || null,
-          redirectUri: SPOTIFY_REDIRECT
+          redirectUri: SPOTIFY_REDIRECT,
+          spotifyNeedsReconnect: !!deps.spotify?.connected() && deps.spotify.canBrowse?.() === false
         },
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
       }

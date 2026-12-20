@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import type { MediaCommand, MediaState } from '../../shared/api'
+import type { MediaCommand, MediaState, MusicLibrary, MusicPlaylist, MusicTrack, PlayResult } from '../../shared/api'
 import type { Cipher, SecretStore } from '../secrets'
 
 /**
@@ -12,14 +12,16 @@ import type { Cipher, SecretStore } from '../secrets'
 export const SPOTIFY_REDIRECT_PORT = 43821
 export const SPOTIFY_REDIRECT_PATH = '/callback'
 export const SPOTIFY_REDIRECT = `http://127.0.0.1:${SPOTIFY_REDIRECT_PORT}${SPOTIFY_REDIRECT_PATH}`
-const SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state'
+const SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative'
+/** permissão que as playlists da ilha pedem (contas ligadas antes da 0.10.9 não a têm) */
+const PLAYLIST_SCOPE = 'playlist-read-private'
 const TOKEN_FILE = 'spotify-token.bin'
 const AUTH = 'https://accounts.spotify.com'
 const API = 'https://api.spotify.com/v1'
 
 export const isSpotifyClientId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{32}$/i.test(s.trim())
 
-export interface SpotifyTokens { access: string; refresh: string; expiresAt: number; clientId: string }
+export interface SpotifyTokens { access: string; refresh: string; expiresAt: number; clientId: string; /** permissões dadas (vazio nas contas ligadas antes das playlists) */ scope?: string }
 
 type Http = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text?(): Promise<string> }>
 
@@ -29,6 +31,8 @@ export interface SpotifyDeps {
   cipher: Cipher
   openExternal(url: string): Promise<void> | void
   now(): number
+  /** espera entre tentativas, ao abrir o Spotify (injetável nos testes) */
+  wait?(ms: number): Promise<void>
   /** servidor de loopback para o regresso do login (injetável nos testes) */
   listen?(onRequest: (path: string, query: URLSearchParams) => { status: number; html: string }): Promise<{ port: number; close(): void }>
 }
@@ -79,7 +83,23 @@ export interface Spotify {
   connected(): boolean
   state(): MediaState | null
   control(cmd: MediaCommand): Promise<void>
+  /** a conta deu a permissão das playlists (as ligadas antes têm de ligar outra vez) */
+  canBrowse(): boolean
+  /** as playlists da conta (guardadas 2 min) */
+  playlists(): Promise<MusicLibrary>
+  /** as músicas de uma playlist (até 100) */
+  playlistTracks(id: string): Promise<MusicTrack[]>
+  /**
+   * Põe uma playlist a tocar (a partir de uma música, se vier). Sem nenhum Spotify aberto, chama
+   * launch() para abrir o do PC e toca assim que ele aparece na conta (até ~15 s).
+   */
+  play(target: { playlistUri: string; trackUri?: string | null }, launch?: () => Promise<unknown>): Promise<PlayResult>
 }
+
+const LIBRARY_TTL_MS = 2 * 60_000
+const MAX_PLAYLISTS = 200
+const LAUNCH_TRIES = 10
+const LAUNCH_STEP_MS = 1500
 
 const LOGIN_TIMEOUT_MS = 5 * 60_000
 const POLL_MS = 1500
@@ -91,21 +111,28 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
   let polling = false
   let pending: Promise<{ ok: boolean; error?: string }> | null = null
 
+  let library: { at: number; value: MusicLibrary & { state: 'ok' } } | null = null
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const auth = (a: string): Record<string, string> => ({ Authorization: `Bearer ${a}` })
+
   const save = (t: SpotifyTokens): void => {
     tokens = t
     if (deps.cipher.isAvailable() && deps.store.isAvailable()) deps.store.write(TOKEN_FILE, deps.cipher.encrypt(JSON.stringify(t)))
   }
 
-  async function tokenRequest(body: Record<string, string>): Promise<{ access_token: string; refresh_token?: string; expires_in: number } | null> {
+  async function tokenRequest(body: Record<string, string>): Promise<{ access_token: string; refresh_token?: string; expires_in: number; scope?: string } | null> {
     const r = await deps.http(`${AUTH}/api/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(body).toString()
     })
     if (!r.ok) return null
-    const j = (await r.json()) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown }
+    const j = (await r.json()) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; scope?: unknown }
     return typeof j.access_token === 'string' && typeof j.expires_in === 'number'
-      ? { access_token: j.access_token, refresh_token: typeof j.refresh_token === 'string' ? j.refresh_token : undefined, expires_in: j.expires_in }
+      ? {
+          access_token: j.access_token, refresh_token: typeof j.refresh_token === 'string' ? j.refresh_token : undefined, expires_in: j.expires_in,
+          scope: typeof j.scope === 'string' ? j.scope : undefined
+        }
       : null
   }
 
@@ -114,7 +141,7 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
     if (deps.now() < tokens.expiresAt - 30_000) return tokens.access
     const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh, client_id: tokens.clientId }).catch(() => null)
     if (!t) return null
-    save({ ...tokens, access: t.access_token, refresh: t.refresh_token ?? tokens.refresh, expiresAt: deps.now() + t.expires_in * 1000 })
+    save({ ...tokens, access: t.access_token, refresh: t.refresh_token ?? tokens.refresh, expiresAt: deps.now() + t.expires_in * 1000, scope: t.scope ?? tokens.scope })
     return tokens.access
   }
 
@@ -166,7 +193,8 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
           void tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: id, code_verifier: verifier })
             .then((t) => {
               if (!t || !t.refresh_token) return finish({ ok: false, error: 'O Spotify recusou a ligação. Confirma o Redirect URI e se a tua conta está na lista de utilizadores da app.' })
-              save({ access: t.access_token, refresh: t.refresh_token, expiresAt: deps.now() + t.expires_in * 1000, clientId: id })
+              library = null
+              save({ access: t.access_token, refresh: t.refresh_token, expiresAt: deps.now() + t.expires_in * 1000, clientId: id, scope: t.scope ?? SCOPES })
               finish({ ok: true })
             })
             .catch(() => finish({ ok: false, error: 'Sem ligação ao Spotify.' }))
@@ -187,6 +215,7 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
     disconnect() {
       tokens = null
       current = null
+      library = null
       deps.store.remove(TOKEN_FILE)
     },
     connected: () => tokens !== null,
@@ -201,14 +230,159 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
       if (cmd === 'toggle' && current) current = { ...current, playing: !current.playing }
       await deps.http(`${API}/me/player/${path}`, { method, headers: { Authorization: `Bearer ${a}` } }).catch(() => undefined)
       lastPoll = 0
+    },
+    canBrowse: () => !!tokens && (tokens.scope ?? '').split(/\s+/).includes(PLAYLIST_SCOPE),
+    async playlists() {
+      if (!tokens) return { state: 'windows' }
+      if (!(tokens.scope ?? '').split(/\s+/).includes(PLAYLIST_SCOPE)) return { state: 'reconnect' }
+      if (library && deps.now() - library.at < LIBRARY_TTL_MS) return library.value
+      const a = await access()
+      if (!a) return { state: 'offline' }
+      const out: MusicPlaylist[] = []
+      let url: string | null = `${API}/me/playlists?limit=50`
+      try {
+        while (url && out.length < MAX_PLAYLISTS) {
+          const r = await deps.http(url, { headers: auth(a) })
+          if (r.status === 401 || r.status === 403) return { state: 'reconnect' }
+          if (!r.ok) return library?.value ?? { state: 'offline' }
+          const j = (await r.json()) as { items?: unknown[]; next?: unknown }
+          for (const it of Array.isArray(j.items) ? j.items : []) {
+            const p = parsePlaylist(it)
+            if (p && !out.some((x) => x.id === p.id)) out.push(p)
+          }
+          url = typeof j.next === 'string' && j.next.startsWith(`${API}/`) ? j.next : null
+        }
+      } catch {
+        return library?.value ?? { state: 'offline' }
+      }
+      library = { at: deps.now(), value: { state: 'ok', playlists: out.slice(0, MAX_PLAYLISTS) } }
+      return library.value
+    },
+    async playlistTracks(id) {
+      const a = await access()
+      if (!a || !isSpotifyId(id)) return []
+      try {
+        const r = await deps.http(`${API}/playlists/${id}/items?limit=100&additional_types=track,episode`, { headers: auth(a) })
+        if (!r.ok) return []
+        const j = (await r.json()) as { items?: unknown[] }
+        return (Array.isArray(j.items) ? j.items : []).map(parsePlaylistItem).filter((x): x is MusicTrack => x !== null)
+      } catch {
+        return []
+      }
+    },
+    async play(target, launch) {
+      if (!isContextUri(target.playlistUri) || (target.trackUri != null && !isItemUri(target.trackUri))) return 'failed'
+      const a = await access()
+      if (!a) return 'reconnect'
+      const pickDevice = async (): Promise<string | null | undefined> => {
+        try {
+          const r = await deps.http(`${API}/me/player/devices`, { headers: auth(a) })
+          if (r.status === 401) return undefined
+          if (!r.ok) return null
+          return chooseDevice(await r.json())
+        } catch {
+          return undefined
+        }
+      }
+      const start = async (device: string): Promise<number> => {
+        const body: Record<string, unknown> = { context_uri: target.playlistUri }
+        if (target.trackUri) body.offset = { uri: target.trackUri }
+        try {
+          const r = await deps.http(`${API}/me/player/play?device_id=${encodeURIComponent(device)}`, {
+            method: 'PUT', headers: { ...auth(a), 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+          })
+          return r.status
+        } catch {
+          return 0
+        }
+      }
+      let device = await pickDevice()
+      if (device === undefined) return 'failed'
+      let launched = false
+      if (!device && launch) {
+        launched = true
+        await launch()
+        for (let i = 0; i < LAUNCH_TRIES && !device; i++) {
+          await wait(LAUNCH_STEP_MS)
+          device = (await pickDevice()) ?? null
+        }
+      }
+      if (!device) return 'no-device'
+      let status = await start(device)
+      // o Spotify acabado de abrir às vezes ainda não aceita o pedido: mais uma tentativa
+      if (launched && status === 404) { await wait(LAUNCH_STEP_MS); status = await start(device) }
+      if (status >= 200 && status < 300) { lastPoll = 0; return 'ok' }
+      if (status === 403) return 'premium'
+      if (status === 404) return 'no-device'
+      if (status === 401) return 'reconnect'
+      return 'failed'
     }
   }
+}
+
+const SPOTIFY_ID = /^[0-9A-Za-z]{22}$/
+export const isSpotifyId = (s: unknown): s is string => typeof s === 'string' && SPOTIFY_ID.test(s)
+/** spotify:playlist:… (ou álbum, artista, podcast): o que se põe a tocar */
+export const isContextUri = (s: unknown): s is string => typeof s === 'string' && /^spotify:(playlist|album|artist|show):[0-9A-Za-z]{22}$/.test(s)
+/** spotify:track:… ou spotify:episode:… */
+export const isItemUri = (s: unknown): s is string => typeof s === 'string' && /^spotify:(track|episode):[0-9A-Za-z]{22}$/.test(s)
+
+/** Só imagens dos servidores do Spotify (a CSP do Gambit só deixa essas). */
+const SPOTIFY_IMAGE = /^https:\/\/(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[a-z]+\.spotifycdn\.com)\//
+function smallestImage(imgs: unknown): string | null {
+  if (!Array.isArray(imgs)) return null
+  const ok = imgs.filter((i): i is { url: string; width?: unknown } => !!i && typeof (i as { url?: unknown }).url === 'string' && SPOTIFY_IMAGE.test((i as { url: string }).url))
+  if (!ok.length) return null
+  // a mais pequena que ainda tenha pelo menos 60 px; sem larguras, a última (o Spotify ordena da maior para a menor)
+  const sized = ok.filter((i) => typeof i.width === 'number') as { url: string; width: number }[]
+  if (sized.length) return [...sized].sort((x, y) => x.width - y.width).find((i) => i.width >= 60)?.url ?? sized[sized.length - 1].url
+  return ok[ok.length - 1].url
+}
+
+/** Uma playlist de /me/playlists (desde fev. 2026 o total vem em items, antes em tracks). */
+export function parsePlaylist(j: unknown): MusicPlaylist | null {
+  if (!j || typeof j !== 'object') return null
+  const o = j as { id?: unknown; uri?: unknown; name?: unknown; images?: unknown; items?: { total?: unknown } | null; tracks?: { total?: unknown } | null; collaborative?: unknown; owner?: { display_name?: unknown } | null }
+  if (!isSpotifyId(o.id) || typeof o.name !== 'string') return null
+  const uri = `spotify:playlist:${o.id}`
+  if (typeof o.uri === 'string' && o.uri !== uri) return null
+  const total = o.items?.total ?? o.tracks?.total
+  return {
+    id: o.id,
+    uri,
+    name: o.name.trim() || 'Sem nome',
+    cover: smallestImage(o.images),
+    tracks: typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : null,
+    collaborative: o.collaborative === true,
+    owner: typeof o.owner?.display_name === 'string' ? o.owner.display_name : ''
+  }
+}
+
+/** Uma entrada de /playlists/{id}/items (desde fev. 2026 a faixa vem em item, antes em track). */
+export function parsePlaylistItem(j: unknown): MusicTrack | null {
+  if (!j || typeof j !== 'object') return null
+  const o = j as { item?: unknown; track?: unknown; is_local?: unknown }
+  if (o.is_local === true) return null
+  const it = (o.item ?? o.track) as { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; show?: { name?: unknown } } | null | undefined
+  if (!it || !isItemUri(it.uri) || typeof it.name !== 'string' || !it.name) return null
+  const artists = Array.isArray(it.artists) ? it.artists.map((a) => (typeof a?.name === 'string' ? a.name : '')).filter(Boolean).join(', ') : ''
+  const ms = typeof it.duration_ms === 'number' && Number.isFinite(it.duration_ms) && it.duration_ms > 0 ? it.duration_ms : 0
+  return { uri: it.uri, name: it.name, artist: artists || (typeof it.show?.name === 'string' ? it.show.name : ''), duration: Math.round(ms / 1000) }
+}
+
+/** Escolhe onde tocar: o aparelho ativo; senão o do PC; senão o primeiro que aceite comandos. */
+export function chooseDevice(j: unknown): string | null {
+  const list = (j && typeof j === 'object' && Array.isArray((j as { devices?: unknown }).devices) ? (j as { devices: unknown[] }).devices : [])
+    .filter((d): d is { id: string; is_active?: unknown; is_restricted?: unknown; type?: unknown } => !!d && typeof (d as { id?: unknown }).id === 'string' && (d as { id: string }).id !== '')
+    .filter((d) => d.is_restricted !== true)
+  const pick = list.find((d) => d.is_active === true) ?? list.find((d) => typeof d.type === 'string' && d.type.toLowerCase() === 'computer') ?? list[0]
+  return pick ? pick.id : null
 }
 
 /** Resposta de /me/player/currently-playing → estado da ilha (só músicas e episódios com nome). */
 export function parseCurrentlyPlaying(j: unknown, now: number): MediaState | null {
   if (!j || typeof j !== 'object') return null
-  const o = j as { is_playing?: unknown; progress_ms?: unknown; item?: { name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; album?: { name?: unknown; images?: { url?: unknown; width?: unknown }[] }; show?: { name?: unknown; images?: { url?: unknown }[] } } | null }
+  const o = j as { is_playing?: unknown; progress_ms?: unknown; context?: { uri?: unknown } | null; item?: { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; album?: { name?: unknown; images?: { url?: unknown; width?: unknown }[] }; show?: { name?: unknown; images?: { url?: unknown }[] } } | null }
   const it = o.item
   if (!it || typeof it.name !== 'string' || !it.name) return null
   const artists = Array.isArray(it.artists) ? it.artists.map((a) => (typeof a?.name === 'string' ? a.name : '')).filter(Boolean).join(', ') : ''
@@ -226,6 +400,8 @@ export function parseCurrentlyPlaying(j: unknown, now: number): MediaState | nul
     position: Math.floor(n(o.progress_ms) / 1000),
     duration: Math.floor(n(it.duration_ms) / 1000),
     updatedAt: now,
-    cover: img ? (img.url as string) : null
+    cover: img ? (img.url as string) : null,
+    contextUri: isContextUri(o.context?.uri) ? o.context.uri : null,
+    itemUri: isItemUri(it.uri) ? it.uri : null
   }
 }

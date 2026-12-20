@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type {
-  AchievementView, BacklogView, ChallengesView, DiscoverView, GambitApi, GameCard, GameView, HomeView, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MusicLibrary, MusicTrack, PlayResult, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -81,7 +81,7 @@ export const settings: SettingsView = {
   notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null },
   gameFolders: { auto: ['D:\\Games'], custom: [] },
   overlayHotkey: 'CommandOrControl+Shift+G',
-  music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' },
+  music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false },
   priceKeys: { ggdeals: false }
 }
 
@@ -115,6 +115,9 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     closeOverlay: vi.fn(async () => undefined),
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     setMusicSource: vi.fn(async () => undefined),
+    getMusicLibrary: vi.fn(async (): Promise<MusicLibrary> => ({ state: 'windows' })),
+    getPlaylistTracks: vi.fn(async (): Promise<MusicTrack[]> => []),
+    playMusic: vi.fn(async (): Promise<PlayResult> => 'ok'),
     connectSpotify: vi.fn(async () => ({ ok: true })),
     disconnectSpotify: vi.fn(async () => undefined),
     getArtPalette: vi.fn(async () => null),

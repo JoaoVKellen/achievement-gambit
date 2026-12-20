@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { SPOTIFY_REDIRECT, createSpotify, isSpotifyClientId, loadSpotifyTokens, parseCurrentlyPlaying, pkcePair } from '../../src/main/music/spotify'
+import { SPOTIFY_REDIRECT, chooseDevice, createSpotify, isSpotifyClientId, loadSpotifyTokens, parseCurrentlyPlaying, parsePlaylist, parsePlaylistItem, pkcePair } from '../../src/main/music/spotify'
 import type { Cipher, SecretStore } from '../../src/main/secrets'
 
 const CLIENT = '0123456789abcdef0123456789abcdef'
@@ -69,7 +69,7 @@ describe('Spotify: utilitários', () => {
     const m = parseCurrentlyPlaying(playing, 1000)
     expect(m).toEqual({
       source: 'spotify', app: 'Spotify', title: 'Bohemian Rhapsody', artist: 'Queen', album: 'A Night at the Opera',
-      playing: true, position: 61, duration: 354, updatedAt: 1000, cover: 'https://i.scdn.co/image/64'
+      playing: true, position: 61, duration: 354, updatedAt: 1000, cover: 'https://i.scdn.co/image/64', contextUri: null, itemUri: null
     })
   })
 
@@ -103,6 +103,8 @@ describe('Spotify: ligar a conta', () => {
     expect(auth.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:43821/callback')
     expect(auth.searchParams.get('code_challenge_method')).toBe('S256')
     expect(auth.searchParams.get('scope')).toContain('user-modify-playback-state')
+    expect(auth.searchParams.get('scope')).toContain('playlist-read-private')
+    expect(auth.searchParams.get('scope')).toContain('playlist-read-collaborative')
     const state = auth.searchParams.get('state')!
 
     // um pedido com state errado é recusado e não conclui
@@ -119,7 +121,10 @@ describe('Spotify: ligar a conta', () => {
     expect(body.get('code_verifier')).toMatch(/^[A-Za-z0-9_-]{43,128}$/)
     expect(sp.connected()).toBe(true)
     const saved = loadSpotifyTokens(store, cipher)
-    expect(saved).toEqual({ access: 'A1', refresh: 'R1', expiresAt: 1_000 + 3_600_000, clientId: CLIENT })
+    expect(saved).toMatchObject({ access: 'A1', refresh: 'R1', expiresAt: 1_000 + 3_600_000, clientId: CLIENT })
+    // sem scope na resposta, conta como as permissões pedidas: as playlists ficam disponíveis
+    expect(saved?.scope).toContain('playlist-read-private')
+    expect(sp.canBrowse()).toBe(true)
     // no disco não fica o token em claro
     expect(store.files.get('spotify-token.bin')!.toString('utf8')).not.toContain('R1')
   })
@@ -208,5 +213,166 @@ describe('Spotify: estado e controlos', () => {
     sp.disconnect()
     expect(sp.connected()).toBe(false)
     expect(sp.state()).toBeNull()
+  })
+})
+
+const PL1 = '37i9dQZF1DXcBWIGoYBM5M'
+const PL2 = '1a2b3c4d5e6f7g8h9i0jKL'
+const TR1 = '4uLU6hMCjMI75M1A2tKUQC'
+const TR2 = '7ouMYWpwJ422jRcDASZB7P'
+
+describe('Spotify: playlists na ilha', () => {
+  const SCOPE = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative'
+  type Init = { method?: string; headers?: Record<string, string>; body?: string }
+  function linked(http: (url: string, init?: Init) => Promise<ReturnType<typeof res>>, opts: { scope?: string; now?: { v: number }; waits?: number[] } = {}) {
+    const store = memStore()
+    store.write('spotify-token.bin', cipher.encrypt(JSON.stringify({ access: 'A1', refresh: 'R1', expiresAt: 10_000_000, clientId: CLIENT, scope: opts.scope ?? SCOPE })))
+    const now = opts.now ?? { v: 10_000 }
+    return createSpotify({ http, store, cipher, openExternal: vi.fn(), now: () => now.v, wait: async (ms) => { opts.waits?.push(ms) } })
+  }
+
+  it('lê uma playlist: total em items (desde fev. 2026) ou em tracks, e só capas do Spotify', () => {
+    expect(parsePlaylist({
+      id: PL1, uri: `spotify:playlist:${PL1}`, name: 'Para jogar', collaborative: false, owner: { display_name: 'João' },
+      images: [{ url: 'https://mosaic.scdn.co/640/x', width: 640 }, { url: 'https://mosaic.scdn.co/300/x', width: 300 }, { url: 'https://mosaic.scdn.co/60/x', width: 60 }],
+      items: { total: 48 }
+    })).toEqual({ id: PL1, uri: `spotify:playlist:${PL1}`, name: 'Para jogar', cover: 'https://mosaic.scdn.co/60/x', tracks: 48, collaborative: false, owner: 'João' })
+    expect(parsePlaylist({ id: PL2, name: 'Antiga', tracks: { total: 3 }, images: [{ url: 'https://evil.example/a.jpg' }], collaborative: true })).toMatchObject({ tracks: 3, cover: null, collaborative: true })
+    // playlists de outras pessoas só trazem metadados
+    expect(parsePlaylist({ id: PL2, name: 'De outro', images: null })).toMatchObject({ tracks: null })
+    expect(parsePlaylist({ id: 'curto', name: 'x' })).toBeNull()
+    expect(parsePlaylist({ id: PL1, uri: `spotify:playlist:${PL2}`, name: 'uri trocada' })).toBeNull()
+    expect(parsePlaylist(null)).toBeNull()
+  })
+
+  it('lê as músicas: item (desde fev. 2026) ou track, sem ficheiros locais', () => {
+    expect(parsePlaylistItem({ item: { uri: `spotify:track:${TR1}`, name: 'Midnight Drive', duration_ms: 221_400, artists: [{ name: 'Neon Coast' }, { name: 'Kairo' }] } }))
+      .toEqual({ uri: `spotify:track:${TR1}`, name: 'Midnight Drive', artist: 'Neon Coast, Kairo', duration: 221 })
+    expect(parsePlaylistItem({ track: { uri: `spotify:track:${TR2}`, name: 'Antiga', duration_ms: 60_000, artists: [] } })).toMatchObject({ name: 'Antiga', duration: 60 })
+    expect(parsePlaylistItem({ is_local: true, item: { uri: `spotify:track:${TR1}`, name: 'Local' } })).toBeNull()
+    expect(parsePlaylistItem({ item: { uri: 'spotify:local:abc', name: 'x' } })).toBeNull()
+    expect(parsePlaylistItem({ item: null })).toBeNull()
+  })
+
+  it('escolhe o aparelho ativo, senão o PC, senão o primeiro; ignora os restritos', () => {
+    expect(chooseDevice({ devices: [{ id: 'tel', type: 'Smartphone' }, { id: 'pc', type: 'Computer' }, { id: 'tv', type: 'TV', is_active: true }] })).toBe('tv')
+    expect(chooseDevice({ devices: [{ id: 'tel', type: 'Smartphone' }, { id: 'pc', type: 'Computer' }] })).toBe('pc')
+    expect(chooseDevice({ devices: [{ id: 'x', type: 'Speaker', is_restricted: true, is_active: true }, { id: 'tel', type: 'Smartphone' }] })).toBe('tel')
+    expect(chooseDevice({ devices: [] })).toBeNull()
+    expect(chooseDevice(null)).toBeNull()
+  })
+
+  it('contas ligadas antes das playlists pedem para ligar outra vez', async () => {
+    const http = vi.fn()
+    const sp = linked(http, { scope: 'user-read-currently-playing user-read-playback-state user-modify-playback-state' })
+    expect(sp.canBrowse()).toBe(false)
+    await expect(sp.playlists()).resolves.toEqual({ state: 'reconnect' })
+    expect(http).not.toHaveBeenCalled()
+    // tokens antigos, sem scope guardado
+    const store = memStore()
+    store.write('spotify-token.bin', cipher.encrypt(JSON.stringify({ access: 'A1', refresh: 'R1', expiresAt: 10_000_000, clientId: CLIENT })))
+    expect(createSpotify({ http, store, cipher, openExternal: vi.fn(), now: () => 0 }).canBrowse()).toBe(false)
+  })
+
+  it('junta as páginas de /me/playlists e guarda a lista 2 minutos', async () => {
+    const now = { v: 10_000 }
+    const urls: string[] = []
+    const http = vi.fn(async (url: string) => {
+      urls.push(url)
+      if (url === 'https://api.spotify.com/v1/me/playlists?limit=50') {
+        return res(200, { items: [{ id: PL1, name: 'Para jogar', items: { total: 48 } }], next: 'https://api.spotify.com/v1/me/playlists?offset=50&limit=50' })
+      }
+      return res(200, { items: [{ id: PL2, name: 'Synthwave', items: { total: 63 } }, { id: PL1, name: 'Repetida' }], next: null })
+    })
+    const sp = linked(http, { now })
+    const lib = await sp.playlists()
+    expect(lib).toMatchObject({ state: 'ok', playlists: [{ id: PL1, name: 'Para jogar', tracks: 48 }, { id: PL2, name: 'Synthwave' }] })
+    expect(urls).toHaveLength(2)
+    expect(http.mock.calls[0]).toEqual(['https://api.spotify.com/v1/me/playlists?limit=50', { headers: { Authorization: 'Bearer A1' } }])
+    await sp.playlists()
+    expect(urls).toHaveLength(2)
+    now.v += 2 * 60_000
+    await sp.playlists()
+    expect(urls).toHaveLength(4)
+  })
+
+  it('não segue um next fora da API e trata 401/403 e falhas de rede', async () => {
+    const urls: string[] = []
+    const sp = linked(vi.fn(async (url: string) => { urls.push(url); return res(200, { items: [{ id: PL1, name: 'A' }], next: 'https://evil.example/next' }) }))
+    await expect(sp.playlists()).resolves.toMatchObject({ state: 'ok', playlists: [{ id: PL1 }] })
+    expect(urls).toHaveLength(1)
+    await expect(linked(vi.fn(async () => res(403))).playlists()).resolves.toEqual({ state: 'reconnect' })
+    await expect(linked(vi.fn(async () => res(500))).playlists()).resolves.toEqual({ state: 'offline' })
+    await expect(linked(vi.fn(async () => { throw new Error('rede') })).playlists()).resolves.toEqual({ state: 'offline' })
+  })
+
+  it('lê as músicas de uma playlist pelo endpoint novo /items', async () => {
+    const http = vi.fn(async (_url: string) => res(200, { items: [{ item: { uri: `spotify:track:${TR1}`, name: 'Midnight Drive', duration_ms: 221_000, artists: [{ name: 'Neon Coast' }] } }, { is_local: true, item: null }] }))
+    const sp = linked(http)
+    await expect(sp.playlistTracks(PL1)).resolves.toEqual([{ uri: `spotify:track:${TR1}`, name: 'Midnight Drive', artist: 'Neon Coast', duration: 221 }])
+    expect(http.mock.calls[0][0]).toBe(`https://api.spotify.com/v1/playlists/${PL1}/items?limit=100&additional_types=track,episode`)
+    await expect(sp.playlistTracks('../me')).resolves.toEqual([])
+    expect(http).toHaveBeenCalledTimes(1)
+  })
+
+  it('põe a playlist a tocar no aparelho ativo, a partir da música escolhida', async () => {
+    const calls: { url: string; init?: Init }[] = []
+    const http = vi.fn(async (url: string, init?: Init) => {
+      calls.push({ url, init })
+      if (url.endsWith('/me/player/devices')) return res(200, { devices: [{ id: 'pc-1', type: 'Computer', is_active: true }] })
+      return res(204)
+    })
+    const sp = linked(http)
+    await expect(sp.play({ playlistUri: `spotify:playlist:${PL1}`, trackUri: `spotify:track:${TR1}` })).resolves.toBe('ok')
+    const put = calls.find((c) => c.init?.method === 'PUT')!
+    expect(put.url).toBe('https://api.spotify.com/v1/me/player/play?device_id=pc-1')
+    expect(JSON.parse(put.init!.body!)).toEqual({ context_uri: `spotify:playlist:${PL1}`, offset: { uri: `spotify:track:${TR1}` } })
+    expect(put.init!.headers).toMatchObject({ Authorization: 'Bearer A1', 'Content-Type': 'application/json' })
+    // tocar tudo: sem offset
+    await sp.play({ playlistUri: `spotify:playlist:${PL1}` })
+    expect(JSON.parse(calls.filter((c) => c.init?.method === 'PUT')[1].init!.body!)).toEqual({ context_uri: `spotify:playlist:${PL1}` })
+  })
+
+  it('com o Spotify fechado, abre-o e toca quando ele aparece', async () => {
+    const waits: number[] = []
+    let checks = 0
+    let puts = 0
+    const http = vi.fn(async (url: string) => {
+      if (url.endsWith('/me/player/devices')) { checks++; return res(200, { devices: checks >= 3 ? [{ id: 'pc-1', type: 'Computer' }] : [] }) }
+      puts++
+      // o Spotify acabado de abrir ainda não aceita o primeiro pedido
+      return res(puts === 1 ? 404 : 204)
+    })
+    const sp = linked(http, { waits })
+    const launch = vi.fn(async () => undefined)
+    await expect(sp.play({ playlistUri: `spotify:playlist:${PL1}` }, launch)).resolves.toBe('ok')
+    expect(launch).toHaveBeenCalledTimes(1)
+    expect(checks).toBe(3)
+    expect(puts).toBe(2)
+    expect(waits).toEqual([1500, 1500, 1500])
+  })
+
+  it('sem aparelho mesmo depois de abrir, sem Premium e com URIs inválidos', async () => {
+    const waits: number[] = []
+    const none = linked(vi.fn(async () => res(200, { devices: [] })), { waits })
+    const launch = vi.fn(async () => undefined)
+    await expect(none.play({ playlistUri: `spotify:playlist:${PL1}` }, launch)).resolves.toBe('no-device')
+    expect(waits).toHaveLength(10)
+    await expect(none.play({ playlistUri: `spotify:playlist:${PL1}` })).resolves.toBe('no-device')
+
+    const free = linked(vi.fn(async (url: string) => url.endsWith('/devices') ? res(200, { devices: [{ id: 'pc' }] }) : res(403, { error: { reason: 'PREMIUM_REQUIRED' } })))
+    await expect(free.play({ playlistUri: `spotify:playlist:${PL1}` })).resolves.toBe('premium')
+
+    const http = vi.fn()
+    const sp = linked(http)
+    await expect(sp.play({ playlistUri: 'https://evil.example' })).resolves.toBe('failed')
+    await expect(sp.play({ playlistUri: `spotify:playlist:${PL1}`, trackUri: 'spotify:track:../x' })).resolves.toBe('failed')
+    expect(http).not.toHaveBeenCalled()
+  })
+
+  it('a faixa a tocar diz de que playlist vem', () => {
+    const m = parseCurrentlyPlaying({ ...playing, context: { uri: `spotify:playlist:${PL1}`, type: 'playlist' }, item: { ...playing.item, uri: `spotify:track:${TR1}` } }, 0)
+    expect(m).toMatchObject({ contextUri: `spotify:playlist:${PL1}`, itemUri: `spotify:track:${TR1}` })
+    expect(parseCurrentlyPlaying({ ...playing, context: { uri: 'javascript:alert(1)' } }, 0)?.contextUri).toBeNull()
   })
 })

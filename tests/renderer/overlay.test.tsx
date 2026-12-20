@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { OverlayView, isOverlay } from '../../src/renderer/src/Overlay'
 import { installFakeApi } from './fakeApi'
 
@@ -133,5 +133,38 @@ describe('atalho do quick overlay em Definições', () => {
     installFakeApi({ getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Alt+O' }) })
     render(<OverlayView />)
     expect(await screen.findByRole('button', { name: 'Fechar · Alt+O' })).toBeTruthy()
+  })
+})
+
+describe('quick overlay: playlists do Spotify', () => {
+  it('o botão das playlists abre a lista por baixo da ilha, sem a fechar nem fechar o overlay', async () => {
+    const api = installFakeApi({
+      getMusicLibrary: async () => ({ state: 'ok', playlists: [{ id: 'a'.repeat(22), uri: `spotify:playlist:${'a'.repeat(22)}`, name: 'Boss fight', cover: null, tracks: 21, collaborative: false, owner: 'João' }] })
+    })
+    render(<OverlayView />)
+    const island = await screen.findByRole('group', { name: 'Música: Midnight Drive, Neon Coast' })
+    fireEvent.mouseEnter(island)
+    expect(screen.queryByRole('dialog', { name: 'Playlists do Spotify' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Playlists' }))
+    const pane = await screen.findByRole('dialog', { name: 'Playlists do Spotify' })
+    // a lista está dentro da ilha: passar para ela não fecha
+    expect(island.contains(pane)).toBe(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tocar Boss fight' }))
+    await waitFor(() => expect(api.playMusic).toHaveBeenCalledWith(`spotify:playlist:${'a'.repeat(22)}`, null))
+    expect(api.closeOverlay).not.toHaveBeenCalled()
+    fireEvent.mouseLeave(island)
+    expect(screen.queryByRole('dialog', { name: 'Playlists do Spotify' })).toBeNull()
+  })
+
+  it('sem música e com o Spotify ligado, a nota abre as playlists em vez do Spotify', async () => {
+    const api = installFakeApi({
+      getMedia: async () => null,
+      getMusicLibrary: async () => ({ state: 'ok', playlists: [] })
+    })
+    render(<OverlayView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nada a tocar. Escolher uma playlist do Spotify' }))
+    expect((await screen.findByRole('dialog', { name: 'Playlists do Spotify' })).textContent).toContain('Ainda não tens playlists no Spotify.')
+    expect(api.openMusicApp).not.toHaveBeenCalled()
+    expect(api.closeOverlay).not.toHaveBeenCalled()
   })
 })

@@ -7,7 +7,8 @@ import type { AmbientPalette, OverlayView } from '../../shared/api'
 import { api } from './data'
 import { IconChat, IconTrophy } from './components/Icons'
 import { fmtLongDate, fmtNum, fmtPct } from './format'
-import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, useMedia } from './components/MusicIsland'
+import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, ON_DARK, useMedia } from './components/MusicIsland'
+import { PlaylistBrowser, canBrowse, useMusicLibrary } from './components/Playlists'
 
 /** Lê ?overlay=1 do endereço da janela. */
 export const isOverlay = (search: string): boolean => new URLSearchParams(search).get('overlay') === '1'
@@ -26,7 +27,8 @@ html,body{margin:0;background:transparent;overflow:hidden}
 .ov-frame{position:absolute;inset:clamp(20px,4vh,44px) clamp(24px,3.2vw,56px);display:grid;grid-template-rows:auto 1fr auto;pointer-events:none}
 .ov-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:20px}
 .ov-top>*{margin-top:0}
-.ov-island:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.ov-isl{border-radius:26px}
+.ov-isl:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 @media (prefers-reduced-motion: reduce){.ov-in,.ov-island{animation:none;transition:none}}
 `
 
@@ -45,6 +47,8 @@ export function OverlayView(): JSX.Element {
   const { media, control } = useMedia(1000)
   const [palette, setPalette] = useState<AmbientPalette | null>(null)
   const [open, setOpen] = useState(false)
+  const [lists, setLists] = useState(false)
+  const { lib, reload: reloadLib } = useMusicLibrary()
   const [now, setNow] = useState(() => new Date())
   // cada abertura volta a animar a entrada
   const [round, setRound] = useState(0)
@@ -59,6 +63,7 @@ export function OverlayView(): JSX.Element {
       if (document.visibilityState !== 'visible') return
       setRound((r) => r + 1)
       setOpen(false)
+      setLists(false)
     }
     load()
     document.addEventListener('visibilitychange', shown)
@@ -89,9 +94,20 @@ export function OverlayView(): JSX.Element {
   const label: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.66)' }
   const box: CSSProperties = { padding: 22, minHeight: 150, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }
   // a ilha abre ao passar o rato (ou ao receber o foco do teclado) e volta a fechar quando sai
+  const closeIsland = (): void => { setOpen(false); setLists(false) }
   const leaveIsland = (e: FocusEvent<HTMLDivElement>): void => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeIsland()
   }
+  const browse = canBrowse(lib)
+  const toggleLists = (): void => { setLists((v) => !v); reloadLib() }
+  // as playlists caem por baixo da ilha, no mesmo vidro; a faixa de cima liga-as à ilha para o rato não a fechar
+  const playlistsPane = lists && browse && (
+    <div onClick={stop} style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', width: 420, paddingTop: 10, zIndex: 5 }}>
+      <div className="ov-w ag-drop" role="dialog" aria-label="Playlists do Spotify" style={{ borderRadius: 24, overflow: 'hidden' }}>
+        <PlaylistBrowser lib={lib} media={media} colors={ON_DARK} onRetry={reloadLib} maxHeight={360} />
+      </div>
+    </div>
+  )
   const ach = view?.achievements ?? { total: 0, unlocked: 0 }
   const noNext = !view?.game
     ? 'Sem jogo para mostrar.'
@@ -117,32 +133,40 @@ export function OverlayView(): JSX.Element {
             <div data-testid="overlay-time" style={{ fontSize: 'clamp(56px, 6.6vw, 96px)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{time}</div>
           </div>
 
-          {/* ilha da música: abre ao passar o rato, fecha quando o rato sai; sem música, só a nota */}
+          {/* ilha da música: abre ao passar o rato, fecha quando o rato sai; sem música, só a nota
+              (com o Spotify ligado, a nota e o botão das playlists mostram a lista por baixo) */}
           {!media ? (
-            <IdleIsland height={40} wide={198} fontSize={13} color="#FFFFFF" sub="rgba(255,255,255,0.72)"
-              className="ov-w ov-in" style={{ pointerEvents: 'auto', justifySelf: 'center', borderRadius: 20 }} />
+            <div className="ov-in" onMouseLeave={() => { if (lists) closeIsland() }} onBlur={leaveIsland}
+              style={{ position: 'relative', justifySelf: 'center', pointerEvents: 'auto' }}>
+              <IdleIsland height={40} wide={198} fontSize={13} color="#FFFFFF" sub="rgba(255,255,255,0.72)"
+                className="ov-w" style={{ borderRadius: 20 }} expanded={lists}
+                onOpen={browse ? () => { if (lists) closeIsland(); else { setLists(true); reloadLib() } } : undefined} />
+              {playlistsPane}
+            </div>
           ) : (
             <div
               role="group" tabIndex={0} data-testid="overlay-island"
               aria-label={`Música: ${media.title}${media.artist ? `, ${media.artist}` : ''}`}
-              className={`ov-island ov-w ov-in${media.playing ? '' : ' ag-paused'}`}
-              onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+              className={`ov-isl ov-in${media.playing ? '' : ' ag-paused'}`}
+              onMouseEnter={() => setOpen(true)} onMouseLeave={closeIsland}
               onFocus={() => setOpen(true)} onBlur={leaveIsland}
               onClick={(e) => { stop(e); setOpen(true) }}
-              style={{ pointerEvents: 'auto', cursor: 'default', overflow: 'hidden', justifySelf: 'center',
-                width: open ? 400 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}
+              style={{ position: 'relative', pointerEvents: 'auto', cursor: 'default', justifySelf: 'center' }}
             >
-              {!open ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
-                  <Cover src={media.cover} size={26} radius={13} />
-                  <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#fff' }}>
-                    {media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}
+              <div className="ov-island ov-w" style={{ overflow: 'hidden', width: open ? 420 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}>
+                {!open ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
+                    <Cover src={media.cover} size={26} radius={13} />
+                    <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#fff' }}>
+                      {media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}
+                    </div>
+                    <Eq height={16} />
                   </div>
-                  <Eq height={16} />
-                </div>
-              ) : (
-                <IslandPanel media={media} onControl={control} />
-              )}
+                ) : (
+                  <IslandPanel media={media} onControl={control} playlistsOn={lists} onTogglePlaylists={browse ? toggleLists : undefined} />
+                )}
+              </div>
+              {open && playlistsPane}
             </div>
           )}
 

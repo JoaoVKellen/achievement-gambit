@@ -260,7 +260,46 @@ export interface MediaState {
   updatedAt: number
   /** capa em data:image/…;base64 (Windows) ou https://i.scdn.co/… (Spotify), ou null */
   cover: string | null
+  /** Spotify: a playlist (ou álbum) de onde vem a faixa, spotify:playlist:…, e a própria faixa */
+  contextUri?: string | null
+  itemUri?: string | null
 }
+
+/** Uma playlist da conta do Spotify, para a ilha da música. */
+export interface MusicPlaylist {
+  id: string
+  /** spotify:playlist:… */
+  uri: string
+  name: string
+  /** capa (https, dos servidores de imagens do Spotify) ou null */
+  cover: string | null
+  /** número de músicas; null quando o Spotify não o dá (playlists de outras pessoas) */
+  tracks: number | null
+  collaborative: boolean
+  /** nome de quem a criou */
+  owner: string
+}
+
+/** Uma música de uma playlist do Spotify. */
+export interface MusicTrack {
+  /** spotify:track:… ou spotify:episode:… */
+  uri: string
+  name: string
+  artist: string
+  /** segundos */
+  duration: number
+}
+
+/**
+ * As playlists para a ilha: ok; windows = a fonte é o Windows (ou o Spotify não está ligado);
+ * reconnect = falta a permissão nova (ligar outra vez em Definições › Música); offline = o Spotify não respondeu.
+ */
+export type MusicLibrary =
+  | { state: 'ok'; playlists: MusicPlaylist[] }
+  | { state: 'windows' | 'reconnect' | 'offline' }
+
+/** Resultado de pôr uma playlist a tocar. no-device = nenhum Spotify aberto; premium = a conta não é Premium. */
+export type PlayResult = 'ok' | 'no-device' | 'premium' | 'reconnect' | 'failed'
 
 /** Notícia oficial de um jogo (anúncio do criador na Steam). */
 export interface NewsItem {
@@ -344,7 +383,7 @@ export interface SettingsView {
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
   /** música da ilha: sessão de multimédia do Windows ou a conta do Spotify */
-  music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string }
+  music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string; /** ligado antes das playlists: falta dar a permissão nova */ spotifyNeedsReconnect: boolean }
 }
 
 export const TOAST_POSITIONS = [
@@ -718,6 +757,12 @@ export interface GambitApi {
   mediaControl(cmd: MediaCommand): Promise<void>
   /** abre o Spotify (a app, se estiver instalada; senão, o leitor no navegador) */
   openMusicApp(): Promise<void>
+  /** as playlists da conta do Spotify (guardadas 2 min) */
+  getMusicLibrary(): Promise<MusicLibrary>
+  /** as músicas de uma playlist (até 100) */
+  getPlaylistTracks(id: string): Promise<MusicTrack[]>
+  /** põe uma playlist a tocar, desde o início ou a partir de uma música; abre o Spotify se estiver fechado */
+  playMusic(playlistUri: string, trackUri?: string | null): Promise<PlayResult>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
@@ -870,6 +915,9 @@ export const INVOKE_METHODS = [
   'getMedia',
   'mediaControl',
   'openMusicApp',
+  'getMusicLibrary',
+  'getPlaylistTracks',
+  'playMusic',
   'closeOverlay',
   'setOverlayHotkey',
   'setMusicSource',
