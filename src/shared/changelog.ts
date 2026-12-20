@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.9.2',
+    items: [
+      'Quick overlay: o atalho (Ctrl+Shift+G ou o que escolheste em Definições) volta a abrir o overlay por cima do jogo. Também podes voltar a trocar o atalho em Definições.',
+      'Separador Comprar com a Allkeyshop no lugar do IsThereAnyDeal: lojas oficiais e lojas de keys loja a loja, com códigos de desconto, edição, região de ativação e mínimos históricos. Não precisa de chave.',
+      'Só aparecem keys que ativam em Portugal. A chave do GG.deals continua opcional, para uma segunda opinião.',
+      'Os links dos guias de Definições › Preços já abrem no browser.'
+    ]
+  },
+  {
     version: '0.9.1',
     items: [
       'Sons nas notificações: o pop-up de conquista toca um som retro. Em Definições › Notificações escolhes entre Bolha, Blip 8 bits, Arcada e Sino, ou nenhum, com volume e botão Ouvir.',
