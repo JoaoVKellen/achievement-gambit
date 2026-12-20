@@ -38,6 +38,8 @@ export interface GameCard {
 }
 
 export interface GameView extends GameCard {
+  /** appid Steam do jogo (para o banner), se tiver ligação à Steam */
+  steamAppId: number | null
   /** origin 'platform' ou 'save' */
   official: AchievementView[]
   /** origin 'app' */

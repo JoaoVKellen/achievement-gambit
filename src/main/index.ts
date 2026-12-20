@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
@@ -24,6 +24,30 @@ const WATCH_INTERVAL_MS = 5000
 let db: Db
 let watcher: SessionWatcher
 
+/** Só estes sites podem abrir-se (no navegador do sistema, nunca dentro da app). */
+const EXTERNAL_HOSTS = ['steamcommunity.com', 'store.steampowered.com', 'help.steampowered.com']
+
+function isAllowedExternal(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && EXTERNAL_HOSTS.includes(u.hostname)
+  } catch {
+    return false
+  }
+}
+
+function isOwnOrigin(url: string): boolean {
+  const dev = process.env['ELECTRON_RENDERER_URL']
+  if (dev) {
+    try {
+      return new URL(url).origin === new URL(dev).origin
+    } catch {
+      return false
+    }
+  }
+  return url.startsWith('file://')
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -36,6 +60,15 @@ function createWindow(): BrowserWindow {
       nodeIntegration: false,
       sandbox: true
     }
+  })
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternal(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (event, url) => {
+    if (isOwnOrigin(url)) return
+    event.preventDefault()
+    if (isAllowedExternal(url)) void shell.openExternal(url)
   })
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   else win.loadFile(join(__dirname, '../renderer/index.html'))

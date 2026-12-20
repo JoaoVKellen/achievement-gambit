@@ -179,6 +179,7 @@ export function gameView(db: Db, id: number): GameView {
   const all = achievements(db, 'WHERE a.game_id = ?', [id])
   return {
     ...card,
+    steamAppId: repo.steamAppIdOf(db, id),
     official: all.filter((a) => a.origin !== 'app'),
     app: all.filter((a) => a.origin === 'app')
   }
