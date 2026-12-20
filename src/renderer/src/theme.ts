@@ -80,6 +80,12 @@ const lightBase: typeof darkBase = {
   ring: '#3D63D6'
 }
 
+/** #RRGGBB → rgba(r,g,b,a), para tingir o vidro com o tom escolhido */
+const rgba = (hex: string, a: number): string => {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
 const glow = (base: string, a1: number, a2: number, a3: number): string =>
   `radial-gradient(900px 600px at 6% 4%, rgba(92,124,230,${a1}), rgba(92,124,230,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(140,100,220,${a2}), rgba(140,100,220,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(50,150,160,${a3}), rgba(50,150,160,0) 62%), ${base}`
 
@@ -94,10 +100,11 @@ export function makeTheme(a: Appearance): Theme {
     return solid
       ? { ...base, wall: tone.bg, glass: tone.surface, glassStrong: tone.field, edge: 'rgba(20,26,40,0.10)', hi: '0 1px 2px rgba(30,40,70,0.10)' }
       : {
-          ...base, wall: glow(tone.bg, 0.22, 0.18, 0.12),
-          // vidro claro mais abafado: pouco branco por cima de um fundo já médio
-          glass: 'linear-gradient(160deg, rgba(255,255,255,0.40) 0%, rgba(255,255,255,0.26) 45%, rgba(255,255,255,0.18) 100%)',
-          glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.36) 100%)',
+          // luzes ténues, para o tom escolhido mandar na cor do fundo
+          ...base, wall: glow(tone.bg, 0.10, 0.08, 0.06),
+          // o vidro claro é feito do próprio tom (não de branco), para cada tom se notar nos painéis
+          glass: `linear-gradient(160deg, ${rgba(tone.field, 0.78)} 0%, ${rgba(tone.surface, 0.62)} 45%, ${rgba(tone.surface, 0.50)} 100%)`,
+          glassStrong: `linear-gradient(160deg, ${rgba(tone.field, 0.90)} 0%, ${rgba(tone.surface, 0.78)} 100%)`,
           edge: 'rgba(255,255,255,0.45)',
           hi: 'inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 28px rgba(30,40,70,0.12)'
         }
@@ -107,9 +114,9 @@ export function makeTheme(a: Appearance): Theme {
   return solid
     ? { ...base, wall: tone.bg, glass: tone.surface, glassStrong: tone.field, edge: 'rgba(255,255,255,0.07)', hi: '0 1px 2px rgba(0,0,0,0.20)' }
     : {
-        ...base, wall: glow(tone.bg, 0.3, 0.24, 0.16),
-        glass: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 38%, rgba(40,44,56,0.36) 100%)',
-        glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 40%, rgba(44,48,60,0.62) 100%)',
+        ...base, wall: glow(tone.bg, 0.22, 0.18, 0.12),
+        glass: `linear-gradient(160deg, rgba(255,255,255,0.08) 0%, ${rgba(tone.surface, 0.40)} 38%, ${rgba(tone.surface, 0.60)} 100%)`,
+        glassStrong: `linear-gradient(160deg, rgba(255,255,255,0.10) 0%, ${rgba(tone.field, 0.60)} 40%, ${rgba(tone.field, 0.82)} 100%)`,
         edge: 'rgba(255,255,255,0.13)',
         hi: 'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(255,255,255,0.04), 0 14px 36px rgba(0,0,0,0.30)'
       }

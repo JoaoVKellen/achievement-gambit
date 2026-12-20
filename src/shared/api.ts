@@ -110,6 +110,18 @@ export interface ProfileView {
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
+/** Notícia oficial de um jogo (anúncio do criador na Steam). */
+export interface NewsItem {
+  id: string
+  gameId: number
+  gameName: string
+  steamAppId: number
+  title: string
+  excerpt: string
+  /** segundos desde epoch */
+  date: number
+}
+
 export interface HomeView {
   recentGames: GameCard[]
   recentUnlocks: AchievementView[]
@@ -212,6 +224,10 @@ export type SetSteamKeyResult = {
 
 export interface GambitApi {
   getHome(): Promise<HomeView>
+  /** notícias da Steam dos jogos jogados há menos tempo (vazio sem internet) */
+  getNews(): Promise<NewsItem[]>
+  /** abre a notícia na loja da Steam */
+  openNews(steamAppId: number, id: string): Promise<void>
   getLibrary(filter: LibraryFilter): Promise<GameCard[]>
   getGame(id: number): Promise<GameView>
   getProfile(): Promise<ProfileView>
@@ -302,6 +318,8 @@ export interface WhatsNew {
 
 export const INVOKE_METHODS = [
   'getHome',
+  'getNews',
+  'openNews',
   'getLibrary',
   'getGame',
   'getProfile',
