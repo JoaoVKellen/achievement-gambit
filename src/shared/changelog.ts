@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.7',
+    items: [
+      'Jogos sem loja: na página do jogo há "Escolher executável" para apontar à mão o .exe certo. Pastas com ficheiros de cracks ou de emuladores da Steam são recusadas.',
+      'Na Biblioteca, "Adicionar jogo" junta um jogo que não está em nenhuma pasta de jogos.',
+      'Os jogos sem loja têm "Opções": mudar o nome, argumentos de arranque, abrir a pasta do jogo e tirar da biblioteca (a pasta deixa de ser detetada).',
+      'A deteção procura o executável até 3 subpastas (por exemplo Binaries\\Win64) e também encontra jogos pelos atalhos do menu Iniciar e do ambiente de trabalho, quando o nome é de um jogo conhecido.'
+    ]
+  },
+  {
     version: '0.10.6',
     items: [
       'O quick overlay tem as três caixas alinhadas, com a mesma largura e altura.',
