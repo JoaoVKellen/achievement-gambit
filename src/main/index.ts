@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell } from 'electron'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
@@ -6,6 +6,9 @@ import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
 import { isAllowedExternal } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
+import { createMediaBridge } from './overlay/media'
+import { overlayView } from './overlay/data'
+import { OVERLAY_ACCELERATOR, createOverlay, registerOverlayHotkey } from './overlay/window'
 import { createHandlers, readAppearance, readFolders, registerIpc } from './ipc'
 import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
@@ -201,6 +204,8 @@ async function cycle(): Promise<void> {
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
 
+const mediaBridge = createMediaBridge()
+const overlay = createOverlay({ preload: join(__dirname, '../preload/index.js') })
 const toaster = createToaster({ position: () => readNotificationSettings(db).position })
 
 /**
@@ -347,7 +352,8 @@ if (!app.requestSingleInstanceLock()) {
     if (needsWindow(mainWindow) || !mainWindow) {
       mainWindow = createWindow()
       // a página escondida do Social Club não pode manter a app viva sem janela
-      mainWindow.on('closed', () => rockstarPage.close())
+      mainWindow.on('closed', () => { rockstarPage.close(); globalShortcut.unregister(OVERLAY_ACCELERATOR); overlay.destroy(); mediaBridge.stop() })
+      if (!registerOverlayHotkey(overlay)) console.warn('Atalho do quick overlay ocupado por outra app')
       return
     }
     if (mainWindow.isMinimized()) mainWindow.restore()
@@ -396,6 +402,12 @@ if (!app.requestSingleInstanceLock()) {
           },
           notifications: { test: () => toaster.show([testToast(readAppearance(db).mode !== 'claro')]) },
           activities: { start: (a) => activities.start(a), list: () => activities.list(), dismiss: (id) => activities.dismiss(id), wake: () => void activities.tick() },
+          overlay: {
+            data: () => overlayView(db, watcher.runningGames()),
+            media: () => mediaBridge.state(),
+            control: (cmd) => mediaBridge.control(cmd),
+            close: () => overlay.hide()
+          },
           appVersion: app.isPackaged ? app.getVersion() : undefined
         }),
         ipcMain
@@ -413,6 +425,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (shouldQuitOnAllClosed({ watcherActive: watcher?.hasActive() ?? false, pendingCloseSyncs })) app.quit()
   })
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); mediaBridge.stop() })
   app.on('before-quit', () => {
     // sessões ainda abertas (a app termina antes do jogo) não ficam órfãs
     if (db) repo.endOpenSessions(db, Math.floor(Date.now() / 1000))

@@ -16,6 +16,7 @@ import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
+import { OVERLAY_HOTKEY } from './overlay/data'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
 import {
@@ -36,6 +37,9 @@ import {
   type Appearance,
   type MediaKind,
   type NewsItem,
+  type MediaCommand,
+  type MediaState,
+  type OverlayView,
   type ProfileView
 } from '../shared/api'
 
@@ -72,6 +76,8 @@ export interface IpcDeps {
   pickFolder?(): Promise<string | null>
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
+  /** quick overlay: dados da sessão, música do Windows e fechar */
+  overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
   /** pop-up discreto de Instalar e Jogar */
@@ -255,6 +261,19 @@ export function createHandlers(deps: IpcDeps): Handlers {
   return {
     getHome: async () => homeView(db),
     getNews: () => news(),
+    async getOverlay() {
+      return deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: OVERLAY_HOTKEY }
+    },
+    async getMedia() {
+      return deps.overlay?.media() ?? null
+    },
+    async mediaControl(cmd) {
+      if (cmd !== 'toggle' && cmd !== 'next' && cmd !== 'previous') throw new Error('Comando inválido')
+      deps.overlay?.control(cmd)
+    },
+    async closeOverlay() {
+      deps.overlay?.close()
+    },
     getArtPalette: (url) => artPalette(url),
     async openNews(steamAppId, id) {
       if (!Number.isInteger(steamAppId) || steamAppId <= 0 || typeof id !== 'string' || !/^\d{1,25}$/.test(id)) throw new Error('Notícia inválida')
