@@ -34,6 +34,7 @@ export const challenges: ChallengesView = { week: [], month: null, weekEndsAt: 1
 export const game: GameView = {
   id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', chosenPlatform: null, installedPlatforms: ['steam'], installed: true,
   hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false, subscription: false,
+  native: null,
   official: [
     ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
     ach({ id: 2, name: 'Lenda nórdica', rarityPct: 0.8, rarityTier: 'lendaria', xp: 200 })
@@ -129,6 +130,12 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getAllAchievements: vi.fn(async () => []),
     play: vi.fn(async () => ({ ok: true })),
     install: vi.fn(async () => ({ ok: true })),
+    chooseGameExe: vi.fn(async () => ({ ok: true as const, exePath: 'D:\\Jogos\\Jogo\\jogo.exe' })),
+    addNativeGame: vi.fn(async () => ({ ok: true as const, gameId: 1 })),
+    setGameLaunchArgs: vi.fn(async () => undefined),
+    renameGame: vi.fn(async () => ({ ok: true as const })),
+    removeNativeGame: vi.fn(async () => undefined),
+    openGameFolder: vi.fn(async () => undefined),
     setChosenPlatform: vi.fn(async () => undefined),
     getActivities: vi.fn(async () => []),
     dismissActivity: vi.fn(async () => undefined),

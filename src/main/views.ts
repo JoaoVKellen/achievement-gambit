@@ -209,6 +209,15 @@ export function libraryView(db: Db, filter: LibraryFilter): GameCard[] {
   )
 }
 
+/** Opções de um jogo só sem loja (null se tiver alguma loja). */
+function nativeView(db: Db, id: number): GameView['native'] {
+  const g = repo.listGames(db).find((x) => x.id === id)
+  if (!g || g.platforms.some((p) => p.platform !== 'native')) return null
+  const o = repo.nativeOptions(db, id)
+  const link = g.platforms.find((p) => p.platform === 'native')
+  return { exePath: g.exePath, exeManual: o.exeManual, launchArgs: o.launchArgs, folder: link?.installDir ?? null }
+}
+
 export function gameView(db: Db, id: number): GameView {
   const card = cards(db).find((g) => g.id === id)
   if (!card) throw new Error(`Jogo ${id} não encontrado`)
@@ -216,7 +225,8 @@ export function gameView(db: Db, id: number): GameView {
   return {
     ...card,
     official: all.filter((a) => a.origin !== 'app'),
-    app: all.filter((a) => a.origin === 'app')
+    app: all.filter((a) => a.origin === 'app'),
+    native: nativeView(db, id)
   }
 }
 

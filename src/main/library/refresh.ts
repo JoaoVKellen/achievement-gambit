@@ -24,6 +24,11 @@ export async function refreshLibrary(
     }
   }
   const merged = mergeDetected(dropNativeInsideStores(detected))
+  // executáveis escolhidos à mão: a deteção não os troca, e o jogo está instalado enquanto o ficheiro existir
+  const manual = repo.manualExeGames(db)
+  const manualIds = new Set(manual.map((m) => m.id))
+  const present = new Map<number, boolean>()
+  for (const m of manual) present.set(m.id, await deps.fs.exists(m.exePath).catch(() => false))
 
   let added = 0
   const run = db.transaction(() => {
@@ -55,13 +60,15 @@ export async function refreshLibrary(
           installDir: l.installDir
         })
       }
-      repo.setInstalled(db, id, m.links.some((l) => l.installed))
+      repo.setInstalled(db, id, m.links.some((l) => l.installed) || present.get(id) === true)
       const exe = m.links.find((l) => l.exePath)?.exePath ?? null
-      if (exe) repo.setExePath(db, id, exe)
+      if (exe && !manualIds.has(id)) repo.setExePath(db, id, exe)
       touched.add(id)
     }
     for (const g of repo.listGames(db)) {
-      if (!touched.has(g.id) && g.installed) repo.setInstalled(db, g.id, false)
+      if (touched.has(g.id)) continue
+      if (manualIds.has(g.id)) repo.setInstalled(db, g.id, present.get(g.id) === true)
+      else if (g.installed) repo.setInstalled(db, g.id, false)
     }
   })
   run()

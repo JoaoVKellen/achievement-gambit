@@ -83,7 +83,22 @@ export interface GameView extends GameCard {
   official: AchievementView[]
   /** origin 'app' */
   app: AchievementView[]
+  /** jogo sem loja (só Nativo): executável, se foi escolhido à mão, argumentos e pasta; null nos jogos de loja */
+  native: NativeGameOptions | null
 }
+
+export interface NativeGameOptions {
+  exePath: string | null
+  exeManual: boolean
+  launchArgs: string | null
+  folder: string | null
+}
+
+/** Escolher executável / Adicionar jogo: 'proibido' = a pasta tem ficheiros de cracks ou de emuladores da Steam. */
+export type NativeExeError = 'cancelado' | 'nao-exe' | 'nao-encontrado' | 'proibido' | 'loja'
+export type ChooseExeResult = { ok: true; exePath: string } | { ok: false; error: NativeExeError }
+export type AddNativeGameResult = { ok: true; gameId: number } | { ok: false; error: NativeExeError }
+export type RenameGameResult = { ok: true } | { ok: false; error: 'vazio' | 'existe' | 'loja' }
 
 export interface RequirementLine {
   /** "SO", "Processador"… (null quando a loja não separa) */
@@ -677,6 +692,16 @@ export interface GambitApi {
   getAllAchievements(filter: AchievementFilter): Promise<AchievementView[]>
   play(gameId: number, platform?: Platform): Promise<LaunchResult>
   install(gameId: number, platform: Platform): Promise<LaunchResult>
+  /** jogo sem loja: escolhe o .exe na janela do Windows */
+  chooseGameExe(gameId: number): Promise<ChooseExeResult>
+  /** Biblioteca › Adicionar jogo: escolhe o .exe e junta o jogo à secção Nativo */
+  addNativeGame(): Promise<AddNativeGameResult>
+  /** argumentos de arranque de um jogo sem loja (null ou vazio = nenhum) */
+  setGameLaunchArgs(gameId: number, args: string | null): Promise<void>
+  renameGame(gameId: number, name: string): Promise<RenameGameResult>
+  /** tira um jogo sem loja da biblioteca; a deteção não o volta a pôr */
+  removeNativeGame(gameId: number): Promise<void>
+  openGameFolder(gameId: number): Promise<void>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
   setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
   /** instalações e arranques em curso (pop-up discreto) */
@@ -810,6 +835,12 @@ export const INVOKE_METHODS = [
   'getAllAchievements',
   'play',
   'install',
+  'chooseGameExe',
+  'addNativeGame',
+  'setGameLaunchArgs',
+  'renameGame',
+  'removeNativeGame',
+  'openGameFolder',
   'setChosenPlatform',
   'getActivities',
   'dismissActivity',

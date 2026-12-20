@@ -41,5 +41,12 @@ export function openDatabase(path: string): Db {
   if (!gameCols.includes('chosen_platform')) {
     db.exec('ALTER TABLE games ADD COLUMN chosen_platform TEXT')
   }
+  // migração: executável escolhido à mão (a deteção não o troca) e argumentos de arranque (jogos sem loja)
+  if (!gameCols.includes('exe_manual')) {
+    db.exec('ALTER TABLE games ADD COLUMN exe_manual INTEGER NOT NULL DEFAULT 0')
+  }
+  if (!gameCols.includes('launch_args')) {
+    db.exec('ALTER TABLE games ADD COLUMN launch_args TEXT')
+  }
   return db
 }

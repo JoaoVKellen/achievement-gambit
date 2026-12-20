@@ -5,11 +5,21 @@ import type { PlatformLink } from '../db/repo'
 export interface LaunchTarget {
   kind: 'uri' | 'exe'
   value: string
+  /** argumentos de arranque (jogos sem loja) */
+  args?: string[]
 }
 
 export interface Opener {
   openExternal(u: string): Promise<void>
-  spawnDetached(exe: string, cwd: string): void | Promise<void>
+  spawnDetached(exe: string, cwd: string, args?: string[]): void | Promise<void>
+}
+
+/** "-windowed --lang pt" → ['-windowed', '--lang', 'pt']; aspas juntam palavras ("C:\\a b"). */
+export function splitArgs(s: string | null | undefined): string[] {
+  if (!s) return []
+  const out: string[] = []
+  for (const m of s.matchAll(/"([^"]*)"|(\S+)/g)) out.push(m[1] ?? m[2])
+  return out
 }
 
 function epicApp(encodedId: string): string {
@@ -90,7 +100,7 @@ export async function launch(target: LaunchTarget, opener: Opener): Promise<void
   if (target.kind === 'uri') {
     await opener.openExternal(target.value)
   } else {
-    await opener.spawnDetached(target.value, win32.dirname(target.value))
+    await opener.spawnDetached(target.value, win32.dirname(target.value), target.args)
   }
 }
 
@@ -99,9 +109,9 @@ export const electronOpener: Opener = {
     const { shell } = await import('electron')
     await shell.openExternal(u)
   },
-  spawnDetached(exe: string, cwd: string): Promise<void> {
+  spawnDetached(exe: string, cwd: string, args: string[] = []): Promise<void> {
     return new Promise((resolve, reject) => {
-      const child = spawn(exe, [], { cwd, detached: true, stdio: 'ignore' })
+      const child = spawn(exe, args, { cwd, detached: true, stdio: 'ignore' })
       child.once('error', reject)
       child.once('spawn', () => {
         child.unref()

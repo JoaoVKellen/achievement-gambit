@@ -10,7 +10,9 @@ import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
-import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc } from './ipc'
+import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc, NATIVE_IGNORED_KEY } from './ipc'
+import { findAksGame } from './store/allkeyshop'
+import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
@@ -56,6 +58,10 @@ const detectNative = createNativeDetector({
   onRoots: (roots) => {
     if (db) repo.setSyncState(db, 'game_folders_auto', JSON.stringify(roots))
   },
+  ignored: () => (db ? readFolders(db, NATIVE_IGNORED_KEY) : []),
+  // atalhos do menu Iniciar e do ambiente de trabalho (só os de jogos do catálogo da Allkeyshop)
+  shortcuts: () => readShortcuts(),
+  knownGame: (name) => (db ? findAksGame(db, name)?.name ?? null : null),
   now: Date.now
 })
 const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative]
@@ -469,6 +475,20 @@ if (!app.requestSingleInstanceLock()) {
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
+          pickExe: async () => {
+            const opts = {
+              title: 'Escolher o executável do jogo',
+              properties: ['openFile' as const],
+              filters: [{ name: 'Executável', extensions: ['exe'] }]
+            }
+            const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
+            return r.canceled ? null : (r.filePaths[0] ?? null)
+          },
+          fs: nodeFileSystem,
+          openPath: async (dir) => {
+            const err = await shell.openPath(dir)
+            if (err) throw new Error(err)
+          },
           pickFolder: async () => {
             const opts = { title: 'Escolher uma pasta de jogos', properties: ['openDirectory' as const] }
             const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)

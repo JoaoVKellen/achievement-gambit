@@ -8,7 +8,10 @@ import { checkPriceKey, gamePrices, offerUrls, resolveOfferUrl, steamStoreAppId,
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
-import { consoleStoreUrl, installTarget, launch, playTarget, type Opener } from './launch/launcher'
+import { consoleStoreUrl, installTarget, launch, playTarget, splitArgs, type Opener } from './launch/launcher'
+import { win32 } from 'node:path'
+import { checkChosenExe, cleanName, gameFolderOf } from './platform/native'
+import type { FileSystem } from './platform/types'
 import {
   clearPriceKey,
   clearSteamKey,
@@ -58,7 +61,8 @@ import {
   type OverlayView,
   type ProfileView,
   PROFILE_STATUSES,
-  type SetSoundFileResult
+  type SetSoundFileResult,
+  type NativeExeError
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
@@ -103,6 +107,12 @@ export interface IpcDeps {
   appVersion?: string
   /** janela do Windows para escolher uma pasta (Pastas de jogos) */
   pickFolder?(): Promise<string | null>
+  /** janela do Windows para escolher o .exe de um jogo sem loja */
+  pickExe?(): Promise<string | null>
+  /** ficheiros do PC (verificar o executável escolhido) */
+  fs?: FileSystem
+  /** abre uma pasta no Explorador do Windows */
+  openPath?(dir: string): Promise<void>
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
@@ -195,6 +205,11 @@ function requirePlatform(p: unknown): Platform {
 export function readFolders(db: Db, key: string): string[] {
   return parseStringArray(repo.getSyncState(db, key))
 }
+
+/** Pastas de jogos sem loja tirados da biblioteca pelo jogador (em minúsculas). */
+export const NATIVE_IGNORED_KEY = 'native_ignored'
+const MAX_NAME = 120
+const MAX_ARGS = 500
 
 export function createHandlers(deps: IpcDeps): Handlers {
   const { db } = deps
@@ -299,6 +314,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         } catch {
           return { ok: false, error: 'sem-executavel' }
         }
+        if (link.platform === 'native') target = { ...target, args: splitArgs(repo.nativeOptions(db, id).launchArgs) }
       } else {
         const uri = installTarget(link)
         if (uri === null) return { ok: false, error: 'sem-executavel' }
@@ -310,7 +326,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
         console.warn('Arranque falhou', e)
         return { ok: false, error: 'launcher' }
       }
-      if (kind === 'play' && link.installDir) deps.watcher.watch(id, link.installDir)
+      // jogo sem loja: vigia a pasta do executável escolhido (pode não ser a da ligação)
+      const watchDir = link.platform === 'native' && game.exePath ? gameFolderOf(game.exePath) : link.installDir
+      if (kind === 'play' && watchDir) deps.watcher.watch(id, watchDir)
       try {
         deps.activities?.start({
           gameId: id,
@@ -330,6 +348,22 @@ export function createHandlers(deps: IpcDeps): Handlers {
       console.warn('Pedido de arranque inválido', e)
       return { ok: false, error: 'nao-encontrado' }
     }
+  }
+
+  /** o jogo, se só tiver a secção Nativo (ou nenhuma loja); null nos jogos de loja */
+  function nativeOnly(id: number): repo.GameWithPlatforms | null {
+    const g = repo.listGames(db).find((x) => x.id === id)
+    if (!g) throw new Error(`Jogo ${id} não encontrado`)
+    return g.platforms.every((p) => p.platform === 'native') ? g : null
+  }
+
+  /** Janela do Windows para escolher o .exe, e a verificação da pasta (cracks e emuladores da Steam não). */
+  async function pickCheckedExe(): Promise<{ ok: true; exePath: string } | { ok: false; error: NativeExeError }> {
+    const exe = deps.pickExe ? await deps.pickExe() : null
+    if (!exe) return { ok: false, error: 'cancelado' }
+    if (!deps.fs) return { ok: false, error: 'nao-encontrado' }
+    const check = await checkChosenExe(deps.fs, exe)
+    return check === 'ok' ? { ok: true, exePath: win32.normalize(exe) } : { ok: false, error: check }
   }
 
   const nowSec = (): number => Math.floor(deps.now() / 1000)
@@ -588,6 +622,78 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     play: (gameId, platform) => runLaunch(gameId, platform, 'play'),
     install: (gameId, platform) => runLaunch(gameId, platform, 'install'),
+
+    async chooseGameExe(gameId) {
+      const g = nativeOnly(requireId(gameId))
+      if (!g) return { ok: false, error: 'loja' }
+      const picked = await pickCheckedExe()
+      if (!picked.ok) return picked
+      if (!g.platforms.some((p) => p.platform === 'native')) {
+        const folder = gameFolderOf(picked.exePath)
+        repo.addPlatformLink(db, g.id, { platform: 'native', platformGameId: folder.toLowerCase(), installDir: folder })
+      }
+      repo.setManualExe(db, g.id, picked.exePath)
+      deps.onChanged?.()
+      return { ok: true, exePath: picked.exePath }
+    },
+
+    async addNativeGame() {
+      const picked = await pickCheckedExe()
+      if (!picked.ok) return picked
+      const folder = gameFolderOf(picked.exePath)
+      const linkId = folder.toLowerCase()
+      let id = repo.findGameIdByLink(db, 'native', linkId)
+      if (id === null) {
+        const name = cleanName(win32.basename(folder)) || cleanName(win32.basename(picked.exePath, '.exe')) || 'Jogo'
+        id = repo.findGameIdByName(db, name) ?? repo.upsertGame(db, { name, coverUrl: null, preferredPlatform: 'native', exePath: picked.exePath, installed: true })
+        repo.addPlatformLink(db, id, { platform: 'native', platformGameId: linkId, installDir: folder })
+      }
+      repo.setManualExe(db, id, picked.exePath)
+      // tirado antes da biblioteca e agora juntado à mão: volta a contar
+      const ignored = readFolders(db, NATIVE_IGNORED_KEY)
+      if (ignored.includes(linkId)) repo.setSyncState(db, NATIVE_IGNORED_KEY, JSON.stringify(ignored.filter((x) => x !== linkId)))
+      deps.onChanged?.()
+      fireCycle()
+      return { ok: true, gameId: id }
+    },
+
+    async setGameLaunchArgs(gameId, args) {
+      const g = nativeOnly(requireId(gameId))
+      if (!g) throw new Error('Só jogos sem loja têm argumentos de arranque')
+      if (args !== null && typeof args !== 'string') throw new Error('Argumentos inválidos')
+      const clean = (args ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, MAX_ARGS)
+      repo.setLaunchArgs(db, g.id, clean || null)
+      deps.onChanged?.()
+    },
+
+    async renameGame(gameId, name) {
+      const g = nativeOnly(requireId(gameId))
+      if (!g) return { ok: false, error: 'loja' }
+      const clean = typeof name === 'string' ? name.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, MAX_NAME) : ''
+      if (!clean) return { ok: false, error: 'vazio' }
+      const other = repo.findGameIdByName(db, clean)
+      if (other !== null && other !== g.id) return { ok: false, error: 'existe' }
+      repo.renameGame(db, g.id, clean)
+      deps.onChanged?.()
+      return { ok: true }
+    },
+
+    async removeNativeGame(gameId) {
+      const g = nativeOnly(requireId(gameId))
+      if (!g) throw new Error('Só se tiram da biblioteca jogos sem loja')
+      const ids = g.platforms.filter((p) => p.platform === 'native').map((p) => p.platformGameId.toLowerCase())
+      const ignored = [...new Set([...readFolders(db, NATIVE_IGNORED_KEY), ...ids])].slice(-500)
+      repo.setSyncState(db, NATIVE_IGNORED_KEY, JSON.stringify(ignored))
+      repo.deleteGame(db, g.id)
+      deps.onChanged?.()
+    },
+
+    async openGameFolder(gameId) {
+      const g = nativeOnly(requireId(gameId))
+      if (!g || !deps.openPath) return
+      const dir = g.exePath ? gameFolderOf(g.exePath) : g.platforms.find((p) => p.platform === 'native')?.installDir
+      if (dir) await deps.openPath(dir)
+    },
 
     getActivities: async () => deps.activities?.list() ?? [],
 

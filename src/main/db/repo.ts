@@ -256,6 +256,38 @@ export function setExePath(db: Db, gameId: number, exePath: string | null): void
   db.prepare('UPDATE games SET exe_path = ? WHERE id = ?').run(exePath, gameId)
 }
 
+/** Executável escolhido pelo jogador: fica gravado e a deteção automática deixa de o trocar. */
+export function setManualExe(db: Db, gameId: number, exePath: string): void {
+  db.prepare('UPDATE games SET exe_path = ?, exe_manual = 1, installed = 1 WHERE id = ?').run(exePath, gameId)
+}
+
+/** Jogos com o executável escolhido à mão. */
+export function manualExeGames(db: Db): { id: number; exePath: string }[] {
+  return db.prepare("SELECT id, exe_path AS exePath FROM games WHERE exe_manual = 1 AND exe_path IS NOT NULL AND exe_path <> ''").all() as {
+    id: number
+    exePath: string
+  }[]
+}
+
+/** Opções de um jogo sem loja: executável escolhido à mão e argumentos de arranque. */
+export function nativeOptions(db: Db, gameId: number): { exeManual: boolean; launchArgs: string | null } {
+  const r = db.prepare('SELECT exe_manual AS m, launch_args AS a FROM games WHERE id = ?').get(gameId) as { m: number; a: string | null } | undefined
+  return { exeManual: r?.m === 1, launchArgs: r?.a ?? null }
+}
+
+export function setLaunchArgs(db: Db, gameId: number, args: string | null): void {
+  db.prepare('UPDATE games SET launch_args = ? WHERE id = ?').run(args, gameId)
+}
+
+export function renameGame(db: Db, gameId: number, name: string): void {
+  db.prepare('UPDATE games SET name = ? WHERE id = ?').run(name, gameId)
+}
+
+/** Apaga o jogo e tudo o que é dele (ligações, sessões, conquistas). */
+export function deleteGame(db: Db, gameId: number): void {
+  db.prepare('DELETE FROM games WHERE id = ?').run(gameId)
+}
+
 /** Fecha sessões abertas (app terminou a meio): ended_at = started_at. Devolve quantas. */
 export function closeOrphanSessions(db: Db): number {
   return db.prepare('UPDATE sessions SET ended_at = started_at WHERE ended_at IS NULL').run().changes
