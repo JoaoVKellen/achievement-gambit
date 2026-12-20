@@ -57,6 +57,11 @@ export class SessionWatcher {
     })
   }
 
+  /** Há algum jogo à espera de arrancar ou com sessão aberta. */
+  hasActive(): boolean {
+    return this.watched.size > 0
+  }
+
   async tick(): Promise<void> {
     try {
       if (this.watched.size === 0) return

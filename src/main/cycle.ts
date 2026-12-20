@@ -21,6 +21,16 @@ export interface CycleDeps {
   steam: SteamAccess | null
   /** Estado a guardar quando não há acesso Steam (por defeito 'sem-chave'). */
   noSteamStatus?: 'sem-chave' | 'sem-conta'
+  /** Chamado depois do refresh da biblioteca e depois da recolha Steam (para a interface atualizar). */
+  onStep?: () => void
+}
+
+function step(deps: CycleDeps): void {
+  try {
+    deps.onStep?.()
+  } catch (e) {
+    deps.log(`Aviso de progresso falhou: ${String(e)}`)
+  }
 }
 
 /** Refresh da biblioteca + recolha Steam + recálculo. Nunca lança. */
@@ -32,6 +42,7 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   } catch (e) {
     deps.log(`Refresh falhou: ${String(e)}`)
   }
+  step(deps)
   const nowSec = Math.floor(deps.now() / 1000)
   if (deps.steam) {
     try {
@@ -42,6 +53,7 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   } else {
     repo.setSyncState(db, 'steam_status', deps.noSteamStatus ?? 'sem-chave')
   }
+  step(deps)
   try {
     recomputeProgress(db, nowSec)
   } catch (e) {

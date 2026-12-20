@@ -3,6 +3,8 @@ import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SteamAccess } from './cycle'
+import { isAllowedExternal } from './externalLinks'
+import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createHandlers, registerIpc, themeSource } from './ipc'
 import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses } from './launch/sessions'
@@ -24,18 +26,6 @@ const WATCH_INTERVAL_MS = 5000
 
 let db: Db
 let watcher: SessionWatcher
-
-/** Só estes sites podem abrir-se (no navegador do sistema, nunca dentro da app). */
-const EXTERNAL_HOSTS = ['steamcommunity.com', 'store.steampowered.com', 'help.steampowered.com']
-
-function isAllowedExternal(url: string): boolean {
-  try {
-    const u = new URL(url)
-    return u.protocol === 'https:' && EXTERNAL_HOSTS.includes(u.hostname)
-  } catch {
-    return false
-  }
-}
 
 function isOwnOrigin(url: string): boolean {
   const dev = process.env['ELECTRON_RENDERER_URL']
@@ -113,32 +103,37 @@ async function cycle(): Promise<void> {
     log: console.warn,
     now: Date.now,
     steam: steam.access,
-    noSteamStatus: steam.status
+    noSteamStatus: steam.status,
+    onStep: notifyDataChanged
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
 
-/** Um ciclo de cada vez. Quem pede enquanto outro corre espera por ele e corre de seguida. */
-let running: Promise<void> | null = null
-function runCycle(): Promise<void> {
-  if (running) return running.then(() => runCycle())
-  running = (async () => {
+/** Um ciclo de cada vez; pedidos durante um ciclo dão um único ciclo seguinte (partilhado). */
+const cycleRunner = createCoalescingRunner(
+  async () => {
     try {
       await cycle()
-    } catch (e) {
-      console.warn('Ciclo de recolha falhou', e)
     } finally {
-      running = null
       notifyDataChanged()
     }
-  })()
-  return running
+  },
+  (e) => console.warn('Ciclo de recolha falhou', e)
+)
+const runCycle = (): Promise<void> => cycleRunner.run()
+
+/** Recolhas ao fechar um jogo ainda a decorrer (a app não sai antes de acabarem). */
+let pendingCloseSyncs = 0
+
+function quitIfIdle(): void {
+  if (BrowserWindow.getAllWindows().length > 0) return
+  if (shouldQuitOnAllClosed({ watcherActive: watcher.hasActive(), pendingCloseSyncs })) app.quit()
 }
 
 function startBackground(): void {
   void runCycle()
   setInterval(() => {
-    if (!running) void runCycle()
+    if (!cycleRunner.isRunning()) void runCycle()
   }, SYNC_INTERVAL_MS)
 
   watcher = new SessionWatcher({
@@ -146,13 +141,16 @@ function startBackground(): void {
     now: Date.now,
     db,
     onGameClosed: (gameId) => {
+      pendingCloseSyncs++
       void (async () => {
         try {
           await syncAfterClose({ db, now: Date.now, steam: (await resolveSteam()).access }, gameId)
         } catch (e) {
           console.warn('Recolha ao fechar o jogo falhou', e)
         } finally {
+          pendingCloseSyncs--
           notifyDataChanged()
+          quitIfIdle()
         }
       })()
     }
@@ -164,6 +162,8 @@ function startBackground(): void {
     ticking = true
     void watcher.tick().finally(() => {
       ticking = false
+      // vigia pendente que expirou sem janela aberta: nada mais a esperar
+      quitIfIdle()
     })
   }, WATCH_INTERVAL_MS)
 }
@@ -180,7 +180,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
+    if (needsWindow(mainWindow) || !mainWindow) {
+      mainWindow = createWindow()
+      return
+    }
     if (mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.focus()
   })
@@ -221,5 +224,12 @@ if (!app.requestSingleInstanceLock()) {
       dialog.showErrorBox('Achievement Gambit', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)
       app.quit()
     })
-  app.on('window-all-closed', () => app.quit())
+  // com um jogo a ser vigiado a app fica viva sem janela e sai quando a recolha final acabar
+  app.on('window-all-closed', () => {
+    if (shouldQuitOnAllClosed({ watcherActive: watcher?.hasActive() ?? false, pendingCloseSyncs })) app.quit()
+  })
+  app.on('before-quit', () => {
+    // sessões ainda abertas (a app termina antes do jogo) não ficam órfãs
+    if (db) repo.endOpenSessions(db, Math.floor(Date.now() / 1000))
+  })
 }

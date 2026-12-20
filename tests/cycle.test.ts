@@ -43,6 +43,23 @@ describe('runSyncCycle', () => {
     expect(db.prepare("SELECT tier FROM badges WHERE id='completista'").get()).toEqual({ tier: 1 })
   })
 
+  it('onStep é chamado depois do refresh e depois da recolha Steam (e com biblioteca já visível)', async () => {
+    const seen: number[] = []
+    const onStep = vi.fn(() => seen.push(repo.listGames(db).length))
+    await runSyncCycle({ ...base(), steam: { api: api(), steamId: '765' }, onStep })
+    expect(onStep).toHaveBeenCalledTimes(2)
+    expect(seen).toEqual([1, 1])
+  })
+
+  it('onStep que lança não estraga o ciclo', async () => {
+    const r = await runSyncCycle({
+      ...base(), steam: { api: api(), steamId: '765' },
+      onStep: () => { throw new Error('x') }
+    })
+    expect(r.errors).toEqual([])
+    expect(repo.getProfile(db).xpTotal).toBeGreaterThan(200)
+  })
+
   it('sem chave: steam_status sem-chave, biblioteca continua', async () => {
     const r = await runSyncCycle({ ...base(), steam: null })
     expect(r.errors).toEqual([])

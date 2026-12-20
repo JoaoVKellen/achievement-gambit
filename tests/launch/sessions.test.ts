@@ -43,6 +43,25 @@ const rows = () =>
   }[]
 
 describe('SessionWatcher', () => {
+  it('hasActive: falso sem vigias, verdadeiro com vigia pendente ou aberto, falso depois de fechar', async () => {
+    expect(w.hasActive()).toBe(false)
+    w.watch(gameId, 'C:\\Games\\DS')
+    expect(w.hasActive()).toBe(true)
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    expect(w.hasActive()).toBe(true)
+    procs = []
+    await w.tick()
+    expect(w.hasActive()).toBe(false)
+  })
+
+  it('hasActive volta a falso quando o arranque expira', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    nowMs += 121_000
+    await w.tick()
+    expect(w.hasActive()).toBe(false)
+  })
+
   it('abre sessão quando o processo aparece e fecha com a duração certa (1 só onGameClosed)', async () => {
     w.watch(gameId, 'C:\\Games\\DS')
     procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\bin\\ds.exe' }]

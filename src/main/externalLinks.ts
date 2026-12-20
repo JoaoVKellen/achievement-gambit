@@ -1,0 +1,16 @@
+/** Só estes sites podem abrir-se (no navegador do sistema, nunca dentro da app). */
+export const EXTERNAL_HOSTS = [
+  'steamcommunity.com',
+  'store.steampowered.com',
+  'help.steampowered.com',
+  'steamdb.info'
+]
+
+export function isAllowedExternal(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && EXTERNAL_HOSTS.includes(u.hostname)
+  } catch {
+    return false
+  }
+}

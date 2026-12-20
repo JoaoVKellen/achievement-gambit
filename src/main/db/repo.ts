@@ -225,6 +225,13 @@ export function closeOrphanSessions(db: Db): number {
   return db.prepare('UPDATE sessions SET ended_at = started_at WHERE ended_at IS NULL').run().changes
 }
 
+/** Fecha as sessões ainda abertas no instante dado (segundos), nunca antes do início. */
+export function endOpenSessions(db: Db, endedAt: number): number {
+  return db
+    .prepare('UPDATE sessions SET ended_at = MAX(started_at, ?) WHERE ended_at IS NULL')
+    .run(endedAt).changes
+}
+
 export function getSyncState(db: Db, key: string): string | null {
   const r = db.prepare('SELECT value FROM sync_state WHERE key = ?').get(key) as
     | { value: string | null }

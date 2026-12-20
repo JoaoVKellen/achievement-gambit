@@ -106,6 +106,19 @@ describe('Tarefa 11: helpers', () => {
     expect(r.e).toBe(500)
   })
 
+  it('endOpenSessions fecha sessões abertas no instante dado (nunca antes do início)', () => {
+    const id = repo.upsertGame(db, game())
+    const open = repo.startSession(db, id, 500)
+    const future = repo.startSession(db, id, 900)
+    const done = repo.startSession(db, id, 100)
+    repo.endSession(db, done, 160)
+    expect(repo.endOpenSessions(db, 800)).toBe(2)
+    const e = (sid: number): number => (db.prepare('SELECT ended_at AS e FROM sessions WHERE id = ?').get(sid) as { e: number }).e
+    expect(e(open)).toBe(800)
+    expect(e(future)).toBe(900)
+    expect(e(done)).toBe(160)
+  })
+
   it('sync_state get/set e steamAppId do jogo', () => {
     expect(repo.getSyncState(db, 'k')).toBeNull()
     repo.setSyncState(db, 'k', 'v')
