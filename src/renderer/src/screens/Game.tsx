@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { GameView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
 import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails'
+import { BuyTab } from '../components/BuyTab'
 import { IconBack, IconPlay } from '../components/Icons'
 import { OriginBadge } from '../components/OriginBadge'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
@@ -12,7 +13,7 @@ import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
 type Filter = 'todas' | 'desbloqueadas' | 'por-fazer'
-type Tab = 'conquistas' | 'acerca' | 'galeria' | 'requisitos'
+type Tab = 'conquistas' | 'acerca' | 'galeria' | 'requisitos' | 'comprar'
 
 const steamImg = (appId: number, file: string): string =>
   `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -42,7 +43,7 @@ function Banner({ game }: { game: GameView }): JSX.Element {
   )
 }
 
-export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.Element {
+export function Game({ id, onBack, onOpenSettings }: { id: number; onBack: () => void; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id])
   const [filter, setFilter] = useState<Filter>('todas')
@@ -136,12 +137,14 @@ export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.El
           { value: 'conquistas', label: 'Conquistas' },
           { value: 'acerca', label: 'Acerca de' },
           { value: 'galeria', label: details ? `Galeria (${details.movies.length + details.screenshots.length})` : 'Galeria' },
-          { value: 'requisitos', label: 'Requisitos' }
+          { value: 'requisitos', label: 'Requisitos' },
+          { value: 'comprar', label: 'Comprar' }
         ]}
       />
 
-      {tab !== 'conquistas' && store.data === null && !store.error && <Panel><Empty>A carregar a página da loja…</Empty></Panel>}
-      {tab !== 'conquistas' && store.data === null && store.error && <Panel><Empty>Não foi possível ler a página da loja. Tenta mais tarde.</Empty></Panel>}
+      {tab === 'comprar' && <BuyTab gameId={game.id} onOpenSettings={onOpenSettings} />}
+      {tab !== 'conquistas' && tab !== 'comprar' && store.data === null && !store.error && <Panel><Empty>A carregar a página da loja…</Empty></Panel>}
+      {tab !== 'conquistas' && tab !== 'comprar' && store.data === null && store.error && <Panel><Empty>Não foi possível ler a página da loja. Tenta mais tarde.</Empty></Panel>}
       {tab === 'acerca' && store.data !== null && <AboutTab details={details} />}
       {tab === 'galeria' && store.data !== null && <GalleryTab details={details} />}
       {tab === 'requisitos' && store.data !== null && <RequirementsTab details={details} />}

@@ -264,6 +264,8 @@ export interface SettingsView {
   notifications: NotificationSettings
   /** pastas onde a app procura jogos sem loja: as encontradas sozinha (D:\Games…) e as juntadas */
   gameFolders: { auto: string[]; custom: string[] }
+  /** chaves das fontes de preços guardadas neste PC */
+  priceKeys: Record<PriceSourceId, boolean>
 }
 
 export const TOAST_POSITIONS = [
@@ -295,6 +297,46 @@ export type ToastPayload =
 
 export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
 
+/** Fontes de preços que pedem chave pessoal (guardada cifrada, só no PC). */
+export type PriceSourceId = 'itad' | 'ggdeals'
+
+export interface PriceOffer {
+  shop: string
+  /** oficial = loja autorizada pela editora; keys = mercado de revenda */
+  kind: 'oficial' | 'keys'
+  /** preço final, já com o código de desconto quando há */
+  price: number
+  /** preço sem desconto (null se a fonte não o dá) */
+  regular: number | null
+  /** desconto em % */
+  cut: number
+  voucher: string | null
+  url: string
+  currency: string
+}
+
+export interface GamePricesView {
+  status: 'ok' | 'nao-encontrado' | 'sem-ligacao'
+  /** segundos; a parte mais antiga dos preços mostrados */
+  fetchedAt: number | null
+  keys: Record<PriceSourceId, boolean>
+  cheapest: PriceOffer | null
+  cheapestOfficial: PriceOffer | null
+  /** do mais barato para o mais caro */
+  official: PriceOffer[]
+  /** o mais barato das lojas de keys (o GG.deals não dá a lista loja a loja) */
+  keyshop: PriceOffer | null
+  /** página do jogo no GG.deals, com todas as ofertas */
+  ggdealsUrl: string | null
+  historyLow: { price: number; currency: string; shop: string | null; at: number | null } | null
+  /** lojas onde o jogador já tem o jogo */
+  owned: Platform[]
+  /** fontes que falharam nesta leitura (mostram-se os últimos preços guardados) */
+  problems: { source: 'steam' | PriceSourceId; kind: 'limite' | 'chave' | 'erro' }[]
+}
+
+export type SetPriceKeyResult = { ok: true; checked: boolean } | { ok: false; error: 'formato' | 'cifra' | 'invalida' }
+
 export type SetSteamKeyResult = {
   ok: boolean
   name?: string
@@ -318,6 +360,12 @@ export interface GambitApi {
   getGame(id: number): Promise<GameView>
   /** Acerca de, galeria e requisitos (null se o jogo não tem página na Steam) */
   getGameDetails(id: number): Promise<GameDetailsView | null>
+  /** separador Comprar; refresh = ignora a cache de 6 horas */
+  getGamePrices(id: number, refresh?: boolean): Promise<GamePricesView | null>
+  /** abre a página de compra (só endereços que vieram das fontes de preços) */
+  openPriceOffer(id: number, url: string): Promise<void>
+  setPriceKey(source: PriceSourceId, key: string): Promise<SetPriceKeyResult>
+  clearPriceKey(source: PriceSourceId): Promise<void>
   getProfile(): Promise<ProfileView>
   getTimeline(limit: number): Promise<TimelineItem[]>
   getAllAchievements(filter: AchievementFilter): Promise<AchievementView[]>
@@ -421,6 +469,10 @@ export const INVOKE_METHODS = [
   'getLibrary',
   'getGame',
   'getGameDetails',
+  'getGamePrices',
+  'openPriceOffer',
+  'setPriceKey',
+  'clearPriceKey',
   'getProfile',
   'getTimeline',
   'getAllAchievements',

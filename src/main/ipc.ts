@@ -2,11 +2,23 @@ import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
 import { readNotificationSettings, saveNotificationSettings } from './notify/feed'
 import { gameDetails } from './store/details'
+import { checkPriceKey, gamePrices, offerUrls, steamStoreAppId, type PriceKeys } from './store/prices'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
 import { installTarget, launch, playTarget, type Opener } from './launch/launcher'
-import { clearSteamKey, isValidSteamKeyFormat, loadSteamKey, saveSteamKey, type Cipher, type SecretStore } from './secrets'
+import {
+  clearPriceKey,
+  clearSteamKey,
+  isValidPriceKeyFormat,
+  isValidSteamKeyFormat,
+  loadPriceKey,
+  loadSteamKey,
+  savePriceKey,
+  saveSteamKey,
+  type Cipher,
+  type SecretStore
+} from './secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from './steam/api'
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { newsUrl, steamNews } from './news'
@@ -121,6 +133,17 @@ function parseStringArray(raw: string | null): string[] {
   }
 }
 
+const PRICE_SOURCES = ['itad', 'ggdeals'] as const
+function requirePriceSource(s: unknown): (typeof PRICE_SOURCES)[number] {
+  if (!PRICE_SOURCES.includes(s as (typeof PRICE_SOURCES)[number])) throw new Error('Fonte de preços inválida')
+  return s as (typeof PRICE_SOURCES)[number]
+}
+
+/** A Steam está instalada neste PC (há jogos dela com pasta de instalação). */
+function steamInstalled(db: Db): boolean {
+  return db.prepare("SELECT 1 FROM game_platforms WHERE platform = 'steam' AND install_dir IS NOT NULL LIMIT 1").get() !== undefined
+}
+
 function requireId(id: unknown): number {
   if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error('Identificador de jogo inválido')
   return id
@@ -186,6 +209,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
     if (items.length > 0) newsCache = { at: deps.now(), items }
     return items
   }
+
+  const priceKeys = (): PriceKeys => ({
+    itad: loadPriceKey('itad', deps.store, deps.cipher),
+    ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher)
+  })
 
   function fullProfile(): ProfileView {
     const p = profileView(db)
@@ -286,6 +314,47 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!deps.http) return null
       return gameDetails(db, gameId, { http: deps.http, nowSec: Math.floor(deps.now() / 1000) })
     },
+    getGamePrices: async (id, refresh) => {
+      const gameId = requireId(id)
+      if (!deps.http) return null
+      return gamePrices(db, gameId, { http: deps.http, keys: priceKeys(), nowSec: Math.floor(deps.now() / 1000), refresh: refresh === true })
+    },
+    async openPriceOffer(id, url) {
+      const gameId = requireId(id)
+      const keys = priceKeys()
+      if (typeof url !== 'string' || !offerUrls(db, gameId, { itad: !!keys.itad, ggdeals: !!keys.ggdeals }).has(url)) throw new Error('Endereço de compra desconhecido')
+      const steamApp = steamStoreAppId(url)
+      if (steamApp !== null && steamInstalled(db)) {
+        try {
+          await deps.opener.openExternal(`steam://store/${steamApp}`)
+          return
+        } catch {
+          // sem a app da Steam: abre o site
+        }
+      }
+      await deps.opener.openExternal(url)
+    },
+    async setPriceKey(source, raw) {
+      const s = requirePriceSource(source)
+      const key = typeof raw === 'string' ? raw.trim() : ''
+      if (!isValidPriceKeyFormat(key)) return { ok: false, error: 'formato' }
+      try {
+        savePriceKey(s, key, deps.store, deps.cipher)
+      } catch {
+        return { ok: false, error: 'cifra' }
+      }
+      const check = deps.http ? await checkPriceKey(deps.http, s, key, Math.floor(deps.now() / 1000)) : 'sem-resposta'
+      if (check === 'invalida') {
+        clearPriceKey(s, deps.store)
+        return { ok: false, error: 'invalida' }
+      }
+      deps.onChanged?.()
+      return { ok: true, checked: check === 'ok' }
+    },
+    async clearPriceKey(source) {
+      clearPriceKey(requirePriceSource(source), deps.store)
+      deps.onChanged?.()
+    },
     getProfile: async () => fullProfile(),
     getTimeline: async (limit) => timelineView(db, limit),
     getAllAchievements: async (filter) => allAchievementsView(db, filter ?? {}),
@@ -325,7 +394,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
         autoDetected: (['battlenet'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
         appVersion: deps.appVersion ?? null,
         notifications: readNotificationSettings(db),
-        gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') }
+        gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') },
+        priceKeys: { itad: loadPriceKey('itad', deps.store, deps.cipher) !== null, ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
       }
     },
 

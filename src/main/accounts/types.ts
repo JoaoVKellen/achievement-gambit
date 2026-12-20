@@ -5,6 +5,8 @@ export type Fetch = (url: string, init?: { method?: string; headers?: Record<str
   ok: boolean
   status: number
   json(): Promise<unknown>
+  /** cabeçalhos da resposta (Retry-After e limites de pedidos) */
+  headers?: { get(name: string): string | null }
 }>
 
 /** Pequena cache persistente (guardada na base de dados) para evitar pedidos repetidos à loja. */

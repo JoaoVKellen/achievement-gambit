@@ -43,3 +43,25 @@ export function greeting(now: Date = new Date()): string {
   const h = now.getHours()
   return h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'
 }
+
+/** 24.49, 'EUR' → "24,49 €" */
+export function fmtPrice(n: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('pt-PT', { style: 'currency', currency }).format(n).replace(/[\u00a0\u202f]/g, ' ')
+  } catch {
+    return `${n.toFixed(2).replace('.', ',')} ${currency}`
+  }
+}
+
+/** Segundos desde epoch → "agora mesmo", "há 5 min", "há 3 horas", "há 2 dias". */
+export function fmtAgo(seconds: number, nowMs: number = Date.now()): string {
+  const s = Math.max(0, Math.floor(nowMs / 1000) - seconds)
+  if (s < 60) return 'agora mesmo'
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`
+  if (s < 86_400) {
+    const h = Math.floor(s / 3600)
+    return `há ${h} ${h === 1 ? 'hora' : 'horas'}`
+  }
+  const d = Math.floor(s / 86_400)
+  return `há ${d} ${d === 1 ? 'dia' : 'dias'}`
+}

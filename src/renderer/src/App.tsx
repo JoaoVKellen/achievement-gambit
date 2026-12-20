@@ -58,6 +58,18 @@ export function App(): JSX.Element {
 
   const openGame = useCallback((id: number) => { setGameId(id); setScreen('game') }, [])
   const go = useCallback((s: ScreenName) => { if (s === 'library') setSearch(''); setScreen(s) }, [])
+  // do separador Comprar para Definições › Preços
+  const openPriceSettings = useCallback(() => {
+    setScreen('settings')
+    // as Definições carregam os dados primeiro: espera pela secção até 1 segundo
+    let tries = 0
+    const find = (): void => {
+      const el = document.getElementById('precos')
+      if (el) el.scrollIntoView?.({ block: 'start' })
+      else if (++tries < 20) window.setTimeout(find, 50)
+    }
+    window.setTimeout(find, 50)
+  }, [])
 
   // cada ecrã novo abre no topo
   useEffect(() => { scroller.current?.scrollTo?.({ top: 0 }) }, [screen])
@@ -98,7 +110,7 @@ export function App(): JSX.Element {
           <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
           {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} />}
           {screen === 'library' && <Library key={search} initialSearch={search} onOpenGame={openGame} />}
-          {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} />}
+          {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements />}
           {screen === 'timeline' && <Timeline />}
           {screen === 'profile' && <Profile />}

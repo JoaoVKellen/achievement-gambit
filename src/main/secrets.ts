@@ -46,6 +46,36 @@ export function clearSteamKey(store: SecretStore): void {
   store.remove(STEAM_KEY_FILE)
 }
 
+/** Chaves das fontes de preços (IsThereAnyDeal, GG.deals): cifradas como a da Steam, nunca no código. */
+const PRICE_KEY_FILES = { itad: 'itad-key.bin', ggdeals: 'ggdeals-key.bin' } as const
+export type PriceKeySource = keyof typeof PRICE_KEY_FILES
+
+export function isValidPriceKeyFormat(key: string): boolean {
+  return /^[A-Za-z0-9_-]{16,128}$/.test(key)
+}
+
+export function savePriceKey(source: PriceKeySource, key: string, store: SecretStore, cipher: Cipher): void {
+  const trimmed = key.trim()
+  if (!isValidPriceKeyFormat(trimmed)) throw new Error('Chave inválida')
+  if (!cipher.isAvailable() || !store.isAvailable()) throw new Error('A cifra do sistema não está disponível; a chave não foi guardada.')
+  store.write(PRICE_KEY_FILES[source], cipher.encrypt(trimmed))
+}
+
+export function loadPriceKey(source: PriceKeySource, store: SecretStore, cipher: Cipher): string | null {
+  if (!cipher.isAvailable()) return null
+  const data = store.read(PRICE_KEY_FILES[source])
+  if (!data) return null
+  try {
+    return cipher.decrypt(data)
+  } catch {
+    return null
+  }
+}
+
+export function clearPriceKey(source: PriceKeySource, store: SecretStore): void {
+  store.remove(PRICE_KEY_FILES[source])
+}
+
 /** Cifra real via safeStorage. Electron é importado só quando é usado. */
 export const electronCipher: Cipher = {
   isAvailable() {
