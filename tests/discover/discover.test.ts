@@ -14,7 +14,9 @@ import {
   setWishlistTarget,
   wishlistView
 } from '../../src/main/discover/wishlist'
-import { discoverDue, discoverView, refreshDiscover, searchForWishlist } from '../../src/main/discover/discover'
+import { bestPrice, discoverDue, discoverView, refreshDiscover, searchForWishlist } from '../../src/main/discover/discover'
+import { readCachedParts, writeCachedParts } from '../../src/main/store/prices'
+import type { PriceOffer } from '../../src/shared/api'
 
 const NOW = 2_000_000_000
 const IMG = (id: number): string => `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`
@@ -213,5 +215,43 @@ describe('refreshDiscover', () => {
     const http = fakeHttp((url) => (url.includes('storesearch') ? { json: { items: [{ type: 'app', id: 1, name: 'J1' }, { type: 'app', id: 400, name: 'Owned Game' }, { type: 'app', id: 3, name: 'J3' }] } } : undefined))
     const r = await searchForWishlist(db, http, 'jo')
     expect(r.map((x) => [x.appId, x.owned, x.wishlistId !== null])).toEqual([[1, false, true], [400, true, false], [3, false, false]])
+  })
+})
+
+describe('preço mais baixo', () => {
+  const offer = (o: Partial<PriceOffer>): PriceOffer => ({ shop: 'Kinguin', kind: 'keys', price: 10, regular: null, cut: 0, voucher: null, url: 'https://x', currency: 'EUR', ...o })
+
+  it('escolhe a loja mais barata e conta o desconto face ao preço normal da Steam', () => {
+    const steam = { price: 38.99, regular: 59.99, currency: 'EUR' }
+    expect(bestPrice(steam, offer({ price: 29.61 }))).toEqual({ price: 29.61, currency: 'EUR', shop: 'Kinguin', kind: 'keys', cut: 51 })
+    // mais cara, ou noutra moeda, fica a Steam
+    expect(bestPrice(steam, offer({ price: 40 }))).toEqual({ price: 38.99, currency: 'EUR', shop: 'Steam', kind: 'oficial', cut: 35 })
+    expect(bestPrice(steam, offer({ price: 5, currency: 'USD' }))?.shop).toBe('Steam')
+    // o GG.deals aparece com o nome curto
+    expect(bestPrice(steam, offer({ shop: 'GG.deals (melhor oferta)', via: 'ggdeals', price: 20 }))?.shop).toBe('GG.deals')
+    // sem Steam, vale a outra loja; sem nada, não há preço
+    expect(bestPrice(null, offer({ price: 7 }))).toMatchObject({ price: 7, cut: 0 })
+    expect(bestPrice(null, null)).toBeNull()
+  })
+
+  it('as promoções e a pesquisa usam os preços das keys já guardados', async () => {
+    const http = fakeHttp(steamRoute)
+    await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam: null, noSteam: 'sem-chave' })
+    // a Allkeyshop viu o Chrono Reach a 19,40 € na Kinguin
+    const parts = readCachedParts(db, 'app:100')
+    parts.allkeyshop = {
+      at: NOW, id: 1, name: 'chrono-reach', lowOfficial: null, lowKeys: null,
+      offers: [{ merchant: 'Kinguin', official: false, edition: null, region: 'EU', price: 19.4, voucher: null, seen: NOW }]
+    }
+    writeCachedParts(db, 'app:100', parts)
+    const v = discoverView(db, { ggdeals: false })
+    expect(v.promos.find((p) => p.appId === 100)?.best).toEqual({ price: 19.4, currency: 'EUR', shop: 'Kinguin', kind: 'keys', cut: 68 })
+    expect(v.featured?.promo.best.shop).toBe('Kinguin')
+    // a outra promoção não tem keys guardadas: fica a Steam
+    expect(v.promos.find((p) => p.appId === 400)?.best).toMatchObject({ shop: 'Steam', price: 9.99 })
+
+    const search = fakeHttp((url) => (url.includes('storesearch') ? { json: { items: [{ type: 'app', id: 100, name: 'Chrono Reach', price: { currency: 'EUR', initial: 5999, final: 2399 } }, { type: 'app', id: 3, name: 'J3' }] } } : undefined))
+    const r = await searchForWishlist(db, search, 'chrono')
+    expect(r.map((x) => [x.appId, x.price, x.best?.price ?? null, x.best?.shop ?? null])).toEqual([[100, 23.99, 19.4, 'Kinguin'], [3, null, null, null]])
   })
 })

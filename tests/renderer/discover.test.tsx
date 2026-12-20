@@ -11,9 +11,11 @@ import { LaunchProvider } from '../../src/renderer/src/launch'
 import { discover, installFakeApi } from './fakeApi'
 import type { BacklogItem, BacklogView, ChallengesView, DiscoverView, PromoView, WishlistItemView } from '../../src/shared/api'
 
-const promo = (p: Partial<PromoView> & { appId: number; name: string }): PromoView => ({
-  imageUrl: null, price: 9.99, regular: 19.99, cut: 50, currency: 'EUR', endsAt: null, owned: false, wishlistId: null, historyLow: null, atHistoryLow: false, ...p
-})
+const promo = (p: Partial<PromoView> & { appId: number; name: string }): PromoView => {
+  const base = { imageUrl: null, price: 9.99, regular: 19.99, cut: 50, currency: 'EUR', endsAt: null, owned: false, wishlistId: null, historyLow: null, atHistoryLow: false, ...p }
+  return { ...base, best: p.best ?? { price: base.price, currency: base.currency, shop: 'Steam', kind: 'oficial', cut: base.cut } }
+}
+const KINGUIN = { price: 19.4, currency: 'EUR', shop: 'Kinguin', kind: 'keys' as const, cut: 68 }
 const wish = (w: Partial<WishlistItemView> & { id: number; title: string }): WishlistItemView => ({
   appId: 100, imageUrl: null, source: 'steam', addedAt: 1, target: null, alert: true, official: null, keyshop: null, best: null,
   historyLow: null, atTarget: false, owned: false, allkeyshopUrl: null, ggdealsUrl: null, fetchedAt: null, ...w
@@ -32,25 +34,44 @@ describe('Descobrir', () => {
   it('mostra o destaque, a lista de desejos e as promoções; os filtros funcionam', async () => {
     const view: DiscoverView = {
       ...discover,
-      featured: { promo: promo({ appId: 100, name: 'Chrono Reach', price: 23.99, regular: 59.99, cut: 60, atHistoryLow: true, wishlistId: 1 }), keyshop: { shop: 'Allkeyshop · Kinguin', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://www.allkeyshop.com/x', currency: 'EUR' }, inWishlist: true },
-      wishlist: [wish({ id: 1, title: 'Chrono Reach', target: 25, atTarget: true, official: { shop: 'Steam', kind: 'oficial', price: 23.99, regular: 59.99, cut: 60, voucher: null, url: 'https://store.steampowered.com/app/100/', currency: 'EUR' } })],
-      promos: [promo({ appId: 100, name: 'Chrono Reach', price: 23.99, atHistoryLow: true, wishlistId: 1 }), promo({ appId: 400, name: 'Owned Game', owned: true }), promo({ appId: 5, name: 'Caro', price: 39.99, regular: 59.99 })]
+      featured: { promo: promo({ appId: 100, name: 'Chrono Reach', price: 23.99, regular: 59.99, cut: 60, atHistoryLow: true, wishlistId: 1, best: KINGUIN }), keyshop: { shop: 'Allkeyshop · Kinguin', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://www.allkeyshop.com/x', currency: 'EUR' }, inWishlist: true },
+      wishlist: [wish({
+        id: 1, title: 'Chrono Reach', target: 25, atTarget: true,
+        official: { shop: 'Steam', kind: 'oficial', price: 23.99, regular: 59.99, cut: 60, voucher: null, url: 'https://store.steampowered.com/app/100/', currency: 'EUR' },
+        best: { shop: 'GG.deals (melhor oferta)', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://gg.deals/game/x/', currency: 'EUR', via: 'ggdeals' }
+      })],
+      promos: [promo({ appId: 100, name: 'Chrono Reach', price: 23.99, atHistoryLow: true, wishlistId: 1 }), promo({ appId: 400, name: 'Owned Game', owned: true }), promo({ appId: 5, name: 'Caro', price: 39.99, regular: 59.99 }), promo({ appId: 6, name: 'Keys baratas', price: 29.99, regular: 59.99, best: { price: 12.5, currency: 'EUR', shop: 'Kinguin', kind: 'keys', cut: 79 } })]
     }
     const api = installFakeApi({ getDiscover: async () => view })
     render(<Discover />)
     const hero = await screen.findByTestId('discover-featured')
     expect(hero.textContent).toContain('NA TUA LISTA DE DESEJOS')
-    expect(hero.textContent).toContain('-60%')
-    expect(hero.textContent).toContain('▼ Mínimo histórico')
-    expect(hero.textContent).toContain('Keys desde 19,40 €')
+    // o destaque mostra sempre o preço mais baixo, com a loja, e o da Steam por baixo
+    expect(hero.textContent).toContain('-68%')
+    expect(hero.textContent).toContain('19,40 €')
+    expect(hero.textContent).toContain('na Kinguin')
+    expect(hero.textContent).toContain('KEY')
+    expect(hero.textContent).toContain('Na Steam: 23,99 €')
+    expect(hero.textContent).toContain('O preço mais baixo de sempre na Steam. Nas lojas de keys está ainda mais barato.')
     const row = screen.getByTestId('wish-row')
+    // a primeira coluna de preços é o melhor preço, com o nome curto da loja e a etiqueta de keys
+    expect(row.textContent).toContain('19,40 €na GG.dealsKEY')
+    expect(row.textContent).toContain('-60% · Steam')
     expect(row.textContent).toContain('✓ No teu alvo')
     expect((screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' }) as HTMLInputElement).value).toBe('25,00')
-    expect(screen.getAllByTestId('promo')).toHaveLength(3)
+    expect(screen.getAllByTestId('promo')).toHaveLength(4)
+    // cada cartão mostra o preço mais baixo e a loja; quando não é a Steam, o da Steam fica ao lado
+    const cheap = screen.getAllByTestId('promo')[3]
+    expect(cheap.textContent).toContain('-79%')
+    expect(cheap.textContent).toContain('12,50 €')
+    expect(cheap.textContent).toContain('na Kinguin')
+    expect(cheap.textContent).toContain('Steam 29,99 €')
+    expect(screen.getAllByTestId('promo')[0].textContent).toContain('na Steam')
     fireEvent.click(screen.getByRole('button', { name: 'Só o que não tens' }))
-    expect(screen.getAllByTestId('promo')).toHaveLength(2)
+    expect(screen.getAllByTestId('promo')).toHaveLength(3)
+    // "Até 15 €" conta com o preço mais baixo (as keys de 12,50 € entram)
     fireEvent.click(screen.getByRole('button', { name: 'Até 15 €' }))
-    expect(screen.getAllByTestId('promo')).toHaveLength(1)
+    expect(screen.getAllByTestId('promo')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Mínimo histórico' }))
     expect(screen.getAllByTestId('promo')).toHaveLength(1)
 
@@ -68,11 +89,12 @@ describe('Descobrir', () => {
   })
 
   it('pesquisa na Steam e junta à lista', async () => {
-    const api = installFakeApi({ searchStore: async () => [{ appId: 7, name: 'Hollow Knight', imageUrl: null, price: 14.79, owned: false, wishlistId: null }] })
+    const api = installFakeApi({ searchStore: async () => [{ appId: 7, name: 'Hollow Knight', imageUrl: null, price: 14.79, best: { price: 9.1, currency: 'EUR', shop: 'Eneba', kind: 'keys', cut: 38 }, owned: false, wishlistId: null }] })
     render(<Discover />)
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Procurar na Steam para juntar à lista' }), { target: { value: 'hollow' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Juntar Hollow Knight à lista de desejos' }, { timeout: 2000 }))
     expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 7, title: 'Hollow Knight', imageUrl: null })
+    expect(screen.getByRole('listbox', { name: 'Resultados da pesquisa' }).textContent).toContain('9,10 €na Eneba')
     expect(await screen.findByText('Na lista')).toBeTruthy()
   })
 

@@ -405,7 +405,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async searchStore(term) {
       if (typeof term !== 'string' || !deps.http) return []
-      const res = await searchForWishlist(db, deps.http, term)
+      const res = await searchForWishlist(db, deps.http, term, keysOn())
       for (const r of res) {
         if (searched.size >= 500) searched.delete(searched.values().next().value as number)
         searched.add(r.appId)

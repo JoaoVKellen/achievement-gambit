@@ -3,7 +3,7 @@ import * as repo from '../db/repo'
 import type { Fetch } from '../accounts/types'
 import { SteamKeyError, SteamPrivateProfileError, type SteamApi } from '../steam/api'
 import { cachedSubjectPrices, setSteamPart, subjectPrices, PRICES_TTL_SEC, type PriceKeys } from '../store/prices'
-import type { DiscoverView, PriceSourceId, PromoView, StoreSearchResult, WishlistStatus } from '../../shared/api'
+import type { BestPrice, DiscoverView, PriceOffer, PriceSourceId, PromoView, StoreSearchResult, WishlistStatus } from '../../shared/api'
 import { fetchSpecials, fetchStoreItems, searchStore, type StoreItem, type StoreSpecial } from './steamStore'
 import {
   checkPriceAlerts,
@@ -64,9 +64,29 @@ const numState = (db: Db, key: string): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+/** nome curto da loja (as linhas do GG.deals trazem uma explicação entre parênteses) */
+export const shopName = (o: PriceOffer): string => (o.via === 'ggdeals' ? 'GG.deals' : o.shop)
+
+/**
+ * O preço mais baixo agora: o da Steam ou, quando outra loja (oficial ou de keys) está mais barata na mesma moeda,
+ * o dessa loja. O desconto conta sempre face ao preço normal da Steam.
+ */
+export function bestPrice(steam: { price: number; regular: number | null; currency: string } | null, other: PriceOffer | null): BestPrice | null {
+  const cutOf = (price: number, currency: string): number => {
+    const regular = steam && steam.currency === currency ? steam.regular : null
+    return regular && regular > 0 && price < regular ? Math.round((1 - price / regular) * 100) : 0
+  }
+  const cheaper = other && (!steam || (other.currency === steam.currency && other.price < steam.price - 0.009))
+  if (other && cheaper) return { price: other.price, currency: other.currency, shop: shopName(other), kind: other.kind, cut: cutOf(other.price, other.currency) }
+  if (!steam) return null
+  return { price: steam.price, currency: steam.currency, shop: 'Steam', kind: 'oficial', cut: cutOf(steam.price, steam.currency) }
+}
+
 function promoView(db: Db, s: StoreSpecial, keys: Record<PriceSourceId, boolean>, owned: ReturnType<typeof ownedIndex>, wish: Map<number, number>): PromoView {
-  const low = cachedSubjectPrices(db, { appId: s.appId, title: s.name }, keys).historyLow
+  const cached = cachedSubjectPrices(db, { appId: s.appId, title: s.name }, keys)
+  const low = cached.historyLow
   const historyLow = low && low.currency === s.price.currency ? low.price : null
+  const steam = { price: s.price.final, regular: s.price.initial, currency: s.price.currency }
   return {
     appId: s.appId,
     name: s.name,
@@ -79,7 +99,8 @@ function promoView(db: Db, s: StoreSpecial, keys: Record<PriceSourceId, boolean>
     owned: isOwned(owned, s.appId, s.name),
     wishlistId: wish.get(s.appId) ?? null,
     historyLow,
-    atHistoryLow: historyLow !== null && s.price.final <= historyLow + 0.009
+    atHistoryLow: historyLow !== null && s.price.final <= historyLow + 0.009,
+    best: bestPrice(steam, cached.cheapest) as BestPrice
   }
 }
 
@@ -111,7 +132,8 @@ export function discoverView(db: Db, keys: Record<PriceSourceId, boolean>, refre
         owned: false,
         wishlistId: onSale.id,
         historyLow: low && low.currency === onSale.official.currency ? low.price : null,
-        atHistoryLow: !!low && low.currency === onSale.official.currency && onSale.official.price <= low.price + 0.009
+        atHistoryLow: !!low && low.currency === onSale.official.currency && onSale.official.price <= low.price + 0.009,
+        best: bestPrice({ price: onSale.official.price, regular: onSale.official.regular, currency: onSale.official.currency }, onSale.best) as BestPrice
       },
       keyshop: onSale.keyshop,
       inWishlist: true
@@ -241,8 +263,8 @@ export function refreshDiscover(d: DiscoverDeps, opts: { force?: boolean } = {})
   return running
 }
 
-/** Pesquisa na Steam, marcando o que já tem e o que já está na lista. */
-export async function searchForWishlist(db: Db, http: Fetch, term: string): Promise<StoreSearchResult[]> {
+/** Pesquisa na Steam, marcando o que já tem e o que já está na lista, com o preço mais baixo que já se conhece. */
+export async function searchForWishlist(db: Db, http: Fetch, term: string, keys: Record<PriceSourceId, boolean> = { ggdeals: false }): Promise<StoreSearchResult[]> {
   const items = await searchStore(http, term)
   const owned = ownedIndex(db)
   const wish = new Map(listWishlist(db, { withHidden: true }).filter((r) => r.appId !== null && !r.hidden).map((r) => [r.appId as number, r.id]))
@@ -251,6 +273,9 @@ export async function searchForWishlist(db: Db, http: Fetch, term: string): Prom
     name: it.name,
     imageUrl: it.imageUrl,
     price: it.price?.final ?? null,
+    best: it.price
+      ? bestPrice({ price: it.price.final, regular: it.price.initial, currency: it.price.currency }, cachedSubjectPrices(db, { appId: it.appId, title: it.name }, keys).cheapest)
+      : null,
     owned: isOwned(owned, it.appId, it.name),
     wishlistId: wish.get(it.appId) ?? null
   }))

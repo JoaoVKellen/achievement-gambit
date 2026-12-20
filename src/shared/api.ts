@@ -441,6 +441,18 @@ export interface GamePricesView {
   problems: { source: PriceSource; kind: 'limite' | 'chave' | 'erro' }[]
 }
 
+/** Descobrir: o preço mais baixo agora entre a Steam, as outras lojas oficiais e as lojas de keys. */
+export interface BestPrice {
+  price: number
+  currency: string
+  /** loja onde está esse preço (Steam, Kinguin, GG.deals…) */
+  shop: string
+  /** keys = loja de revenda, mostrada com etiqueta */
+  kind: 'oficial' | 'keys'
+  /** desconto face ao preço normal da Steam, em % (0 quando não se sabe) */
+  cut: number
+}
+
 /** Descobrir: um jogo da lista de desejos, com os preços guardados (de 6 em 6 horas). */
 export interface WishlistItemView {
   id: number
@@ -491,6 +503,8 @@ export interface PromoView {
   historyLow: number | null
   /** o preço de hoje é o mais baixo de sempre */
   atHistoryLow: boolean
+  /** o preço mais baixo agora: o da Steam ou o de outra loja, quando é mais barato */
+  best: BestPrice
 }
 
 export type WishlistStatus = 'ok' | 'sem-chave' | 'sem-conta' | 'privada' | 'offline'
@@ -517,6 +531,8 @@ export interface StoreSearchResult {
   imageUrl: string | null
   /** euros; null se for gratuito ou ainda sem preço */
   price: number | null
+  /** o preço mais baixo conhecido (Steam ou outra loja já vista); null sem preço */
+  best: BestPrice | null
   owned: boolean
   wishlistId: number | null
 }

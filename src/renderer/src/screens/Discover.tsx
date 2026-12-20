@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { DiscoverLink, DiscoverView, PromoView, StoreSearchResult, WishlistItemView } from '../../../shared/api'
+import type { BestPrice, DiscoverLink, DiscoverView, PriceOffer, PromoView, StoreSearchResult, WishlistItemView } from '../../../shared/api'
 import { useAmbientArt } from '../ambient'
 import { IconBell, IconHeart } from '../components/Icons'
 import { Chips, Empty, PageTitle, Screen, SectionTitle } from '../components/ui'
@@ -32,9 +32,29 @@ export function parseTarget(raw: string): number | null | undefined {
 
 export function filterPromos(promos: PromoView[], f: PromoFilter): PromoView[] {
   return promos.filter((p) =>
-    f === 'todas' ? true : f === 'nao-tens' ? !p.owned : f === 'minimo' ? p.atHistoryLow : p.currency === 'EUR' && p.price <= 15
+    f === 'todas' ? true : f === 'nao-tens' ? !p.owned : f === 'minimo' ? p.atHistoryLow : p.best.currency === 'EUR' && p.best.price <= 15
   )
 }
+
+/** nome curto da loja de uma oferta (as do GG.deals trazem uma explicação entre parênteses) */
+const shopOf = (o: PriceOffer): string => (o.via === 'ggdeals' ? 'GG.deals' : o.shop)
+
+/** "na Kinguin" com a etiqueta KEY quando é uma loja de revenda */
+function Where({ shop, keys, color }: { shop: string; keys: boolean; color?: string }): JSX.Element {
+  const t = useTheme()
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, color }}>
+      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>na {shop}</span>
+      {keys && (
+        <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 9, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: `1px solid ${color ?? t.sub}`, opacity: 0.85 }}>
+          KEY
+        </span>
+      )}
+    </span>
+  )
+}
+
+const isSteam = (b: BestPrice): boolean => b.shop === 'Steam'
 
 const WISH_STATUS: Record<DiscoverView['wishlistStatus'], string | null> = {
   ok: null,
@@ -94,7 +114,10 @@ function Search(): JSX.Element {
               <div key={r.appId} role="option" aria-selected={false} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 10 }}>
                 {r.imageUrl ? <img src={r.imageUrl} alt="" width={64} height={24} style={{ width: 64, height: 24, objectFit: 'cover', borderRadius: 4 }} /> : <span style={{ width: 64 }} />}
                 <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
-                <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap' }}>{r.price !== null ? eur(r.price) : ''}</span>
+                <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                  <span style={{ color: t.text, fontWeight: 600 }}>{r.best ? eur(r.best.price, r.best.currency) : r.price !== null ? eur(r.price) : ''}</span>
+                  {r.best && !isSteam(r.best) && <Where shop={r.best.shop} keys={r.best.kind === 'keys'} />}
+                </span>
                 {r.owned ? (
                   <span style={{ fontSize: 12, color: t.sub }}>Já tens</span>
                 ) : r.wishlistId !== null ? (
@@ -123,7 +146,8 @@ function Featured({ f }: { f: NonNullable<DiscoverView['featured']> }): JSX.Elem
   const art = `https://cdn.cloudflare.steamstatic.com/steam/apps/${p.appId}/library_hero.jpg`
   const [heroFailed, setHeroFailed] = useState(false)
   const img = !heroFailed ? art : !imgFailed ? p.imageUrl : null
-  const cheaperKeys = f.keyshop && f.keyshop.currency === p.currency && f.keyshop.price < p.price
+  const best = p.best
+  const elsewhere = !isSteam(best)
   return (
     <section
       data-testid="discover-featured"
@@ -144,7 +168,7 @@ function Featured({ f }: { f: NonNullable<DiscoverView['featured']> }): JSX.Elem
           <h2 style={{ margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
           <span style={{ fontSize: 14, opacity: 0.85 }}>
             {p.atHistoryLow ? 'O preço mais baixo de sempre na Steam.' : `-${p.cut}% na Steam.`}
-            {cheaperKeys ? ' Nas lojas de keys está ainda mais barato.' : ''}
+            {elsewhere ? (best.kind === 'keys' ? ' Nas lojas de keys está ainda mais barato.' : ` Na ${best.shop} está ainda mais barato.`) : ''}
           </span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
             <button type="button" onClick={() => open({ to: 'steam', appId: p.appId })} style={{ height: 38, padding: '0 18px', border: 0, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
@@ -160,14 +184,15 @@ function Featured({ f }: { f: NonNullable<DiscoverView['featured']> }): JSX.Elem
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
           <div style={{ display: 'flex', gap: 6 }}>
-            <span style={{ padding: '3px 10px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 13, fontWeight: 800 }}>-{p.cut}%</span>
-            {p.atHistoryLow && <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 12, fontWeight: 700 }}>▼ Mínimo histórico</span>}
+            <span style={{ padding: '3px 10px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
+            {p.atHistoryLow && !elsewhere && <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 12, fontWeight: 700 }}>▼ Mínimo histórico</span>}
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <s style={{ fontSize: 14, opacity: 0.7 }}>{eur(p.regular, p.currency)}</s>
-            <span style={{ fontSize: 30, fontWeight: 800 }}>{eur(p.price, p.currency)}</span>
+            <span style={{ fontSize: 30, fontWeight: 800 }}>{eur(best.price, best.currency)}</span>
           </div>
-          {f.keyshop && <span style={{ fontSize: 13, opacity: 0.85 }}>Keys desde <b>{eur(f.keyshop.price, f.keyshop.currency)}</b> na {f.keyshop.shop}</span>}
+          <span style={{ fontSize: 13, opacity: 0.9 }}><Where shop={best.shop} keys={best.kind === 'keys'} color="#FFFFFF" /></span>
+          {elsewhere && <span style={{ fontSize: 12, opacity: 0.75 }}>Na Steam: {eur(p.price, p.currency)}</span>}
           {p.endsAt !== null && <span style={{ fontSize: 12, opacity: 0.7 }}>Termina a {dayMonth(p.endsAt)}</span>}
         </div>
       </div>
@@ -206,6 +231,8 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
   const t = useTheme()
   const [imgFailed, setImgFailed] = useState(false)
   const off = w.official
+  // sem leitura das lojas de keys, o melhor preço conhecido é o oficial
+  const best = w.best ?? off
   const cell = { flex: '1 1 120px', minWidth: 0, display: 'flex', flexDirection: 'column' as const, gap: 2, fontSize: 12, color: t.sub }
   return (
     <div data-testid="wish-row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '12px 18px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
@@ -223,12 +250,12 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
         </div>
       </div>
       <div style={cell}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{off ? eur(off.price, off.currency) : '—'}</span>
-        <span>{off ? (off.cut > 0 ? `-${off.cut}% · ${off.shop}` : `sem promoção · ${off.shop}`) : 'sem preço'}</span>
+        <span style={{ fontSize: 15, fontWeight: 800, color: best ? t.accentText : t.text }}>{best ? eur(best.price, best.currency) : '—'}</span>
+        {best ? <Where shop={shopOf(best)} keys={best.kind === 'keys'} /> : <span>{w.fetchedAt === null ? 'a procurar…' : 'sem preço'}</span>}
       </div>
       <div style={cell}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{w.keyshop ? eur(w.keyshop.price, w.keyshop.currency) : '—'}</span>
-        <span>{w.keyshop ? w.keyshop.shop : w.fetchedAt === null ? 'a procurar…' : 'sem keys'}</span>
+        <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{off ? eur(off.price, off.currency) : '—'}</span>
+        <span>{off ? (off.cut > 0 ? `-${off.cut}% · ${shopOf(off)}` : `sem promoção · ${shopOf(off)}`) : 'sem preço'}</span>
       </div>
       <div style={cell}>
         <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{w.historyLow ? eur(w.historyLow.price, w.historyLow.currency) : '—'}</span>
@@ -272,7 +299,7 @@ function PromoCard({ p }: { p: PromoView }): JSX.Element {
       <button type="button" onClick={() => open({ to: 'steam', appId: p.appId })} aria-label={`Ver ${p.name} na Steam`} style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}>
         {p.imageUrl && !imgFailed && <img src={p.imageUrl} alt="" onError={() => setImgFailed(true)} style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '460 / 215', objectFit: 'cover', opacity: p.owned ? 0.55 : 1 }} />}
       </button>
-      <span style={{ position: 'absolute', top: 10, left: 10, padding: '3px 9px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 12, fontWeight: 800 }}>-{p.cut}%</span>
+      <span style={{ position: 'absolute', top: 10, left: 10, padding: '3px 9px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 12, fontWeight: 800 }}>-{p.best.cut || p.cut}%</span>
       {!p.owned && (
         <button
           type="button" onClick={toggle} aria-pressed={p.wishlistId !== null}
@@ -286,10 +313,18 @@ function PromoCard({ p }: { p: PromoView }): JSX.Element {
         <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <s style={{ fontSize: 12, color: t.sub }}>{eur(p.regular, p.currency)}</s>
-          <span style={{ fontSize: 16, fontWeight: 800 }}>{eur(p.price, p.currency)}</span>
+          <span style={{ fontSize: 16, fontWeight: 800 }}>{eur(p.best.price, p.best.currency)}</span>
         </div>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: t.sub, minWidth: 0 }}>
+          <Where shop={p.best.shop} keys={p.best.kind === 'keys'} color={isSteam(p.best) ? undefined : t.accentText} />
+          {!isSteam(p.best) && <span style={{ whiteSpace: 'nowrap' }}>· Steam {eur(p.price, p.currency)}</span>}
+        </span>
         <span style={{ fontSize: 12, color: p.owned ? t.sub : p.atHistoryLow ? t.green : t.sub, fontWeight: p.atHistoryLow ? 700 : 400 }}>
-          {p.owned ? 'Já tens na biblioteca' : p.atHistoryLow ? '▼ Mínimo histórico' : p.historyLow !== null ? `Mínimo: ${eur(p.historyLow, p.currency)}` : p.endsAt !== null ? `Até ${dayMonth(p.endsAt)}` : ' '}
+          {p.owned
+            ? 'Já tens na biblioteca'
+            : p.atHistoryLow
+              ? isSteam(p.best) ? '▼ Mínimo histórico' : '▼ Steam no mínimo histórico'
+              : p.historyLow !== null ? `Mínimo oficial: ${eur(p.historyLow, p.currency)}` : p.endsAt !== null ? `Até ${dayMonth(p.endsAt)}` : ' '}
         </span>
       </div>
     </div>
@@ -347,8 +382,8 @@ export function Discover(): JSX.Element {
             <>
               <div aria-hidden="true" style={{ display: 'flex', gap: 16, padding: '10px 18px', fontSize: 11, fontWeight: 700, letterSpacing: '.04em', color: t.sub, borderBottom: `1px solid ${t.sep}`, textTransform: 'uppercase' }}>
                 <span style={{ flex: '2 1 260px' }}>Jogo</span>
+                <span style={{ flex: '1 1 120px' }}>Melhor preço</span>
                 <span style={{ flex: '1 1 120px' }}>Preço oficial</span>
-                <span style={{ flex: '1 1 120px' }}>Mais barato em keys</span>
                 <span style={{ flex: '1 1 120px' }}>Mínimo histórico</span>
                 <span style={{ flex: '0 0 220px' }}>O teu alvo</span>
               </div>
@@ -367,7 +402,7 @@ export function Discover(): JSX.Element {
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
           <SectionTitle>Promoções do momento</SectionTitle>
-          <span style={{ fontSize: 12, color: t.sub }}>Steam, atualizadas de 6 em 6 h{data?.promosAt ? ` · ${fmtAgo(data.promosAt)}` : ''}</span>
+          <span style={{ fontSize: 12, color: t.sub }}>Da Steam, com o preço mais baixo entre lojas · de 6 em 6 h{data?.promosAt ? ` · ${fmtAgo(data.promosAt)}` : ''}</span>
         </div>
         <Chips
           label="Filtrar promoções" value={filter} onChange={setFilter}
