@@ -4,6 +4,8 @@ import { refreshLibrary } from './library/refresh'
 import type { Detector, FileSystem, RegistryReader } from './platform/types'
 import type { SteamApi } from './steam/api'
 import { recomputeProgress, syncSteam } from './steam/sync'
+import { syncAccount, type AccountDeps } from './accounts/sync'
+import type { AccountProvider } from './accounts/types'
 
 export interface SteamAccess {
   api: SteamApi
@@ -23,6 +25,8 @@ export interface CycleDeps {
   noSteamStatus?: 'sem-chave' | 'sem-conta'
   /** Chamado depois do refresh da biblioteca e depois da recolha Steam (para a interface atualizar). */
   onStep?: () => void
+  /** Contas das lojas ligadas por login (cada uma isolada: uma falha não pára as outras). */
+  accounts?: { providers: AccountProvider[]; deps: Omit<AccountDeps, 'db' | 'log' | 'nowSec'> }
 }
 
 function step(deps: CycleDeps): void {
@@ -54,6 +58,19 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
     repo.setSyncState(db, 'steam_status', deps.noSteamStatus ?? 'sem-chave')
   }
   step(deps)
+  for (const provider of deps.accounts?.providers ?? []) {
+    try {
+      await syncAccount(provider, {
+        ...deps.accounts!.deps,
+        db,
+        log: deps.log,
+        nowSec: () => Math.floor(deps.now() / 1000)
+      })
+    } catch (e) {
+      deps.log(`Conta ${provider.id} falhou: ${String(e)}`)
+    }
+  }
+  if (deps.accounts?.providers.length) step(deps)
   try {
     recomputeProgress(db, nowSec)
   } catch (e) {

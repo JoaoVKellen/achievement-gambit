@@ -18,7 +18,7 @@ export function ach(p: Partial<AchievementView> & { id: number; name: string }):
 
 export const game: GameView = {
   id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', installed: true,
-  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2,
+  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false,
   official: [
     ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
     ach({ id: 2, name: 'Lenda nórdica', rarityPct: 0.8, rarityTier: 'lendaria', xp: 200 })
@@ -27,7 +27,8 @@ export const game: GameView = {
 }
 
 export const settings: SettingsView = {
-  theme: 'sistema', steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao'
+  theme: 'sistema', steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
+  accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }]
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
@@ -47,6 +48,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setTheme: vi.fn(async () => undefined),
     setFeaturedBadges: vi.fn(async () => undefined),
     setTitle: vi.fn(async () => undefined),
+    connectAccount: vi.fn(async () => ({ ok: true, name: 'joao_gog' })),
+    disconnectAccount: vi.fn(async () => undefined),
     onDataChanged: vi.fn(() => () => undefined),
     ...over
   }

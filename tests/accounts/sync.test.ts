@@ -1,0 +1,129 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { openDatabase, type Db } from '../../src/main/db/database'
+import * as repo from '../../src/main/db/repo'
+import { gogProvider } from '../../src/main/accounts/gog'
+import { loadCredentials, saveCredentials } from '../../src/main/accounts/credentials'
+import { accountView, completeLogin, disconnect, syncAccount, type AccountDeps } from '../../src/main/accounts/sync'
+import type { Cipher, SecretStore } from '../../src/main/secrets'
+import { libraryView } from '../../src/main/views'
+import { fakeHttp, type Route } from './fakeHttp'
+
+const NOW = 1_800_000_000
+function memStore(): SecretStore {
+  const m = new Map<string, Buffer>()
+  return { isAvailable: () => true, write: (n, d) => void m.set(n, d), read: (n) => m.get(n) ?? null, remove: (n) => void m.delete(n) }
+}
+const cipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from('enc:' + s), decrypt: (b) => b.toString().slice(4) }
+
+let db: Db
+let store: SecretStore
+let products: { id: number; title: string; isGame: boolean }[]
+let listRoute: Route
+let tokenRoute: Route
+
+function deps(): AccountDeps {
+  const { http } = fakeHttp({
+    'https://auth.gog.com/token': (u, i) => tokenRoute(u, i),
+    'https://users.gog.com/users/': () => ({ status: 200, body: { username: 'joao_gamer' } }),
+    'https://embed.gog.com/account/getFilteredProducts': (u, i) => listRoute(u, i)
+  })
+  return { db, store, cipher, http, nowSec: () => NOW, log: () => undefined }
+}
+
+beforeEach(() => {
+  db = openDatabase(':memory:')
+  store = memStore()
+  products = [
+    { id: 100, title: 'The Witcher 3: Wild Hunt', isGame: true },
+    { id: 200, title: 'Hades', isGame: true }
+  ]
+  listRoute = () => ({ status: 200, body: { totalPages: 1, products } })
+  tokenRoute = () => ({ status: 200, body: { access_token: 'AT', refresh_token: 'RT', expires_in: 3600, user_id: '9' } })
+})
+
+describe('ligar a GOG', () => {
+  it('guarda a autorização cifrada, mostra o nome e junta os jogos sem duplicar os instalados', async () => {
+    const installed = repo.upsertGame(db, { name: 'The Witcher 3 Wild Hunt', coverUrl: null, preferredPlatform: 'gog', exePath: 'C:\\w3.exe', installed: true })
+    repo.addPlatformLink(db, installed, { platform: 'gog', platformGameId: '100', installDir: 'C:\\w3' })
+
+    expect(await completeLogin(gogProvider, 'CODE', deps())).toBe('joao_gamer')
+    expect(loadCredentials('gog', store, cipher)?.accessToken).toBe('AT')
+    expect(accountView(db, 'gog', true)).toEqual({ id: 'gog', status: 'ligado', userName: 'joao_gamer', gameCount: 2 })
+
+    const games = repo.listGames(db)
+    expect(games).toHaveLength(2)
+    const w3 = games.find((g) => g.id === installed)!
+    expect(w3.installed).toBe(true)
+    expect(w3.platforms[0].installDir).toBe('C:\\w3')
+    const hades = games.find((g) => g.name === 'Hades')!
+    expect(hades.installed).toBe(false)
+    expect(libraryView(db, { notInstalledOnly: true }).map((g) => g.name)).toEqual(['Hades'])
+  })
+
+  it('junta pelo nome normalizado a um jogo de outra loja', async () => {
+    const steam = repo.upsertGame(db, { name: 'HADES™', coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: false })
+    repo.addPlatformLink(db, steam, { platform: 'steam', platformGameId: '1145360', installDir: null })
+    await completeLogin(gogProvider, 'CODE', deps())
+    const hades = repo.listGames(db).find((g) => g.id === steam)!
+    expect(hades.platforms.map((p) => p.platform).sort()).toEqual(['gog', 'steam'])
+  })
+})
+
+describe('recolha', () => {
+  it('renova a autorização expirada e guarda a nova', async () => {
+    saveCredentials('gog', { accessToken: 'OLD', refreshToken: 'RT', expiresAt: NOW - 10, userId: '9' }, store, cipher)
+    tokenRoute = (u) => {
+      expect(new URL(u).searchParams.get('grant_type')).toBe('refresh_token')
+      return { status: 200, body: { access_token: 'NEW', refresh_token: 'RT2', expires_in: 3600, user_id: '9' } }
+    }
+    expect(await syncAccount(gogProvider, deps())).toBe('ligado')
+    expect(loadCredentials('gog', store, cipher)?.accessToken).toBe('NEW')
+  })
+
+  it('autorização recusada: "Ligação expirada" e os jogos já conhecidos ficam', async () => {
+    await completeLogin(gogProvider, 'CODE', deps())
+    listRoute = () => ({ status: 401 })
+    expect(await syncAccount(gogProvider, deps())).toBe('expirada')
+    expect(accountView(db, 'gog', loadCredentials('gog', store, cipher) !== null).status).toBe('expirada')
+    expect(repo.listGames(db)).toHaveLength(2)
+  })
+
+  it('erro inesperado: "Erro na última recolha", sem apagar nada', async () => {
+    await completeLogin(gogProvider, 'CODE', deps())
+    listRoute = () => ({ status: 500 })
+    expect(await syncAccount(gogProvider, deps())).toBe('erro')
+    expect(repo.listGames(db)).toHaveLength(2)
+  })
+
+  it('sem autorização guardada não faz pedidos', async () => {
+    expect(await syncAccount(gogProvider, deps())).toBe('desligado')
+  })
+})
+
+describe('desligar', () => {
+  it('apaga a autorização e marca os não instalados como "conta desligada"', async () => {
+    const installed = repo.upsertGame(db, { name: 'Hades', coverUrl: null, preferredPlatform: 'gog', exePath: null, installed: true })
+    repo.addPlatformLink(db, installed, { platform: 'gog', platformGameId: '200', installDir: 'C:\\h' })
+    await completeLogin(gogProvider, 'CODE', deps())
+    disconnect(gogProvider, { db, store })
+    expect(loadCredentials('gog', store, cipher)).toBeNull()
+    expect(accountView(db, 'gog', false).status).toBe('desligado')
+    const lib = libraryView(db, {})
+    expect(lib).toHaveLength(2)
+    expect(lib.find((g) => g.name === 'Hades')!.accountLost).toBe(false)
+    expect(lib.find((g) => g.name.startsWith('The Witcher'))!.accountLost).toBe(true)
+  })
+})
+
+describe('horas oficiais', () => {
+  it('usa o maior valor entre as horas da loja e as medidas pela app', () => {
+    const id = repo.upsertGame(db, { name: 'DS3', coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: true })
+    repo.addPlatformLink(db, id, { platform: 'steam', platformGameId: '374320', installDir: null })
+    const s = repo.startSession(db, id, 0)
+    repo.endSession(db, s, 2 * 3600)
+    expect(repo.playTime(db, id)).toEqual({ seconds: 7200, source: 'app' })
+    repo.setPlaytimeMinutes(db, 'steam', '374320', 46 * 60)
+    expect(repo.playTime(db, id)).toEqual({ seconds: 46 * 3600, source: 'steam' })
+    expect(libraryView(db, {})[0]).toMatchObject({ hoursPlayed: 46, hoursSource: 'steam' })
+  })
+})

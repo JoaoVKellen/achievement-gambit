@@ -19,12 +19,19 @@ import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
 import { checkForUpdates } from './updates'
+import { PROVIDERS } from './accounts'
+import { openLoginWindow } from './accounts/loginWindow'
+import type { Fetch } from './accounts/types'
 import { DATA_CHANGED_CHANNEL, type ThemeChoice } from '../shared/api'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
 
 let db: Db
+
+/** Pedidos às lojas: só aos servidores da própria loja, com um identificador de cliente genérico. */
+const storeFetch: Fetch = (url, init) =>
+  fetch(url, { ...init, headers: { 'User-Agent': 'AchievementGambit', ...(init?.headers ?? {}) } })
 let watcher: SessionWatcher
 
 function isOwnOrigin(url: string): boolean {
@@ -104,7 +111,11 @@ async function cycle(): Promise<void> {
     now: Date.now,
     steam: steam.access,
     noSteamStatus: steam.status,
-    onStep: notifyDataChanged
+    onStep: notifyDataChanged,
+    accounts: {
+      providers: Object.values(PROVIDERS),
+      deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
+    }
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
@@ -213,7 +224,9 @@ if (!app.requestSingleInstanceLock()) {
             nativeTheme.themeSource = source
           },
           onChanged: notifyDataChanged,
-          now: Date.now
+          now: Date.now,
+          http: storeFetch,
+          openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined)
         }),
         ipcMain
       )

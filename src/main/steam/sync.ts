@@ -115,7 +115,11 @@ export async function syncSteam(
     db.transaction(() => {
       for (const o of owned) {
         playtime.set(o.appId, o.playtimeMinutes)
-        if (repo.findGameIdByLink(db, 'steam', String(o.appId)) !== null) continue
+        if (repo.findGameIdByLink(db, 'steam', String(o.appId)) !== null) {
+          repo.markInAccount(db, 'steam', String(o.appId))
+          repo.setPlaytimeMinutes(db, 'steam', String(o.appId), o.playtimeMinutes)
+          continue
+        }
         const named = o.name.trim() !== ''
         const name = named ? o.name : `App ${o.appId}`
         const id =
@@ -128,6 +132,8 @@ export async function syncSteam(
             installed: false
           })
         repo.addPlatformLink(db, id, { platform: 'steam', platformGameId: String(o.appId), installDir: null })
+        repo.markInAccount(db, 'steam', String(o.appId))
+        repo.setPlaytimeMinutes(db, 'steam', String(o.appId), o.playtimeMinutes)
       }
     })()
 
@@ -216,7 +222,8 @@ export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
     maxEnd = maxEnd === null ? s.e : Math.max(maxEnd, s.e)
   }
 
-  const total = repo.totalSeconds(db, gameId)
+  // horas oficiais da loja ou medidas pela app (o maior valor)
+  const total = repo.playTime(db, gameId).seconds
   const off = db
     .prepare(
       `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked

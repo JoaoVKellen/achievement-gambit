@@ -37,6 +37,10 @@ export interface GameCard {
   lastPlayedAt: number | null
   achievementsUnlocked: number
   achievementsTotal: number
+  /** origem das horas: a loja (horas oficiais) ou 'app' (medidas pela app) */
+  hoursSource: Platform | 'app'
+  /** não instalado e só conhecido por uma conta que foi desligada */
+  accountLost: boolean
 }
 
 export interface GameView extends GameCard {
@@ -85,6 +89,7 @@ export interface LibraryFilter {
   search?: string
   platform?: Platform
   installedOnly?: boolean
+  notInstalledOnly?: boolean
 }
 
 export interface AchievementFilter {
@@ -95,6 +100,22 @@ export interface AchievementFilter {
   unlockedOnly?: boolean
 }
 
+/** Lojas que se ligam por login na página oficial (a Steam continua com a chave pessoal). */
+export type AccountId = 'gog'
+export const ACCOUNT_IDS: AccountId[] = ['gog']
+export type AccountStatus = 'desligado' | 'ligado' | 'expirada' | 'erro'
+
+export interface AccountView {
+  id: AccountId
+  status: AccountStatus
+  /** nome na loja, quando ligado */
+  userName: string | null
+  /** jogos encontrados na conta na última recolha */
+  gameCount: number | null
+}
+
+export type ConnectAccountResult = { ok: boolean; name?: string; error?: 'cancelado' | 'cifra' | 'offline' | 'erro' }
+
 export interface SettingsView {
   theme: ThemeChoice
   steamStatus: SteamStatus
@@ -102,6 +123,7 @@ export interface SettingsView {
   steamErrors: string[]
   hasKey: boolean
   steamName: string | null
+  accounts: AccountView[]
 }
 
 export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
@@ -127,6 +149,9 @@ export interface GambitApi {
   setTheme(t: ThemeChoice): Promise<void>
   setFeaturedBadges(ids: string[]): Promise<void>
   setTitle(t: string | null): Promise<void>
+  /** Abre a janela de login oficial da loja e guarda a autorização cifrada. */
+  connectAccount(id: AccountId): Promise<ConnectAccountResult>
+  disconnectAccount(id: AccountId): Promise<void>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
 }
@@ -146,7 +171,9 @@ export const INVOKE_METHODS = [
   'setSteamKey',
   'setTheme',
   'setFeaturedBadges',
-  'setTitle'
+  'setTitle',
+  'connectAccount',
+  'disconnectAccount'
 ] as const
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]

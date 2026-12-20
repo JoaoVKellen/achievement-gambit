@@ -254,3 +254,77 @@ export function steamAppIdOf(db: Db, gameId: number): number | null {
     .get(gameId) as { id: string } | undefined
   return r ? Number(r.id) : null
 }
+
+/** Marca uma ligação como vinda da conta da loja (e já não "conta desligada"). */
+export function markInAccount(db: Db, platform: Platform, platformGameId: string): void {
+  db.prepare(
+    'UPDATE game_platforms SET in_account = 1, account_lost = 0 WHERE platform = ? AND platform_game_id = ?'
+  ).run(platform, platformGameId)
+}
+
+/** Ligações desta loja que vinham da conta e já não aparecem nela. */
+export function clearMissingFromAccount(db: Db, platform: Platform, keep: Set<string>): void {
+  const rows = db
+    .prepare('SELECT platform_game_id AS id FROM game_platforms WHERE platform = ? AND in_account = 1')
+    .all(platform) as { id: string }[]
+  const stmt = db.prepare('UPDATE game_platforms SET in_account = 0 WHERE platform = ? AND platform_game_id = ?')
+  for (const r of rows) if (!keep.has(r.id)) stmt.run(platform, r.id)
+}
+
+/** Ao desligar a conta: os jogos dessa loja ficam marcados como "conta desligada". */
+export function markAccountLost(db: Db, platform: Platform): void {
+  db.prepare('UPDATE game_platforms SET account_lost = 1 WHERE platform = ? AND in_account = 1').run(platform)
+}
+
+/** Horas oficiais da loja (minutos), guardadas na ligação. */
+export function setPlaytimeMinutes(db: Db, platform: Platform, platformGameId: string, minutes: number | null): void {
+  db.prepare('UPDATE game_platforms SET playtime_minutes = ? WHERE platform = ? AND platform_game_id = ?').run(
+    minutes,
+    platform,
+    platformGameId
+  )
+}
+
+export function setCoverIfMissing(db: Db, gameId: number, coverUrl: string): void {
+  db.prepare('UPDATE games SET cover_url = ? WHERE id = ? AND cover_url IS NULL').run(coverUrl, gameId)
+}
+
+export interface PlayTime {
+  seconds: number
+  /** loja das horas oficiais quando estas ganham às medidas pela app; 'app' caso contrário */
+  source: Platform | 'app'
+}
+
+/**
+ * Horas de um jogo: o maior valor entre as horas oficiais (soma das lojas) e as medidas pela app.
+ * Nada conta a dobrar e nada se perde se a loja estiver desatualizada.
+ */
+export function playTime(db: Db, gameId: number): PlayTime {
+  const measured = totalSeconds(db, gameId)
+  const rows = db
+    .prepare(
+      `SELECT platform, playtime_minutes AS m FROM game_platforms
+       WHERE game_id = ? AND playtime_minutes IS NOT NULL AND playtime_minutes > 0 ORDER BY playtime_minutes DESC`
+    )
+    .all(gameId) as { platform: Platform; m: number }[]
+  const official = rows.reduce((n, r) => n + r.m * 60, 0)
+  if (official > measured) return { seconds: official, source: rows[0].platform }
+  return { seconds: measured, source: 'app' }
+}
+
+export interface LinkAccountState {
+  gameId: number
+  platform: Platform
+  inAccount: boolean
+  accountLost: boolean
+}
+
+export function linkAccountStates(db: Db): LinkAccountState[] {
+  return (
+    db
+      .prepare(
+        `SELECT game_id AS gameId, platform, in_account AS inAccount, account_lost AS accountLost FROM game_platforms`
+      )
+      .all() as { gameId: number; platform: Platform; inAccount: number; accountLost: number }[]
+  ).map((r) => ({ ...r, inAccount: r.inAccount === 1, accountLost: r.accountLost === 1 }))
+}

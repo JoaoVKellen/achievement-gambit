@@ -13,5 +13,16 @@ export function openDatabase(path: string): Db {
   if (!cols.some((c) => c.name === 'xp_total')) {
     db.exec('ALTER TABLE profile ADD COLUMN xp_total INTEGER NOT NULL DEFAULT 0')
   }
+  // migração: dados das contas das lojas (biblioteca completa)
+  const linkCols = (db.prepare('PRAGMA table_info(game_platforms)').all() as { name: string }[]).map((c) => c.name)
+  if (!linkCols.includes('in_account')) {
+    db.exec('ALTER TABLE game_platforms ADD COLUMN in_account INTEGER NOT NULL DEFAULT 0')
+  }
+  if (!linkCols.includes('account_lost')) {
+    db.exec('ALTER TABLE game_platforms ADD COLUMN account_lost INTEGER NOT NULL DEFAULT 0')
+  }
+  if (!linkCols.includes('playtime_minutes')) {
+    db.exec('ALTER TABLE game_platforms ADD COLUMN playtime_minutes INTEGER')
+  }
   return db
 }

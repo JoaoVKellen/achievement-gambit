@@ -173,7 +173,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ theme: 'sistema', steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null })
+    expect(await h.getSettings()).toEqual({ theme: 'sistema', steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }] })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))

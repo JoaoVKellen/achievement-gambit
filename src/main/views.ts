@@ -154,8 +154,16 @@ function cards(db: Db): GameCard[] {
       }[]
     ).map((r) => [r.id, Number(r.appId)])
   )
+  // jogos não instalados cujas ligações vinham de uma conta entretanto desligada (e de nenhuma ligada)
+  const states = repo.linkAccountStates(db)
+  const lost = new Set(
+    states
+      .filter((l) => l.accountLost && !states.some((o) => o.gameId === l.gameId && o.inAccount && !o.accountLost))
+      .map((l) => l.gameId)
+  )
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
+    const time = repo.playTime(db, g.id)
     return {
       id: g.id,
       name: g.name,
@@ -164,7 +172,9 @@ function cards(db: Db): GameCard[] {
       platforms: g.platforms.map((p) => p.platform),
       preferredPlatform: g.preferredPlatform,
       installed: g.installed,
-      hoursPlayed: Math.round((repo.totalSeconds(db, g.id) / 3600) * 10) / 10,
+      hoursPlayed: Math.round((time.seconds / 3600) * 10) / 10,
+      hoursSource: time.source,
+      accountLost: !g.installed && lost.has(g.id),
       lastPlayedAt: last.get(g.id) ?? null,
       achievementsUnlocked: c?.unlocked ?? 0,
       achievementsTotal: c?.total ?? 0
@@ -178,7 +188,8 @@ export function libraryView(db: Db, filter: LibraryFilter): GameCard[] {
     (g) =>
       (!q || g.name.toLowerCase().includes(q)) &&
       (!filter.platform || g.platforms.includes(filter.platform)) &&
-      (!filter.installedOnly || g.installed)
+      (!filter.installedOnly || g.installed) &&
+      (!filter.notInstalledOnly || !g.installed)
   )
 }
 
@@ -206,7 +217,7 @@ export function profileView(db: Db): ProfileView {
     )
     .get() as { achievements: number; legendary: number }
   const games = repo.listGames(db)
-  const seconds = games.reduce((n, g) => n + repo.totalSeconds(db, g.id), 0)
+  const seconds = games.reduce((n, g) => n + repo.playTime(db, g.id).seconds, 0)
   return {
     name: p.name,
     avatarUrl: p.avatarUrl,

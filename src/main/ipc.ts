@@ -5,9 +5,16 @@ import { clearSteamKey, isValidSteamKeyFormat, loadSteamKey, saveSteamKey, type 
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from './steam/api'
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { titlesFor } from './xp/badges'
+import { PROVIDERS } from './accounts'
+import { loadCredentials } from './accounts/credentials'
+import { accountView, completeLogin, disconnect } from './accounts/sync'
+import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
 import {
   INVOKE_METHODS,
   channelOf,
+  ACCOUNT_IDS,
+  type AccountId,
+  type ConnectAccountResult,
   type GambitApi,
   type InvokeMethod,
   type LaunchResult,
@@ -33,6 +40,11 @@ export interface IpcDeps {
   onChanged?(): void
   /** milissegundos */
   now(): number
+  /** pedidos às lojas (fetch) */
+  http?: Fetch
+  /** abre a janela de login oficial e devolve o código, ou null se fechada */
+  openLogin?(provider: AccountProvider): Promise<string | null>
+  providers?: Record<AccountId, AccountProvider>
 }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged'>
@@ -60,6 +72,11 @@ function requireId(id: unknown): number {
   return id
 }
 
+function requireAccount(id: unknown): AccountId {
+  if (typeof id !== 'string' || !ACCOUNT_IDS.includes(id as AccountId)) throw new Error('Conta inválida')
+  return id as AccountId
+}
+
 function requirePlatform(p: unknown): Platform {
   if (typeof p !== 'string' || !PLATFORMS.includes(p as Platform)) throw new Error('Plataforma inválida')
   return p as Platform
@@ -67,6 +84,7 @@ function requirePlatform(p: unknown): Platform {
 
 export function createHandlers(deps: IpcDeps): Handlers {
   const { db } = deps
+  const providers = deps.providers ?? PROVIDERS
 
   const fireCycle = (): void => {
     try {
@@ -141,7 +159,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
         steamStatus: STATUSES.includes(s as SteamStatus) ? (s as SteamStatus) : 'sem-chave',
         steamErrors: parseStringArray(repo.getSyncState(db, 'steam_errors')),
         hasKey: loadSteamKey(deps.store, deps.cipher) !== null,
-        steamName: repo.getProfile(db).name
+        steamName: repo.getProfile(db).name,
+        accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null))
       }
     },
 
@@ -185,6 +204,41 @@ export function createHandlers(deps: IpcDeps): Handlers {
         repo.setSyncState(db, 'steam_status', 'erro')
         return { ok: false, error: 'erro' }
       }
+    },
+
+    async connectAccount(raw): Promise<ConnectAccountResult> {
+      const provider = providers[requireAccount(raw)]
+      if (!deps.openLogin || !deps.http) return { ok: false, error: 'erro' }
+      if (!deps.cipher.isAvailable()) return { ok: false, error: 'cifra' }
+      let code: string | null
+      try {
+        code = await deps.openLogin(provider)
+      } catch (e) {
+        console.warn('Janela de login falhou', e)
+        return { ok: false, error: 'erro' }
+      }
+      if (!code) return { ok: false, error: 'cancelado' }
+      try {
+        const name = await completeLogin(provider, code, {
+          db,
+          store: deps.store,
+          cipher: deps.cipher,
+          http: deps.http,
+          nowSec: () => Math.floor(deps.now() / 1000),
+          log: (m) => console.warn(m)
+        })
+        deps.onChanged?.()
+        fireCycle()
+        return { ok: true, name }
+      } catch (e) {
+        console.warn(`${provider.id}: login falhou`, e instanceof Error ? e.message : String(e))
+        return { ok: false, error: e instanceof AccountOfflineError ? 'offline' : 'erro' }
+      }
+    },
+
+    async disconnectAccount(raw) {
+      disconnect(providers[requireAccount(raw)], { db, store: deps.store })
+      deps.onChanged?.()
     },
 
     async setTheme(t) {
