@@ -37,6 +37,8 @@ export interface StoreItem {
   imageUrl: string | null
   /** null: gratuito, sem preço na Steam ou ainda por lançar */
   price: StorePrice | null
+  /** Steam Deck: verificado, jogável ou sem dados */
+  deck?: 'verificado' | 'jogavel' | null
 }
 
 type Json = Record<string, unknown>
@@ -115,7 +117,8 @@ export function parseStoreItems(json: unknown): StoreItem[] {
     const initial = int(p.original_price_in_cents) ?? final
     const price: StorePrice | null =
       it.is_free === true || final === null ? null : { final: final / 100, initial: (initial ?? final) / 100, cut: Math.max(0, int(p.discount_pct) ?? 0), currency: 'EUR' }
-    out.push({ appId: id, name, imageUrl, price })
+    const deckCat = int(obj(it.platforms).steam_deck_compat_category)
+    out.push({ appId: id, name, imageUrl, price, deck: deckCat === 3 ? 'verificado' : deckCat === 2 ? 'jogavel' : null })
   }
   return out
 }
@@ -127,7 +130,7 @@ export async function fetchStoreItems(http: Fetch, appIds: number[]): Promise<St
     const input = {
       ids: appIds.slice(i, i + ITEMS_BATCH).map((id) => ({ appid: id })),
       context: { language: 'portuguese', country_code: STORE_CC.toUpperCase(), steam_realm: 1 },
-      data_request: { include_assets: true, include_basic_info: false }
+      data_request: { include_assets: true, include_basic_info: false, include_platforms: true }
     }
     try {
       out.push(...parseStoreItems(await getJson(http, `${ITEMS_URL}?input_json=${encodeURIComponent(JSON.stringify(input))}`)))

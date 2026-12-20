@@ -552,6 +552,61 @@ export interface StoreSearchResult {
   wishlistId: number | null
 }
 
+/** Descobrir › Explorar: predefinições como as da Allkeyshop. */
+export type ExplorePreset = 'promo' | 'pop' | 'new' | 'soon' | 'deckv' | 'deckp' | 'u5' | 'u10' | 'free' | 'pre' | 'low'
+export type ExploreStore = 'all' | 'steam' | 'epic' | 'gog'
+export type ExploreSort = 'pop' | 'cut' | 'price' | 'date'
+export type ExploreGenre = 'acao' | 'aventura' | 'rpg' | 'estrategia' | 'indie' | 'corrida' | 'desporto' | 'simulacao'
+
+export interface ExploreQuery {
+  preset: ExplorePreset
+  store: ExploreStore
+  sort: ExploreSort
+  genre: ExploreGenre | null
+  /** só o que não está na biblioteca */
+  notOwned: boolean
+  /** só jogos com conquistas */
+  withAch: boolean
+  /** página, a contar de 0 (24 jogos cada) */
+  page: number
+}
+
+/** Um jogo do Explorar, com o preço mais baixo entre a loja e as keys. */
+export interface ExploreItem {
+  /** "steam:123", "gog:456", "epic:slug" (para abrir a página e para o React) */
+  key: string
+  /** lojas onde está (a primeira é a de onde veio) */
+  stores: ('steam' | 'epic' | 'gog')[]
+  appId: number | null
+  name: string
+  imageUrl: string | null
+  /** texto da data de lançamento, como a loja o dá; null sem data */
+  released: string | null
+  soon: boolean
+  preorder: boolean
+  isNew: boolean
+  deck: 'verificado' | 'jogavel' | null
+  free: boolean
+  /** preço da loja oficial mais barata; null sem preço (por anunciar ou grátis) */
+  official: { price: number; regular: number; cut: number; currency: string; shop: string } | null
+  /** o mais barato agora (loja ou keys); null sem preço */
+  best: BestPrice | null
+  atHistoryLow: boolean
+  owned: boolean
+  wishlistId: number | null
+}
+
+export interface ExplorePage {
+  items: ExploreItem[]
+  /** jogos no catálogo com estes filtros (aproximado quando junta lojas) */
+  total: number
+  hasMore: boolean
+  /** lojas que não responderam (mostra-se o resto) */
+  problems: ('steam' | 'epic' | 'gog')[]
+  /** a loja escolhida não tem esta lista (ex.: Steam Deck na GOG); texto para o ecrã */
+  note: string | null
+}
+
 /** Juntar à lista de desejos: da pesquisa ou das promoções da Steam. */
 export interface WishlistAdd {
   appId: number
@@ -564,6 +619,7 @@ export type DiscoverLink =
   | { to: 'allkeyshop' | 'ggdeals' }
   | { to: 'steam'; appId: number }
   | { to: 'ofertas'; wishlistId: number }
+  | { to: 'explorar'; key: string }
 
 /** Conquistas › Backlog: um jogo começado que ainda não está a 100%. */
 export interface BacklogItem {
@@ -642,6 +698,8 @@ export interface GambitApi {
   setWishlistAlert(id: number, on: boolean): Promise<void>
   /** pesquisa na loja da Steam, para juntar à lista de desejos */
   searchStore(term: string): Promise<StoreSearchResult[]>
+  /** Descobrir › Explorar: uma página do catálogo das lojas (os preços das keys chegam a seguir) */
+  getExplore(q: ExploreQuery): Promise<ExplorePage>
   openDiscoverLink(link: DiscoverLink): Promise<void>
   /** Conquistas › Backlog */
   getBacklog(): Promise<BacklogView>
@@ -801,6 +859,7 @@ export const INVOKE_METHODS = [
   'setWishlistTarget',
   'setWishlistAlert',
   'searchStore',
+  'getExplore',
   'openDiscoverLink',
   'getBacklog',
   'setBacklogHidden',

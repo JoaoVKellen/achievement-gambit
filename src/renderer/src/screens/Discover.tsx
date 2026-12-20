@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { BestPrice, DiscoverLink, DiscoverView, PriceOffer, PromoView, StoreSearchResult, WishlistItemView } from '../../../shared/api'
 import { useAmbientArt } from '../ambient'
 import { IconBell, IconHeart } from '../components/Icons'
-import { Chips, Empty, PageTitle, Screen, SectionTitle } from '../components/ui'
+import { Empty, PageTitle, Screen, SectionTitle } from '../components/ui'
+import { Explore } from '../components/Explore'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum, fmtPrice } from '../format'
 import { glass, pane } from '../glass'
@@ -287,61 +288,15 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
   )
 }
 
-function PromoCard({ p }: { p: PromoView }): JSX.Element {
-  const t = useTheme()
-  const [imgFailed, setImgFailed] = useState(false)
-  const toggle = (): void => {
-    const call = p.wishlistId !== null ? api().removeFromWishlist(p.wishlistId) : api().addToWishlist({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })
-    void call.catch(() => undefined)
-  }
-  return (
-    <div data-testid="promo" className="ag-lift" style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
-      <button type="button" onClick={() => open({ to: 'steam', appId: p.appId })} aria-label={`Ver ${p.name} na Steam`} style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}>
-        {p.imageUrl && !imgFailed && <img src={p.imageUrl} alt="" onError={() => setImgFailed(true)} style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '460 / 215', objectFit: 'cover', opacity: p.owned ? 0.55 : 1 }} />}
-      </button>
-      <span style={{ position: 'absolute', top: 10, left: 10, padding: '3px 9px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 12, fontWeight: 800 }}>-{p.best.cut || p.cut}%</span>
-      {!p.owned && (
-        <button
-          type="button" onClick={toggle} aria-pressed={p.wishlistId !== null}
-          aria-label={p.wishlistId !== null ? `Tirar ${p.name} da lista de desejos` : `Juntar ${p.name} à lista de desejos`}
-          style={{ position: 'absolute', top: 8, right: 8, width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, border: 0, background: 'rgba(8,10,16,0.55)', color: p.wishlistId !== null ? '#FF7A93' : '#FFFFFF', cursor: 'pointer' }}
-        >
-          <IconHeart filled={p.wishlistId !== null} />
-        </button>
-      )}
-      <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <s style={{ fontSize: 12, color: t.sub }}>{eur(p.regular, p.currency)}</s>
-          <span style={{ fontSize: 16, fontWeight: 800 }}>{eur(p.best.price, p.best.currency)}</span>
-        </div>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: t.sub, minWidth: 0 }}>
-          <Where shop={p.best.shop} keys={p.best.kind === 'keys'} color={isSteam(p.best) ? undefined : t.accentText} />
-          {!isSteam(p.best) && <span style={{ whiteSpace: 'nowrap' }}>· Steam {eur(p.price, p.currency)}</span>}
-        </span>
-        <span style={{ fontSize: 12, color: p.owned ? t.sub : p.atHistoryLow ? t.green : t.sub, fontWeight: p.atHistoryLow ? 700 : 400 }}>
-          {p.owned
-            ? 'Já tens na biblioteca'
-            : p.atHistoryLow
-              ? isSteam(p.best) ? '▼ Mínimo histórico' : '▼ Steam no mínimo histórico'
-              : p.historyLow !== null ? `Mínimo oficial: ${eur(p.historyLow, p.currency)}` : p.endsAt !== null ? `Até ${dayMonth(p.endsAt)}` : ' '}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-/** Descobrir: promoções, mínimos históricos e a lista de desejos com alertas de preço. */
+/** Descobrir: destaque, a lista de desejos com alertas de preço e o Explorar (catálogo das lojas com filtros). */
 export function Discover(): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getDiscover(), [])
-  const [filter, setFilter] = useState<PromoFilter>('todas')
   const [all, setAll] = useState(false)
   useAmbientArt(data?.featured ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${data.featured.promo.appId}/header.jpg` : null)
   const wish = data?.wishlist ?? []
   const shown = all ? wish : wish.slice(0, WISH_PREVIEW)
   const atTarget = wish.filter((w) => w.atTarget && !w.owned).length
-  const promos = data ? filterPromos(data.promos, filter) : []
   const status = data ? WISH_STATUS[data.wishlistStatus] : null
   return (
     <Screen gap={24}>
@@ -399,25 +354,7 @@ export function Discover(): JSX.Element {
         <span style={{ fontSize: 12, color: t.sub }}>Com o sino ligado e um preço alvo, avisamos com um pop-up quando o melhor preço chegar lá. Os preços são vistos de 6 em 6 horas.</span>
       </section>
 
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
-          <SectionTitle>Promoções do momento</SectionTitle>
-          <span style={{ fontSize: 12, color: t.sub }}>Da Steam, com o preço mais baixo entre lojas · de 6 em 6 h{data?.promosAt ? ` · ${fmtAgo(data.promosAt)}` : ''}</span>
-        </div>
-        <Chips
-          label="Filtrar promoções" value={filter} onChange={setFilter}
-          options={[{ value: 'todas', label: 'Todas' }, { value: 'nao-tens', label: 'Só o que não tens' }, { value: 'minimo', label: 'Mínimo histórico' }, { value: 'ate15', label: 'Até 15 €' }]}
-        />
-        {!data ? null : data.promos.length === 0 ? (
-          <div style={{ borderRadius: 20, ...glass(t) }}><Empty>{data.refreshing ? 'A ler as promoções da Steam…' : 'Sem promoções para mostrar. Precisas de internet para as ver.'}</Empty></div>
-        ) : promos.length === 0 ? (
-          <div style={{ borderRadius: 20, ...glass(t) }}><Empty>Nenhuma promoção com este filtro.</Empty></div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
-            {promos.map((p) => <PromoCard key={p.appId} p={p} />)}
-          </div>
-        )}
-      </section>
+      <Explore />
     </Screen>
   )
 }

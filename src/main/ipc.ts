@@ -69,6 +69,7 @@ import { checkShowcase, cleanBio, profilePageView } from './profilePage'
 import { discoverDue, discoverRefreshing, discoverView, readPromos, searchForWishlist } from './discover/discover'
 import { addWishlistItem, getWishlistItem, removeWishlistItem, setWishlistAlert, setWishlistTarget, wishlistView, MAX_TITLE } from './discover/wishlist'
 import { steamAppUrl, steamImage } from './discover/steamStore'
+import { ExploreService, readExploreQuery } from './discover/explore'
 import { isAllowedExternal } from './externalLinks'
 import { aksSearchUrl } from './store/allkeyshop'
 import { backlogView, setBacklogHidden } from './backlog'
@@ -380,8 +381,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
   /** appids vistos nas últimas pesquisas (só esses, as promoções e a lista abrem na loja) */
   const searched = new Set<number>()
+  let explore: ExploreService | null = null
+  const exploreService = (): ExploreService | null => {
+    if (!deps.http) return null
+    explore ??= new ExploreService({ db, http: deps.http, now: deps.now, keys: priceKeys, changed: () => deps.onChanged?.(), log: console.warn })
+    return explore
+  }
   const knownAppId = (id: number): boolean =>
     searched.has(id) ||
+    explore?.urlOf(`steam:${id}`) != null ||
     (readPromos(db)?.items ?? []).some((p) => p.appId === id) ||
     wishlistView(db, keysOn()).some((w) => w.appId === id)
 
@@ -446,6 +454,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       return res
     },
+    async getExplore(q) {
+      const query = readExploreQuery(q)
+      const svc = exploreService()
+      if (!svc) return { items: [], total: 0, hasMore: false, problems: [], note: null }
+      return svc.page(query)
+    },
     async openDiscoverLink(link) {
       if (!link || typeof link !== 'object') throw new Error('Ligação inválida')
       switch (link.to) {
@@ -457,6 +471,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
           const id = link.appId
           if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || !knownAppId(id)) throw new Error('Jogo desconhecido')
           return openSteamApp(id)
+        }
+        case 'explorar': {
+          const key = typeof link.key === 'string' ? link.key : ''
+          const url = explore?.urlOf(key) ?? null
+          if (!url) throw new Error('Jogo desconhecido')
+          const m = /^steam:(\d+)$/.exec(key)
+          if (m) return openSteamApp(Number(m[1]))
+          if (!isAllowedExternal(url)) throw new Error('Ligação inválida')
+          return deps.opener.openExternal(url)
         }
         case 'ofertas': {
           const row = getWishlistItem(db, requireWishId(link.wishlistId))

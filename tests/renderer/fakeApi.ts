@@ -97,6 +97,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setWishlistTarget: vi.fn(async () => undefined),
     setWishlistAlert: vi.fn(async () => undefined),
     searchStore: vi.fn(async () => []),
+    getExplore: vi.fn(async () => ({ items: [], total: 0, hasMore: false, problems: [], note: null })),
     openDiscoverLink: vi.fn(async () => undefined),
     getBacklog: vi.fn(async () => backlog),
     setBacklogHidden: vi.fn(async () => undefined),
