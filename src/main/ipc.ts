@@ -28,7 +28,8 @@ import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
-import { OVERLAY_HOTKEY } from './overlay/data'
+import { SPOTIFY_REDIRECT, isSpotifyClientId, type Spotify } from './music/spotify'
+import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
 import {
@@ -51,6 +52,7 @@ import {
   type NewsItem,
   type MediaCommand,
   type MediaState,
+  type MusicSource,
   type OverlayView,
   type ProfileView
 } from '../shared/api'
@@ -89,7 +91,9 @@ export interface IpcDeps {
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
-  overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void }
+  /** conta do Spotify (fonte de música à escolha) */
+  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'>
+  overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
   /** pop-up discreto de Instalar e Jogar */
@@ -104,6 +108,15 @@ const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
+
+export function readMusicSource(db: Db): MusicSource {
+  return repo.getSyncState(db, 'music_source') === 'spotify' ? 'spotify' : 'windows'
+}
+
+/** Atalho do quick overlay guardado (o de origem, Ctrl+Shift+G, se não houver ou for estranho). */
+export function readOverlayHotkey(db: Db): string {
+  return normalizeHotkey(repo.getSyncState(db, 'overlay_hotkey')) ?? DEFAULT_OVERLAY_HOTKEY
+}
 
 /** Aparência guardada; valores antigos ou estranhos caem no padrão (escuro, vidro, blocos). */
 export function readAppearance(db: Db): Appearance {
@@ -179,6 +192,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
   const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
   // os distintivos saíram da app: os títulos vêm só dos marcos de nível
   const titlesNow = (): string[] => levelTitlesFor(level())
+
+  const useSpotify = (): boolean => readMusicSource(db) === 'spotify' && !!deps.spotify?.connected()
 
   /** cores tiradas da arte de cada jogo, guardadas enquanto a app está aberta (até 200 imagens) */
   const palettes = new Map<string, Promise<AmbientPalette | null>>()
@@ -290,14 +305,46 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getHome: async () => homeView(db),
     getNews: () => news(),
     async getOverlay() {
-      return deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: OVERLAY_HOTKEY }
+      const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: '' }
+      return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)) }
+    },
+    async setOverlayHotkey(raw) {
+      const accel = normalizeHotkey(raw)
+      if (!accel) throw new Error('Atalho inválido')
+      if (deps.overlay?.setHotkey && !deps.overlay.setHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
+      repo.setSyncState(db, 'overlay_hotkey', accel)
+      deps.onChanged?.()
+      return { ok: true, hotkey: accel }
     },
     async getMedia() {
+      if (useSpotify()) return deps.spotify!.state()
       return deps.overlay?.media() ?? null
     },
     async mediaControl(cmd) {
       if (cmd !== 'toggle' && cmd !== 'next' && cmd !== 'previous') throw new Error('Comando inválido')
-      deps.overlay?.control(cmd)
+      if (useSpotify()) await deps.spotify!.control(cmd)
+      else deps.overlay?.control(cmd)
+    },
+    async setMusicSource(source) {
+      if (source !== 'windows' && source !== 'spotify') throw new Error('Fonte inválida')
+      repo.setSyncState(db, 'music_source', source)
+      deps.onChanged?.()
+    },
+    async connectSpotify(clientId) {
+      if (!deps.spotify) return { ok: false, error: 'O Spotify não está disponível nesta versão.' }
+      if (!isSpotifyClientId(clientId)) return { ok: false, error: 'O Client ID tem 32 letras e números.' }
+      const r = await deps.spotify.connect(clientId.trim())
+      if (r.ok) {
+        repo.setSyncState(db, 'spotify_client_id', clientId.trim())
+        repo.setSyncState(db, 'music_source', 'spotify')
+        deps.onChanged?.()
+      }
+      return r
+    },
+    async disconnectSpotify() {
+      deps.spotify?.disconnect()
+      repo.setSyncState(db, 'music_source', 'windows')
+      deps.onChanged?.()
     },
     async closeOverlay() {
       deps.overlay?.close()
@@ -395,6 +442,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
         appVersion: deps.appVersion ?? null,
         notifications: readNotificationSettings(db),
         gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') },
+        overlayHotkey: readOverlayHotkey(db),
+        music: {
+          source: readMusicSource(db),
+          spotifyConnected: deps.spotify?.connected() ?? false,
+          spotifyClientId: repo.getSyncState(db, 'spotify_client_id') || null,
+          redirectUri: SPOTIFY_REDIRECT
+        },
         priceKeys: { itad: loadPriceKey('itad', deps.store, deps.cipher) !== null, ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
       }
     },

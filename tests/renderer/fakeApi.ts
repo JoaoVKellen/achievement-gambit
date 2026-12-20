@@ -32,6 +32,8 @@ export const settings: SettingsView = {
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
   notifications: { enabled: true, position: 'inferior-direito' },
   gameFolders: { auto: ['D:\\Games'], custom: [] },
+  overlayHotkey: 'CommandOrControl+Shift+G',
+  music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' },
   priceKeys: { itad: false, ggdeals: false }
 }
 
@@ -44,6 +46,10 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getMedia: vi.fn(async () => ({ source: 'windows' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: 'Night', playing: true, position: 92, duration: 216, updatedAt: Date.now(), cover: null })),
     mediaControl: vi.fn(async () => undefined),
     closeOverlay: vi.fn(async () => undefined),
+    setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
+    setMusicSource: vi.fn(async () => undefined),
+    connectSpotify: vi.fn(async () => ({ ok: true })),
+    disconnectSpotify: vi.fn(async () => undefined),
     getArtPalette: vi.fn(async () => null),
     openNews: vi.fn(async () => undefined),
     getLibrary: vi.fn(async () => []),

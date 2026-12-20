@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.8.2',
+    items: [
+      'Ilha da música na barra de cima, com pausa e mudar de faixa.',
+      'Em Definições › Música escolhes ler a música do Windows ou ligar a tua conta Spotify.',
+      'Escolhe o atalho do quick overlay em Definições › Quick overlay.',
+      'A barra lateral já não aparece cortada.',
+      'Procurar atualizações: uma versão nova só aparece quando já tem todos os ficheiros, e a app avisa quando há uma a ser publicada.'
+    ]
+  },
+  {
     version: '0.8.1',
     items: [
       'Quick overlay: carrega em Ctrl+Shift+G durante o jogo para veres a hora, a música que está a tocar (com tocar/pausa e mudar de música), o tempo e o XP desta sessão e a próxima conquista. Esc fecha.'

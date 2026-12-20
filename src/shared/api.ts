@@ -170,8 +170,9 @@ export interface OverlayView {
 
 export type MediaCommand = 'toggle' | 'next' | 'previous'
 /** O que está a tocar, lido da sessão de multimédia do Windows. */
+export type MusicSource = 'windows' | 'spotify'
 export interface MediaState {
-  source: 'windows'
+  source: MusicSource
   /** app que toca (Spotify, Chrome, …) */
   app: string
   title: string
@@ -183,7 +184,7 @@ export interface MediaState {
   duration: number
   /** milissegundos desde epoch em que a posição foi lida */
   updatedAt: number
-  /** capa em data:image/…;base64, ou null */
+  /** capa em data:image/…;base64 (Windows) ou https://i.scdn.co/… (Spotify), ou null */
   cover: string | null
 }
 
@@ -266,6 +267,10 @@ export interface SettingsView {
   gameFolders: { auto: string[]; custom: string[] }
   /** chaves das fontes de preços guardadas neste PC */
   priceKeys: Record<PriceSourceId, boolean>
+  /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
+  overlayHotkey: string
+  /** música da ilha: sessão de multimédia do Windows ou a conta do Spotify */
+  music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string }
 }
 
 export const TOAST_POSITIONS = [
@@ -354,6 +359,12 @@ export interface GambitApi {
   mediaControl(cmd: MediaCommand): Promise<void>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
+  /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
+  setOverlayHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
+  setMusicSource(source: MusicSource): Promise<void>
+  /** abre o login do Spotify no navegador e espera pelo regresso */
+  connectSpotify(clientId: string): Promise<{ ok: boolean; error?: string }>
+  disconnectSpotify(): Promise<void>
   /** abre a notícia na loja da Steam */
   openNews(steamAppId: number, id: string): Promise<void>
   getLibrary(filter: LibraryFilter): Promise<GameCard[]>
@@ -464,6 +475,10 @@ export const INVOKE_METHODS = [
   'getMedia',
   'mediaControl',
   'closeOverlay',
+  'setOverlayHotkey',
+  'setMusicSource',
+  'connectSpotify',
+  'disconnectSpotify',
   'getArtPalette',
   'openNews',
   'getLibrary',

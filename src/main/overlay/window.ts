@@ -2,9 +2,6 @@ import { BrowserWindow, globalShortcut, screen } from 'electron'
 import { join } from 'path'
 import { DATA_CHANGED_CHANNEL } from '../../shared/api'
 
-/** Atalho global do quick overlay (formato do Electron). */
-export const OVERLAY_ACCELERATOR = 'CommandOrControl+Shift+G'
-
 export interface Overlay {
   toggle(): void
   hide(): void
@@ -81,11 +78,29 @@ export function createOverlay(opts: { preload: string; onShow?(): void }): Overl
   }
 }
 
-/** Regista o atalho global; devolve false se outra app já o tiver. */
-export function registerOverlayHotkey(overlay: Overlay): boolean {
-  try {
-    return globalShortcut.register(OVERLAY_ACCELERATOR, () => overlay.toggle())
-  } catch {
-    return false
+/**
+ * Atalho global do overlay. `set` troca-o: se o novo estiver ocupado por outra app, volta ao anterior
+ * e devolve false.
+ */
+export function overlayHotkey(overlay: Overlay, initial: string): { set(accel: string): boolean; current(): string; unregister(): void } {
+  let current: string | null = null
+  const reg = (accel: string): boolean => {
+    try { return globalShortcut.register(accel, () => overlay.toggle()) } catch { return false }
+  }
+  const unreg = (accel: string | null): void => { if (accel) { try { globalShortcut.unregister(accel) } catch { /* já saiu */ } } }
+  if (reg(initial)) current = initial
+  else console.warn('Atalho do quick overlay ocupado por outra app:', initial)
+  return {
+    set(accel) {
+      if (accel === current) return true
+      const old = current
+      unreg(old)
+      if (reg(accel)) { current = accel; return true }
+      if (old && reg(old)) current = old
+      else current = null
+      return false
+    },
+    current: () => current ?? initial,
+    unregister() { unreg(current); current = null }
   }
 }
