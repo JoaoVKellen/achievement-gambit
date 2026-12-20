@@ -9,15 +9,15 @@ export interface LaunchTarget {
 
 export interface Opener {
   openExternal(u: string): Promise<void>
-  spawnDetached(exe: string, cwd: string): void
+  spawnDetached(exe: string, cwd: string): void | Promise<void>
 }
 
-function epicApp(id: string): string {
-  return `com.epicgames.launcher://apps/${encodeURIComponent(id)}`
+function epicApp(encodedId: string): string {
+  return `com.epicgames.launcher://apps/${encodedId}`
 }
 
 export function playTarget(link: PlatformLink, exePath: string | null): LaunchTarget {
-  const id = link.platformGameId
+  const id = encodeURIComponent(link.platformGameId)
   switch (link.platform) {
     case 'steam':
       return { kind: 'uri', value: `steam://rungameid/${id}` }
@@ -38,7 +38,7 @@ export function playTarget(link: PlatformLink, exePath: string | null): LaunchTa
 }
 
 export function installTarget(link: PlatformLink): string | null {
-  const id = link.platformGameId
+  const id = encodeURIComponent(link.platformGameId)
   switch (link.platform) {
     case 'steam':
       return `steam://install/${id}`
@@ -59,7 +59,7 @@ export async function launch(target: LaunchTarget, opener: Opener): Promise<void
   if (target.kind === 'uri') {
     await opener.openExternal(target.value)
   } else {
-    opener.spawnDetached(target.value, win32.dirname(target.value))
+    await opener.spawnDetached(target.value, win32.dirname(target.value))
   }
 }
 
@@ -68,7 +68,14 @@ export const electronOpener: Opener = {
     const { shell } = await import('electron')
     await shell.openExternal(u)
   },
-  spawnDetached(exe: string, cwd: string): void {
-    spawn(exe, [], { cwd, detached: true, stdio: 'ignore' }).unref()
+  spawnDetached(exe: string, cwd: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(exe, [], { cwd, detached: true, stdio: 'ignore' })
+      child.once('error', reject)
+      child.once('spawn', () => {
+        child.unref()
+        resolve()
+      })
+    })
   }
 }

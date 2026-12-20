@@ -95,4 +95,23 @@ describe('launch', () => {
     expect(opener.spawnDetached).toHaveBeenCalledWith(exe, 'C:\\Jogos\\Ação Total')
     expect(opener.openExternal).not.toHaveBeenCalled()
   })
+  it('erro de spawn rejeita sem crashar', async () => {
+    const err = new Error('spawn ENOENT')
+    const opener = { openExternal: vi.fn(), spawnDetached: vi.fn().mockRejectedValue(err) }
+    await expect(launch({ kind: 'exe', value: 'Z:\\x\\a.exe' }, opener)).rejects.toBe(err)
+  })
+})
+
+describe('ids hostis', () => {
+  it('são codificados em todas as plataformas', () => {
+    expect(playTarget(link('steam', '570//-novid'), null).value).toBe(
+      'steam://rungameid/570%2F%2F-novid'
+    )
+    expect(playTarget(link('ea', 'X&offerIds=Y'), null).value).toBe(
+      'origin2://game/launch?offerIds=X%26offerIds%3DY'
+    )
+    expect(playTarget(link('ubisoft', '1/2 3'), null).value).toBe('uplay://launch/1%2F2%203/0')
+    expect(playTarget(link('gog', 'a?b#c'), null).value).toBe('goggalaxy://openGameView/a%3Fb%23c')
+    expect(installTarget(link('steam', '570//-novid'))).toBe('steam://install/570%2F%2F-novid')
+  })
 })
