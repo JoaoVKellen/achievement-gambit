@@ -11,6 +11,8 @@ export const EXTERNAL_HOSTS = [
   'myaccount.ea.com',
   'github.com',
   'www.playstation.com',
+  'accounts.nintendo.com',
+  'www.nintendo.com',
   'developer.spotify.com',
   'gg.deals',
   'www.allkeyshop.com'

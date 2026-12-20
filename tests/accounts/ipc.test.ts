@@ -52,7 +52,8 @@ describe('contas pela interface', () => {
       { id: 'ubisoft', status: 'desligado', userName: null, gameCount: null },
       { id: 'ea', status: 'desligado', userName: null, gameCount: null },
       { id: 'rockstar', status: 'desligado', userName: null, gameCount: null },
-      { id: 'psn', status: 'desligado', userName: null, gameCount: null }
+      { id: 'psn', status: 'desligado', userName: null, gameCount: null },
+      { id: 'nintendo', status: 'desligado', userName: null, gameCount: null }
     ])
     await h.disconnectAccount('gog')
     expect((await h.getSettings()).accounts[0].status).toBe('desligado')

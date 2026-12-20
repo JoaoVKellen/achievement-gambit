@@ -21,7 +21,6 @@ export async function openLoginWindow(provider: AccountProvider, parent?: unknow
     modal: parent !== undefined,
     webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true }
   })
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   return new Promise((resolve) => {
     let done = false
@@ -32,6 +31,12 @@ export async function openLoginWindow(provider: AccountProvider, parent?: unknow
       if (!win.isDestroyed()) win.close()
       resolve(code)
     }
+    // nunca abre janelas novas; se a loja abrir o endereço final numa (Nintendo), lê só o código
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      const code = provider.captureCode(url)
+      if (code) finish(code)
+      return { action: 'deny' }
+    })
     const check = (event: { preventDefault(): void }, url: string): void => {
       const code = provider.captureCode(url)
       if (code) {

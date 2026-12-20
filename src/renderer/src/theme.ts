@@ -197,6 +197,7 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   battlenet: 'Battle.net',
   rockstar: 'Rockstar Games',
   psn: 'PlayStation',
+  nintendo: 'Nintendo Switch',
   native: 'Nativo'
 }
 
@@ -210,6 +211,7 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   battlenet: 'Battle.net',
   rockstar: 'Rockstar',
   psn: 'PlayStation',
+  nintendo: 'Switch',
   native: 'Nativo'
 }
 

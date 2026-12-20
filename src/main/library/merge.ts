@@ -9,7 +9,7 @@ export interface MergedGame {
   links: DetectedGame[]
 }
 
-export const PLATFORM_ORDER: Platform[] = ['steam', 'epic', 'gog', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'psn']
+export const PLATFORM_ORDER: Platform[] = ['steam', 'epic', 'gog', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'psn', 'nintendo']
 
 const rank = (p: Platform): number => {
   const i = PLATFORM_ORDER.indexOf(p)

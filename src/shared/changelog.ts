@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.0',
+    items: [
+      'Conta Nintendo em Contas: os jogos de Nintendo Switch e Switch 2 em que jogaste entram na Biblioteca com as horas oficiais e a capa.',
+      'Os jogos da Nintendo aparecem com a etiqueta Nintendo Switch e "Ver na loja" abre a Nintendo eShop.',
+      'A Nintendo não tem conquistas: estes jogos contam com as conquistas da app (horas, sessões e dias seguidos).'
+    ]
+  },
+  {
     version: '0.9.3',
     items: [
       'Perfil novo: o jogo que estás a jogar (ou o teu favorito) em destaque com as cores dele, a conquista mais rara, uma vitrine com até 5 jogos ou conquistas à tua escolha, mapa de atividade do último ano, horas por loja, atividade recente e jogos a 100%.',

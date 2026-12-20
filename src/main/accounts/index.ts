@@ -6,6 +6,7 @@ import { ubisoftProvider } from './ubisoft'
 import { eaProvider } from './ea'
 import { rockstarProvider } from './rockstar'
 import { psnProvider } from './psn'
+import { nintendoProvider } from './nintendo'
 import type { AccountProvider } from './types'
 
 export const PROVIDERS: Record<AccountId, AccountProvider> = {
@@ -15,5 +16,6 @@ export const PROVIDERS: Record<AccountId, AccountProvider> = {
   ubisoft: ubisoftProvider,
   ea: eaProvider,
   rockstar: rockstarProvider,
-  psn: psnProvider
+  psn: psnProvider,
+  nintendo: nintendoProvider
 }
