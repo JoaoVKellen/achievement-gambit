@@ -153,6 +153,20 @@ describe('SessionWatcher', () => {
   })
 })
 
+describe('watch repetido', () => {
+  it('mantém o estado se o jogo já está vigiado (sem sessão órfã)', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = []
+    await w.tick()
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0].ended_at).not.toBeNull()
+    expect(closed).toEqual([gameId])
+  })
+})
+
 describe('tick sem jogos vigiados', () => {
   it('não chama listProcesses', async () => {
     const list = vi.fn(async () => [] as Proc[])

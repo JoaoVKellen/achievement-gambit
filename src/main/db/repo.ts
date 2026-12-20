@@ -47,6 +47,7 @@ export interface Profile {
   title: string | null
   featuredBadges: string | null
   steamId: string | null
+  xpTotal: number
 }
 
 export function upsertGame(db: Db, g: GameRow): number {
@@ -175,19 +176,20 @@ export function getProfile(db: Db): Profile {
   const row = db
     .prepare(
       `SELECT name, avatar_url AS avatarUrl, title, featured_badges AS featuredBadges,
-              steam_id AS steamId FROM profile WHERE id = 1`
+              steam_id AS steamId, xp_total AS xpTotal FROM profile WHERE id = 1`
     )
     .get() as Profile | undefined
-  return row ?? { name: null, avatarUrl: null, title: null, featuredBadges: null, steamId: null }
+  return row ?? { name: null, avatarUrl: null, title: null, featuredBadges: null, steamId: null, xpTotal: 0 }
 }
 
 export function saveProfile(db: Db, p: Partial<Profile>): void {
   const merged = { ...getProfile(db), ...p }
   db.prepare(
-    `INSERT INTO profile (id, name, avatar_url, title, featured_badges, steam_id)
-     VALUES (1, @name, @avatarUrl, @title, @featuredBadges, @steamId)
+    `INSERT INTO profile (id, name, avatar_url, title, featured_badges, steam_id, xp_total)
+     VALUES (1, @name, @avatarUrl, @title, @featuredBadges, @steamId, @xpTotal)
      ON CONFLICT(id) DO UPDATE SET name=excluded.name, avatar_url=excluded.avatar_url,
-       title=excluded.title, featured_badges=excluded.featured_badges, steam_id=excluded.steam_id`
+       title=excluded.title, featured_badges=excluded.featured_badges, steam_id=excluded.steam_id,
+       xp_total=excluded.xp_total`
   ).run(merged)
 }
 
@@ -216,4 +218,30 @@ export function setInstalled(db: Db, gameId: number, installed: boolean): void {
 
 export function setExePath(db: Db, gameId: number, exePath: string | null): void {
   db.prepare('UPDATE games SET exe_path = ? WHERE id = ?').run(exePath, gameId)
+}
+
+/** Fecha sessões abertas (app terminou a meio): ended_at = started_at. Devolve quantas. */
+export function closeOrphanSessions(db: Db): number {
+  return db.prepare('UPDATE sessions SET ended_at = started_at WHERE ended_at IS NULL').run().changes
+}
+
+export function getSyncState(db: Db, key: string): string | null {
+  const r = db.prepare('SELECT value FROM sync_state WHERE key = ?').get(key) as
+    | { value: string | null }
+    | undefined
+  return r?.value ?? null
+}
+
+export function setSyncState(db: Db, key: string, value: string): void {
+  db.prepare(
+    `INSERT INTO sync_state (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+  ).run(key, value)
+}
+
+export function steamAppIdOf(db: Db, gameId: number): number | null {
+  const r = db
+    .prepare("SELECT platform_game_id AS id FROM game_platforms WHERE game_id = ? AND platform = 'steam'")
+    .get(gameId) as { id: string } | undefined
+  return r ? Number(r.id) : null
 }

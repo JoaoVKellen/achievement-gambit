@@ -1,0 +1,259 @@
+import type { Db } from '../db/database'
+import * as repo from '../db/repo'
+import { evaluateAppAchievements, type GameStats } from '../xp/appAchievements'
+import { evaluateBadges, longestStreakDays, titlesFor } from '../xp/badges'
+import { playtimeXp, xpFor } from '../xp/rules'
+import {
+  SteamKeyError,
+  SteamOfflineError,
+  SteamPrivateProfileError,
+  type SteamApi
+} from './api'
+
+export type SyncReport = { newUnlocks: number; errors: string[] }
+
+const SCHEMA_MAX_AGE_S = 7 * 86400
+const REGRESSO_S = 182 * 86400
+
+function errorCode(e: unknown): string {
+  if (e instanceof SteamPrivateProfileError) return 'perfil-privado'
+  if (e instanceof SteamKeyError) return 'chave'
+  if (e instanceof SteamOfflineError) return 'offline'
+  return 'offline'
+}
+
+function hasUnlock(db: Db, achievementId: number): boolean {
+  return db.prepare('SELECT 1 FROM unlocks WHERE achievement_id = ?').get(achievementId) !== undefined
+}
+
+/** Recolhe um jogo. Todos os pedidos antes de qualquer escrita (falha = nada gravado). */
+async function syncApp(
+  db: Db,
+  api: SteamApi,
+  steamId: string,
+  appId: number,
+  gameId: number,
+  now: number
+): Promise<number> {
+  const player = await api.playerAchievements(steamId, appId)
+  const stored = db
+    .prepare("SELECT api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam'")
+    .all(gameId) as { apiName: string }[]
+  const known = new Set(stored.map((s) => s.apiName))
+  const last = Number(repo.getSyncState(db, `steam_schema_${appId}`) ?? 0)
+  const needSchema =
+    known.size === 0 || now - last > SCHEMA_MAX_AGE_S || player.some((p) => !known.has(p.apiName))
+
+  const schema = needSchema ? await api.schema(appId) : null
+  const pct = needSchema ? await api.globalPercentages(appId) : null
+
+  let newUnlocks = 0
+  db.transaction(() => {
+    const ids = new Map<string, number>()
+    if (schema && pct) {
+      for (const s of schema) {
+        const rarity = pct[s.apiName] ?? null
+        ids.set(
+          s.apiName,
+          repo.upsertAchievement(db, {
+            gameId,
+            origin: 'platform',
+            platform: 'steam',
+            apiName: s.apiName,
+            name: s.name,
+            description: s.description || null,
+            iconUrl: s.icon || null,
+            rarityPct: rarity,
+            xp: xpFor(rarity)
+          })
+        )
+      }
+      repo.setSyncState(db, `steam_schema_${appId}`, String(now))
+    } else {
+      const rows = db
+        .prepare("SELECT id, api_name AS apiName FROM achievements WHERE game_id = ? AND origin='platform' AND platform='steam'")
+        .all(gameId) as { id: number; apiName: string }[]
+      for (const r of rows) ids.set(r.apiName, r.id)
+    }
+    for (const p of player) {
+      const id = ids.get(p.apiName)
+      if (id === undefined || !p.achieved) continue
+      if (!hasUnlock(db, id)) newUnlocks++
+      repo.unlock(db, id, p.unlockTime)
+    }
+  })()
+  return newUnlocks
+}
+
+export async function syncSteam(
+  db: Db,
+  api: SteamApi,
+  steamId: string,
+  opts: { appIds?: number[]; now: number }
+): Promise<SyncReport> {
+  const report: SyncReport = { newUnlocks: 0, errors: [] }
+  const finish = (status: string): SyncReport => {
+    repo.setSyncState(db, 'steam_status', status)
+    return report
+  }
+  try {
+    const owned = await api.ownedGames(steamId)
+    const playtime = new Map<number, number>()
+    db.transaction(() => {
+      for (const o of owned) {
+        playtime.set(o.appId, o.playtimeMinutes)
+        if (repo.findGameIdByLink(db, 'steam', String(o.appId)) !== null) continue
+        const id =
+          repo.findGameIdByName(db, o.name) ??
+          repo.upsertGame(db, {
+            name: o.name,
+            coverUrl: null,
+            preferredPlatform: 'steam',
+            exePath: null,
+            installed: false
+          })
+        repo.addPlatformLink(db, id, { platform: 'steam', platformGameId: String(o.appId), installDir: null })
+      }
+    })()
+
+    const todo = new Set<number>()
+    for (const o of owned) {
+      if (o.playtimeMinutes > 0 && repo.getSyncState(db, `steam_playtime_${o.appId}`) !== String(o.playtimeMinutes)) {
+        todo.add(o.appId)
+      }
+    }
+    for (const a of opts.appIds ?? []) todo.add(a)
+
+    for (const appId of todo) {
+      const gameId = repo.findGameIdByLink(db, 'steam', String(appId))
+      if (gameId === null) continue
+      report.newUnlocks += await syncApp(db, api, steamId, appId, gameId, opts.now)
+      const minutes = playtime.get(appId)
+      if (minutes !== undefined) repo.setSyncState(db, `steam_playtime_${appId}`, String(minutes))
+    }
+
+    try {
+      const s = await api.playerSummary(steamId)
+      repo.saveProfile(db, { name: s.name || null, avatarUrl: s.avatarUrl || null, steamId })
+    } catch {
+      // perfil é opcional
+    }
+    repo.setSyncState(db, 'steam_last_sync', String(opts.now))
+    return finish('ok')
+  } catch (e) {
+    const code = errorCode(e)
+    report.errors.push(code)
+    return finish(code)
+  }
+}
+
+function localDayKey(sec: number): string {
+  const d = new Date(sec * 1000)
+  const p = (n: number): string => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/** Recalcula conquistas da app, distintivos, título e XP total. Idempotente. */
+export function recomputeProgress(db: Db, nowSec: number): void {
+  db.transaction(() => {
+    let regressoGaps = 0
+    const dayKeys: string[] = []
+    let totalSecondsAll = 0
+
+    for (const game of repo.listGames(db)) {
+      const sessions = db
+        .prepare('SELECT started_at AS s, ended_at AS e FROM sessions WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY started_at')
+        .all(game.id) as { s: number; e: number }[]
+      for (const s of sessions) dayKeys.push(localDayKey(s.s))
+
+      let gapStart: number | null = null
+      let gapBefore: number | null = null
+      let maxEnd: number | null = null
+      for (const s of sessions) {
+        if (maxEnd !== null && s.s - maxEnd > REGRESSO_S) {
+          regressoGaps++
+          gapStart = s.s
+          gapBefore = maxEnd
+        }
+        maxEnd = maxEnd === null ? s.e : Math.max(maxEnd, s.e)
+      }
+
+      const total = repo.totalSeconds(db, game.id)
+      totalSecondsAll += total
+      const off = db
+        .prepare(
+          `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
+           FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+           WHERE a.game_id = ? AND a.origin = 'platform' AND a.platform = 'steam'`
+        )
+        .get(game.id) as { total: number; unlocked: number }
+      const stats: GameStats = {
+        firstSessionAt: sessions.length ? sessions[0].s : null,
+        totalSeconds: total,
+        official: { unlocked: off.unlocked, total: off.total },
+        lastSessionBefore: gapBefore,
+        sessionStart: gapStart
+      }
+      for (const r of evaluateAppAchievements(stats)) {
+        const id = repo.upsertAchievement(db, {
+          gameId: game.id,
+          origin: 'app',
+          platform: null,
+          apiName: r.id,
+          name: r.name,
+          description: null,
+          iconUrl: null,
+          rarityPct: null,
+          xp: r.xp
+        })
+        if (r.unlocked) repo.unlock(db, id, nowSec, r.progress ?? undefined)
+      }
+    }
+
+    const completed = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM (
+             SELECT a.game_id FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+             WHERE a.origin = 'platform' AND a.platform = 'steam'
+             GROUP BY a.game_id HAVING COUNT(*) > 0 AND COUNT(u.achievement_id) = COUNT(*))`
+        )
+        .get() as { n: number }
+    ).n
+    const platforms = (
+      db
+        .prepare(
+          `SELECT COUNT(DISTINCT a.platform) AS n FROM achievements a JOIN unlocks u ON u.achievement_id = a.id
+           WHERE a.origin = 'platform' AND a.platform IS NOT NULL`
+        )
+        .get() as { n: number }
+    ).n
+    const legendary = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM achievements a JOIN unlocks u ON u.achievement_id = a.id
+           WHERE a.rarity_pct IS NOT NULL AND a.rarity_pct < 1`
+        )
+        .get() as { n: number }
+    ).n
+
+    const badges = evaluateBadges({
+      completedGames: completed,
+      platformsWithAchievements: platforms,
+      legendaryCount: legendary,
+      longestStreakDays: longestStreakDays(dayKeys),
+      returns: regressoGaps
+    })
+    for (const b of badges) repo.setBadge(db, b.id, b.tier, b.progress.current)
+
+    const unlockedXp = (
+      db
+        .prepare('SELECT COALESCE(SUM(a.xp), 0) AS n FROM achievements a JOIN unlocks u ON u.achievement_id = a.id')
+        .get() as { n: number }
+    ).n
+    const patch: Partial<repo.Profile> = { xpTotal: unlockedXp + playtimeXp(totalSecondsAll) }
+    const titles = titlesFor(badges)
+    if (repo.getProfile(db).title === null && titles.length > 0) patch.title = titles[0]
+    repo.saveProfile(db, patch)
+  })()
+}

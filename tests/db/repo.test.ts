@@ -85,3 +85,35 @@ describe('auxiliares da biblioteca', () => {
     expect(g.exePath).toBe('C:\\h.exe')
   })
 })
+
+describe('Tarefa 11: helpers', () => {
+  it('perfil guarda xpTotal (por defeito 0)', () => {
+    expect(repo.getProfile(db).xpTotal).toBe(0)
+    repo.saveProfile(db, { xpTotal: 350 })
+    expect(repo.getProfile(db).xpTotal).toBe(350)
+    repo.saveProfile(db, { name: 'Ana' })
+    expect(repo.getProfile(db).xpTotal).toBe(350)
+  })
+
+  it('closeOrphanSessions fecha sessões abertas com ended_at = started_at', () => {
+    const id = repo.upsertGame(db, game())
+    const open = repo.startSession(db, id, 500)
+    const done = repo.startSession(db, id, 100)
+    repo.endSession(db, done, 160)
+    expect(repo.closeOrphanSessions(db)).toBe(1)
+    expect(repo.totalSeconds(db, id)).toBe(60)
+    const r = db.prepare('SELECT ended_at AS e FROM sessions WHERE id = ?').get(open) as { e: number }
+    expect(r.e).toBe(500)
+  })
+
+  it('sync_state get/set e steamAppId do jogo', () => {
+    expect(repo.getSyncState(db, 'k')).toBeNull()
+    repo.setSyncState(db, 'k', 'v')
+    repo.setSyncState(db, 'k', 'w')
+    expect(repo.getSyncState(db, 'k')).toBe('w')
+    const id = repo.upsertGame(db, game())
+    expect(repo.steamAppIdOf(db, id)).toBeNull()
+    repo.addPlatformLink(db, id, { platform: 'steam', platformGameId: '374320', installDir: null })
+    expect(repo.steamAppIdOf(db, id)).toBe(374320)
+  })
+})

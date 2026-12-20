@@ -43,6 +43,12 @@ export class SessionWatcher {
   constructor(private deps: SessionWatcherDeps) {}
 
   watch(gameId: number, installDir: string): void {
+    const existing = this.watched.get(gameId)
+    if (existing) {
+      // já vigiado: manter o estado (evita sessão aberta órfã)
+      if (existing.sessionId === null) existing.deadline = this.deps.now() + LAUNCH_TIMEOUT_MS
+      return
+    }
     const dir = norm(installDir)
     this.watched.set(gameId, {
       dir,

@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS profile (
   avatar_url TEXT,
   title TEXT,
   featured_badges TEXT,
-  steam_id TEXT
+  steam_id TEXT,
+  xp_total INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS sync_state (
