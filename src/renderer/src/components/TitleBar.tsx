@@ -14,14 +14,15 @@ const drag = { WebkitAppRegion: 'drag' } as CSSProperties
 /**
  * Barra de título própria, sem moldura nem menu do Windows: arrasta a janela e tem o botão
  * de tema (lua/sol) ao lado dos botões da janela. A pesquisa vive na Biblioteca; o centro
- * fica livre para a ilha da música (proposta v3, no fim do plano).
+ * fica livre para a ilha da música (proposta v3, no fim do plano). Sem fundo nem linha por baixo:
+ * a barra corre como parte da janela, sem separação do resto da app.
  */
 export function TitleBar({ onToggleMode }: { onToggleMode: () => void }): JSX.Element {
   const t = useTheme()
   return (
     <header
       data-testid="title-bar"
-      style={{ flex: '0 0 auto', position: 'relative', zIndex: 20, height: TITLE_BAR_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12, padding: `0 ${WINDOW_BUTTONS}px 0 14px`, color: t.sub, background: t.side, borderBottom: `1px solid ${t.sep}`, ...drag }}
+      style={{ flex: '0 0 auto', position: 'relative', zIndex: 20, height: TITLE_BAR_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12, padding: `0 ${WINDOW_BUTTONS}px 0 14px`, color: t.sub, background: 'transparent', ...drag }}
     >
       <img src={appIcon} alt="" width={18} height={18} style={{ display: 'block', borderRadius: 5 }} />
       <div style={{ flex: 1 }} />
