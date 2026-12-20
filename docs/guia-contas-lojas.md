@@ -13,7 +13,9 @@ Regras para todas as lojas:
 
 **O que traz:** a biblioteca completa da conta GOG (jogos instalados e não instalados), com as capas.
 
-**O que ainda não traz:** as horas da GOG (ficam as medidas pela app). As conquistas vêm do plano de recurso (ver abaixo).
+**O que traz também:** as conquistas da GOG, com ícones, raridade e os teus desbloqueios.
+
+**O que ainda não traz:** as horas da GOG (ficam as medidas pela app).
 
 1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da GOG (auth.gog.com).
 2. Entra com o teu e-mail e palavra-passe da GOG, como no site.
@@ -26,7 +28,7 @@ Para terminar também a sessão do lado da GOG, muda a palavra-passe em gog.com 
 
 **O que traz:** a biblioteca completa da conta Epic (incluindo os jogos grátis que resgataste), com as capas e as horas oficiais da Epic.
 
-**O que ainda não traz:** as conquistas da Epic, que vêm do plano de recurso (ver abaixo).
+**O que traz também:** as conquistas da Epic, com ícones, raridade e os teus desbloqueios.
 
 1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da Epic Games (epicgames.com).
 2. Entra como no site: e-mail e palavra-passe, ou o botão da conta que usas (Google, Xbox, PlayStation, Steam…).
@@ -67,7 +69,9 @@ Para terminar também as sessões do lado da Ubisoft, muda a palavra-passe em ac
 
 **O que traz:** a biblioteca da conta EA (jogos de PC comprados na EA app), com as horas oficiais. Os jogos do EA Play aparecem com a etiqueta "Subscrição".
 
-**O que fica de fora:** os jogos EA comprados na Steam ou na Epic aparecem pelas contas dessas lojas. As conquistas vêm do plano de recurso.
+**O que traz também:** as conquistas da EA com os teus desbloqueios (os ícones e a raridade vêm da lista da Steam do mesmo jogo, quando existe).
+
+**O que fica de fora:** os jogos EA comprados na Steam ou na Epic aparecem pelas contas dessas lojas.
 
 1. Carrega em **Ligar conta**. Abre-se uma janela com a página oficial de login da EA (accounts.ea.com), a mesma da EA app.
 2. Entra com o e-mail e a palavra-passe da EA, ou com a conta que usas para entrar (Google, Xbox, PlayStation, Steam…).
@@ -78,7 +82,7 @@ Para terminar também as sessões do lado da EA, usa myaccount.ea.com › Segura
 
 ## Plano de recurso de conquistas
 
-Para jogos cuja loja não dá conquistas (GOG, Epic, Ubisoft, EA), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
+Para jogos cuja loja não dá conquistas (Ubisoft, Battle.net, Rockstar, ou jogos da GOG, Epic e EA sem conquistas na loja), a app procura o mesmo jogo na Steam pelo nome e traz a lista de conquistas dele. Precisa da chave da Steam registada.
 
 - Essas conquistas aparecem com a etiqueta **Por confirmar** e o filtro com o mesmo nome no ecrã Conquistas.
 - Dão XP (pela raridade na Steam) quando uma fonte confirma o desbloqueio.
@@ -96,4 +100,6 @@ Com a chave da Steam registada (ver [guia-chave-steam.md](guia-chave-steam.md)),
 - "Ligação expirada": a loja deixou de aceitar a autorização. Carrega em **Ligar outra vez**.
 - "Erro na última recolha": a loja pode ter mudado o serviço. Os jogos já conhecidos continuam na biblioteca.
 
-As próximas lojas (Battle.net e Rockstar) entram neste guia à medida que forem lançadas.
+## Battle.net e Rockstar Games
+
+Não é preciso ligar conta: os jogos instalados aparecem sozinhos na biblioteca. **Jogar** abre o jogo pela Battle.net ou pelo Rockstar Games Launcher. As conquistas vêm da lista da Steam do mesmo jogo, marcadas "Por confirmar".

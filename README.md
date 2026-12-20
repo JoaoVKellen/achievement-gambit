@@ -25,7 +25,7 @@ O instalador fica em `dist/Achievement Gambit Setup <versão>.exe`.
 1. Descarrega `Achievement Gambit Setup <versão>.exe` da página [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases/latest) e segue o assistente (podes escolher a pasta). Também há uma versão portátil, `Achievement Gambit Portatil <versão>.exe`, que abre sem instalar.
 2. Abre a app. Os jogos são detetados automaticamente.
 3. Para ver as conquistas da Steam, regista a tua chave em Definições › Steam. O guia está no ecrã e em [docs/guia-chave-steam.md](docs/guia-chave-steam.md).
-4. Para juntar as bibliotecas das outras lojas (GOG, Epic Games, Xbox, Ubisoft Connect e EA app), liga as contas em Definições › Contas das lojas. O guia está no ecrã e em [docs/guia-contas-lojas.md](docs/guia-contas-lojas.md).
+4. Para juntar as bibliotecas das outras lojas (GOG, Epic Games, Xbox, Ubisoft Connect e EA app), liga as contas em Definições › Contas das lojas. Os jogos da Battle.net e da Rockstar instalados aparecem sozinhos. O guia está no ecrã e em [docs/guia-contas-lojas.md](docs/guia-contas-lojas.md).
 
 A versão instalada avisa ao abrir quando há uma nova versão em Releases, descarrega-a e instala-a com um clique (ou ao fechar). A versão portátil não se atualiza: descarrega a nova à mão.
 

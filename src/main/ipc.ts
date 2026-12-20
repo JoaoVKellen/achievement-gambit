@@ -58,7 +58,7 @@ export interface IpcDeps {
 export type Handlers = Omit<GambitApi, 'onDataChanged'>
 
 const THEMES: ThemeChoice[] = ['sistema', 'claro', 'escuro']
-const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'native']
+const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
 export function themeSource(t: ThemeChoice): 'system' | 'light' | 'dark' {

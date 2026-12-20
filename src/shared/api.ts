@@ -1,6 +1,6 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 
-export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'native'
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
 export type RarityTier = 'lendaria' | 'epica' | 'rara' | 'incomum' | 'comum' | 'sem-dados'
 export type ThemeChoice = 'sistema' | 'claro' | 'escuro'

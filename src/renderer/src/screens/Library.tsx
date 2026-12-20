@@ -6,7 +6,7 @@ import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '..
 import { useData, useLaunch } from '../data'
 import { PLATFORM_SHORT, useTheme } from '../theme'
 
-const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'native']
+const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'native']
 type State = 'todos' | 'instalados' | 'nao-instalados'
 
 export function Library({ onOpenGame, initialSearch = '' }: { onOpenGame: (id: number) => void; initialSearch?: string }): JSX.Element {

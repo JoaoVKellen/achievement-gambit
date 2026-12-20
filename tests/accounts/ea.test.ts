@@ -6,7 +6,7 @@ import { fakeHttp, noCache, type Route } from './fakeHttp'
 
 const NOW = 1_800_000_000
 const API = 'https://service-aggregation-layer.juno.ea.com/graphql'
-const c = { accessToken: 'AT', refreshToken: 'RT', expiresAt: NOW + 3600, userId: '1001', extra: { displayName: 'JoaoEA' } }
+const c = { accessToken: 'AT', refreshToken: 'RT', expiresAt: NOW + 3600, userId: '1001', extra: { displayName: 'JoaoEA', psd: '9' } }
 
 describe('EA: login', () => {
   it('página oficial da EA app, com assinatura do PC válida', () => {

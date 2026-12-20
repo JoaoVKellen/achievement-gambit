@@ -14,6 +14,8 @@ import { detectGog } from './platform/gog'
 import { nodeFileSystem } from './platform/nodeFileSystem'
 import { detectSteam, steamPath } from './platform/steam'
 import { detectUbisoft } from './platform/ubisoft'
+import { detectBattleNet } from './platform/battlenet'
+import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
 import { electronCipher, fileSecretStore, loadSteamKey } from './secrets'
 import { detectSteamId } from './steam/account'
@@ -104,7 +106,7 @@ async function cycle(): Promise<void> {
   const steam = await resolveSteam()
   const { errors } = await runSyncCycle({
     db,
-    detectors: [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa],
+    detectors: [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar],
     fs: nodeFileSystem,
     reg: winRegistry,
     log: console.warn,

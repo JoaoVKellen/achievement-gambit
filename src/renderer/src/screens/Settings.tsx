@@ -72,6 +72,9 @@ export function Settings({ onThemeChange }: { onThemeChange?: (c: ThemeChoice) =
           Liga cada loja uma vez, na página oficial dela, para veres toda a biblioteca, também os jogos não instalados. Cada loja tem o seu guia.
         </p>
         {data.accounts.map((a) => <AccountRow key={a.id} a={a} />)}
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+          Battle.net e Rockstar Games: os jogos instalados aparecem sozinhos, sem ligar conta. As conquistas vêm da lista da Steam do mesmo jogo.
+        </p>
       </section>
 
       <section id="steam-key" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -1,4 +1,5 @@
-import { getJson, AccountExpiredError, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
+import { achievementsDue, isoToSec, markAchievementsSeen } from './due'
+import { getJson, AccountExpiredError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
 
 /**
  * GOG: o mesmo login e os mesmos serviços do GOG Galaxy (não oficiais), como no Heroic e no Playnite.
@@ -106,7 +107,53 @@ export const gogProvider: AccountProvider = {
       page++
     } while (page <= total && page <= 100)
     return out
+  },
+
+  async achievements(c, http, cache, games) {
+    const out = new Map<string, AccountAchievement[]>()
+    const now = Math.floor(Date.now() / 1000)
+    for (const g of achievementsDue(games, cache, now)) {
+      try {
+        const r = (await getJson(
+          http,
+          `https://gameplay.gog.com/clients/${encodeURIComponent(g.platformGameId)}/users/${encodeURIComponent(c.userId)}/achievements`,
+          auth(c)
+        )) as { items?: GogAchievement[] }
+        const items = (r?.items ?? []).filter((a) => a.achievement_key && a.name)
+        if (!items.length) {
+          markAchievementsSeen(cache, g, now, true)
+          continue
+        }
+        out.set(
+          g.platformGameId,
+          items.map((a) => ({
+            apiName: a.achievement_key as string,
+            name: (a.name as string).trim(),
+            description: a.description?.trim() || null,
+            iconUrl: a.image_url_unlocked || null,
+            rarityPct: typeof a.rarity === 'number' ? a.rarity : null,
+            unlockedAt: a.date_unlocked ? isoToSec(a.date_unlocked) ?? 0 : null
+          }))
+        )
+        markAchievementsSeen(cache, g, now)
+      } catch (e) {
+        // conquistas recusadas (401/403) não invalidam a conta: pára este ciclo e tenta no próximo
+        if (e instanceof AccountExpiredError) break
+        // 404 = jogo sem conquistas na GOG; outros erros: tenta no próximo ciclo
+        if (e instanceof Error && /HTTP 404/.test(e.message)) markAchievementsSeen(cache, g, now, true)
+      }
+    }
+    return out
   }
+}
+
+interface GogAchievement {
+  achievement_key?: string
+  name?: string
+  description?: string
+  image_url_unlocked?: string
+  rarity?: number
+  date_unlocked?: string | null
 }
 
 export const gogForTests = { CLIENT_ID, REDIRECT }

@@ -34,6 +34,12 @@ export function playTarget(link: PlatformLink, exePath: string | null): LaunchTa
     case 'xbox':
       // abre a página do jogo na Microsoft Store, onde está o botão Jogar
       return { kind: 'uri', value: `ms-windows-store://pdp/?PFN=${id}` }
+    case 'battlenet':
+      return { kind: 'uri', value: `battlenet://${id}` }
+    case 'rockstar':
+      // o executável do jogo arranca-o pelo Rockstar Games Launcher
+      if (!exePath) throw new Error('Jogo Rockstar sem executável')
+      return { kind: 'exe', value: exePath }
     case 'native':
       if (!exePath) throw new Error('Jogo nativo sem caminho do executável')
       return { kind: 'exe', value: exePath }
@@ -55,6 +61,10 @@ export function installTarget(link: PlatformLink): string | null {
       return `origin2://game/launch?offerIds=${id}`
     case 'xbox':
       return `ms-windows-store://pdp/?PFN=${id}`
+    case 'battlenet':
+      return `battlenet://${id}`
+    case 'rockstar':
+      return null
     case 'native':
       return null
   }

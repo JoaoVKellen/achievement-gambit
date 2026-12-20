@@ -143,6 +143,8 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   ubisoft: 'Ubisoft Connect',
   gog: 'GOG',
   xbox: 'Xbox',
+  battlenet: 'Battle.net',
+  rockstar: 'Rockstar Games',
   native: 'Nativo'
 }
 
@@ -153,6 +155,8 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   ubisoft: 'Ubisoft',
   gog: 'GOG',
   xbox: 'Xbox',
+  battlenet: 'Battle.net',
+  rockstar: 'Rockstar',
   native: 'Nativo'
 }
 

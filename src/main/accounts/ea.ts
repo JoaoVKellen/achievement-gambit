@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
-import { getJson, AccountExpiredError, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
+import { achievementsDue, isoToSec, markAchievementsSeen } from './due'
+import { getJson, AccountExpiredError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
 
 /**
  * EA app: o mesmo login e os mesmos serviços da EA app (não oficiais), como na integração EA do GOG Galaxy.
@@ -51,7 +52,7 @@ async function token(http: Fetch, form: Record<string, string>, nowSec: number, 
   if (!c.userId) {
     const me = await identity(c, http)
     c.userId = me.pd
-    c.extra = { displayName: me.displayName }
+    c.extra = { displayName: me.displayName, ...(me.psd ? { psd: me.psd } : {}) }
   }
   return c
 }
@@ -67,11 +68,25 @@ async function gql(c: Credentials, http: Fetch, query: string): Promise<Record<s
   return r?.data ?? {}
 }
 
-async function identity(c: Credentials, http: Fetch): Promise<{ pd: string; displayName: string }> {
-  const d = (await gql(c, http, 'query{me{player{pd psd displayName}}}')) as { me?: { player?: { pd?: string | number; displayName?: string } } }
+async function identity(c: Credentials, http: Fetch): Promise<{ pd: string; psd: string | null; displayName: string }> {
+  const d = (await gql(c, http, 'query{me{player{pd psd displayName}}}')) as {
+    me?: { player?: { pd?: string | number; psd?: string | number; displayName?: string } }
+  }
   const p = d.me?.player
   if (!p?.pd) throw new Error('Conta EA sem perfil')
-  return { pd: String(p.pd), displayName: p.displayName || 'EA' }
+  return { pd: String(p.pd), psd: p.psd !== undefined && p.psd !== null ? String(p.psd) : null, displayName: p.displayName || 'EA' }
+}
+
+export const ACH_QUERY =
+  'query GetAchievements($offerId: String!, $playerPsd: String!, $locale: Locale!) { achievements(offerId: $offerId, playerPsd: $playerPsd, showHidden: true, locale: $locale) { id achievements { id name description awardCount date } } }'
+
+async function gqlPost(c: Credentials, http: Fetch, query: string, variables: Record<string, string>): Promise<Record<string, unknown>> {
+  const r = (await getJson(http, API, {
+    method: 'POST',
+    headers: { ...headers(c), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables })
+  })) as { data?: Record<string, unknown> }
+  return r?.data ?? {}
 }
 
 export const OWNED_QUERY =
@@ -174,6 +189,44 @@ export const eaProvider: AccountProvider = {
         playtimeMinutes: s === undefined ? null : Math.round(s / 60),
         subscription: isSubscription(i)
       })
+    }
+    return out
+  },
+
+  async achievements(c, http, cache, games) {
+    const out = new Map<string, AccountAchievement[]>()
+    const now = Math.floor(Date.now() / 1000)
+    const due = achievementsDue(games, cache, now)
+    if (!due.length) return out
+    let psd = c.extra?.psd ?? null
+    if (!psd) psd = (await identity(c, http)).psd
+    if (!psd) return out
+    for (const g of due) {
+      try {
+        const d = (await gqlPost(c, http, ACH_QUERY, { offerId: g.platformGameId, playerPsd: psd, locale: 'PT' })) as {
+          achievements?: { achievements?: { id?: string; name?: string; description?: string; awardCount?: number; date?: string }[] }[]
+        }
+        const list = (d.achievements?.[0]?.achievements ?? []).filter((a) => a.id && a.name)
+        if (!list.length) {
+          markAchievementsSeen(cache, g, now, true)
+          continue
+        }
+        out.set(
+          g.platformGameId,
+          list.map((a) => ({
+            apiName: a.id as string,
+            name: (a.name as string).trim(),
+            description: a.description?.trim() || null,
+            iconUrl: null,
+            rarityPct: null,
+            unlockedAt: (a.awardCount ?? 0) > 0 ? isoToSec(a.date) ?? 0 : null
+          }))
+        )
+        markAchievementsSeen(cache, g, now)
+      } catch (e) {
+        // conquistas recusadas não invalidam a conta: pára este ciclo e tenta no próximo
+        if (e instanceof AccountExpiredError) break
+      }
     }
     return out
   }

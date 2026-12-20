@@ -1,4 +1,5 @@
-import { getJson, AccountExpiredError, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
+import { achievementsDue, isoToSec, markAchievementsSeen } from './due'
+import { getJson, AccountExpiredError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
 
 /**
  * Epic Games: o mesmo login e os mesmos serviços do Epic Games Launcher (não oficiais),
@@ -10,6 +11,40 @@ const REDIRECT_PAGE = `https://www.epicgames.com/id/api/redirect?clientId=${CLIE
 const OAUTH = 'https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token'
 const LIBRARY = 'https://library-service.live.use1a.on.epicgames.com/library/api/public'
 const CATALOG = 'https://catalog-public-service-prod06.ol.epicgames.com/catalog/api/shared/namespace'
+const STORE_GRAPHQL = 'https://launcher.store.epicgames.com/graphql'
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) EpicGamesLauncher'
+
+/** Conquistas do jogo (definição, ícones e raridade), por sandbox = namespace. */
+export const ACH_SCHEMA_QUERY =
+  'query Achievement($SandboxId: String!, $Locale: String!) { Achievement { productAchievementsRecordBySandbox(sandboxId: $SandboxId, locale: $Locale) { ' +
+  'productId achievements { achievement { name hidden unlockedDisplayName unlockedDescription lockedDescription unlockedIconLink lockedIconLink rarity { percent } } } } } }'
+
+/** Desbloqueios do jogador num produto. */
+export const ACH_PLAYER_QUERY =
+  'query playerProfileAchievementsByProductId($EpicAccountId: String!, $ProductId: String!) { PlayerProfile { playerProfile(epicAccountId: $EpicAccountId) { ' +
+  'productAchievements(productId: $ProductId) { ... on PlayerProductAchievementsResponseSuccess { data { playerAchievements { playerAchievement { achievementName unlocked unlockDate } } } } } } } }'
+
+interface SchemaAch {
+  achievement?: {
+    name?: string
+    hidden?: boolean
+    unlockedDisplayName?: string
+    unlockedDescription?: string
+    lockedDescription?: string
+    unlockedIconLink?: string
+    lockedIconLink?: string
+    rarity?: { percent?: number }
+  }
+}
+
+async function storeGql(c: Credentials, http: Fetch, query: string, variables: Record<string, string>): Promise<Record<string, unknown>> {
+  const r = (await getJson(http, STORE_GRAPHQL, {
+    method: 'POST',
+    headers: { Authorization: `bearer ${c.accessToken}`, 'Content-Type': 'application/json', 'User-Agent': UA },
+    body: JSON.stringify({ query, variables })
+  })) as { data?: Record<string, unknown> }
+  return r?.data ?? {}
+}
 
 const basic = (): string => {
   const raw = `${CLIENT_ID}:${CLIENT_SECRET}`
@@ -207,7 +242,63 @@ export const epicProvider: AccountProvider = {
       out.push({ platformGameId: id, name: info.t, coverUrl: info.c, playtimeMinutes: playtime.get(appName) ?? null })
     }
     return out
+  },
+
+  achievements(c, http, cache, games) {
+    return epicAchievements(c, http, cache, games)
   }
+}
+
+async function epicAchievements(
+  c: Credentials,
+  http: Fetch,
+  cache: Parameters<AccountProvider['listGames']>[2],
+  games: AccountGame[]
+): Promise<Map<string, AccountAchievement[]>> {
+  const out = new Map<string, AccountAchievement[]>()
+  const now = Math.floor(Date.now() / 1000)
+  for (const g of achievementsDue(games, cache, now)) {
+    const ns = g.platformGameId.split(':')[0]
+    try {
+      const d = (await storeGql(c, http, ACH_SCHEMA_QUERY, { SandboxId: ns, Locale: 'pt-PT' })) as {
+        Achievement?: { productAchievementsRecordBySandbox?: { productId?: string; achievements?: SchemaAch[] } | null }
+      }
+      const rec = d.Achievement?.productAchievementsRecordBySandbox
+      const schema = (rec?.achievements ?? []).map((x) => x.achievement).filter((a): a is NonNullable<SchemaAch['achievement']> => !!a?.name)
+      if (!rec?.productId || schema.length === 0) {
+        markAchievementsSeen(cache, g, now, true)
+        continue
+      }
+      const p = (await storeGql(c, http, ACH_PLAYER_QUERY, { EpicAccountId: c.userId, ProductId: rec.productId })) as {
+        PlayerProfile?: { playerProfile?: { productAchievements?: { data?: { playerAchievements?: { playerAchievement?: { achievementName?: string; unlocked?: boolean; unlockDate?: string } }[] } } } }
+      }
+      const unlocked = new Map<string, number>()
+      for (const x of p.PlayerProfile?.playerProfile?.productAchievements?.data?.playerAchievements ?? []) {
+        const pa = x.playerAchievement
+        if (pa?.achievementName && pa.unlocked) unlocked.set(pa.achievementName, isoToSec(pa.unlockDate) ?? 0)
+      }
+      out.set(
+        g.platformGameId,
+        schema.map((a) => {
+          const done = unlocked.has(a.name as string)
+          return {
+            apiName: a.name as string,
+            name: (a.unlockedDisplayName || a.name || '').trim(),
+            description: ((done || !a.hidden ? a.unlockedDescription : a.lockedDescription) || a.unlockedDescription || '').trim() || null,
+            iconUrl: a.unlockedIconLink || null,
+            rarityPct: typeof a.rarity?.percent === 'number' ? a.rarity.percent : null,
+            unlockedAt: done ? (unlocked.get(a.name as string) as number) : null
+          }
+        })
+      )
+      markAchievementsSeen(cache, g, now)
+    } catch (e) {
+      // conquistas recusadas (401/403) não invalidam a conta: pára este ciclo e tenta no próximo
+      if (e instanceof AccountExpiredError) break
+      // este jogo fica para o próximo ciclo
+    }
+  }
+  return out
 }
 
 export const epicForTests = { CLIENT_ID, REDIRECT_PAGE }

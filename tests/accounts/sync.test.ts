@@ -170,3 +170,17 @@ describe('jogos de subscrição', () => {
     expect(cards.find((g) => g.name === 'Anno 1800')?.subscription).toBe(false)
   })
 })
+
+describe('conquistas sem ícone', () => {
+  it('aproveitam o ícone e a raridade da lista da Steam do mesmo jogo', async () => {
+    const { mergeAccountAchievements } = await import('../../src/main/accounts/sync')
+    const gameId = repo.upsertGame(db, { name: 'Mass Effect', coverUrl: null, preferredPlatform: 'ea', exePath: null, installed: false })
+    repo.addPlatformLink(db, gameId, { platform: 'ea', platformGameId: 'OFR.1', installDir: null })
+    repo.upsertAchievement(db, { gameId, origin: 'platform', platform: 'steam', apiName: 'S1', name: 'Comandante', description: null, iconUrl: 'https://steam/c.jpg', rarityPct: 4, xp: 1, fallback: true })
+    const ea = { ...gogProvider, id: 'ea' as const, platform: 'ea' as const }
+    mergeAccountAchievements(db, ea, new Map([['OFR.1', [{ apiName: '1', name: 'Comandante', description: null, iconUrl: null, rarityPct: null, unlockedAt: 100 }]]]), NOW)
+    const row = repo.listAchievements(db, gameId).find((a) => a.platform === 'ea')
+    expect(row?.iconUrl).toBe('https://steam/c.jpg')
+    expect(row?.rarityPct).toBe(4)
+  })
+})

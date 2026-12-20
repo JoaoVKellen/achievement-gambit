@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.0',
+    items: [
+      'Conquistas da Epic e da GOG com ícones e raridade, e da EA, com os teus desbloqueios.',
+      'Battle.net e Rockstar Games: os jogos instalados aparecem na biblioteca.',
+      'Jogos da Ubisoft e da Rockstar usam a lista da Steam do mesmo jogo, marcada "Por confirmar".'
+    ]
+  },
+  {
     version: '0.4.0',
     items: [
       'Ubisoft Connect e EA app: liga as contas em Definições › Contas das lojas para ver a biblioteca completa.',

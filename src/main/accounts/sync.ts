@@ -75,7 +75,14 @@ export function mergeAccountAchievements(
     for (const [platformGameId, list] of byGame) {
       const gameId = repo.findGameIdByLink(db, provider.platform, platformGameId)
       if (gameId === null) continue
-      for (const a of list) {
+      // lojas sem ícones nem raridade (EA): aproveita os da lista da Steam do mesmo jogo, se existir
+      const steamTwin = db
+        .prepare("SELECT name, icon_url AS iconUrl, rarity_pct AS rarityPct FROM achievements WHERE game_id = ? AND fallback = 1")
+        .all(gameId) as { name: string; iconUrl: string | null; rarityPct: number | null }[]
+      const twin = new Map(steamTwin.map((t) => [t.name.trim().toLowerCase(), t]))
+      for (const raw of list) {
+        const t = raw.iconUrl === null && raw.rarityPct === null ? twin.get(raw.name.trim().toLowerCase()) : undefined
+        const a = t ? { ...raw, iconUrl: t.iconUrl, rarityPct: t.rarityPct } : raw
         const id = repo.upsertAchievement(db, {
           gameId,
           origin: 'platform',
