@@ -96,12 +96,60 @@ describe('Notificações', () => {
     expect((box as HTMLInputElement).checked).toBe(true)
     expect(screen.getByRole('radio', { name: 'Em baixo, à direita' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('radio', { name: 'Em cima, ao centro' }))
-    await waitFor(() => expect(api.setNotifications).toHaveBeenCalledWith({ enabled: true, position: 'superior-centro' }))
+    await waitFor(() => expect(api.setNotifications).toHaveBeenCalledWith({ enabled: true, position: 'superior-centro', sound: 'bolha', volume: 70 }))
     expect(screen.getByText('Em cima, ao centro', { selector: 'strong' })).toBeTruthy()
     fireEvent.click(box)
-    await waitFor(() => expect(api.setNotifications).toHaveBeenLastCalledWith({ enabled: false, position: 'superior-centro' }))
+    await waitFor(() => expect(api.setNotifications).toHaveBeenLastCalledWith({ enabled: false, position: 'superior-centro', sound: 'bolha', volume: 70 }))
     fireEvent.click(screen.getByRole('button', { name: 'Enviar notificação de teste' }))
     expect(api.testNotification).toHaveBeenCalled()
     expect(screen.getByText('Enviada. Olha para o canto escolhido.')).toBeTruthy()
+  })
+
+  it('som: escolher, ouvir com o volume do controlo e usar um ficheiro meu', async () => {
+    const played: { src: string; volume: number }[] = []
+    class FakeAudio {
+      volume = 1
+      constructor(public src: string) {}
+      play(): Promise<void> {
+        played.push({ src: this.src, volume: this.volume })
+        return Promise.resolve()
+      }
+    }
+    vi.stubGlobal('Audio', FakeAudio)
+    const api = installFakeApi()
+    render(<Settings />)
+    const arcada = await screen.findByRole('button', { name: 'Arcada' })
+    expect(screen.getByRole('button', { name: 'Bolha' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(arcada)
+    await waitFor(() => expect(api.setNotifications).toHaveBeenLastCalledWith({ enabled: true, position: 'inferior-direito', sound: 'arcada', volume: 70 }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume do som' }), { target: { value: '40' } })
+    expect(screen.getByText('40%')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir' }))
+    await waitFor(() => expect(played).toEqual([{ src: 'data:audio/wav;base64,UklGRg==', volume: 0.4 }]))
+    expect(api.getNotificationSound).toHaveBeenCalledWith('arcada')
+    await waitFor(() => expect(api.setNotifications).toHaveBeenLastCalledWith({ enabled: true, position: 'inferior-direito', sound: 'arcada', volume: 40 }))
+
+    // "Ficheiro meu" sem ficheiro abre a escolha; um ficheiro válido é enviado com o nome
+    const input = screen.getByLabelText('Ficheiro de som') as HTMLInputElement
+    const click = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Ficheiro meu' }))
+    expect(click).toHaveBeenCalled()
+    const file = new File([new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0])], 'aviso.mp3', { type: 'audio/mpeg' })
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() => expect(api.setNotificationSoundFile).toHaveBeenCalledWith({ name: 'aviso.mp3', base64: 'SUQzBAAA' }))
+    vi.unstubAllGlobals()
+  })
+
+  it('som: ficheiro recusado mostra o motivo; com ficheiro escolhido aparece o nome e Remover', async () => {
+    const api = installFakeApi({
+      getSettings: async () => ({ ...settings, notifications: { ...settings.notifications, sound: 'proprio', customSound: 'aviso.mp3' } }),
+      setNotificationSoundFile: vi.fn(async () => ({ ok: false as const, error: 'formato' as const }))
+    })
+    render(<Settings />)
+    expect((await screen.findByTestId('custom-sound')).textContent).toBe('aviso.mp3')
+    fireEvent.change(screen.getByLabelText('Ficheiro de som'), { target: { files: [new File(['MZ'], 'virus.exe')] } })
+    expect((await screen.findByRole('alert')).textContent).toBe('Esse ficheiro não é MP3, WAV nem OGG.')
+    fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
+    await waitFor(() => expect(api.setNotificationSoundFile).toHaveBeenLastCalledWith(null))
   })
 })

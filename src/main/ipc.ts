@@ -1,6 +1,8 @@
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
-import { readNotificationSettings, saveNotificationSettings } from './notify/feed'
+import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } from './notify/feed'
+import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
+import { SOUND_CHOICES, type SoundChoice } from '../shared/sounds'
 import { gameDetails } from './store/details'
 import { checkPriceKey, gamePrices, offerUrls, steamStoreAppId, type PriceKeys } from './store/prices'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
@@ -54,7 +56,8 @@ import {
   type MediaState,
   type MusicSource,
   type OverlayView,
-  type ProfileView
+  type ProfileView,
+  type SetSoundFileResult
 } from '../shared/api'
 
 export interface IpcDeps {
@@ -71,6 +74,8 @@ export interface IpcDeps {
   applyAppearance(a: Appearance): void
   /** pasta onde ficam o banner e o avatar do jogador (imagens ou GIF) */
   mediaDir?: string
+  /** pasta do som de notificação escolhido pelo jogador */
+  soundDir?: string
   /** Avisa a interface de que os dados mudaram (tema, título, distintivos em destaque). */
   onChanged?(): void
   /** milissegundos */
@@ -224,6 +229,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
     if (items.length > 0) newsCache = { at: deps.now(), items }
     return items
   }
+
+  /** nome do ficheiro de som próprio, só se o ficheiro ainda lá estiver */
+  const customSoundName = (): string | null =>
+    deps.soundDir && loadSoundFileUrl(deps.soundDir) !== null ? repo.getSyncState(db, 'notif_sound_name') || 'Som próprio' : null
 
   const priceKeys = (): PriceKeys => ({
     itad: loadPriceKey('itad', deps.store, deps.cipher),
@@ -450,7 +459,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         accounts: ACCOUNT_IDS.map((id) => accountView(db, id, loadCredentials(id, deps.store, deps.cipher) !== null)),
         autoDetected: (['battlenet'] as const).map((platform) => ({ platform, installed: repo.installedCount(db, platform) })),
         appVersion: deps.appVersion ?? null,
-        notifications: readNotificationSettings(db),
+        notifications: { ...readNotificationSettings(db), customSound: customSoundName() },
         gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') },
         overlayHotkey: readOverlayHotkey(db),
         music: {
@@ -492,6 +501,30 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async testNotification() {
       deps.notifications?.test()
+    },
+
+    async setNotificationSoundFile(file): Promise<SetSoundFileResult> {
+      if (!deps.soundDir) throw new Error('Sem pasta para sons')
+      const current = readNotificationSettings(db)
+      if (file === null) {
+        clearSoundFile(deps.soundDir)
+        repo.setSyncState(db, 'notif_sound_name', '')
+        if (current.sound === 'proprio') saveNotificationSettings(db, { ...current, sound: DEFAULT_SOUND })
+        deps.onChanged?.()
+        return { ok: true }
+      }
+      const r = saveSoundFile(deps.soundDir, file?.base64)
+      if (!r.ok) return r
+      repo.setSyncState(db, 'notif_sound_name', cleanSoundName(file?.name))
+      saveNotificationSettings(db, { ...current, sound: 'proprio' })
+      deps.onChanged?.()
+      return r
+    },
+
+    async getNotificationSound(choice?: SoundChoice) {
+      if (choice !== undefined && !SOUND_CHOICES.includes(choice)) throw new Error('Som inválido')
+      const n = readNotificationSettings(db)
+      return soundFor(choice ?? n.sound, n.volume, deps.soundDir)
     },
 
     async setSteamKey(raw): Promise<SetSteamKeyResult> {

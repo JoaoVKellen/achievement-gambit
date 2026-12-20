@@ -338,7 +338,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito' }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' }, priceKeys: { itad: false, ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' }, priceKeys: { itad: false, ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -519,13 +519,30 @@ describe('notificações', () => {
   it('guarda as definições, avisa a interface e o teste chama o pop-up', async () => {
     let tests = 0
     h = createHandlers({ ...deps, notifications: { test: () => void tests++ } })
-    expect((await h.getSettings()).notifications).toEqual({ enabled: true, position: 'inferior-direito' })
-    await h.setNotifications({ enabled: false, position: 'superior-esquerdo' })
+    expect((await h.getSettings()).notifications).toEqual({ enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null })
+    await h.setNotifications({ enabled: false, position: 'superior-esquerdo', sound: 'arcada', volume: 40 })
     expect(changed).toBe(1)
-    expect((await h.getSettings()).notifications).toEqual({ enabled: false, position: 'superior-esquerdo' })
-    await expect(h.setNotifications({ enabled: true, position: 'x' as never })).rejects.toThrow()
+    expect((await h.getSettings()).notifications).toEqual({ enabled: false, position: 'superior-esquerdo', sound: 'arcada', volume: 40, customSound: null })
+    await expect(h.setNotifications({ enabled: true, position: 'x' as never, sound: 'bolha', volume: 70 })).rejects.toThrow()
     await h.testNotification()
     expect(tests).toBe(1)
+  })
+  it('som: escolher ficheiro próprio passa a usá-lo; remover volta à Bolha', async () => {
+    const { mkdtempSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    h = createHandlers({ ...deps, soundDir: join(mkdtempSync(join(tmpdir(), 'ag-')), 'sons') })
+    expect((await h.getNotificationSound())?.url).toMatch(/^data:audio\/wav;base64,/)
+    expect(await h.getNotificationSound('nenhum')).toBeNull()
+    await expect(h.getNotificationSound('habbo' as never)).rejects.toThrow()
+    expect(await h.setNotificationSoundFile({ name: 'C:\\Sons\\aviso.exe', base64: Buffer.from('MZ não é som').toString('base64') })).toEqual({ ok: false, error: 'formato' })
+    expect((await h.getSettings()).notifications).toMatchObject({ sound: 'bolha', customSound: null })
+    const mp3 = Buffer.from('ID3\x04\x00\x00\x00\x00\x00\x00' + '\x00'.repeat(32), 'binary').toString('base64')
+    expect(await h.setNotificationSoundFile({ name: 'C:\\Sons\\aviso.mp3', base64: mp3 })).toEqual({ ok: true })
+    expect((await h.getSettings()).notifications).toMatchObject({ sound: 'proprio', customSound: 'aviso.mp3', volume: 70 })
+    expect(await h.getNotificationSound()).toEqual({ url: `data:audio/mpeg;base64,${mp3}`, volume: 0.7 })
+    await h.setNotificationSoundFile(null)
+    expect((await h.getSettings()).notifications).toMatchObject({ sound: 'bolha', customSound: null })
   })
 })
 

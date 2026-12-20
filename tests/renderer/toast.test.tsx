@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import { installFakeApi } from './fakeApi'
 import { ToastView, readToast } from '../../src/renderer/src/Toast'
 import type { ToastPayload } from '../../src/shared/api'
 
@@ -33,5 +34,33 @@ describe('ToastView', () => {
     rerender(<ToastView toast={{ kind: 'summary', count: 4, xp: 320, dark: false }} />)
     expect(screen.getByRole('status').textContent).toContain('E mais 4 conquistas')
     expect(screen.getByRole('status').textContent).toContain('+320 XP')
+  })
+})
+
+describe('som do pop-up', () => {
+  it('toca o som escolhido uma vez, com o volume das definições', async () => {
+    const played: { src: string; volume: number }[] = []
+    vi.stubGlobal('Audio', class {
+      volume = 1
+      constructor(public src: string) {}
+      play(): Promise<void> {
+        played.push({ src: this.src, volume: this.volume })
+        return Promise.resolve()
+      }
+    })
+    const api = installFakeApi({ getNotificationSound: vi.fn(async () => ({ url: 'data:audio/mpeg;base64,SUQz', volume: 0.35 })) })
+    render(<ToastView toast={unlock} />)
+    await waitFor(() => expect(played).toEqual([{ src: 'data:audio/mpeg;base64,SUQz', volume: 0.35 }]))
+    expect(api.getNotificationSound).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+  it('sem som escolhido fica em silêncio', async () => {
+    const play = vi.fn()
+    vi.stubGlobal('Audio', class { play = play })
+    const api = installFakeApi({ getNotificationSound: vi.fn(async () => null) })
+    render(<ToastView toast={unlock} />)
+    await waitFor(() => expect(api.getNotificationSound).toHaveBeenCalled())
+    expect(play).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })

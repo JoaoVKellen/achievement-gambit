@@ -2,6 +2,7 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { rarityTier } from '../xp/rules'
 import { TOAST_POSITIONS, type NotificationSettings, type RarityTier, type ToastPayload, type ToastPosition } from '../../shared/api'
+import { SOUND_CHOICES, type SoundChoice } from '../../shared/sounds'
 
 export interface NewUnlock {
   gameName: string
@@ -74,18 +75,38 @@ export function toastsFor(unlocks: NewUnlock[], dark: boolean): ToastPayload[] {
   return [...unlocks.slice(0, 2).map(one), { kind: 'summary', count: rest.length, xp: rest.reduce((n, u) => n + u.xp, 0), dark }]
 }
 
+export const DEFAULT_SOUND: SoundChoice = 'bolha'
+export const DEFAULT_VOLUME = 70
+
 export function readNotificationSettings(db: Db): NotificationSettings {
   const pos = repo.getSyncState(db, 'notif_position')
+  const sound = repo.getSyncState(db, 'notif_sound')
+  const vol = Number(repo.getSyncState(db, 'notif_volume'))
   return {
     enabled: repo.getSyncState(db, 'notif_enabled') !== '0',
-    position: TOAST_POSITIONS.includes(pos as ToastPosition) ? (pos as ToastPosition) : 'inferior-direito'
+    position: TOAST_POSITIONS.includes(pos as ToastPosition) ? (pos as ToastPosition) : 'inferior-direito',
+    sound: SOUND_CHOICES.includes(sound as SoundChoice) ? (sound as SoundChoice) : DEFAULT_SOUND,
+    volume: repo.getSyncState(db, 'notif_volume') !== null && Number.isFinite(vol) ? Math.max(0, Math.min(100, Math.round(vol))) : DEFAULT_VOLUME
   }
 }
 
 export function saveNotificationSettings(db: Db, n: NotificationSettings): void {
-  if (!n || typeof n.enabled !== 'boolean' || !TOAST_POSITIONS.includes(n.position)) throw new Error('Definições de notificação inválidas')
+  if (
+    !n ||
+    typeof n.enabled !== 'boolean' ||
+    !TOAST_POSITIONS.includes(n.position) ||
+    !SOUND_CHOICES.includes(n.sound) ||
+    typeof n.volume !== 'number' ||
+    !Number.isFinite(n.volume) ||
+    n.volume < 0 ||
+    n.volume > 100
+  ) {
+    throw new Error('Definições de notificação inválidas')
+  }
   repo.setSyncState(db, 'notif_enabled', n.enabled ? '1' : '0')
   repo.setSyncState(db, 'notif_position', n.position)
+  repo.setSyncState(db, 'notif_sound', n.sound)
+  repo.setSyncState(db, 'notif_volume', String(Math.round(n.volume)))
 }
 
 export interface Rect {

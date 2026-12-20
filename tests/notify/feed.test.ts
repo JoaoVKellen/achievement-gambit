@@ -73,12 +73,26 @@ describe('toastsFor', () => {
 })
 
 describe('definições de notificação', () => {
-  it('por defeito: ligadas, em baixo à direita; guarda e valida', () => {
-    expect(readNotificationSettings(db)).toEqual({ enabled: true, position: 'inferior-direito' })
-    saveNotificationSettings(db, { enabled: false, position: 'superior-centro' })
-    expect(readNotificationSettings(db)).toEqual({ enabled: false, position: 'superior-centro' })
-    expect(() => saveNotificationSettings(db, { enabled: true, position: 'meio' as never })).toThrow()
-    expect(() => saveNotificationSettings(db, { enabled: 'sim' as never, position: 'superior-centro' })).toThrow()
+  it('por defeito: ligadas, em baixo à direita, som Bolha a 70%; guarda e valida', () => {
+    expect(readNotificationSettings(db)).toEqual({ enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70 })
+    saveNotificationSettings(db, { enabled: false, position: 'superior-centro', sound: 'blip', volume: 35 })
+    expect(readNotificationSettings(db)).toEqual({ enabled: false, position: 'superior-centro', sound: 'blip', volume: 35 })
+    saveNotificationSettings(db, { enabled: true, position: 'superior-centro', sound: 'nenhum', volume: 0 })
+    expect(readNotificationSettings(db)).toMatchObject({ sound: 'nenhum', volume: 0 })
+    const ok = { enabled: true, position: 'superior-centro', sound: 'sino', volume: 50 } as const
+    expect(() => saveNotificationSettings(db, { ...ok, position: 'meio' as never })).toThrow()
+    expect(() => saveNotificationSettings(db, { ...ok, enabled: 'sim' as never })).toThrow()
+    expect(() => saveNotificationSettings(db, { ...ok, sound: 'habbo' as never })).toThrow()
+    expect(() => saveNotificationSettings(db, { ...ok, volume: 101 })).toThrow()
+    expect(() => saveNotificationSettings(db, { ...ok, volume: -1 })).toThrow()
+    expect(() => saveNotificationSettings(db, { ...ok, volume: NaN })).toThrow()
+  })
+  it('valores estranhos na base de dados voltam ao som e volume por defeito', () => {
+    repo.setSyncState(db, 'notif_sound', 'xpto')
+    repo.setSyncState(db, 'notif_volume', 'muito')
+    expect(readNotificationSettings(db)).toMatchObject({ sound: 'bolha', volume: 70 })
+    repo.setSyncState(db, 'notif_volume', '250')
+    expect(readNotificationSettings(db).volume).toBe(100)
   })
 })
 

@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.9.1',
+    items: [
+      'Sons nas notificações: o pop-up de conquista toca um som retro. Em Definições › Notificações escolhes entre Bolha, Blip 8 bits, Arcada e Sino, ou nenhum, com volume e botão Ouvir.',
+      'Ficheiro meu: usa um som teu (MP3, WAV ou OGG, até 1 MB), guardado só neste PC.',
+      'As capas dos jogos e os ícones dos troféus da PlayStation já aparecem.'
+    ]
+  },
+  {
     version: '0.9.0',
     items: [
       'PlayStation: liga a tua conta em Contas (login na página oficial da Sony) e os teus jogos de PS4 e PS5 entram na biblioteca com as horas jogadas.',

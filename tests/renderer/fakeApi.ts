@@ -30,7 +30,7 @@ export const game: GameView = {
 export const settings: SettingsView = {
   appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
-  notifications: { enabled: true, position: 'inferior-direito' },
+  notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null },
   gameFolders: { auto: ['D:\\Games'], custom: [] },
   overlayHotkey: 'CommandOrControl+Shift+G',
   music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' },
@@ -88,6 +88,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     addGameFolder: vi.fn(async () => 'E:\\Coisas\\Jogos'),
     removeGameFolder: vi.fn(async () => undefined),
     testNotification: vi.fn(async () => undefined),
+    setNotificationSoundFile: vi.fn(async () => ({ ok: true as const })),
+    getNotificationSound: vi.fn(async () => ({ url: 'data:audio/wav;base64,UklGRg==', volume: 0.7 })),
     onDataChanged: vi.fn(() => () => undefined),
     ...over
   }

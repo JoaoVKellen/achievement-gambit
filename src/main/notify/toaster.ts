@@ -10,7 +10,7 @@ const SHOW_MS = 6000
  * Mostra os pop-ups de conquista um a um, numa janela pequena sem moldura, sempre por cima
  * (também de jogos em ecrã inteiro sem bordas), que não rouba o foco nem os cliques ao jogo.
  */
-export function createToaster(opts: { position(): ToastPosition }): { show(items: ToastPayload[]): void } {
+export function createToaster(opts: { position(): ToastPosition; preload?: string }): { show(items: ToastPayload[]): void } {
   const queue: ToastPayload[] = []
   let busy = false
 
@@ -37,7 +37,14 @@ export function createToaster(opts: { position(): ToastPosition }): { show(items
         alwaysOnTop: true,
         hasShadow: false,
         show: false,
-        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+        // o preload só serve para o pop-up pedir o som escolhido; o som toca sem clique do utilizador
+        webPreferences: {
+          preload: opts.preload,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          autoplayPolicy: 'no-user-gesture-required'
+        }
       })
       win.setAlwaysOnTop(true, 'screen-saver')
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })

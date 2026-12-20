@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type MusicSource, type SettingsView, type NotificationSettings, type SteamStatus, type ToastPosition } from '../../../shared/api'
+import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type MusicSource, type SettingsView, type NotificationSettings, type NotificationsView, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
@@ -10,6 +10,8 @@ import { PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
+import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
+import { playSound } from '../sound'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -183,12 +185,14 @@ export const POSITION_LABELS: Record<ToastPosition, string> = {
   'inferior-direito': 'Em baixo, à direita'
 }
 
-/** Pop-up de conquista desbloqueada: ligar/desligar, canto do ecrã e notificação de teste. */
-export function NotificationsSection({ value }: { value: NotificationSettings }): JSX.Element {
+const settingsOf = (v: NotificationSettings): NotificationSettings => ({ enabled: v.enabled, position: v.position, sound: v.sound, volume: v.volume })
+
+/** Pop-up de conquista desbloqueada: ligar/desligar, canto do ecrã, som e notificação de teste. */
+export function NotificationsSection({ value }: { value: NotificationsView }): JSX.Element {
   const t = useTheme()
-  const [n, setN] = useState(value)
+  const [n, setN] = useState<NotificationSettings>(settingsOf(value))
   const [sent, setSent] = useState(false)
-  useEffect(() => setN(value), [value.enabled, value.position])
+  useEffect(() => setN(settingsOf(value)), [value.enabled, value.position, value.sound, value.volume])
   useEffect(() => {
     if (!sent) return
     const id = setTimeout(() => setSent(false), 6000)
@@ -196,7 +200,7 @@ export function NotificationsSection({ value }: { value: NotificationSettings })
   }, [sent])
   const save = (next: NotificationSettings): void => {
     setN(next)
-    void api().setNotifications(next).catch(() => setN(value))
+    void api().setNotifications(next).catch(() => setN(settingsOf(value)))
   }
   return (
     <section id="notificacoes" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -250,8 +254,129 @@ export function NotificationsSection({ value }: { value: NotificationSettings })
             </div>
           </div>
         </div>
+        <NotificationSound n={n} customSound={value.customSound} save={save} />
       </Panel>
     </section>
+  )
+}
+
+const SOUND_ERRORS = {
+  formato: 'Esse ficheiro não é MP3, WAV nem OGG.',
+  grande: 'O ficheiro tem mais de 1 MB. Escolhe um som mais curto.',
+  vazio: 'O ficheiro está vazio.'
+} as const
+
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => {
+      const s = String(r.result ?? '')
+      resolve(s.slice(s.indexOf(',') + 1))
+    }
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(file)
+  })
+}
+
+/** Som do pop-up: os sons da app, um ficheiro do utilizador ou nenhum; volume e botão "Ouvir". */
+function NotificationSound({ n, customSound, save }: { n: NotificationSettings; customSound: string | null; save(next: NotificationSettings): void }): JSX.Element {
+  const t = useTheme()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [vol, setVol] = useState(n.volume)
+  const [error, setError] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => setVol(n.volume), [n.volume])
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current)
+  }, [])
+  const off = !n.enabled
+  const pick = (sound: SoundChoice): void => {
+    setError(null)
+    if (sound === 'proprio' && !customSound) {
+      fileRef.current?.click()
+      return
+    }
+    save({ ...n, sound })
+  }
+  const changeVolume = (v: number): void => {
+    setVol(v)
+    if (timer.current) clearTimeout(timer.current)
+    // grava quando o utilizador para de arrastar
+    timer.current = setTimeout(() => save({ ...n, volume: v }), 300)
+  }
+  const listen = (): void => {
+    void api()
+      .getNotificationSound(n.sound)
+      .then((s) => playSound(s ? { ...s, volume: vol / 100 } : null))
+      .catch(() => undefined)
+  }
+  const choose = async (file: File | undefined): Promise<void> => {
+    if (!file) return
+    setError(null)
+    if (file.size > MAX_SOUND_BYTES) {
+      setError(SOUND_ERRORS.grande)
+      return
+    }
+    try {
+      const r = await api().setNotificationSoundFile({ name: file.name, base64: await readAsBase64(file) })
+      if (!r.ok) setError(SOUND_ERRORS[r.error])
+    } catch {
+      setError('Não foi possível guardar o ficheiro.')
+    }
+  }
+  const btn = { height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: off ? 'default' : 'pointer' } as const
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, opacity: off ? 0.5 : 1 }}>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>Som</span>
+      <fieldset disabled={off} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <Segmented label="Som do pop-up" value={n.sound} onChange={pick} options={SOUND_CHOICES.map((id) => ({ value: id, label: SOUND_LABELS[id] }))} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+            Volume
+            <input
+              type="range" min={0} max={100} step={5} value={vol} aria-label="Volume do som"
+              disabled={n.sound === 'nenhum'} onChange={(e) => changeVolume(Number(e.target.value))}
+              style={{ width: 160, accentColor: t.accentBtn }}
+            />
+            <span style={{ minWidth: 36, color: t.sub }}>{vol}%</span>
+          </label>
+          <button
+            type="button" className="ag-btn" onClick={listen} disabled={n.sound === 'nenhum' || vol === 0 || (n.sound === 'proprio' && !customSound)}
+            style={{ ...btn, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, opacity: n.sound === 'nenhum' || vol === 0 ? 0.5 : 1 }}
+          >
+            Ouvir
+          </button>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
+          <span>
+            Ficheiro meu: <strong data-testid="custom-sound">{customSound ?? 'nenhum escolhido'}</strong>
+          </span>
+          <button type="button" className="ag-btn" onClick={() => fileRef.current?.click()} style={{ ...btn, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text }}>
+            {customSound ? 'Trocar ficheiro…' : 'Escolher ficheiro…'}
+          </button>
+          {customSound && (
+            <button
+              type="button" className="ag-btn" onClick={() => void api().setNotificationSoundFile(null).catch(() => undefined)}
+              style={{ ...btn, border: 0, background: 'transparent', color: t.accentText }}
+            >
+              Remover
+            </button>
+          )}
+          <input
+            ref={fileRef} type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" aria-label="Ficheiro de som" hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              void choose(f)
+            }}
+          />
+        </div>
+      </fieldset>
+      {error && <span role="alert" style={{ fontSize: 13, color: t.warn }}>{error}</span>}
+      <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.5 }}>
+        Bolha, Blip 8 bits, Arcada e Sino são sons retro feitos para o Gambit. Em Ficheiro meu podes usar um som teu (MP3, WAV ou OGG, até 1 MB), que fica guardado só neste PC.
+      </span>
+    </div>
   )
 }
 

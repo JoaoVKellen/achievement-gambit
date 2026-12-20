@@ -1,11 +1,12 @@
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ToastPayload } from '../../shared/api'
 import { IconTrophy } from './components/Icons'
 import { fmtNum } from './format'
 import { DEFAULT_APPEARANCE, RARITY, makeTheme, type Theme } from './theme'
+import { playChosenSound } from './sound'
 
 /** Lê o conteúdo do pop-up do endereço da janela (?toast=...). */
 export function readToast(search: string): ToastPayload | null {
@@ -34,6 +35,14 @@ function themeFor(dark: boolean): Theme {
 export function ToastView({ toast }: { toast: ToastPayload }): JSX.Element {
   const t = themeFor(toast.dark)
   const [iconFailed, setIconFailed] = useState(false)
+  // o som escolhido em Definições › Notificações toca quando o pop-up aparece
+  useEffect(() => {
+    let cancelled = false
+    playChosenSound(() => cancelled)
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const card = {
     position: 'absolute' as const, inset: 6, boxSizing: 'border-box' as const, display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px',
     borderRadius: 18, background: toast.dark ? 'rgba(30,33,40,0.96)' : 'rgba(241,243,246,0.97)',

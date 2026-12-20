@@ -208,7 +208,7 @@ async function cycle(): Promise<void> {
 const mediaBridge = createMediaBridge()
 const overlay = createOverlay({ preload: join(__dirname, '../preload/index.js') })
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
-const toaster = createToaster({ position: () => readNotificationSettings(db).position })
+const toaster = createToaster({ position: () => readNotificationSettings(db).position, preload: join(__dirname, '../preload/index.js') })
 
 /**
  * Pop-ups das conquistas desbloqueadas desde a última vez. prime: a primeira recolha completa
@@ -386,6 +386,7 @@ if (!app.requestSingleInstanceLock()) {
           triggerCycle: runCycle,
           applyAppearance,
           mediaDir: join(app.getPath('userData'), 'perfil'),
+          soundDir: join(app.getPath('userData'), 'sons'),
           onChanged: notifyDataChanged,
           now: Date.now,
           http: storeFetch,

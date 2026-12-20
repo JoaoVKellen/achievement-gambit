@@ -1,6 +1,8 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 import type { AmbientPalette } from './ambient'
+import type { SoundChoice } from './sounds'
 export type { AmbientPalette } from './ambient'
+export type { SoundChoice } from './sounds'
 
 export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
@@ -262,7 +264,7 @@ export interface SettingsView {
   /** versão instalada (null em desenvolvimento) */
   appVersion: string | null
   /** pop-up de conquista desbloqueada */
-  notifications: NotificationSettings
+  notifications: NotificationsView
   /** pastas onde a app procura jogos sem loja: as encontradas sozinha (D:\Games…) e as juntadas */
   gameFolders: { auto: string[]; custom: string[] }
   /** chaves das fontes de preços guardadas neste PC */
@@ -282,7 +284,24 @@ export type ToastPosition = (typeof TOAST_POSITIONS)[number]
 export interface NotificationSettings {
   enabled: boolean
   position: ToastPosition
+  /** som do pop-up: um dos sons da app, o ficheiro do utilizador ou nenhum */
+  sound: SoundChoice
+  /** 0 a 100 */
+  volume: number
 }
+
+export interface NotificationsView extends NotificationSettings {
+  /** nome do ficheiro de som escolhido pelo utilizador, se houver */
+  customSound: string | null
+}
+
+/** Som pronto a tocar (data:audio/...) e o volume, de 0 a 1. */
+export interface NotificationSoundData {
+  url: string
+  volume: number
+}
+
+export type SetSoundFileResult = { ok: true } | { ok: false; error: 'formato' | 'grande' | 'vazio' }
 
 /** Conteúdo de um pop-up de conquista (janela própria, por cima do jogo). */
 export type ToastPayload =
@@ -420,6 +439,10 @@ export interface GambitApi {
   removeGameFolder(path: string): Promise<void>
   /** mostra já um pop-up de exemplo, na posição escolhida */
   testNotification(): Promise<void>
+  /** guarda o ficheiro de som escolhido (MP3, WAV ou OGG, até 1 MB) e passa a usá-lo; null apaga-o */
+  setNotificationSoundFile(file: { name: string; base64: string } | null): Promise<SetSoundFileResult>
+  /** o som a tocar: o escolhido nas definições, ou outro para o botão "Ouvir"; null = sem som */
+  getNotificationSound(choice?: SoundChoice): Promise<NotificationSoundData | null>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
 }
@@ -516,7 +539,9 @@ export const INVOKE_METHODS = [
   'setNotifications',
   'addGameFolder',
   'removeGameFolder',
-  'testNotification'
+  'testNotification',
+  'setNotificationSoundFile',
+  'getNotificationSound'
 ] as const
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]
