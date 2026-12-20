@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import type { MediaCommand, MediaState, MusicLibrary, MusicPlaylist, MusicTrack, PlayResult } from '../../shared/api'
+import type { MediaCommand, MediaState, MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, PlayResult } from '../../shared/api'
 import type { Cipher, SecretStore } from '../secrets'
 
 /**
@@ -89,11 +89,13 @@ export interface Spotify {
   playlists(): Promise<MusicLibrary>
   /** as músicas de uma playlist (até 100) */
   playlistTracks(id: string): Promise<MusicTrack[]>
+  /** procura músicas e playlists em todo o Spotify (até 10 de cada, o máximo desde fev. 2026) */
+  search(query: string): Promise<MusicSearch>
   /**
-   * Põe uma playlist a tocar (a partir de uma música, se vier). Sem nenhum Spotify aberto, chama
-   * launch() para abrir o do PC e toca assim que ele aparece na conta (até ~15 s).
+   * Põe uma playlist a tocar (a partir de uma música, se vier); sem playlist, toca só a música.
+   * Sem nenhum Spotify aberto, chama launch() para abrir o do PC e toca assim que ele aparece na conta (até ~15 s).
    */
-  play(target: { playlistUri: string; trackUri?: string | null }, launch?: () => Promise<unknown>): Promise<PlayResult>
+  play(target: { playlistUri: string | null; trackUri?: string | null }, launch?: () => Promise<unknown>): Promise<PlayResult>
 }
 
 const LIBRARY_TTL_MS = 2 * 60_000
@@ -270,8 +272,31 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
         return []
       }
     },
+    async search(query) {
+      const q = query.trim().slice(0, 100)
+      if (!tokens) return { state: 'windows' }
+      if (!q) return { state: 'ok', tracks: [], playlists: [] }
+      const a = await access()
+      if (!a) return { state: 'offline' }
+      try {
+        const r = await deps.http(`${API}/search?${new URLSearchParams({ q, type: 'track,playlist', limit: '10', market: 'from_token' }).toString()}`, { headers: auth(a) })
+        if (r.status === 401) return { state: 'reconnect' }
+        if (!r.ok) return { state: 'offline' }
+        const j = (await r.json()) as { tracks?: { items?: unknown[] }; playlists?: { items?: unknown[] } }
+        const tracks = (Array.isArray(j.tracks?.items) ? j.tracks!.items! : []).map((t) => parseTrack(t)).filter((x): x is MusicTrack => x !== null)
+        const playlists: MusicPlaylist[] = []
+        for (const it of Array.isArray(j.playlists?.items) ? j.playlists!.items! : []) {
+          const p = parsePlaylist(it)
+          if (p && !playlists.some((x) => x.id === p.id)) playlists.push(p)
+        }
+        return { state: 'ok', tracks: tracks.slice(0, 10), playlists: playlists.slice(0, 10) }
+      } catch {
+        return { state: 'offline' }
+      }
+    },
     async play(target, launch) {
-      if (!isContextUri(target.playlistUri) || (target.trackUri != null && !isItemUri(target.trackUri))) return 'failed'
+      const ctx = target.playlistUri
+      if (ctx === null ? !isItemUri(target.trackUri) : !isContextUri(ctx) || (target.trackUri != null && !isItemUri(target.trackUri))) return 'failed'
       const a = await access()
       if (!a) return 'reconnect'
       const pickDevice = async (): Promise<string | null | undefined> => {
@@ -285,8 +310,9 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
         }
       }
       const start = async (device: string): Promise<number> => {
-        const body: Record<string, unknown> = { context_uri: target.playlistUri }
-        if (target.trackUri) body.offset = { uri: target.trackUri }
+        // com playlist: a playlist a partir da música; sem playlist: só a música
+        const body: Record<string, unknown> = ctx ? { context_uri: ctx } : { uris: [target.trackUri] }
+        if (ctx && target.trackUri) body.offset = { uri: target.trackUri }
         try {
           const r = await deps.http(`${API}/me/player/play?device_id=${encodeURIComponent(device)}`, {
             method: 'PUT', headers: { ...auth(a), 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -363,11 +389,18 @@ export function parsePlaylistItem(j: unknown): MusicTrack | null {
   if (!j || typeof j !== 'object') return null
   const o = j as { item?: unknown; track?: unknown; is_local?: unknown }
   if (o.is_local === true) return null
-  const it = (o.item ?? o.track) as { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; show?: { name?: unknown } } | null | undefined
-  if (!it || !isItemUri(it.uri) || typeof it.name !== 'string' || !it.name) return null
+  return parseTrack(o.item ?? o.track, false)
+}
+
+/** Uma música (ou episódio) do Spotify; com withCover, junta a capa do álbum (resultados da pesquisa). */
+export function parseTrack(j: unknown, withCover = true): MusicTrack | null {
+  const it = j as { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; show?: { name?: unknown; images?: unknown }; album?: { images?: unknown }; images?: unknown } | null | undefined
+  if (!it || typeof it !== 'object' || !isItemUri(it.uri) || typeof it.name !== 'string' || !it.name) return null
   const artists = Array.isArray(it.artists) ? it.artists.map((a) => (typeof a?.name === 'string' ? a.name : '')).filter(Boolean).join(', ') : ''
   const ms = typeof it.duration_ms === 'number' && Number.isFinite(it.duration_ms) && it.duration_ms > 0 ? it.duration_ms : 0
-  return { uri: it.uri, name: it.name, artist: artists || (typeof it.show?.name === 'string' ? it.show.name : ''), duration: Math.round(ms / 1000) }
+  const t: MusicTrack = { uri: it.uri, name: it.name, artist: artists || (typeof it.show?.name === 'string' ? it.show.name : ''), duration: Math.round(ms / 1000) }
+  if (withCover) t.cover = smallestImage(it.album?.images ?? it.images ?? it.show?.images)
+  return t
 }
 
 /** Escolhe onde tocar: o aparelho ativo; senão o do PC; senão o primeiro que aceite comandos. */
