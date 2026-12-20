@@ -1,12 +1,16 @@
 name: Publicar versão
 
-# Corre quando se envia uma etiqueta de versão, por exemplo v0.1.0.
-# Gera o instalador e a versão portátil num Windows do GitHub e publica-os
-# em Releases, de onde a app instalada vai buscar as atualizações.
+# Corre quando se envia código para o ramo release, quando se envia uma etiqueta
+# de versão (v0.1.0) ou à mão, no separador Actions (botão "Run workflow").
+# Gera o instalador e a versão portátil num Windows do GitHub e publica-os em
+# Releases com a versão de package.json; a app instalada vai lá buscar as atualizações.
 on:
   push:
+    branches:
+      - release
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write

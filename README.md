@@ -31,5 +31,5 @@ A versão instalada atualiza-se sozinha quando há uma nova versão em Releases.
 ## Publicar uma versão nova
 
 1. Muda `version` em `package.json` (por exemplo para `0.2.0`) e faz commit.
-2. Cria e envia a etiqueta: `git tag v0.2.0` e `git push origin v0.2.0`.
+2. Envia esse commit para o ramo `release` (`git push origin main:release`), ou no GitHub abre Actions › "Publicar versão" › "Run workflow".
 3. O GitHub gera o instalador e a versão portátil num Windows e publica-os em Releases (separador Actions para acompanhar). As apps instaladas recebem a atualização no arranque seguinte.
