@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.4',
+    items: [
+      'Quando não há nada a tocar, a ilha da música fica só com a nota. Ao passar o rato diz «Põe música no Spotify» e, ao clicar, abre o Spotify.'
+    ]
+  },
+  {
     version: '0.10.3',
     items: [
       'O quick overlay passa a reconhecer jogos abertos pela Steam, pela Epic ou por atalho, e não só os lançados pelo Gambit.',
