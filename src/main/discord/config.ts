@@ -4,6 +4,6 @@
  * acabar o guia docs/guia-discord.md; vazios, o Discord fica "indisponível" na app.
  */
 export const DISCORD_APP_ID = '1584351382054506692'
-export const PROFILE_SERVER_URL = ''
+export const PROFILE_SERVER_URL = 'https://perfis-gambit.jgvkrs.workers.dev'
 /** nome da biblioteca do Social SDK, posta pelo workflow em resources/discord/ */
 export const SDK_DLL = 'discord_partner_sdk.dll'
