@@ -21,6 +21,24 @@ describe('dynamic island da barra de cima', () => {
     expect(api.mediaControl).toHaveBeenCalledWith('previous')
   })
 
+  it('abre ao passar o rato e fecha quando o rato sai (pílula e painel contam como um só)', async () => {
+    installFakeApi()
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    const pill = await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' })
+    const island = screen.getByTestId('music-island')
+    fireEvent.mouseEnter(island)
+    expect(pill.getAttribute('aria-expanded')).toBe('true')
+    const panel = screen.getByRole('dialog', { name: 'Música' })
+    // o painel está dentro da ilha: passar da pílula para o painel não a fecha
+    expect(island.contains(panel)).toBe(true)
+    fireEvent.mouseLeave(island)
+    expect(screen.queryByRole('dialog', { name: 'Música' })).toBeNull()
+    // clicar na pílula abre (não volta a fechar o que o rato abriu)
+    fireEvent.mouseEnter(island)
+    fireEvent.click(pill)
+    expect(screen.getByRole('dialog', { name: 'Música' })).toBeTruthy()
+  })
+
   it('fecha com Esc e ao clicar fora', async () => {
     installFakeApi()
     render(<div><span>fora</span><TitleBarIsland accent="#A9BEFF" button="#3D63D6" /></div>)

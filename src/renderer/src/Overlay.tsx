@@ -25,6 +25,7 @@ html,body{margin:0;background:transparent;overflow:hidden}
 .ov-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .ov-frame{position:absolute;inset:clamp(20px,4vh,44px) clamp(24px,3.2vw,56px);display:grid;grid-template-rows:auto 1fr auto;pointer-events:none}
 .ov-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:20px}
+.ov-top>*{margin-top:0}
 .ov-island:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 @media (prefers-reduced-motion: reduce){.ov-in,.ov-island{animation:none;transition:none}}
 `
@@ -86,6 +87,7 @@ export function OverlayView(): JSX.Element {
   const sessionSecs = view?.sessionStartedAt ? Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt) : 0
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   const label: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.66)' }
+  const box: CSSProperties = { padding: 22, minHeight: 150, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }
   // a ilha abre ao passar o rato (ou ao receber o foco do teclado) e volta a fechar quando sai
   const leaveIsland = (e: FocusEvent<HTMLDivElement>): void => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
@@ -152,8 +154,9 @@ export function OverlayView(): JSX.Element {
         <div />
 
         {/* widgets */}
-        <div onClick={stop} style={{ pointerEvents: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.3fr)', gap: 20, alignItems: 'end' }}>
-          <section className="ov-w ov-in d1" aria-label="Esta sessão" style={{ padding: 22 }}>
+        {/* três caixas iguais: mesma largura, mesma altura, alinhadas em cima e em baixo */}
+        <div data-testid="overlay-widgets" onClick={stop} style={{ pointerEvents: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 20, alignItems: 'stretch' }}>
+          <section className="ov-w ov-in d1" aria-label="Esta sessão" style={box}>
             <div style={label}>ESTA SESSÃO</div>
             {view?.running ? (
               <>
@@ -169,7 +172,7 @@ export function OverlayView(): JSX.Element {
             {view?.game && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 10 }}>{view.game.name}</div>}
           </section>
 
-          <section className="ov-w ov-in d2" aria-label="Próxima conquista" style={{ padding: 22 }}>
+          <section className="ov-w ov-in d2" aria-label="Próxima conquista" style={box}>
             <div style={label}>PRÓXIMA CONQUISTA</div>
             {view?.next ? (
               <>
@@ -196,7 +199,7 @@ export function OverlayView(): JSX.Element {
             )}
           </section>
 
-          <section className="ov-w ov-in d3" aria-label="Discord" style={{ padding: '20px 22px' }}>
+          <section className="ov-w ov-in d3" aria-label="Discord" style={box}>
             <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 8 }}><IconChat size={14} /> DISCORD</div>
             <div style={{ fontSize: 14, marginTop: 12, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5 }}>
               Os amigos online e as mensagens aparecem aqui quando ligares a conta do Discord.

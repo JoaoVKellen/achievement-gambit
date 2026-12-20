@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Db } from '../../src/main/db/database'
 import { openDatabase } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
-import { AUTO_SCAN_MS, SessionWatcher, parseCimJson, psListProcesses, usableDirs } from '../../src/main/launch/sessions'
+import { AUTO_SCAN_MS, SessionWatcher, parseCimJson, processOwner, psListProcesses, usableDirs } from '../../src/main/launch/sessions'
+import { ExeIndex, listExes, MAX_DEPTH, type ExeDirent } from '../../src/main/launch/exeIndex'
 
 type Proc = { pid: number; path?: string; name: string }
 
@@ -288,6 +289,92 @@ describe('jogos abertos fora do Gambit', () => {
       { gameId: 2, dir: 'c:\\jogos\\hades' },
       { gameId: 4, dir: 'c:\\program files\\rockstar games\\gta v' }
     ])
+  })
+})
+
+describe('jogos sem caminho legível (anti-batota) ou por outro caminho', () => {
+  const DRAGON = 'd:\\steamlibrary\\steamapps\\common\\runescape dragonwilds'
+  const exes: Record<string, string[]> = {
+    'c:\\games\\ds': ['ds.exe', 'launcher.exe', 'engine\\crashreportclient.exe'],
+    [DRAGON]: ['rsdragonwilds.exe', 'start_protected_game.exe', 'rsdragonwilds\\binaries\\win64\\rsdragonwilds-win64-shipping.exe']
+  }
+  let rune: number
+  let started: number[]
+  let auto: SessionWatcher
+  beforeEach(() => {
+    rune = mkGame('RuneScape: Dragonwilds')
+    started = []
+    auto = new SessionWatcher({
+      listProcesses: async () => procs, now: () => nowMs, db, onGameClosed: (id) => closed.push(id),
+      installedDirs: () => [{ gameId, dir: 'C:\\Games\\DS' }, { gameId: rune, dir: DRAGON }],
+      onSessionStarted: (id) => started.push(id), exesOf: (d) => exes[d] ?? null
+    })
+  })
+
+  it('o Windows não dá o caminho: reconhece pelo nome do executável da pasta, e fecha quando sai', async () => {
+    procs = [{ pid: 9, name: 'RSDragonwilds-Win64-Shipping.exe' }]
+    await auto.tick({ scan: true })
+    expect(auto.runningGames()).toEqual([rune])
+    expect(started).toEqual([rune])
+    nowMs += 120_000
+    procs = []
+    await auto.tick()
+    expect(auto.runningGames()).toEqual([])
+    expect(closed).toEqual([rune])
+  })
+
+  it('o jogo corre por outro caminho para a mesma pasta (junção): reconhece pelo fim do caminho', async () => {
+    procs = [{ pid: 9, name: 'RSDragonwilds-Win64-Shipping.exe', path: 'E:\\Jogos\\Dragon\\RSDragonwilds\\Binaries\\Win64\\RSDragonwilds-Win64-Shipping.exe' }]
+    await auto.tick({ scan: true })
+    expect(auto.runningGames()).toEqual([rune])
+  })
+
+  it('nomes comuns, relatórios de erro e executáveis de outros programas não contam', async () => {
+    procs = [
+      { pid: 1, name: 'launcher.exe' },
+      { pid: 2, name: 'CrashReportClient.exe' },
+      // mesmo nome de um executável do jogo, mas noutra pasta e sem o resto do caminho
+      { pid: 3, name: 'RSDragonwilds.exe', path: 'C:\\Outro\\RSDragonwilds.exe' },
+      { pid: 4, name: 'notepad.exe', path: 'C:\\Windows\\notepad.exe' }
+    ]
+    await auto.tick({ scan: true })
+    expect(auto.runningGames()).toEqual([])
+  })
+
+  it('o mesmo executável em dois jogos não decide nada', () => {
+    const owner = processOwner(
+      [{ gameId: 1, dir: 'c:\\a\\b\\x' }, { gameId: 2, dir: 'c:\\a\\b\\y' }],
+      () => ['start_protected_game.exe', 'x.exe']
+    )
+    expect(owner({ pid: 1, name: 'start_protected_game.exe' })).toBeNull()
+    expect(owner({ pid: 1, name: 'x.exe', path: 'c:\\a\\b\\y\\x.exe' })).toBe(2)
+  })
+
+  it('listExes: só .exe, até 4 níveis, sem pastas de instaladores', async () => {
+    const tree: Record<string, ExeDirent[]> = {}
+    const dir = (name: string): ExeDirent => ({ name, isDirectory: () => true, isFile: () => false })
+    const file = (name: string): ExeDirent => ({ name, isDirectory: () => false, isFile: () => true })
+    tree['R'] = [file('Game.EXE'), file('readme.txt'), dir('_CommonRedist'), dir('Bin')]
+    tree['R\\_CommonRedist'] = [file('vc_redist.x64.exe')]
+    tree['R\\Bin'] = [dir('Win64')]
+    tree['R\\Bin\\Win64'] = [file('Jogo-Shipping.exe'), dir('a')]
+    tree['R\\Bin\\Win64\\a'] = [dir('b')]
+    tree['R\\Bin\\Win64\\a\\b'] = [file('nivel4.exe'), dir('c')]
+    tree['R\\Bin\\Win64\\a\\b\\c'] = [file('fundo.exe')]
+    const fs = { readdir: async (d: string) => { const t = Object.keys(tree).find((k) => k.toLowerCase() === d.toLowerCase()); if (!t) throw new Error('ENOENT'); return tree[t] } }
+    expect(MAX_DEPTH).toBe(4)
+    const all = ['game.exe', 'bin\\win64\\jogo-shipping.exe', 'bin\\win64\\a\\b\\nivel4.exe']
+    expect(await listExes('R', fs)).toEqual(all)
+    // a cache lê em segundo plano e responde null até lá
+    let now = 0
+    const idx = new ExeIndex({ now: () => now, fs })
+    expect(idx.get('R')).toBeNull()
+    await idx.idle()
+    expect(idx.get('R')).toEqual(all)
+    // passada a validade continua a responder com a lista velha enquanto lê de novo
+    now += 7 * 3600 * 1000
+    expect(idx.get('R')).toEqual(all)
+    await idx.idle()
   })
 })
 

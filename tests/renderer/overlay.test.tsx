@@ -25,6 +25,17 @@ describe('quick overlay', () => {
     expect(screen.getByRole('region', { name: 'Discord' }).textContent).toContain('Discord')
   })
 
+  it('as três caixas têm a mesma largura e a mesma altura', async () => {
+    installFakeApi()
+    render(<OverlayView />)
+    const grid = await screen.findByTestId('overlay-widgets')
+    expect(grid.style.gridTemplateColumns).toMatch(/^repeat\(3, minmax\(0(px)?, 1fr\)\)$/)
+    expect(grid.style.alignItems).toBe('stretch')
+    const boxes = [...grid.querySelectorAll('section')]
+    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Esta sessão', 'Próxima conquista', 'Discord'])
+    expect(new Set(boxes.map((b) => `${b.style.padding}|${b.style.minHeight}`)).size).toBe(1)
+  })
+
   it('a ilha abre ao passar o rato, fecha quando o rato sai e controla a música', async () => {
     const api = installFakeApi()
     render(<OverlayView />)

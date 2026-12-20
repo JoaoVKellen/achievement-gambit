@@ -15,6 +15,7 @@ import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses } from './launch/sessions'
+import { ExeIndex } from './launch/exeIndex'
 import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
 import { detectGog } from './platform/gog'
@@ -305,12 +306,15 @@ function startBackground(): void {
     if (discoverDue(db, Math.floor(Date.now() / 1000))) void refreshDiscoverNow(false).catch((e) => console.warn('Descobrir falhou', e))
   }, DISCOVER_CHECK_MS)
 
+  const exeIndex = new ExeIndex()
   watcher = new SessionWatcher({
     listProcesses: psListProcesses,
     now: Date.now,
     db,
     // jogos abertos pela Steam, pela Epic ou por atalho também contam
     installedDirs: () => repo.installedGameDirs(db),
+    // sem caminho legível (anti-batota) ou por outro caminho, o jogo reconhece-se pelos executáveis da pasta
+    exesOf: (dir) => exeIndex.get(dir),
     onSessionStarted: () => notifyDataChanged(),
     onGameClosed: (gameId) => {
       pendingCloseSyncs++

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import type { Db } from '../db/database'
 import { startSession, endSession } from '../db/repo'
+import { GENERIC_EXES } from './exeIndex'
 
 export interface ProcInfo {
   pid: number
@@ -22,6 +23,12 @@ export interface SessionWatcherDeps {
   installedDirs?(): { gameId: number; dir: string }[]
   /** Uma sessão abriu (jogo lançado pelo Gambit ou encontrado aberto). */
   onSessionStarted?(gameId: number): void
+  /**
+   * Executáveis de uma pasta de jogo (caminhos relativos, minúsculas), ou null enquanto não se sabe.
+   * Reconhecem o jogo quando o Windows não deixa ler o caminho do processo (anti-batota) ou quando o
+   * jogo corre por outro caminho para a mesma pasta.
+   */
+  exesOf?(dir: string): string[] | null
 }
 
 interface Watched {
@@ -74,6 +81,43 @@ export function usableDirs(list: { gameId: number; dir: string }[]): { gameId: n
     dirs.push({ gameId: x.gameId, dir })
   }
   return dirs.filter((a) => !dirs.some((b) => b !== a && b.dir.startsWith(a.dir + '\\')))
+}
+
+/**
+ * De que jogo é cada processo: primeiro pela pasta; depois, sem caminho legível, pelo nome do executável
+ * (só se for de um jogo só e não for um nome comum); com caminho noutra raiz, pelo fim do caminho
+ * (bin\\jogo.exe), para apanhar junções e discos montados numa pasta.
+ */
+export function processOwner(
+  dirs: { gameId: number; dir: string }[],
+  exesOf?: (dir: string) => string[] | null
+): (p: ProcInfo) => number | null {
+  const byName = new Map<string, Set<number>>()
+  const tails: { tail: string; gameId: number }[] = []
+  if (exesOf) {
+    for (const { gameId, dir } of dirs) {
+      let exes: string[] | null = null
+      try { exes = exesOf(dir) } catch { exes = null }
+      for (const rel of exes ?? []) {
+        const name = path.win32.basename(rel).toLowerCase()
+        if (GENERIC_EXES.has(name) || NOT_THE_GAME.has(name)) continue
+        const set = byName.get(name) ?? new Set<number>()
+        set.add(gameId)
+        byName.set(name, set)
+        if (rel.includes('\\')) tails.push({ tail: '\\' + rel.toLowerCase(), gameId })
+      }
+    }
+  }
+  const only = (ids: Set<number> | undefined): number | null => (ids && ids.size === 1 ? [...ids][0] : null)
+  return (p) => {
+    if (p.path) {
+      const inside = dirs.find((d) => isInside(p.path as string, d.dir))
+      if (inside) return inside.gameId
+      const n = norm(p.path)
+      return only(new Set(tails.filter((t) => n.endsWith(t.tail)).map((t) => t.gameId)))
+    }
+    return only(byName.get(p.name.toLowerCase()))
+  }
 }
 
 export class SessionWatcher {
@@ -132,13 +176,19 @@ export class SessionWatcher {
       }
       const nowMs = this.deps.now()
       const nowSec = Math.floor(nowMs / 1000) // a BD guarda segundos
+      let installed: { gameId: number; dir: string }[] = []
+      if (canScan) {
+        try { installed = usableDirs(this.deps.installedDirs?.() ?? []) } catch { installed = [] }
+      }
+      const known = [...installed, ...[...this.watched].filter(([id]) => !installed.some((d) => d.gameId === id)).map(([gameId, w]) => ({ gameId, dir: w.dir }))]
+      const owner = processOwner(known, this.deps.exesOf ? (d) => this.deps.exesOf!(d) : undefined)
       // com a lista já lida, procurar jogos abertos fora do Gambit não custa nada
       if (canScan) {
         this.lastScan = nowMs
-        this.detect(procs, nowSec)
+        this.detect(procs, nowSec, installed, owner)
       }
       for (const [gameId, w] of [...this.watched]) {
-        const running = procs.some((p) => p.path && isInside(p.path, w.dir))
+        const running = procs.some((p) => (p.path && isInside(p.path, w.dir)) || (!NOT_THE_GAME.has(p.name.toLowerCase()) && owner(p) === gameId))
         if (w.sessionId === null) {
           if (running) {
             w.sessionId = startSession(this.deps.db, gameId, nowSec)
@@ -158,21 +208,16 @@ export class SessionWatcher {
   }
 
   /** Jogos instalados com um processo aberto e que ninguém está a vigiar: sessão aberta agora. */
-  private detect(procs: ProcInfo[], nowSec: number): void {
-    let dirs: { gameId: number; dir: string }[]
-    try {
-      dirs = usableDirs(this.deps.installedDirs?.() ?? [])
-    } catch {
-      return
-    }
+  private detect(procs: ProcInfo[], nowSec: number, dirs: { gameId: number; dir: string }[], owner: (p: ProcInfo) => number | null): void {
     if (dirs.length === 0) return
-    const paths = procs
-      .filter((p) => p.path && !NOT_THE_GAME.has(p.name.toLowerCase()) && !NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))
-      .map((p) => p.path as string)
-    if (paths.length === 0) return
+    const found = new Set<number>()
+    for (const p of procs) {
+      if (NOT_THE_GAME.has(p.name.toLowerCase()) || (p.path && NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))) continue
+      const id = owner(p)
+      if (id !== null) found.add(id)
+    }
     for (const { gameId, dir } of dirs) {
-      if (this.watched.has(gameId)) continue
-      if (!paths.some((p) => isInside(p, dir))) continue
+      if (this.watched.has(gameId) || !found.has(gameId)) continue
       this.watched.set(gameId, { dir, deadline: Number.POSITIVE_INFINITY, sessionId: startSession(this.deps.db, gameId, nowSec) })
       this.started(gameId)
     }

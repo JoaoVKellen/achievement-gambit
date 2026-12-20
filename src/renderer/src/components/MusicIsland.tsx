@@ -145,8 +145,8 @@ export function IslandPanel({ media, onControl, colors = ON_DARK }: { media: Med
 }
 
 /**
- * Dynamic island da barra de cima: um comprimido com a música a tocar; clicar abre os comandos
- * por baixo. Esc ou um clique fora fecham.
+ * Dynamic island da barra de cima: um comprimido com a música a tocar. Passar o rato (ou o foco do
+ * teclado, ou um clique) abre os comandos por baixo; sair com o rato, Esc ou um clique fora fecham.
  */
 export function TitleBarIsland({ accent, button }: { accent: string; button: string }): JSX.Element {
   const t = useTheme()
@@ -182,11 +182,14 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
   }
   return (
     <div ref={box} data-testid="music-island" className={media?.playing ? '' : 'ag-paused'}
+      onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}
       style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
       <style>{ISLAND_CSS}</style>
       <button
         type="button" aria-expanded={open} aria-label={`${media.title}, ${media.artist}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(true)}
         style={{ ...material, display: 'flex', alignItems: 'center', justifyContent: open ? 'center' : 'flex-start', gap: 8, height: 26, width, padding: open ? '0 8px' : '0 10px 0 4px', boxSizing: 'border-box', borderRadius: 13, color: t.text, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', transition: 'width .35s cubic-bezier(.34,1.3,.64,1)' }}
       >
         <Cover src={media.cover} size={18} radius={9} />
@@ -198,9 +201,12 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
         {media && <Eq height={14} />}
       </button>
       {open && (
-        <div className="ag-drop" role="dialog" aria-label="Música"
-          style={{ ...material, position: 'absolute', top: 33, left: '50%', marginLeft: -200, width: 400, borderRadius: 20, boxShadow: `${t.hi}, 0 18px 40px rgba(0,0,0,${t.dark ? 0.35 : 0.14})` }}>
-          <IslandPanel media={media} onControl={control} colors={colors} />
+        // a faixa transparente por cima do painel liga-o à pílula: o rato passa de um para o outro sem o fechar
+        <div style={{ position: 'absolute', top: 26, left: '50%', marginLeft: -200, width: 400, paddingTop: 7, WebkitAppRegion: 'no-drag' } as CSSProperties}>
+          <div className="ag-drop" role="dialog" aria-label="Música"
+            style={{ ...material, borderRadius: 20, boxShadow: `${t.hi}, 0 18px 40px rgba(0,0,0,${t.dark ? 0.35 : 0.14})` }}>
+            <IslandPanel media={media} onControl={control} colors={colors} />
+          </div>
         </div>
       )}
     </div>
