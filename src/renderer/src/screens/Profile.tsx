@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { AccountId, MediaKind, ProfileView, SettingsView } from '../../../shared/api'
-import { BadgeTile } from '../components/BadgeTile'
 import { IconChat, IconImage, IconLock } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
 import { Screen, StatTile } from '../components/ui'
@@ -14,7 +13,6 @@ import { api, useData } from '../data'
 import { fmtNum } from '../format'
 import { useTheme, type Theme } from '../theme'
 
-const MAX_FEATURED = 3
 
 /** Gradientes dos banners pré-definidos (o "montanhas" é uma imagem). */
 const BANNER_GRADIENTS: Record<string, string> = {
@@ -80,18 +78,19 @@ export function Profile(): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getProfile(), [])
   const settings = useData((a) => a.getSettings(), [])
-  const [featured, setFeatured] = useState<string[]>([])
+  const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [custom, setCustom] = useState('')
   useEffect(() => {
     if (!data) return
-    setFeatured(data.featuredBadges.map((b) => b.id))
     setEmblem(data.emblem)
     setTags(data.tags)
     if (data.titleCustom && data.title) setCustom(data.title)
   }, [data])
+  // ao abrir a edição, leva a vista até ao painel
+  useEffect(() => { if (editing) document.getElementById('personalizar')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [editing])
   if (!data) return <Screen>{null}</Screen>
 
   const fail = (what: string) => (e: unknown): void => {
@@ -100,18 +99,6 @@ export function Profile(): JSX.Element {
   }
   const run = (p: Promise<void>, what: string): void => { setMessage(null); p.catch(fail(what)) }
 
-  const earned = data.badges.filter((b) => b.tier >= 1)
-  const toggleFeatured = (id: string): void => {
-    const prev = featured
-    const next = prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_FEATURED ? [...prev, id] : prev
-    if (next === prev) return
-    setFeatured(next)
-    setMessage(null)
-    api().setFeaturedBadges(next).catch(() => {
-      setFeatured(prev)
-      setMessage('Não foi possível guardar os distintivos em destaque.')
-    })
-  }
   const saveLook = (nextEmblem: string | null, nextTags: string[]): void => {
     const prev = { emblem, tags }
     setEmblem(nextEmblem)
@@ -135,14 +122,22 @@ export function Profile(): JSX.Element {
 
   const name = data.name ?? 'Jogador'
   const medals = recentMedals(data.level)
-  const badgeTitles = data.availableTitles.filter((x) => !LEVEL_MILESTONES.some((m) => m.title === x))
   const shownTitle = data.title ?? ''
 
   return (
     <Screen gap={20} top={28}>
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
       <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
-        <Banner data={data} />
+        <div style={{ position: 'relative' }}>
+          <Banner data={data} />
+          <button
+            type="button" aria-expanded={editing} aria-controls="personalizar"
+            onClick={() => { setEditing((e) => !e); setMessage(null) }}
+            style={{ position: 'absolute', top: 14, right: 14, display: 'flex', alignItems: 'center', gap: 6, height: 34, padding: '0 14px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.25)', background: editing ? t.accentBtn : 'rgba(10,12,18,0.55)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}
+          >
+            {editing ? 'Concluir' : 'Editar perfil'}
+          </button>
+        </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, padding: '0 24px 22px', marginTop: -52, position: 'relative', flexWrap: 'wrap' }}>
           <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={108} />
           <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -180,6 +175,7 @@ export function Profile(): JSX.Element {
             <StatTile label="Lendárias" value={fmtNum(data.stats.legendary)} color={t.goldText} />
           </div>
 
+          {editing && (
           <section id="personalizar" aria-labelledby="pers-h" style={{ borderRadius: 20, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 22, ...pane(t) }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <h2 id="pers-h" style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
@@ -207,15 +203,6 @@ export function Profile(): JSX.Element {
                         : <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', border: `1px dashed ${t.sep}`, boxSizing: 'border-box' }} />}
                       <span style={{ flex: 1 }}>{m.title}</span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>{locked && <IconLock size={11} />}Nível {m.level}</span>
-                    </button>
-                  )
-                })}
-                {badgeTitles.map((x) => {
-                  const on = !data.titleCustom && shownTitle === x
-                  return (
-                    <button key={x} type="button" aria-label={`Usar o título ${x}`} aria-pressed={on} onClick={() => run(api().setTitle(x), 'o título')}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 12px', borderRadius: 10, ...selected(t, on), color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }}>
-                      <span>{x}</span><span style={{ fontSize: 11, color: t.sub }}>Distintivo</span>
                     </button>
                   )
                 })}
@@ -336,6 +323,7 @@ export function Profile(): JSX.Element {
               </div>
             </Block>
           </section>
+          )}
         </div>
 
         <aside style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 0 : 20, minWidth: 0 }}>
@@ -348,29 +336,6 @@ export function Profile(): JSX.Element {
               style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'not-allowed' }}>
               <IconChat size={15} />Ligar o Discord (em breve)
             </button>
-          </section>
-
-          <section aria-labelledby="dest-h" style={{ borderRadius: 20, padding: '18px 18px', display: 'flex', flexDirection: 'column', gap: 10, ...pane(t) }}>
-            <h2 id="dest-h" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Distintivos em destaque</h2>
-            <span style={{ fontSize: 12, color: t.sub }}>Escolhe até {MAX_FEATURED} ({featured.length}/{MAX_FEATURED}).</span>
-            {earned.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Ainda não tens distintivos para destacar.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {earned.map((b) => {
-                  const on = featured.includes(b.id)
-                  const disabled = !on && featured.length >= MAX_FEATURED
-                  return (
-                    <button
-                      key={b.id} type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => toggleFeatured(b.id)} aria-label={b.name}
-                      style={{ padding: 0, border: `2px solid ${on ? t.accentBtn : 'transparent'}`, borderRadius: 16, background: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}
-                    >
-                      <BadgeTile b={b} />
-                    </button>
-                  )
-                })}
-              </div>
-            )}
           </section>
         </aside>
       </div>

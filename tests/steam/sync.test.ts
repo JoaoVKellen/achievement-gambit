@@ -357,7 +357,8 @@ describe('recomputeProgress', () => {
       repo.endSession(db, repo.startSession(db, id, start), start + 60)
     }
     recomputeProgress(db, NOW)
-    expect(repo.getProfile(db).title).toBe('Maratonista')
+    // sem distintivos, o título automático é o do marco de nível (nível 1: Novato)
+    expect(repo.getProfile(db).title).toBe('Novato')
     repo.saveProfile(db, { title: 'Outro' })
     recomputeProgress(db, NOW)
     expect(repo.getProfile(db).title).toBe('Outro')
@@ -376,7 +377,7 @@ describe('recomputeProgress', () => {
   it('título automático só uma vez: se for limpo (null) não volta', () => {
     fourteenDays()
     recomputeProgress(db, NOW)
-    expect(repo.getProfile(db).title).toBe('Maratonista')
+    expect(repo.getProfile(db).title).toBe('Novato')
     expect(repo.getSyncState(db, 'title_auto')).toBe('1')
     repo.saveProfile(db, { title: null })
     recomputeProgress(db, NOW)

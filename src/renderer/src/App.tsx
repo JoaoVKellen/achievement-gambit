@@ -8,7 +8,6 @@ import { Sidebar, type ScreenName } from './components/Sidebar'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { useData } from './data'
 import { Achievements } from './screens/Achievements'
-import { Badges } from './screens/Badges'
 import { Game } from './screens/Game'
 import { Home } from './screens/Home'
 import { Library } from './screens/Library'
@@ -59,7 +58,6 @@ export function App(): JSX.Element {
         <style>{GLASS_CSS}</style>
         <LaunchProvider>
         <TitleBar
-          onSearch={(q) => { setSearch(q); setScreen('library') }}
           onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
@@ -72,7 +70,6 @@ export function App(): JSX.Element {
           {screen === 'library' && <Library key={search} initialSearch={search} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} />}
           {screen === 'achievements' && <Achievements />}
-          {screen === 'badges' && <Badges />}
           {screen === 'timeline' && <Timeline />}
           {screen === 'profile' && <Profile />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} />}

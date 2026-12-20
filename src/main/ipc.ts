@@ -8,7 +8,7 @@ import { installTarget, launch, playTarget, type Opener } from './launch/launche
 import { clearSteamKey, isValidSteamKeyFormat, loadSteamKey, saveSteamKey, type Cipher, type SecretStore } from './secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from './steam/api'
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
-import { titlesFor } from './xp/badges'
+import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
@@ -33,6 +33,7 @@ import {
   type SteamStatus,
   type Appearance,
   type MediaKind,
+  type NewsItem,
   type ProfileView
 } from '../shared/api'
 
@@ -134,7 +135,24 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
-  const titlesNow = (): string[] => [...levelTitlesFor(level()), ...titlesFor(currentBadges(db))]
+  // os distintivos saíram da app: os títulos vêm só dos marcos de nível
+  const titlesNow = (): string[] => levelTitlesFor(level())
+
+  /** notícias guardadas 30 minutos, para o Início não pedir à Steam sempre que abre */
+  let newsCache: { at: number; items: NewsItem[] } | null = null
+  async function news(): Promise<NewsItem[]> {
+    if (!deps.http) return []
+    if (newsCache && deps.now() - newsCache.at < 30 * 60_000) return newsCache.items
+    const sources = libraryView(db, {})
+      .filter((g) => g.steamAppId !== null)
+      .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0) || b.hoursPlayed - a.hoursPlayed)
+      .slice(0, 8)
+      .map((g) => ({ gameId: g.id, name: g.name, steamAppId: g.steamAppId as number }))
+    const items = await steamNews(deps.http, sources)
+    // sem internet não se guarda o vazio, para voltar a tentar na próxima abertura
+    if (items.length > 0) newsCache = { at: deps.now(), items }
+    return items
+  }
 
   function fullProfile(): ProfileView {
     const p = profileView(db)
@@ -144,6 +162,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const presetKey = BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key
     return {
       ...p,
+      // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
+      title: p.title && !p.titleCustom && !titlesNow().includes(p.title) ? null : p.title,
       availableTitles: [...new Set(titlesNow())],
       banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: presetKey },
       customAvatarUrl: dir ? loadMedia(dir, 'avatar') : null
@@ -207,6 +227,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
   return {
     getHome: async () => homeView(db),
+    getNews: () => news(),
+    async openNews(steamAppId, id) {
+      if (!Number.isInteger(steamAppId) || steamAppId <= 0 || typeof id !== 'string' || !/^\d{1,25}$/.test(id)) throw new Error('Notícia inválida')
+      await deps.opener.openExternal(newsUrl(steamAppId, id))
+    },
     getLibrary: async (filter) => libraryView(db, filter ?? {}),
     getGame: async (id) => gameView(db, requireId(id)),
     getProfile: async () => fullProfile(),

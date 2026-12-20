@@ -26,7 +26,7 @@ describe('aparência', () => {
     const api = installFakeApi()
     render(<App />)
     const root = await screen.findByTestId('app-root')
-    await screen.findByText('Boa', { exact: false })
+    await screen.findByRole('button', { name: 'Ver biblioteca' })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar para o tema claro' }))
     expect(root.getAttribute('data-theme')).toBe('light')
     expect(api.setAppearance).toHaveBeenCalledWith({ mode: 'claro', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
@@ -51,11 +51,27 @@ describe('aparência', () => {
     expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'claro', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'pedra' })
     expect(root.getAttribute('data-theme')).toBe('light')
   })
-  it('Ctrl+K põe o cursor na pesquisa da barra de título', async () => {
+  it('a barra de cima já não tem pesquisa e os Distintivos saíram da barra lateral', async () => {
     installFakeApi()
     render(<App />)
-    const box = await screen.findByRole('searchbox', { name: 'Procurar jogos' })
-    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-    expect(document.activeElement).toBe(box)
+    const nav = await screen.findByRole('navigation', { name: 'Navegação principal' })
+    expect(nav.textContent).not.toContain('Distintivos')
+    expect(screen.getByTestId('title-bar').querySelector('input')).toBeNull()
+  })
+  it('o Início abre com o banner de destaque: último jogo e notícia da Steam', async () => {
+    const { game } = await import('./fakeApi')
+    const api = installFakeApi({
+      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], profile: (await import('./fakeApi')).profile }),
+      getNews: async () => [{ id: '42', gameId: 1, gameName: 'Dark Souls', steamAppId: 570, title: 'Patch 1.2', excerpt: 'Correções', date: 1_766_000_000 }]
+    })
+    render(<App />)
+    const hero = await screen.findByRole('region', { name: 'Destaques' })
+    expect(hero.textContent).toContain('Dark Souls')
+    expect(hero.textContent).toContain('ÚLTIMO JOGADO')
+    fireEvent.click(screen.getByRole('button', { name: 'Destaque seguinte' }))
+    expect(hero.textContent).toContain('Patch 1.2')
+    fireEvent.click(screen.getByRole('button', { name: 'Ler notícia' }))
+    expect(api.openNews).toHaveBeenCalledWith(570, '42')
+    expect(await screen.findByRole('button', { name: 'Dark Souls: Patch 1.2' })).toBeTruthy()
   })
 })

@@ -140,8 +140,10 @@ describe('setFeaturedBadges', () => {
 describe('setTitle', () => {
   it('só títulos disponíveis ou null', async () => {
     repo.setBadge(db, 'completista', 3, 10)
-    await h.setTitle('Completista')
-    expect(repo.getProfile(db).title).toBe('Completista')
+    await h.setTitle('Novato')
+    expect(repo.getProfile(db).title).toBe('Novato')
+    // os distintivos saíram: os títulos deles já não são aceites
+    await expect(h.setTitle('Completista')).rejects.toThrow()
     await expect(h.setTitle('Fénix')).rejects.toThrow()
     await h.setTitle(null)
     expect(repo.getProfile(db).title).toBeNull()
@@ -154,11 +156,32 @@ describe('setTitle', () => {
       repo.endSession(db, repo.startSession(db, id, start), start + 60)
     }
     recomputeProgress(db, 2_000_000_000)
-    expect(repo.getProfile(db).title).toBe('Maratonista')
+    expect(repo.getProfile(db).title).toBe('Novato')
     await h.setTitle(null)
     expect(repo.getSyncState(db, 'title_chosen')).toBe('1')
     recomputeProgress(db, 2_000_000_000)
     expect(repo.getProfile(db).title).toBeNull()
+  })
+})
+
+describe('notícias da Steam', () => {
+  it('getNews pede à Steam pelos jogos com appid e guarda 30 min; sem http devolve vazio', async () => {
+    expect(await h.getNews()).toEqual([])
+    const urls: string[] = []
+    deps.http = async (url) => { urls.push(url); return { ok: true, status: 200, json: async () => ({ appnews: { newsitems: [{ gid: '9', title: 'Patch', contents: 'x', date: 5, feed_type: 1 }] } }) } }
+    h = createHandlers(deps)
+    const out = await h.getNews()
+    expect(out).toEqual([{ id: '9', gameId, gameName: 'DS3', steamAppId: 374320, title: 'Patch', excerpt: 'x', date: 5 }])
+    expect(urls).toHaveLength(1)
+    expect(urls[0]).toContain('appid=374320')
+    await h.getNews()
+    expect(urls).toHaveLength(1)
+  })
+  it('openNews só abre endereços da loja da Steam feitos com números', async () => {
+    await h.openNews(374320, '123')
+    expect(opened.at(-1)).toBe('https://store.steampowered.com/news/app/374320/view/123')
+    await expect(h.openNews(374320, 'https://mau.example')).rejects.toThrow()
+    await expect(h.openNews(-1, '1')).rejects.toThrow()
   })
 })
 

@@ -4,25 +4,28 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { installFakeApi, profile } from './fakeApi'
 
+/** A personalização só aparece depois de carregar em "Editar perfil". */
+async function openEditor(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
+}
+
 describe('Profile', () => {
-  it('só deixa destacar distintivos com grau e grava a escolha e o título', async () => {
-    const api = installFakeApi({
-      getProfile: async () => ({
-        ...profile,
-        availableTitles: ['Completista', 'Caçador'],
-        badges: [
-          { id: 'a', name: 'Completista', tier: 2, progress: { current: 5, next: 10 } },
-          { id: 'b', name: 'Explorador', tier: 0, progress: { current: 0, next: 1 } }
-        ]
-      })
-    })
+  it('a personalização fica escondida até carregar em Editar perfil', async () => {
+    installFakeApi()
     render(<Profile />)
-    expect(await screen.findByRole('checkbox', { name: 'Completista' })).toBeTruthy()
-    expect(screen.queryByRole('checkbox', { name: 'Explorador' })).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Completista' }))
-    expect(api.setFeaturedBadges).toHaveBeenCalledWith(['a'])
-    fireEvent.click(screen.getByRole('button', { name: 'Usar o título Caçador' }))
-    expect(api.setTitle).toHaveBeenCalledWith('Caçador')
+    await screen.findByRole('button', { name: 'Editar perfil' })
+    expect(screen.queryByRole('heading', { name: 'Personalizar perfil' })).toBeNull()
+    await openEditor()
+    expect(screen.getByRole('heading', { name: 'Personalizar perfil' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }))
+    expect(screen.queryByRole('heading', { name: 'Personalizar perfil' })).toBeNull()
+  })
+  it('já não há distintivos no perfil', async () => {
+    installFakeApi()
+    render(<Profile />)
+    await openEditor()
+    expect(screen.queryByText('Distintivos em destaque')).toBeNull()
+    expect(screen.queryByText('Distintivo')).toBeNull()
   })
 })
 
@@ -31,27 +34,29 @@ describe('Profile com refresco', () => {
     const { App } = await import('../../src/renderer/src/App')
     const { mockSystemDark } = await import('./fakeApi')
     mockSystemDark(false)
-    let title: string | null = 'Completista'
+    let title: string | null = 'Novato'
     let emit: () => void = () => undefined
     installFakeApi({
-      getProfile: async () => ({ ...profile, title, availableTitles: ['Completista', 'Caçador'] }),
+      getProfile: async () => ({ ...profile, title, availableTitles: ['Novato', 'Aprendiz'] }),
       setTitle: async (t) => { title = t; emit() },
       onDataChanged: (cb) => { const prev = emit; emit = () => { prev(); cb() }; return () => undefined }
     })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir perfil' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Caçador' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir perfil' }).textContent).toContain('Nível 12 · Caçador'))
-    expect(screen.getByRole('region', { name: 'Cabeçalho do perfil' }).textContent).toContain('Caçador')
+    await openEditor()
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Aprendiz' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir perfil' }).textContent).toContain('Nível 12 · Aprendiz'))
+    expect(screen.getByRole('region', { name: 'Cabeçalho do perfil' }).textContent).toContain('Aprendiz')
   })
 
   it('se guardar falhar, mostra mensagem', async () => {
     installFakeApi({
-      getProfile: async () => ({ ...profile, availableTitles: ['Completista', 'Caçador'] }),
+      getProfile: async () => ({ ...profile, availableTitles: ['Novato', 'Aprendiz'] }),
       setTitle: async () => { throw new Error('x') }
     })
     render(<Profile />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Caçador' }))
+    await openEditor()
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Aprendiz' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Não foi possível guardar o título.'))
   })
 })
@@ -60,6 +65,7 @@ describe('Profile v2', () => {
   it('títulos de nível: abertos até ao nível atual, bloqueados acima', async () => {
     const api = installFakeApi()
     render(<Profile />)
+    await openEditor()
     const aprendiz = await screen.findByRole('button', { name: 'Usar o título Aprendiz' })
     expect((screen.getByRole('button', { name: 'Aventureiro: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(aprendiz)
@@ -68,6 +74,7 @@ describe('Profile v2', () => {
   it('título escrito pelo jogador vai com custom = true', async () => {
     const api = installFakeApi()
     render(<Profile />)
+    await openEditor()
     fireEvent.change(await screen.findByLabelText('O meu título'), { target: { value: '  Rei dos Souls ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Usar este' }))
     expect(api.setTitle).toHaveBeenCalledWith('Rei dos Souls', true)
@@ -75,6 +82,7 @@ describe('Profile v2', () => {
   it('efeitos abrem com o nível', async () => {
     const api = installFakeApi()
     render(<Profile />)
+    await openEditor()
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o efeito Metálico' }))
     expect(api.setTitleEffect).toHaveBeenCalledWith('metal')
     expect((screen.getByRole('button', { name: 'Efeito Halo: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
@@ -89,6 +97,7 @@ describe('Profile v2', () => {
   it('banner: escolher um pré-definido e mostrar o ficheiro do jogador', async () => {
     const api = installFakeApi({ getProfile: async () => ({ ...profile, banner: { kind: 'file', url: 'data:image/gif;base64,R0lGODlh' } }) })
     render(<Profile />)
+    await openEditor()
     fireEvent.click(await screen.findByRole('button', { name: 'Ardósia' }))
     expect(api.setBannerPreset).toHaveBeenCalledWith('ardosia')
     expect(screen.getByTestId('profile-banner').querySelector('img')?.getAttribute('src')).toBe('data:image/gif;base64,R0lGODlh')

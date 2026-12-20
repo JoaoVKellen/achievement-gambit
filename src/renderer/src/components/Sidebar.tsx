@@ -4,16 +4,15 @@ import { fmtNum } from '../format'
 import { glass } from '../glass'
 import { Avatar } from '../look'
 import { useTheme } from '../theme'
-import { IconGear, IconGrid, IconHome, IconList, IconMedal, IconTrophy, IconUser } from './Icons'
+import { IconGear, IconGrid, IconHome, IconList, IconTrophy, IconUser } from './Icons'
 import { ProgressBar } from './ProgressBar'
 
-export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'badges' | 'timeline' | 'profile' | 'settings'
+export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'timeline' | 'profile' | 'settings'
 
 const ITEMS: { key: ScreenName; label: string; icon: ReactNode; also?: ScreenName }[] = [
   { key: 'home', label: 'Início', icon: <IconHome /> },
   { key: 'library', label: 'Biblioteca', icon: <IconGrid />, also: 'game' },
   { key: 'achievements', label: 'Conquistas', icon: <IconTrophy /> },
-  { key: 'badges', label: 'Distintivos', icon: <IconMedal /> },
   { key: 'timeline', label: 'Percurso', icon: <IconList /> },
   { key: 'profile', label: 'Perfil', icon: <IconUser /> },
   { key: 'settings', label: 'Definições', icon: <IconGear /> }

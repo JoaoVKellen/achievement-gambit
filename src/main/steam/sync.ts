@@ -1,8 +1,9 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { evaluateAppAchievements, type GameStats } from '../xp/appAchievements'
-import { evaluateBadges, longestStreakDays, titlesFor } from '../xp/badges'
-import { playtimeXp, xpFor } from '../xp/rules'
+import { evaluateBadges, longestStreakDays } from '../xp/badges'
+import { levelFromXp, playtimeXp, xpFor } from '../xp/rules'
+import { levelTitlesFor } from '../../shared/profileLook'
 import {
   SteamKeyError,
   SteamOfflineError,
@@ -317,7 +318,8 @@ export function recomputeProgress(db: Db, nowSec: number): void {
         .get() as { n: number }
     ).n
     const patch: Partial<repo.Profile> = { xpTotal: unlockedXp + playtimeXp(totalSecondsAll) }
-    const titles = titlesFor(badges)
+    // os distintivos saíram da app: o título automático é o do marco de nível mais alto
+    const titles = levelTitlesFor(levelFromXp(patch.xpTotal as number).level).slice(-1).reverse()
     // atribui o título automático uma só vez, e nunca depois de o utilizador ter escolhido (nem null)
     if (
       repo.getProfile(db).title === null &&
