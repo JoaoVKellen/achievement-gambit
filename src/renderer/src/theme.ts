@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Appearance, Origin, Platform, RarityTier } from '../../shared/api'
+import { DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, darkTone, lightTone } from '../../shared/tones'
 
 export interface Theme {
   dark: boolean
@@ -66,7 +67,7 @@ const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' 
 const lightBase: typeof darkBase = {
   dark: false,
   bg: '#E4E7ED', side: '#DCE0E8', surface: '#F1F3F6', fill: 'rgba(20,26,40,0.08)', sep: 'rgba(20,26,40,0.10)',
-  text: '#1E2128', sub: '#535967', accentText: '#2B50BE', accentBtn: '#3D63D6', accentSoft: 'rgba(61,99,214,0.12)',
+  text: '#1B1E25', sub: '#474C58', accentText: '#2B50BE', accentBtn: '#3D63D6', accentSoft: 'rgba(61,99,214,0.12)',
   gold: '#8A6414', goldSoft: 'rgba(200,150,40,0.16)', goldText: '#7A5710',
   purple: '#5B3DB8', purpleSoft: 'rgba(110,80,220,0.12)',
   blue: '#2B50BE', blueSoft: 'rgba(61,99,214,0.12)',
@@ -79,29 +80,34 @@ const lightBase: typeof darkBase = {
   ring: '#3D63D6'
 }
 
-export const WALL_GLASS =
-  'radial-gradient(900px 600px at 6% 4%, rgba(92,124,230,0.30), rgba(92,124,230,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(140,100,220,0.24), rgba(140,100,220,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(50,150,160,0.16), rgba(50,150,160,0) 62%), #1A1C22'
-export const WALL_GLASS_LIGHT =
-  'radial-gradient(900px 600px at 6% 4%, rgba(120,150,240,0.26), rgba(120,150,240,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(170,140,235,0.22), rgba(170,140,235,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(90,190,190,0.16), rgba(90,190,190,0) 62%), #E4E7ED'
+const glow = (base: string, a1: number, a2: number, a3: number): string =>
+  `radial-gradient(900px 600px at 6% 4%, rgba(92,124,230,${a1}), rgba(92,124,230,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(140,100,220,${a2}), rgba(140,100,220,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(50,150,160,${a3}), rgba(50,150,160,0) 62%), ${base}`
+
+export const WALL_GLASS = glow('#1A1C22', 0.3, 0.24, 0.16)
 
 export function makeTheme(a: Appearance): Theme {
   const solid = a.look === 'solido'
   const flow = a.layout === 'continuo'
   if (a.mode === 'claro') {
+    const tone = lightTone(a.lightTone)
+    const base = { ...lightBase, bg: tone.bg, side: tone.side, surface: tone.surface, solid, flow }
     return solid
-      ? { ...lightBase, solid, flow, wall: '#E4E7ED', glass: '#F1F3F6', glassStrong: '#F7F8FA', edge: 'rgba(20,26,40,0.08)', hi: '0 1px 2px rgba(30,40,70,0.08)' }
+      ? { ...base, wall: tone.bg, glass: tone.surface, glassStrong: tone.field, edge: 'rgba(20,26,40,0.10)', hi: '0 1px 2px rgba(30,40,70,0.10)' }
       : {
-          ...lightBase, solid, flow, wall: WALL_GLASS_LIGHT,
-          glass: 'linear-gradient(160deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.50) 45%, rgba(240,243,248,0.42) 100%)',
-          glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.68) 100%)',
-          edge: 'rgba(255,255,255,0.78)',
-          hi: 'inset 0 1px 0 rgba(255,255,255,0.95), 0 10px 28px rgba(30,40,70,0.10)'
+          ...base, wall: glow(tone.bg, 0.22, 0.18, 0.12),
+          // vidro claro mais abafado: pouco branco por cima de um fundo já médio
+          glass: 'linear-gradient(160deg, rgba(255,255,255,0.40) 0%, rgba(255,255,255,0.26) 45%, rgba(255,255,255,0.18) 100%)',
+          glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.36) 100%)',
+          edge: 'rgba(255,255,255,0.45)',
+          hi: 'inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 28px rgba(30,40,70,0.12)'
         }
   }
+  const tone = darkTone(a.darkTone)
+  const base = { ...darkBase, bg: tone.bg, side: tone.side, surface: tone.surface, solid, flow }
   return solid
-    ? { ...darkBase, solid, flow, wall: '#1A1C22', glass: '#22252C', glassStrong: '#2A2D35', edge: 'rgba(255,255,255,0.07)', hi: '0 1px 2px rgba(0,0,0,0.20)' }
+    ? { ...base, wall: tone.bg, glass: tone.surface, glassStrong: tone.field, edge: 'rgba(255,255,255,0.07)', hi: '0 1px 2px rgba(0,0,0,0.20)' }
     : {
-        ...darkBase, solid, flow, wall: WALL_GLASS,
+        ...base, wall: glow(tone.bg, 0.3, 0.24, 0.16),
         glass: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 38%, rgba(40,44,56,0.36) 100%)',
         glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 40%, rgba(44,48,60,0.62) 100%)',
         edge: 'rgba(255,255,255,0.13)',
@@ -109,7 +115,7 @@ export function makeTheme(a: Appearance): Theme {
       }
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', look: 'vidro', layout: 'blocos' }
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE }
 export const themes = { escuro: makeTheme(DEFAULT_APPEARANCE), claro: makeTheme({ ...DEFAULT_APPEARANCE, mode: 'claro' }) }
 
 export const ThemeContext = createContext<Theme>(themes.escuro)

@@ -2,7 +2,7 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Appearance } from '../../shared/api'
 import { Sidebar, type ScreenName } from './components/Sidebar'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
@@ -22,6 +22,7 @@ import { api } from './data'
 
 export function App(): JSX.Element {
   const [screen, setScreen] = useState<ScreenName>('home')
+  const scroller = useRef<HTMLDivElement>(null)
   const [gameId, setGameId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const [override, setOverride] = useState<Appearance | null>(null)
@@ -39,6 +40,9 @@ export function App(): JSX.Element {
   const openGame = useCallback((id: number) => { setGameId(id); setScreen('game') }, [])
   const go = useCallback((s: ScreenName) => { if (s === 'library') setSearch(''); setScreen(s) }, [])
 
+  // cada ecrã novo abre no topo
+  useEffect(() => { scroller.current?.scrollTo?.({ top: 0 }) }, [screen])
+
   useEffect(() => {
     document.body.style.margin = '0'
     document.body.style.background = theme.bg
@@ -49,18 +53,20 @@ export function App(): JSX.Element {
     <ThemeContext.Provider value={theme}>
       <div
         data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout}
-        style={{ minHeight: '100vh', background: theme.wall, backgroundAttachment: 'fixed', fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
+        style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
       >
         <style>{GLASS_CSS}</style>
         <TitleBar
           onSearch={(q) => { setSearch(q); setScreen('library') }}
           onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
         />
-        <div style={{ display: 'flex', flexWrap: 'wrap', minHeight: 'calc(100vh - 36px)' }}>
-          <div style={{ flex: '0 0 248px', display: 'flex' }}>
+        {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
+        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <div className="ag-scroll" style={{ flex: '0 0 248px', display: 'flex', overflowY: 'auto' }}>
             <Sidebar profile={profile.data} active={screen} onNavigate={go} />
           </div>
-          {screen === 'home' && <Home onOpenGame={openGame} onSearch={(q) => { setSearch(q); setScreen('library') }} onNavigate={go} />}
+          <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
+          {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} />}
           {screen === 'library' && <Library key={search} initialSearch={search} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={() => setScreen('library')} />}
           {screen === 'achievements' && <Achievements />}
@@ -68,6 +74,7 @@ export function App(): JSX.Element {
           {screen === 'timeline' && <Timeline />}
           {screen === 'profile' && <Profile />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} />}
+          </div>
         </div>
         <UpdateBanner />
         <WhatsNew />

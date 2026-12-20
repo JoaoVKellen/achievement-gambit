@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
@@ -55,7 +56,7 @@ const TITLE_BAR_HEIGHT = 36
 
 function overlayFor(a: Appearance): { color: string; symbolColor: string; height: number } {
   // fundo transparente: a barra desenhada pela app vê-se por trás dos botões da janela
-  return { color: '#00000000', symbolColor: a.mode === 'claro' ? '#3A3F4B' : '#C9CED8', height: TITLE_BAR_HEIGHT }
+  return { color: '#00000000', symbolColor: a.mode === 'claro' ? '#474C58' : '#A3A8B5', height: TITLE_BAR_HEIGHT }
 }
 
 function createWindow(): BrowserWindow {
@@ -67,7 +68,7 @@ function createWindow(): BrowserWindow {
     // sem a moldura nem o menu do Windows: a app desenha a sua barra e o Windows só os botões
     titleBarStyle: 'hidden',
     titleBarOverlay: overlayFor(look),
-    backgroundColor: look.mode === 'claro' ? '#E4E7ED' : '#1A1C22',
+    backgroundColor: look.mode === 'claro' ? lightTone(look.lightTone).bg : darkTone(look.darkTone).bg,
     webPreferences: {
       // electron-vite gera o preload em CommonJS (out/preload/index.js), exigido por sandbox: true
       preload: join(__dirname, '../preload/index.js'),

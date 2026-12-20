@@ -28,7 +28,7 @@ export function Sidebar({
   const into = profile?.xpIntoLevel ?? 0
   const next = profile?.xpForNext ?? 100
   return (
-    <div style={{ width: 248, boxSizing: 'border-box', padding: '16px 0 16px 16px', display: 'flex', minHeight: 'calc(100vh - 36px)', position: 'sticky', top: 36, alignSelf: 'flex-start' }}>
+    <div style={{ width: 248, boxSizing: 'border-box', padding: '16px 0 16px 16px', display: 'flex', minHeight: '100%' }}>
       <nav
         aria-label="Navegação principal"
         style={{ flex: 1, boxSizing: 'border-box', padding: '14px 12px 12px', display: 'flex', flexDirection: 'column', gap: 14, borderRadius: 20, color: t.text, ...glass(t) }}
