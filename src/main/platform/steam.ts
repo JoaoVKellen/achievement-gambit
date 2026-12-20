@@ -1,0 +1,93 @@
+import { win32 } from 'node:path'
+import { parse } from '@node-steam/vdf'
+import type { Detector, DetectedGame, RegistryReader } from './types'
+
+const STEAM_KEY = 'HKCU\\Software\\Valve\\Steam'
+const REDISTRIBUTABLES_APP_ID = '228980'
+const FLAG_FULLY_INSTALLED = 4
+
+export async function steamPath(reg: RegistryReader): Promise<string | null> {
+  const values = await reg.values(STEAM_KEY)
+  const raw = values.SteamPath
+  if (!raw) return null
+  return raw.replace(/\//g, '\\')
+}
+
+type Vdf = Record<string, unknown>
+
+function isObject(v: unknown): v is Vdf {
+  return typeof v === 'object' && v !== null
+}
+
+function libraryPaths(vdfText: string): string[] {
+  const root = (parse(vdfText) as Vdf).libraryfolders
+  if (!isObject(root)) throw new Error('libraryfolders em falta')
+  const paths: string[] = []
+  for (const entry of Object.values(root)) {
+    if (isObject(entry) && typeof entry.path === 'string') {
+      // o parser não desfaz o escape de \\ do KeyValues
+      paths.push(entry.path.replace(/\\\\/g, '\\').replace(/\//g, '\\'))
+    }
+  }
+  return paths
+}
+
+export const detectSteam: Detector = async ({ fs, reg, log }) => {
+  const main = await steamPath(reg)
+  if (main === null) return []
+
+  const libraries: string[] = []
+  const add = (p: string): void => {
+    const trimmed = p.replace(/\\+$/, '')
+    if (!libraries.some((l) => l.toLowerCase() === trimmed.toLowerCase())) libraries.push(trimmed)
+  }
+
+  const vdfPath = win32.join(main, 'steamapps', 'libraryfolders.vdf')
+  try {
+    if (await fs.exists(vdfPath)) libraryPaths(await fs.readText(vdfPath)).forEach(add)
+  } catch (e) {
+    log(`Steam: libraryfolders.vdf ilegível (${vdfPath}): ${String(e)}`)
+  }
+  add(main)
+
+  const games: DetectedGame[] = []
+  for (const lib of libraries) {
+    const steamapps = win32.join(lib, 'steamapps')
+    let files: string[]
+    try {
+      if (!(await fs.exists(steamapps))) throw new Error('pasta não existe')
+      files = await fs.list(steamapps)
+    } catch (e) {
+      log(`Steam: biblioteca ignorada (${lib}): ${String(e)}`)
+      continue
+    }
+    for (const file of files) {
+      const m = /^appmanifest_(\d+)\.acf$/i.exec(file)
+      if (!m || m[1] === REDISTRIBUTABLES_APP_ID) continue
+      const manifest = win32.join(steamapps, file)
+      try {
+        const state = (parse(await fs.readText(manifest)) as Vdf).AppState
+        if (!isObject(state)) throw new Error('AppState em falta')
+        const appid = String(state.appid ?? m[1])
+        const name = state.name
+        const installdir = state.installdir
+        if (typeof name !== 'string' || typeof installdir !== 'string' || !/^\d+$/.test(appid)) {
+          throw new Error('campos em falta')
+        }
+        const flags = parseInt(String(state.StateFlags ?? '0'), 10)
+        games.push({
+          platform: 'steam',
+          platformGameId: appid,
+          steamAppId: Number(appid),
+          name,
+          installed: Number.isFinite(flags) && (flags & FLAG_FULLY_INSTALLED) !== 0,
+          installDir: win32.join(steamapps, 'common', installdir),
+          exePath: null
+        })
+      } catch (e) {
+        log(`Steam: manifesto ignorado (${manifest}): ${String(e)}`)
+      }
+    }
+  }
+  return games
+}
