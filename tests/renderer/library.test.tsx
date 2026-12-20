@@ -25,4 +25,21 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
     await waitFor(() => expect((screen.getByRole('button', { name: 'Atualizar' }) as HTMLButtonElement).disabled).toBe(false))
   })
+
+  it('Adicionar jogo abre o jogo juntado, ou explica porque não deu', async () => {
+    const opened: number[] = []
+    const addNativeGame = vi.fn()
+      .mockResolvedValueOnce({ ok: true as const, gameId: 7 })
+      .mockResolvedValueOnce({ ok: false as const, error: 'proibido' as const })
+      .mockResolvedValueOnce({ ok: false as const, error: 'cancelado' as const })
+    installFakeApi({ addNativeGame })
+    render(<Library onOpenGame={(id) => void opened.push(id)} />, { wrapper: LaunchProvider })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar jogo' }))
+    await waitFor(() => expect(opened).toEqual([7]))
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar jogo' }))
+    expect((await screen.findByRole('status')).textContent).toContain('cracks')
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar jogo' }))
+    await waitFor(() => expect(addNativeGame).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
 })

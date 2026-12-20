@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { installTarget, launch, playTarget } from '../../src/main/launch/launcher'
+import { installTarget, launch, playTarget, splitArgs } from '../../src/main/launch/launcher'
 import type { Platform, PlatformLink } from '../../src/main/db/repo'
 
 const link = (platform: Platform, platformGameId: string): PlatformLink => ({
@@ -95,6 +95,11 @@ describe('launch', () => {
     expect(opener.spawnDetached).toHaveBeenCalledWith(exe, 'C:\\Jogos\\Ação Total')
     expect(opener.openExternal).not.toHaveBeenCalled()
   })
+  it('exe com argumentos de arranque passa-os ao processo', async () => {
+    const opener = { openExternal: vi.fn(), spawnDetached: vi.fn() }
+    await launch({ kind: 'exe', value: 'C:\\J\\a.exe', args: ['-windowed', '-lang', 'pt'] }, opener)
+    expect(opener.spawnDetached).toHaveBeenCalledWith('C:\\J\\a.exe', 'C:\\J', ['-windowed', '-lang', 'pt'])
+  })
   it('erro de spawn rejeita sem crashar', async () => {
     const err = new Error('spawn ENOENT')
     const opener = { openExternal: vi.fn(), spawnDetached: vi.fn().mockRejectedValue(err) }
@@ -121,5 +126,14 @@ describe('Xbox', () => {
     const link = { platform: 'xbox' as const, platformGameId: 'Microsoft.Forza_8wekyb3d8bbwe', installDir: null }
     expect(playTarget(link, null)).toEqual({ kind: 'uri', value: 'ms-windows-store://pdp/?PFN=Microsoft.Forza_8wekyb3d8bbwe' })
     expect(installTarget(link)).toBe('ms-windows-store://pdp/?PFN=Microsoft.Forza_8wekyb3d8bbwe')
+  })
+})
+
+describe('splitArgs', () => {
+  it('separa por espaços e respeita aspas', () => {
+    expect(splitArgs('-windowed  -lang pt')).toEqual(['-windowed', '-lang', 'pt'])
+    expect(splitArgs('-config "C:\\Os Meus Jogos\\cfg.ini" -x')).toEqual(['-config', 'C:\\Os Meus Jogos\\cfg.ini', '-x'])
+    expect(splitArgs('')).toEqual([])
+    expect(splitArgs(null)).toEqual([])
   })
 })

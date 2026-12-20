@@ -12,7 +12,7 @@ const STORE_FOLDERS = /^(steamapps|steamlibrary|steam|epic games|epicgames|gog g
 /** Executáveis que não são o jogo. */
 const NOT_GAME = /^(unins\d*|uninstall|setup|install(er)?|vc_?redist.*|dxsetup|dxwebsetup|directx.*|crash.*|unitycrashhandler.*|ue4prereq.*|ueprereq.*|prereq.*|updater|update|patcher|easyanticheat.*|eac_?launcher|be_?service.*|battleye.*|redist.*|dotnet.*|ndp.*|physx.*|oalinst|7z.*|cleanup|notification_helper|quicksfv|config(urator)?|settings|launcher_?setup|cefprocess|.*webhelper|.*crashpad.*|.*handler)\.exe$/i
 /** Subpastas onde o executável do jogo costuma estar (a pasta do jogo é a de cima). */
-const EXE_DIRS = /^(bin|bin64|bin32|binaries|x64|x86|win64|win32|game|retail|shipping)$/i
+const EXE_DIRS = /^(ship|bin|bin64|bin32|binaries|x64|x86|win64|win32|game|retail|shipping)$/i
 /** Subpastas sem o jogo: instaladores, bibliotecas, ferramentas e mods. */
 const SKIP_DIRS = /^(_?commonredist|redist(s|ributables?)?|directx|dotnet|vcredist|prereq(s|uisites)?|support|tools?|mods?|engine|crashreport(er|client)?|__installer|installers?|logs?|saves?|screenshots?|easyanticheat|battleye|docs?|manuals?|soundtrack|ost|\$recycle\.bin)$/i
 /** níveis abaixo da pasta do jogo onde se procura o executável (o Unreal usa Jogo\Binaries\Win64) */

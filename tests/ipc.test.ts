@@ -6,6 +6,7 @@ import { createHandlers, readAppearance, registerIpc, type Handlers, type IpcDep
 import type { Cipher, SecretStore } from '../src/main/secrets'
 import { loadSteamKey } from '../src/main/secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from '../src/main/steam/api'
+import { treeFs } from './platform/drivesFake'
 
 const KEY = 'a'.repeat(32)
 
@@ -654,5 +655,89 @@ describe('Descobrir, Backlog e Desafios', () => {
     expect(p.availableTitles).toContain('Grão-Mestre')
     const swapped = await h.swapChallenge(v.week[0].id)
     expect(swapped.swapUsed).toBe(true)
+  })
+})
+
+describe('jogos sem loja (ipc)', () => {
+  const FILES = {
+    'D:\\Velho\\Jogo Antigo\\bin\\jogo.exe': '',
+    'D:\\Velho\\Crack\\jogo.exe': '',
+    'D:\\Velho\\Crack\\steam_emu.ini': ''
+  }
+  const pick = (exe: string | null): void => {
+    deps.pickExe = async () => exe
+    deps.fs = treeFs(FILES)
+  }
+
+  it('Adicionar jogo junta o executável escolhido e abre a secção Nativo', async () => {
+    pick('D:\\Velho\\Jogo Antigo\\bin\\jogo.exe')
+    const r = await h.addNativeGame()
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const g = repo.listGames(db).find((x) => x.id === r.gameId)
+    expect(g).toMatchObject({ name: 'Jogo Antigo', exePath: 'D:\\Velho\\Jogo Antigo\\bin\\jogo.exe', installed: true })
+    expect(g?.platforms.map((p) => [p.platform, p.installDir])).toEqual([['native', 'D:\\Velho\\Jogo Antigo']])
+    expect(repo.nativeOptions(db, r.gameId).exeManual).toBe(true)
+    expect(triggered).toBe(1)
+  })
+
+  it('recusa pastas com cracks, ficheiros que não existem e a janela cancelada', async () => {
+    pick('D:\\Velho\\Crack\\jogo.exe')
+    expect(await h.addNativeGame()).toEqual({ ok: false, error: 'proibido' })
+    pick('D:\\Velho\\Nada\\x.exe')
+    expect(await h.addNativeGame()).toEqual({ ok: false, error: 'nao-encontrado' })
+    pick(null)
+    expect(await h.addNativeGame()).toEqual({ ok: false, error: 'cancelado' })
+    expect(repo.listGames(db)).toHaveLength(1)
+  })
+
+  it('Escolher executável só nos jogos sem loja, e o jogo passa a jogar-se com argumentos', async () => {
+    pick('D:\\Velho\\Jogo Antigo\\bin\\jogo.exe')
+    expect(await h.chooseGameExe(gameId)).toEqual({ ok: false, error: 'loja' })
+    const n = repo.upsertGame(db, { name: 'N', coverUrl: null, preferredPlatform: 'native', exePath: null, installed: false })
+    repo.addPlatformLink(db, n, { platform: 'native', platformGameId: 'n', installDir: null })
+    expect(await h.play(n)).toEqual({ ok: false, error: 'sem-executavel' })
+    expect(await h.chooseGameExe(n)).toEqual({ ok: true, exePath: 'D:\\Velho\\Jogo Antigo\\bin\\jogo.exe' })
+    await h.setGameLaunchArgs(n, '-windowed\n-lang "pt pt"')
+    expect(repo.nativeOptions(db, n).launchArgs).toBe('-windowed -lang "pt pt"')
+    const spawned: unknown[][] = []
+    deps.opener.spawnDetached = async (...a: unknown[]) => void spawned.push(a)
+    expect(await h.play(n)).toEqual({ ok: true })
+    expect(spawned).toEqual([['D:\\Velho\\Jogo Antigo\\bin\\jogo.exe', 'D:\\Velho\\Jogo Antigo\\bin', ['-windowed', '-lang', 'pt pt']]])
+    expect(watched).toEqual([[n, 'D:\\Velho\\Jogo Antigo']])
+    await expect(h.setGameLaunchArgs(gameId, '-x')).rejects.toThrow()
+  })
+
+  it('mudar o nome: vazio, repetido e jogos de loja não', async () => {
+    const n = repo.upsertGame(db, { name: 'Pasta_Feia', coverUrl: null, preferredPlatform: 'native', exePath: null, installed: false })
+    repo.addPlatformLink(db, n, { platform: 'native', platformGameId: 'p', installDir: null })
+    expect(await h.renameGame(n, '   ')).toEqual({ ok: false, error: 'vazio' })
+    expect(await h.renameGame(n, 'DS3')).toEqual({ ok: false, error: 'existe' })
+    expect(await h.renameGame(gameId, 'Outro')).toEqual({ ok: false, error: 'loja' })
+    expect(await h.renameGame(n, '  Jogo Bonito ')).toEqual({ ok: true })
+    expect(repo.listGames(db).find((x) => x.id === n)?.name).toBe('Jogo Bonito')
+  })
+
+  it('tirar da biblioteca apaga o jogo e a deteção deixa de o trazer; juntá-lo à mão volta a contar', async () => {
+    pick('D:\\Velho\\Jogo Antigo\\bin\\jogo.exe')
+    const r = await h.addNativeGame()
+    if (!r.ok) throw new Error('falhou')
+    await h.removeNativeGame(r.gameId)
+    expect(repo.listGames(db).some((x) => x.id === r.gameId)).toBe(false)
+    expect(JSON.parse(repo.getSyncState(db, 'native_ignored') ?? '[]')).toEqual(['d:\\velho\\jogo antigo'])
+    await expect(h.removeNativeGame(gameId)).rejects.toThrow()
+    await h.addNativeGame()
+    expect(JSON.parse(repo.getSyncState(db, 'native_ignored') ?? '[]')).toEqual([])
+  })
+
+  it('Abrir pasta do jogo abre a pasta do executável escolhido', async () => {
+    const paths: string[] = []
+    deps.openPath = async (p) => void paths.push(p)
+    pick('D:\\Velho\\Jogo Antigo\\bin\\jogo.exe')
+    const r = await h.addNativeGame()
+    if (!r.ok) throw new Error('falhou')
+    await h.openGameFolder(r.gameId)
+    await h.openGameFolder(gameId)
+    expect(paths).toEqual(['D:\\Velho\\Jogo Antigo'])
   })
 })

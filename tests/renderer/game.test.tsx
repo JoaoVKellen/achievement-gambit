@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Game } from '../../src/renderer/src/screens/Game'
 import { LaunchProvider } from '../../src/renderer/src/launch'
@@ -65,5 +65,50 @@ describe('Game banner', () => {
     expect(img.getAttribute('src')).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/570/header.jpg')
     fireEvent.error(img)
     await waitFor(() => expect(screen.queryByTestId('game-banner')).toBeNull())
+  })
+})
+
+describe('Game sem loja', () => {
+  const nativeGame = {
+    ...game, id: 5, name: 'Jogo Antigo', steamAppId: null, platforms: ['native' as const], preferredPlatform: 'native' as const,
+    installedPlatforms: [], installed: false, official: [],
+    native: { exePath: null, exeManual: false, launchArgs: null, folder: 'D:\\Velho\\Jogo Antigo' }
+  }
+
+  it('sem executável mostra Escolher executável, que abre a janela de escolha', async () => {
+    const api = installFakeApi({ getGame: vi.fn(async () => nativeGame) })
+    render(<Game id={5} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    fireEvent.click(await screen.findByRole('button', { name: 'Escolher executável' }))
+    await waitFor(() => expect(api.chooseGameExe).toHaveBeenCalledWith(5))
+  })
+
+  it('Opções: muda o nome, guarda argumentos e tira da biblioteca depois de confirmar', async () => {
+    const back = vi.fn()
+    const api = installFakeApi({ getGame: vi.fn(async () => ({ ...nativeGame, installed: true, native: { ...nativeGame.native, exePath: 'D:\\Velho\\Jogo Antigo\\jogo.exe', exeManual: true } })) })
+    render(<Game id={5} onBack={back} />, { wrapper: LaunchProvider })
+    const opts = await screen.findByRole('button', { name: 'Opções' })
+    expect(screen.queryByText('Opções do jogo')).toBeNull()
+    fireEvent.click(opts)
+    expect(opts.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Jogo Bonito' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nome' }))
+    await waitFor(() => expect(api.renameGame).toHaveBeenCalledWith(5, 'Jogo Bonito'))
+    fireEvent.change(screen.getByLabelText('Argumentos de arranque'), { target: { value: ' -windowed ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar argumentos' }))
+    await waitFor(() => expect(api.setGameLaunchArgs).toHaveBeenCalledWith(5, '-windowed'))
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir pasta do jogo' }))
+    await waitFor(() => expect(api.openGameFolder).toHaveBeenCalledWith(5))
+    fireEvent.click(screen.getByRole('button', { name: 'Remover da biblioteca' }))
+    expect(api.removeNativeGame).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar da biblioteca' }))
+    await waitFor(() => expect(back).toHaveBeenCalled())
+    expect(api.removeNativeGame).toHaveBeenCalledWith(5)
+  })
+
+  it('jogos de loja não têm Opções', async () => {
+    installFakeApi()
+    render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    await screen.findByRole('button', { name: /Jogar/ })
+    expect(screen.queryByRole('button', { name: 'Opções' })).toBeNull()
   })
 })

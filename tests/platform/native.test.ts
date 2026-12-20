@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { createNativeDetector, dropNativeInsideStores, gameExe } from '../../src/main/platform/native'
+import { checkChosenExe, cleanName, createNativeDetector, dropNativeInsideStores, gameExe, gameFolderOf } from '../../src/main/platform/native'
+import { readShortcuts, shortcutDirs } from '../../src/main/platform/shortcuts'
 import type { DetectedGame } from '../../src/main/platform/types'
 import { treeFs } from './drivesFake'
 
@@ -65,5 +66,98 @@ describe('jogos sem loja', () => {
     const g = (platform: DetectedGame['platform'], dir: string): DetectedGame => ({ platform, platformGameId: dir, name: dir, installDir: dir, exePath: null, installed: true })
     const out = dropNativeInsideStores([g('epic', 'D:\\Games\\Fortnite'), g('native', 'D:\\Games\\Fortnite'), g('native', 'D:\\Games\\Celeste'), g('native', 'D:\\Games\\Fortnite\\Win64')])
     expect(out.map((x) => `${x.platform}:${x.installDir}`)).toEqual(['epic:D:\\Games\\Fortnite', 'native:D:\\Games\\Celeste'])
+  })
+
+  it('encontra o executável até 3 níveis de subpastas (Unreal: Binaries\\Win64)', async () => {
+    const fs = treeFs({
+      'D:\\G\\Stray\\Engine\\Binaries\\ThirdParty\\x.exe': '',
+      'D:\\G\\Stray\\Hk_project\\Binaries\\Win64\\Stray-Win64-Shipping.exe': '',
+      'D:\\G\\Stray\\Stray.exe': ''
+    })
+    expect(await gameExe(fs, 'D:\\G\\Stray', 'Stray')).toBe('D:\\G\\Stray\\Stray.exe')
+    const deep = treeFs({ 'D:\\G\\Jogo\\Game\\Binaries\\Win64\\Jogo-Win64-Shipping.exe': '' })
+    expect(await gameExe(deep, 'D:\\G\\Jogo', 'Jogo')).toBe('D:\\G\\Jogo\\Game\\Binaries\\Win64\\Jogo-Win64-Shipping.exe')
+  })
+
+  it('a pasta do jogo sobe das pastas de executáveis (bin, x64, Win64…)', () => {
+    expect(gameFolderOf('D:\\Games\\Witcher 3\\bin\\x64\\witcher3.exe')).toBe('D:\\Games\\Witcher 3')
+    expect(gameFolderOf('D:\\Games\\Celeste\\Celeste.exe')).toBe('D:\\Games\\Celeste')
+    expect(cleanName('Hollow_Knight')).toBe('Hollow Knight')
+    expect(cleanName('Baldurs.Gate  3')).toBe('Baldurs Gate 3')
+  })
+
+  it('não volta a mostrar pastas que o jogador tirou da biblioteca', async () => {
+    let ignored: string[] = []
+    const detect = createNativeDetector({ customRoots: () => [], ignored: () => ignored, now: () => 0 })
+    const fs = treeFs({ 'D:\\Games\\A\\a.exe': '', 'D:\\Games\\B\\b.exe': '' })
+    expect((await detect({ fs, reg, log })).map((g) => g.name)).toEqual(['A', 'B'])
+    ignored = ['d:\\games\\a']
+    expect((await detect({ fs, reg, log })).map((g) => g.name)).toEqual(['B'])
+  })
+
+  it('junta jogos dos atalhos do menu Iniciar só quando o nome é de um jogo conhecido', async () => {
+    const fs = treeFs({
+      'C:\\Program Files\\Hades II\\Ship\\Hades2.exe': '',
+      'C:\\Program Files\\Google\\Chrome\\chrome.exe': '',
+      'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Portal\\portal.exe': '',
+      'C:\\Pirata\\Jogo\\jogo.exe': '',
+      'C:\\Pirata\\Jogo\\steam_api.ini': '',
+      'C:\\Pirata\\Jogo\\steam_settings\\x.txt': ''
+    })
+    const known: Record<string, string> = { 'hades ii': 'Hades II', portal: 'Portal', jogo: 'Jogo' }
+    const detect = createNativeDetector({
+      customRoots: () => [],
+      now: () => 0,
+      knownGame: (n) => known[n.toLowerCase()] ?? null,
+      shortcuts: async () => [
+        { name: 'Hades II', target: 'C:\\Program Files\\Hades II\\Ship\\Hades2.exe' },
+        { name: 'Google Chrome', target: 'C:\\Program Files\\Google\\Chrome\\chrome.exe' },
+        { name: 'Portal', target: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Portal\\portal.exe' },
+        { name: 'Jogo', target: 'C:\\Pirata\\Jogo\\jogo.exe' },
+        { name: 'Bloco de notas', target: 'C:\\Windows\\notepad.exe' }
+      ]
+    })
+    const games = await detect({ fs, reg, log })
+    expect(games.map((g) => [g.name, g.installDir, g.exePath])).toEqual([['Hades II', 'C:\\Program Files\\Hades II', 'C:\\Program Files\\Hades II\\Ship\\Hades2.exe']])
+  })
+
+  it('o executável escolhido à mão tem de existir e a pasta não pode ter cracks', async () => {
+    const fs = treeFs({
+      'D:\\Velho\\Jogo\\bin\\jogo.exe': '',
+      'D:\\Velho\\Crack\\jogo.exe': '',
+      'D:\\Velho\\Crack\\bin\\steam_emu.ini': '',
+      'D:\\Velho\\Leia.txt': ''
+    })
+    expect(await checkChosenExe(fs, 'D:\\Velho\\Jogo\\bin\\jogo.exe')).toBe('ok')
+    expect(await checkChosenExe(fs, 'D:\\Velho\\Crack\\jogo.exe')).toBe('proibido')
+    expect(await checkChosenExe(fs, 'D:\\Velho\\Nada\\x.exe')).toBe('nao-encontrado')
+    expect(await checkChosenExe(fs, 'D:\\Velho\\Leia.txt')).toBe('nao-exe')
+    expect(await checkChosenExe(fs, 'jogo.exe')).toBe('nao-exe')
+  })
+})
+
+describe('atalhos do Windows', () => {
+  it('procura no menu Iniciar e no ambiente de trabalho', () => {
+    expect(shortcutDirs({ APPDATA: 'C:\\U\\AppData\\Roaming', ProgramData: 'C:\\ProgramData', USERPROFILE: 'C:\\U', PUBLIC: 'C:\\Users\\Public' })).toEqual([
+      'C:\\U\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs',
+      'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs',
+      'C:\\U\\Desktop',
+      'C:\\Users\\Public\\Desktop'
+    ])
+  })
+
+  it('lê os .lnk das subpastas e ignora os que não se conseguem ler', async () => {
+    const fs = treeFs({
+      'C:\\SM\\Hades II.lnk': '',
+      'C:\\SM\\Supergiant\\Pyre.lnk': '',
+      'C:\\SM\\Leia-me.txt': '',
+      'C:\\SM\\Partido.lnk': ''
+    })
+    const targets: Record<string, string> = { 'C:\\SM\\Hades II.lnk': 'C:\\H\\Hades2.exe', 'C:\\SM\\Supergiant\\Pyre.lnk': 'C:\\P\\Pyre.exe' }
+    const out = await readShortcuts({ fs, dirs: ['C:\\SM'], target: async (l) => targets[l] ?? null })
+    expect(out.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: 'Hades II', target: 'C:\\H\\Hades2.exe' },
+      { name: 'Pyre', target: 'C:\\P\\Pyre.exe' }
+    ])
   })
 })

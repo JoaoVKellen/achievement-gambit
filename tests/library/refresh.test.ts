@@ -124,4 +124,21 @@ describe('refreshLibrary', () => {
     )
     expect(repo.listGames(db)[0].installed).toBe(true)
   })
+
+  it('o executável escolhido à mão não é trocado pela deteção e o jogo fica instalado enquanto o ficheiro existir', async () => {
+    const nat = det(g({ platform: 'native', name: 'Velho', platformGameId: 'd:\\velho', installDir: 'D:\\Velho', exePath: 'D:\\Velho\\auto.exe' }))
+    await refreshLibrary(db, [nat], deps)
+    const id = repo.listGames(db)[0].id
+    repo.setManualExe(db, id, 'D:\\Velho\\bin\\certo.exe')
+    const withFile = { ...deps, fs: fakeFs({ 'D:\\Velho\\bin\\certo.exe': '' }) }
+    await refreshLibrary(db, [nat], withFile)
+    expect(repo.listGames(db)[0]).toMatchObject({ exePath: 'D:\\Velho\\bin\\certo.exe', installed: true })
+    // a pasta deixou de ser detetada, mas o ficheiro continua lá
+    await refreshLibrary(db, [], withFile)
+    expect(repo.listGames(db)[0].installed).toBe(true)
+    // o ficheiro foi apagado
+    await refreshLibrary(db, [], deps)
+    expect(repo.listGames(db)[0]).toMatchObject({ exePath: 'D:\\Velho\\bin\\certo.exe', installed: false })
+    expect(repo.nativeOptions(db, id).exeManual).toBe(true)
+  })
 })
