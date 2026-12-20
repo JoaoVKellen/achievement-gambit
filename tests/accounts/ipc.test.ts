@@ -34,7 +34,7 @@ beforeEach(() => {
     createApi: () => ({}) as SteamApi,
     resolveSteamId: async () => null,
     triggerCycle: async () => undefined,
-    applyTheme: () => undefined,
+    applyAppearance: () => undefined,
     now: () => 1_800_000_000_000,
     http,
     openLogin: async () => loginCode

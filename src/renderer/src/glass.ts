@@ -1,15 +1,24 @@
 import type { CSSProperties } from 'react'
 import type { Theme } from './theme'
 
-/** Material de vidro translúcido (inspirado no Liquid Glass do macOS Tahoe). */
+/** Material dos controlos: vidro fosco, ou sólido com a Aparência "Sólido". */
 export function glass(t: Theme, strong = false): CSSProperties {
+  const blur = t.solid ? {} : { WebkitBackdropFilter: 'blur(30px) saturate(175%)', backdropFilter: 'blur(30px) saturate(175%)' }
   return {
     background: strong ? t.glassStrong : t.glass,
-    WebkitBackdropFilter: 'blur(28px) saturate(170%)',
-    backdropFilter: 'blur(28px) saturate(170%)',
+    ...blur,
     border: `1px solid ${t.edge}`,
     boxShadow: t.hi
   }
+}
+
+/**
+ * Material dos painéis de conteúdo. Em "Contínuo" o painel deixa de ter caixa própria:
+ * fica sem fundo nem cantos e é separado do anterior por uma linha fina.
+ */
+export function pane(t: Theme): CSSProperties {
+  if (!t.flow) return glass(t)
+  return { background: 'transparent', border: 0, borderTop: `1px solid ${t.sep}`, borderRadius: 0, boxShadow: 'none' }
 }
 
 /**
@@ -17,6 +26,8 @@ export function glass(t: Theme, strong = false): CSSProperties {
  * linhas deslizam, botões e filtros crescem. Com "reduzir movimento" ficam estáticos.
  */
 export const GLASS_CSS = `
+
+.ag-flow .ag-lift:hover,.ag-flow .ag-lift:focus-within{transform:none;box-shadow:none!important}
 .ag-lift{transition:transform .4s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
 .ag-lift:hover,.ag-lift:focus-within{transform:translateY(-6px) scale(1.025);box-shadow:0 26px 54px rgba(10,14,40,.32),inset 0 1px 0 rgba(255,255,255,.55)!important}
 .ag-shine{position:relative;overflow:hidden}
@@ -34,7 +45,23 @@ export const GLASS_CSS = `
 .ag-btn:hover:not(:disabled){transform:scale(1.05);box-shadow:0 10px 26px rgba(10,108,255,.40)}
 .ag-play{opacity:0;transform:translateY(10px) scale(.94);transition:opacity .25s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
 .ag-lift:hover .ag-play,.ag-lift:focus-within .ag-play{opacity:1;transform:none}
+.ag-fx{display:inline-block}
+.ag-fx-liso{color:inherit}
+.ag-fx-metal{background:linear-gradient(180deg,#FFEBB0 0%,#E2B24E 55%,#B98A2E 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ag-fx-brilho{background:linear-gradient(100deg,#D9A845 0%,#D9A845 38%,#FFF7DA 50%,#D9A845 62%,#D9A845 100%);background-size:260% 100%;background-position:30% 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:agShine 3.2s linear infinite}
+@keyframes agShine{from{background-position:100% 0}to{background-position:-160% 0}}
+.ag-fx-halo{color:#D6E2FF;text-shadow:0 0 10px rgba(110,149,255,.65);animation:agHalo 2.4s ease-in-out infinite alternate}
+@keyframes agHalo{from{text-shadow:0 0 4px rgba(110,149,255,.35)}to{text-shadow:0 0 16px rgba(110,149,255,.85)}}
+.ag-fx-prisma{background:linear-gradient(90deg,#8AB4FF,#C59BFF,#FF9EC7,#FFD38A,#8AF0C8,#8AB4FF);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:agPrisma 6s linear infinite}
+@keyframes agPrisma{from{background-position:0 0}to{background-position:300% 0}}
+.ag-fx-brasa{background:linear-gradient(0deg,#FF6A2B 0%,#FFB443 60%,#FFE6A8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,120,40,.45));animation:agBrasa 1.4s ease-in-out infinite alternate}
+@keyframes agBrasa{from{filter:drop-shadow(0 0 3px rgba(255,120,40,.30))}to{filter:drop-shadow(0 0 9px rgba(255,140,40,.65))}}
+[data-theme=light] .ag-fx-metal,[data-theme=light] .ag-fx-brilho{background-image:linear-gradient(100deg,#8A6414 0%,#8A6414 38%,#D9A845 50%,#8A6414 62%,#8A6414 100%)}
+[data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
+[data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
+[data-theme=light] .ag-fx-brasa{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
 @media (prefers-reduced-motion: reduce){
+.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa{animation:none!important}
 .ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-play,.ag-shine::after{transition:none!important}
 .ag-lift:hover,.ag-lift:focus-within,.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop,.ag-chip:hover,.ag-nav:hover,.ag-btn:hover:not(:disabled){transform:none!important}
 .ag-shine:hover::after{transform:translateX(-130%)}

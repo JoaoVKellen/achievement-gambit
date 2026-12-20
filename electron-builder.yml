@@ -1,11 +1,14 @@
 appId: pt.gambit.app
 productName: Achievement Gambit
 npmRebuild: false
+directories:
+  buildResources: build
 asar: true
 files:
   - out/**
   - package.json
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:

@@ -21,7 +21,7 @@ describe('Profile', () => {
     expect(screen.queryByRole('checkbox', { name: 'Explorador' })).toBeNull()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Completista' }))
     expect(api.setFeaturedBadges).toHaveBeenCalledWith(['a'])
-    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Caçador' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Usar o título Caçador' }))
     expect(api.setTitle).toHaveBeenCalledWith('Caçador')
   })
 })
@@ -40,21 +40,65 @@ describe('Profile com refresco', () => {
     })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir perfil' }))
-    const select = await screen.findByLabelText('Título')
-    fireEvent.change(select, { target: { value: 'Caçador' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Caçador' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir perfil' }).textContent).toContain('Nível 12 · Caçador'))
-    expect(screen.getByRole('heading', { level: 1 }).parentElement?.textContent).toContain('Caçador · Nível 12')
+    expect(screen.getByRole('region', { name: 'Cabeçalho do perfil' }).textContent).toContain('Caçador')
   })
 
-  it('se guardar falhar, reverte a escolha e mostra mensagem', async () => {
+  it('se guardar falhar, mostra mensagem', async () => {
     installFakeApi({
       getProfile: async () => ({ ...profile, availableTitles: ['Completista', 'Caçador'] }),
       setTitle: async () => { throw new Error('x') }
     })
     render(<Profile />)
-    const select = (await screen.findByLabelText('Título')) as HTMLSelectElement
-    fireEvent.change(select, { target: { value: 'Caçador' } })
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Não foi possível guardar o título.'))
-    expect(select.value).toBe('Completista')
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Caçador' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Não foi possível guardar o título.'))
+  })
+})
+
+describe('Profile v2', () => {
+  it('títulos de nível: abertos até ao nível atual, bloqueados acima', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    const aprendiz = await screen.findByRole('button', { name: 'Usar o título Aprendiz' })
+    expect((screen.getByRole('button', { name: 'Aventureiro: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(aprendiz)
+    expect(api.setTitle).toHaveBeenCalledWith('Aprendiz')
+  })
+  it('título escrito pelo jogador vai com custom = true', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    fireEvent.change(await screen.findByLabelText('O meu título'), { target: { value: '  Rei dos Souls ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Usar este' }))
+    expect(api.setTitle).toHaveBeenCalledWith('Rei dos Souls', true)
+  })
+  it('efeitos abrem com o nível', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar o efeito Metálico' }))
+    expect(api.setTitleEffect).toHaveBeenCalledWith('metal')
+    expect((screen.getByRole('button', { name: 'Efeito Halo: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+  it('mostra a medalha do nível 10 e as plataformas ligadas', async () => {
+    installFakeApi()
+    render(<Profile />)
+    expect(await screen.findByRole('img', { name: 'Medalha de nível 10, Bronze' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Steam, ligada' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'GOG, por ligar' })).toBeTruthy()
+  })
+  it('banner: escolher um pré-definido e mostrar o ficheiro do jogador', async () => {
+    const api = installFakeApi({ getProfile: async () => ({ ...profile, banner: { kind: 'file', url: 'data:image/gif;base64,R0lGODlh' } }) })
+    render(<Profile />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ardósia' }))
+    expect(api.setBannerPreset).toHaveBeenCalledWith('ardosia')
+    expect(screen.getByTestId('profile-banner').querySelector('img')?.getAttribute('src')).toBe('data:image/gif;base64,R0lGODlh')
+    fireEvent.click(screen.getByRole('button', { name: 'Remover o meu banner' }))
+    expect(api.setProfileMedia).toHaveBeenCalledWith('banner', null)
+  })
+  it('etiquetas pequenas com o nome escrito', async () => {
+    installFakeApi()
+    render(<Profile />)
+    const header = await screen.findByRole('region', { name: 'Cabeçalho do perfil' })
+    expect(header.textContent).toContain('Perfeccionista')
   })
 })

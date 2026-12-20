@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AccountId, AccountView, AutoDetectView, ConnectAccountResult } from '../../../shared/api'
 import { api } from '../data'
-import { glass } from '../glass'
+import { glass, pane } from '../glass'
 import { useTheme } from '../theme'
 
 export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app' }
@@ -125,7 +125,7 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
   const bad = a.status === 'expirada' || a.status === 'erro'
   const action = a.status === 'desligado' ? 'Ligar conta' : a.status === 'expirada' ? 'Ligar outra vez' : null
   return (
-    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...glass(t) }}>
+    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ width: 110, fontSize: 15, fontWeight: 700 }}>{name}</span>
         <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 14, color: bad ? t.warn : a.status === 'ligado' ? t.text : t.sub }}>{accountStatusText(a)}</span>
@@ -189,7 +189,7 @@ export function AutoDetectRow({ a }: { a: AutoDetectView }): JSX.Element {
     if (alive.current) setBusy(false)
   }
   return (
-    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t) }}>
+    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ width: 110, fontSize: 15, fontWeight: 700 }}>{name}</span>
         <span style={{ flex: '1 1 200px', fontSize: 14, color: a.installed > 0 ? t.text : t.sub }}>{autoDetectText(a)}</span>

@@ -246,6 +246,10 @@ export function profileView(db: Db): ProfileView {
     availableTitles: titlesFor(badges),
     emblem: repo.getSyncState(db, 'profile_emblem') || null,
     tags: parseIds(repo.getSyncState(db, 'profile_tags')),
+    titleCustom: repo.getSyncState(db, 'title_custom') === '1',
+    titleEffect: repo.getSyncState(db, 'title_effect') || 'liso',
+    banner: { kind: 'preset', key: 'montanhas' },
+    customAvatarUrl: null,
     stats: {
       games: games.length,
       hoursPlayed: Math.round((seconds / 3600) * 10) / 10,

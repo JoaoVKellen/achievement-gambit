@@ -1,8 +1,12 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import type { Origin, Platform, RarityTier, ThemeChoice } from '../../shared/api'
+import { createContext, useContext } from 'react'
+import type { Appearance, Origin, Platform, RarityTier } from '../../shared/api'
 
 export interface Theme {
   dark: boolean
+  /** painéis opacos (Aparência: Sólido) em vez de vidro */
+  solid: boolean
+  /** tudo num só painel com divisórias (Disposição: Contínuo) */
+  flow: boolean
   bg: string
   side: string
   surface: string
@@ -32,7 +36,7 @@ export interface Theme {
   platText: string
   warn: string
   warnSoft: string
-  /** fundo colorido desfocado por trás do vidro (macOS Tahoe / Liquid Glass) */
+  /** fundo da janela (no vidro, uma luz muito ténue para o desfoque se notar) */
   wall: string
   glass: string
   glassStrong: string
@@ -41,68 +45,75 @@ export interface Theme {
   ring: string
 }
 
-/** Valores copiados dos mockups aprovados (renderVals de cada ficheiro). */
-export const themes: { light: Theme; dark: Theme } = {
-  light: {
-    dark: false,
-    bg: '#F2F2F7', side: '#F9F9FB', surface: '#FFFFFF', fill: '#E9E9EE', sep: '#E2E2E7',
-    text: '#1C1C1E', sub: '#6B6B72', accentText: '#0064D2', accentBtn: '#0064D2', accentSoft: '#E6F0FC',
-    gold: '#C08A00', goldSoft: '#FFF4D6', goldText: '#8A5C00',
-    purple: '#6D3FD1', purpleSoft: '#F0EAFE',
-    blue: '#0064D2', blueSoft: '#E6F0FC',
-    green: '#1F7A45', greenSoft: '#E5F5EB',
-    gray: '#55555E', graySoft: '#EEEEF2',
-    silverSoft: '#EEEEF2', silverText: '#55555E',
-    bronzeSoft: '#FBEBDD', bronzeText: '#8F4A1A',
-    platSoft: '#E0F3F8', platText: '#0B6E8A',
-    warn: '#8A5C00', warnSoft: '#FFF4D6',
-    wall: 'radial-gradient(circle at 12% 16%, rgba(92,140,255,0.45), rgba(92,140,255,0) 42%), radial-gradient(circle at 88% 6%, rgba(196,120,255,0.38), rgba(196,120,255,0) 46%), radial-gradient(circle at 74% 94%, rgba(56,200,190,0.32), rgba(56,200,190,0) 48%), radial-gradient(circle at 28% 88%, rgba(255,170,110,0.30), rgba(255,170,110,0) 45%), #E7EBF4',
-    glass: 'rgba(255,255,255,0.58)', glassStrong: 'rgba(255,255,255,0.78)', edge: 'rgba(255,255,255,0.8)',
-    hi: 'inset 0 1px 0 rgba(255,255,255,0.95), 0 10px 30px rgba(40,50,90,0.12)', ring: '#0A64E0'
-  },
-  dark: {
-    dark: true,
-    bg: '#000000', side: '#0E0E10', surface: '#1C1C1E', fill: '#2C2C2E', sep: '#2C2C2E',
-    text: '#F5F5F7', sub: '#A1A1A8', accentText: '#5AA9FF', accentBtn: '#0A64D8', accentSoft: '#0F2A4A',
-    gold: '#F2C14E', goldSoft: '#3A2E10', goldText: '#F2C14E',
-    purple: '#BBA2FF', purpleSoft: '#2A2140',
-    blue: '#5AA9FF', blueSoft: '#0F2A4A',
-    green: '#5BD68A', greenSoft: '#12301F',
-    gray: '#C8C8D0', graySoft: '#2C2C2E',
-    silverSoft: '#2C2C2E', silverText: '#D0D0D8',
-    bronzeSoft: '#3A2415', bronzeText: '#F0A070',
-    platSoft: '#0E2F38', platText: '#6FD3EE',
-    warn: '#F2C14E', warnSoft: '#3A2E10',
-    wall: 'radial-gradient(circle at 12% 16%, rgba(60,100,255,0.42), rgba(60,100,255,0) 42%), radial-gradient(circle at 88% 6%, rgba(150,70,255,0.38), rgba(150,70,255,0) 46%), radial-gradient(circle at 74% 94%, rgba(20,170,160,0.30), rgba(20,170,160,0) 48%), radial-gradient(circle at 28% 88%, rgba(255,110,60,0.22), rgba(255,110,60,0) 45%), #07080D',
-    glass: 'rgba(26,26,34,0.56)', glassStrong: 'rgba(34,34,44,0.78)', edge: 'rgba(255,255,255,0.14)',
-    hi: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 34px rgba(0,0,0,0.45)', ring: '#74B8FF'
+/** Tema escuro suave da proposta v2 (fundo #1A1C22, um só acento azul). */
+const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' | 'edge' | 'hi'> = {
+  dark: true,
+  bg: '#1A1C22', side: '#16181D', surface: '#22252C', fill: 'rgba(255,255,255,0.08)', sep: 'rgba(255,255,255,0.08)',
+  text: '#E6E8EE', sub: '#A3A8B5', accentText: '#8CA9FF', accentBtn: '#3D63D6', accentSoft: 'rgba(110,149,255,0.16)',
+  gold: '#E8C26A', goldSoft: 'rgba(232,194,106,0.14)', goldText: '#E8C26A',
+  purple: '#C4AEFF', purpleSoft: 'rgba(160,130,255,0.16)',
+  blue: '#8CA9FF', blueSoft: 'rgba(110,149,255,0.16)',
+  green: '#7ED492', greenSoft: 'rgba(126,212,146,0.14)',
+  gray: '#C9CED8', graySoft: 'rgba(255,255,255,0.07)',
+  silverSoft: 'rgba(255,255,255,0.08)', silverText: '#D3D7E0',
+  bronzeSoft: 'rgba(217,162,122,0.16)', bronzeText: '#E8B48E',
+  platSoft: 'rgba(111,214,196,0.14)', platText: '#7FE0CF',
+  warn: '#E8C26A', warnSoft: 'rgba(232,194,106,0.12)',
+  ring: '#8CA9FF'
+}
+
+/** Tema claro suave: cinza-azulado em vez de branco puro, para não cansar a vista. */
+const lightBase: typeof darkBase = {
+  dark: false,
+  bg: '#E4E7ED', side: '#DCE0E8', surface: '#F1F3F6', fill: 'rgba(20,26,40,0.08)', sep: 'rgba(20,26,40,0.10)',
+  text: '#1E2128', sub: '#535967', accentText: '#2B50BE', accentBtn: '#3D63D6', accentSoft: 'rgba(61,99,214,0.12)',
+  gold: '#8A6414', goldSoft: 'rgba(200,150,40,0.16)', goldText: '#7A5710',
+  purple: '#5B3DB8', purpleSoft: 'rgba(110,80,220,0.12)',
+  blue: '#2B50BE', blueSoft: 'rgba(61,99,214,0.12)',
+  green: '#1F6B3C', greenSoft: 'rgba(40,150,80,0.12)',
+  gray: '#4A4F5C', graySoft: 'rgba(20,26,40,0.07)',
+  silverSoft: 'rgba(20,26,40,0.07)', silverText: '#4A4F5C',
+  bronzeSoft: 'rgba(180,110,60,0.14)', bronzeText: '#7E4418',
+  platSoft: 'rgba(30,150,140,0.12)', platText: '#0E6560',
+  warn: '#7A5710', warnSoft: 'rgba(200,150,40,0.14)',
+  ring: '#3D63D6'
+}
+
+export const WALL_GLASS =
+  'radial-gradient(900px 600px at 6% 4%, rgba(92,124,230,0.30), rgba(92,124,230,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(140,100,220,0.24), rgba(140,100,220,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(50,150,160,0.16), rgba(50,150,160,0) 62%), #1A1C22'
+export const WALL_GLASS_LIGHT =
+  'radial-gradient(900px 600px at 6% 4%, rgba(120,150,240,0.26), rgba(120,150,240,0) 62%), radial-gradient(800px 700px at 96% 22%, rgba(170,140,235,0.22), rgba(170,140,235,0) 62%), radial-gradient(800px 600px at 45% 98%, rgba(90,190,190,0.16), rgba(90,190,190,0) 62%), #E4E7ED'
+
+export function makeTheme(a: Appearance): Theme {
+  const solid = a.look === 'solido'
+  const flow = a.layout === 'continuo'
+  if (a.mode === 'claro') {
+    return solid
+      ? { ...lightBase, solid, flow, wall: '#E4E7ED', glass: '#F1F3F6', glassStrong: '#F7F8FA', edge: 'rgba(20,26,40,0.08)', hi: '0 1px 2px rgba(30,40,70,0.08)' }
+      : {
+          ...lightBase, solid, flow, wall: WALL_GLASS_LIGHT,
+          glass: 'linear-gradient(160deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.50) 45%, rgba(240,243,248,0.42) 100%)',
+          glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.68) 100%)',
+          edge: 'rgba(255,255,255,0.78)',
+          hi: 'inset 0 1px 0 rgba(255,255,255,0.95), 0 10px 28px rgba(30,40,70,0.10)'
+        }
   }
+  return solid
+    ? { ...darkBase, solid, flow, wall: '#1A1C22', glass: '#22252C', glassStrong: '#2A2D35', edge: 'rgba(255,255,255,0.07)', hi: '0 1px 2px rgba(0,0,0,0.20)' }
+    : {
+        ...darkBase, solid, flow, wall: WALL_GLASS,
+        glass: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 38%, rgba(40,44,56,0.36) 100%)',
+        glassStrong: 'linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 40%, rgba(44,48,60,0.62) 100%)',
+        edge: 'rgba(255,255,255,0.13)',
+        hi: 'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(255,255,255,0.04), 0 14px 36px rgba(0,0,0,0.30)'
+      }
 }
 
-export const ThemeContext = createContext<Theme>(themes.light)
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', look: 'vidro', layout: 'blocos' }
+export const themes = { escuro: makeTheme(DEFAULT_APPEARANCE), claro: makeTheme({ ...DEFAULT_APPEARANCE, mode: 'claro' }) }
+
+export const ThemeContext = createContext<Theme>(themes.escuro)
 export const useTheme = (): Theme => useContext(ThemeContext)
-
-export function resolveTheme(choice: ThemeChoice, systemDark: boolean): Theme {
-  if (choice === 'claro') return themes.light
-  if (choice === 'escuro') return themes.dark
-  return systemDark ? themes.dark : themes.light
-}
-
-const DARK_QUERY = '(prefers-color-scheme: dark)'
-
-/** Segue o tema do sistema (nativeTheme chega ao renderer como prefers-color-scheme). */
-export function useSystemDark(): boolean {
-  const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(DARK_QUERY) : null
-  const [dark, setDark] = useState(mq?.matches ?? false)
-  useEffect(() => {
-    if (!mq) return
-    const on = (e: MediaQueryListEvent): void => setDark(e.matches)
-    setDark(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [mq])
-  return dark
-}
 
 export interface RarityStyle {
   label: string

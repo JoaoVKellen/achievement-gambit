@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../src/main/db/database'
 import { recomputeProgress } from '../src/main/steam/sync'
 import * as repo from '../src/main/db/repo'
-import { createHandlers, registerIpc, themeSource, type Handlers, type IpcDeps } from '../src/main/ipc'
+import { createHandlers, readAppearance, registerIpc, type Handlers, type IpcDeps } from '../src/main/ipc'
 import type { Cipher, SecretStore } from '../src/main/secrets'
 import { loadSteamKey } from '../src/main/secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from '../src/main/steam/api'
@@ -33,7 +33,7 @@ let watched: [number, string][]
 let triggered: number
 let summary: () => Promise<{ name: string; avatarUrl: string }>
 let steamId: string | null
-let themes: string[]
+let themes: unknown[]
 let gameId: number
 let changed: number
 
@@ -62,7 +62,7 @@ beforeEach(() => {
     createApi: () => ({ playerSummary: () => summary() }) as unknown as SteamApi,
     resolveSteamId: async () => steamId,
     triggerCycle: async () => void triggered++,
-    applyTheme: (s) => void themes.push(s),
+    applyAppearance: (a) => void themes.push(a),
     onChanged: () => void changed++,
     now: () => 2_000_000_000_000
   }
@@ -162,18 +162,75 @@ describe('setTitle', () => {
   })
 })
 
+describe('perfil v2', () => {
+  it('títulos de nível ficam disponíveis com o nível; título livre até 24 caracteres', async () => {
+    await h.setTitle('Novato')
+    expect(repo.getProfile(db).title).toBe('Novato')
+    await expect(h.setTitle('Aprendiz')).rejects.toThrow()
+    repo.saveProfile(db, { xpTotal: 1_000_000 })
+    await h.setTitle('Aprendiz')
+    expect((await h.getProfile()).availableTitles).toContain('Aprendiz')
+    await h.setTitle('  Rei dos Souls ', true)
+    expect(repo.getProfile(db).title).toBe('Rei dos Souls')
+    expect((await h.getProfile()).titleCustom).toBe(true)
+    await expect(h.setTitle('x'.repeat(25), true)).rejects.toThrow()
+    await expect(h.setTitle('   ', true)).rejects.toThrow()
+    await h.setTitle('Novato')
+    expect((await h.getProfile()).titleCustom).toBe(false)
+  })
+
+  it('efeitos do título só abrem com o nível', async () => {
+    await h.setTitleEffect('liso')
+    await expect(h.setTitleEffect('prisma')).rejects.toThrow()
+    await expect(h.setTitleEffect('nada')).rejects.toThrow()
+    expect((await h.getProfile()).titleEffect).toBe('liso')
+  })
+
+  it('banner pré-definido, ficheiro do jogador e avatar', async () => {
+    const { mkdtempSync, readdirSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const dir = join(mkdtempSync(join(tmpdir(), 'ag-')), 'perfil')
+    h = createHandlers({ ...deps, mediaDir: dir })
+    expect((await h.getProfile()).banner).toEqual({ kind: 'preset', key: 'montanhas' })
+    await h.setBannerPreset('aurora')
+    expect((await h.getProfile()).banner).toEqual({ kind: 'preset', key: 'aurora' })
+    await expect(h.setBannerPreset('nada')).rejects.toThrow()
+    const gif = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'binary').toString('base64')
+    await h.setProfileMedia('banner', { base64: gif })
+    const p = await h.getProfile()
+    expect(p.banner.kind).toBe('file')
+    expect(p.banner.kind === 'file' && p.banner.url.startsWith('data:image/gif;base64,')).toBe(true)
+    await expect(h.setProfileMedia('banner', { base64: Buffer.from('não é imagem').toString('base64') })).rejects.toThrow('Só PNG, JPG, WebP ou GIF')
+    await h.setProfileMedia('avatar', { base64: gif })
+    expect((await h.getProfile()).customAvatarUrl).toMatch(/^data:image\/gif/)
+    expect(readdirSync(dir).sort()).toEqual(['avatar.gif', 'banner.gif'])
+    await h.setProfileMedia('banner', null)
+    expect((await h.getProfile()).banner).toEqual({ kind: 'preset', key: 'montanhas' })
+    await h.setProfileMedia('avatar', null)
+    expect((await h.getProfile()).customAvatarUrl).toBeNull()
+    expect(readdirSync(dir)).toEqual([])
+  })
+})
+
 describe('tema e definições', () => {
-  it('setTheme guarda e aplica', async () => {
-    await h.setTheme('escuro')
-    await h.setTheme('sistema')
-    expect(repo.getSyncState(db, 'theme')).toBe('sistema')
-    expect(themes).toEqual(['dark', 'system'])
-    await expect(h.setTheme('rosa' as never)).rejects.toThrow()
-    expect(themeSource('claro')).toBe('light')
+  it('setAppearance guarda e aplica; valores estranhos são recusados', async () => {
+    expect(readAppearance(db)).toEqual({ mode: 'escuro', look: 'vidro', layout: 'blocos' })
+    await h.setAppearance({ mode: 'claro', look: 'solido', layout: 'continuo' })
+    expect(readAppearance(db)).toEqual({ mode: 'claro', look: 'solido', layout: 'continuo' })
+    expect(themes).toEqual([{ mode: 'claro', look: 'solido', layout: 'continuo' }])
+    await expect(h.setAppearance({ mode: 'rosa', look: 'vidro', layout: 'blocos' } as never)).rejects.toThrow()
+  })
+
+  it('a definição antiga "claro" passa para o claro novo', async () => {
+    repo.setSyncState(db, 'theme', 'claro')
+    expect(readAppearance(db).mode).toBe('claro')
+    repo.setSyncState(db, 'theme', 'sistema')
+    expect(readAppearance(db).mode).toBe('escuro')
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ theme: 'sistema', steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }, { platform: 'rockstar', installed: 0 }], appVersion: null })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', look: 'vidro', layout: 'blocos' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }, { platform: 'rockstar', installed: 0 }], appVersion: null })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -230,15 +287,15 @@ describe('refresh e registo', () => {
 })
 
 describe('onChanged', () => {
-  it('é chamado depois de guardar tema, título e distintivos, e não quando falha', async () => {
-    await h.setTheme('escuro')
+  it('é chamado depois de guardar aparência, título e distintivos, e não quando falha', async () => {
+    await h.setAppearance({ mode: 'escuro', look: 'vidro', layout: 'blocos' })
     expect(changed).toBe(1)
     await h.setTitle(null)
     expect(changed).toBe(2)
     await h.setFeaturedBadges([])
     expect(changed).toBe(3)
     await expect(h.setTitle('Fénix')).rejects.toThrow()
-    await expect(h.setTheme('rosa' as never)).rejects.toThrow()
+    await expect(h.setAppearance({ mode: 'rosa' } as never)).rejects.toThrow()
     expect(changed).toBe(3)
   })
 })

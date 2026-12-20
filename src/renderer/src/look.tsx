@@ -1,28 +1,34 @@
 import type { CSSProperties } from 'react'
-import { DARK_TAGS, EMBLEMS, TAGS } from '../../shared/profileLook'
+import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
+import { useTheme } from './theme'
 
 const icons = import.meta.glob('./assets/perfil/icones/*.webp', { eager: true, import: 'default' }) as Record<string, string>
-const tags = import.meta.glob('./assets/perfil/etiquetas/*.webp', { eager: true, import: 'default' }) as Record<string, string>
+const medals = import.meta.glob('./assets/perfil/medalhas/*.webp', { eager: true, import: 'default' }) as Record<string, string>
+const banners = import.meta.glob('./assets/perfil/banners/*.webp', { eager: true, import: 'default' }) as Record<string, string>
 
 export const emblemSrc = (key: string): string | undefined => icons[`./assets/perfil/icones/${key}.webp`]
-export const tagSrc = (key: string): string | undefined => tags[`./assets/perfil/etiquetas/${key}.webp`]
+export const medalSrc = (key: string): string | undefined => medals[`./assets/perfil/medalhas/${key}.webp`]
+export const bannerSrc = (key: string): string | undefined => banners[`./assets/perfil/banners/${key}.webp`]
 export const emblemName = (key: string): string => EMBLEMS.find((e) => e.key === key)?.name ?? key
 export const tagName = (key: string): string => TAGS.find((e) => e.key === key)?.name ?? key
 
-/** Etiqueta em cápsula de vidro com o nome escrito pela app (as imagens não têm texto). */
-export function Tag({ k, width = 140, style }: { k: string; width?: number; style?: CSSProperties }): JSX.Element {
-  const dark = DARK_TAGS.has(k)
-  const h = Math.round(width * 0.43)
+/** Etiqueta pequena: cápsula de 24 px com contorno colorido e fundo transparente. */
+export function Tag({ k }: { k: string }): JSX.Element {
+  const t = useTheme()
+  const c = TAG_COLORS[k] ?? '#A3A8B5'
+  // no tema claro o texto escurece para manter o contraste
+  const fg = t.dark ? c : `color-mix(in srgb, ${c} 45%, #1E2128)`
   return (
-    <span className="ag-pop" style={{ position: 'relative', display: 'inline-block', width, height: h, flexShrink: 0, ...style }}>
-      <img src={tagSrc(k)} alt="" style={{ width: '100%', height: '100%', display: 'block' }} />
-      <span style={{
-        position: 'absolute', left: '31%', right: '8%', top: 0, bottom: 0, display: 'flex', alignItems: 'center',
-        fontSize: Math.round(width * 0.11), fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden',
-        color: dark ? '#FFFFFF' : '#241A00', textShadow: dark ? '0 1px 3px rgba(0,0,0,0.6)' : '0 1px 1px rgba(255,255,255,0.5)'
-      }}>{tagName(k)}</span>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: 999, boxSizing: 'border-box', border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg, fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: c }} />
+      {tagName(k)}
     </span>
   )
+}
+
+/** Título do perfil com o efeito escolhido (as animações param com "reduzir movimento"). */
+export function TitleText({ text, effect, size = 17 }: { text: string; effect: string; size?: number }): JSX.Element {
+  return <span className={`ag-fx ag-fx-${effect}`} style={{ fontSize: size, fontWeight: 700, letterSpacing: '0.01em', alignSelf: 'flex-start' }}>{text}</span>
 }
 
 /** Foto da Steam (ou inicial) com o emblema escolhido no canto. */

@@ -1,11 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
 import { isAllowedExternal } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
-import { createHandlers, registerIpc, themeSource } from './ipc'
+import { createHandlers, readAppearance, registerIpc } from './ipc'
 import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses } from './launch/sessions'
 import { detectEa } from './platform/ea'
@@ -24,7 +24,7 @@ import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
 import type { Fetch } from './accounts/types'
-import { DATA_CHANGED_CHANNEL, type ThemeChoice } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, type Appearance } from '../shared/api'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
@@ -48,11 +48,24 @@ function isOwnOrigin(url: string): boolean {
   return url.startsWith('file://')
 }
 
+/** Altura da barra de título própria (a do Windows fica escondida). */
+const TITLE_BAR_HEIGHT = 36
+
+function overlayFor(a: Appearance): { color: string; symbolColor: string; height: number } {
+  // fundo transparente: a barra desenhada pela app vê-se por trás dos botões da janela
+  return { color: '#00000000', symbolColor: a.mode === 'claro' ? '#3A3F4B' : '#C9CED8', height: TITLE_BAR_HEIGHT }
+}
+
 function createWindow(): BrowserWindow {
+  const look = readAppearance(db)
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     title: 'Achievement Gambit',
+    // sem a moldura nem o menu do Windows: a app desenha a sua barra e o Windows só os botões
+    titleBarStyle: 'hidden',
+    titleBarOverlay: overlayFor(look),
+    backgroundColor: look.mode === 'claro' ? '#E4E7ED' : '#1A1C22',
     webPreferences: {
       // electron-vite gera o preload em CommonJS (out/preload/index.js), exigido por sandbox: true
       preload: join(__dirname, '../preload/index.js'),
@@ -203,10 +216,16 @@ function startBackground(): void {
   }, WATCH_INTERVAL_MS)
 }
 
-function applySavedTheme(): void {
-  const t = repo.getSyncState(db, 'theme')
-  const choice: ThemeChoice = t === 'claro' || t === 'escuro' ? t : 'sistema'
-  nativeTheme.themeSource = themeSource(choice)
+function applyAppearance(a: Appearance): void {
+  nativeTheme.themeSource = a.mode === 'claro' ? 'light' : 'dark'
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (w.isDestroyed()) continue
+    try {
+      w.setTitleBarOverlay(overlayFor(a))
+    } catch {
+      // janelas sem barra própria (login das lojas) não têm overlay
+    }
+  }
 }
 
 let mainWindow: BrowserWindow | null = null
@@ -228,7 +247,8 @@ if (!app.requestSingleInstanceLock()) {
     .then(() => {
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
       repo.closeOrphanSessions(db)
-      applySavedTheme()
+      Menu.setApplicationMenu(null)
+      applyAppearance(readAppearance(db))
       startBackground()
       const store = fileSecretStore(app.getPath('userData'))
       registerIpc(
@@ -244,9 +264,8 @@ if (!app.requestSingleInstanceLock()) {
             return path ? detectSteamId(nodeFileSystem, path) : null
           },
           triggerCycle: runCycle,
-          applyTheme: (source) => {
-            nativeTheme.themeSource = source
-          },
+          applyAppearance,
+          mediaDir: join(app.getPath('userData'), 'perfil'),
           onChanged: notifyDataChanged,
           now: Date.now,
           http: storeFetch,

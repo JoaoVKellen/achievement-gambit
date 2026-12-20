@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.2',
+    items: [
+      'Design novo: tema escuro suave, aparência Vidro ou Sólido e vista em Blocos ou Contínua, em Definições › Aparência.',
+      'Perfil novo, com banner e avatar à tua escolha, medalhas de nível e título escolhido, e o ícone novo da app.',
+      'As conquistas "Por confirmar" passam a poder ser confirmadas pelo save do próprio jogo. As que o save não regista aparecem como "Não verificável".',
+      'Battle.net e Rockstar Games aparecem em Contas das lojas, com os jogos encontrados e o botão "Procurar agora".'
+    ]
+  },
+  {
     version: '0.5.1',
     items: [
       'Definições › Atualizações: botão "Procurar atualizações". Se houver versão nova, descarrega-a e instala-a logo.'

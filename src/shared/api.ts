@@ -3,7 +3,20 @@
 export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
 export type RarityTier = 'lendaria' | 'epica' | 'rara' | 'incomum' | 'comum' | 'sem-dados'
-export type ThemeChoice = 'sistema' | 'claro' | 'escuro'
+/** Aparência do tema escuro: vidro fosco ou painéis sólidos. */
+export type LookChoice = 'vidro' | 'solido'
+/** Disposição: painéis separados ou tudo num só painel com divisórias. */
+export type LayoutChoice = 'blocos' | 'continuo'
+/** Tema: escuro suave ou claro suave (botão lua/sol na barra de título). */
+export type ModeChoice = 'escuro' | 'claro'
+export interface Appearance {
+  mode: ModeChoice
+  look: LookChoice
+  layout: LayoutChoice
+}
+/** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
+export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
+export type MediaKind = 'banner' | 'avatar'
 export type SteamStatus = 'ok' | 'offline' | 'perfil-privado' | 'chave' | 'erro' | 'sem-chave' | 'sem-conta'
 
 export interface AchievementView {
@@ -79,6 +92,13 @@ export interface ProfileView {
   emblem: string | null
   /** até 3 etiquetas */
   tags: string[]
+  /** true se o título foi escrito pelo jogador */
+  titleCustom: boolean
+  /** efeito aplicado ao título */
+  titleEffect: string
+  banner: BannerView
+  /** avatar carregado pelo jogador (imagem ou GIF); se null usa-se a foto da Steam */
+  customAvatarUrl: string | null
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
@@ -132,7 +152,7 @@ export interface AutoDetectView {
 }
 
 export interface SettingsView {
-  theme: ThemeChoice
+  appearance: Appearance
   steamStatus: SteamStatus
   /** códigos de erro da última recolha Steam */
   steamErrors: string[]
@@ -165,9 +185,15 @@ export interface GambitApi {
   refresh(): Promise<void>
   getSettings(): Promise<SettingsView>
   setSteamKey(key: string): Promise<SetSteamKeyResult>
-  setTheme(t: ThemeChoice): Promise<void>
+  setAppearance(a: Appearance): Promise<void>
   setFeaturedBadges(ids: string[]): Promise<void>
-  setTitle(t: string | null): Promise<void>
+  /** custom = true aceita texto livre (até 24 caracteres); senão tem de ser um título desbloqueado */
+  setTitle(t: string | null, custom?: boolean): Promise<void>
+  setTitleEffect(effect: string): Promise<void>
+  /** banner pré-definido */
+  setBannerPreset(key: string): Promise<void>
+  /** guarda (ou apaga, com null) a imagem/GIF do banner ou do avatar; bytes em base64 */
+  setProfileMedia(kind: MediaKind, file: { base64: string } | null): Promise<void>
   /** Abre a janela de login oficial da loja e guarda a autorização cifrada. */
   connectAccount(id: AccountId): Promise<ConnectAccountResult>
   disconnectAccount(id: AccountId): Promise<void>
@@ -217,9 +243,12 @@ export const INVOKE_METHODS = [
   'refresh',
   'getSettings',
   'setSteamKey',
-  'setTheme',
+  'setAppearance',
   'setFeaturedBadges',
   'setTitle',
+  'setTitleEffect',
+  'setBannerPreset',
+  'setProfileMedia',
   'connectAccount',
   'disconnectAccount',
   'setProfileLook',

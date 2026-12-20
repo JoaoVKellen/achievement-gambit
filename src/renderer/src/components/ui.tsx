@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { glass } from '../glass'
+import { glass, pane } from '../glass'
 import { useTheme } from '../theme'
 
 export function Segmented<T extends string>({
@@ -25,13 +25,13 @@ export function Segmented<T extends string>({
 
 export function Panel({ children, style }: { children: ReactNode; style?: CSSProperties }): JSX.Element {
   const t = useTheme()
-  return <div style={{ borderRadius: 22, overflow: 'hidden', ...glass(t), ...style }}>{children}</div>
+  return <div style={{ borderRadius: 20, overflow: 'hidden', ...pane(t), ...style }}>{children}</div>
 }
 
 export function StatTile({ label, value, color }: { label: string; value: string; color?: string }): JSX.Element {
   const t = useTheme()
   return (
-    <div className="ag-lift" style={{ borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...glass(t) }}>
+    <div className="ag-lift" style={{ borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...pane(t) }}>
       <span style={{ fontSize: 12, color: t.sub }}>{label}</span>
       <span style={{ fontSize: 22, fontWeight: 700, color }}>{value}</span>
     </div>
@@ -52,6 +52,15 @@ export function Empty({ children }: { children: ReactNode }): JSX.Element {
 }
 
 export function Screen({ children, gap = 28, top = 36 }: { children: ReactNode; gap?: number; top?: number }): JSX.Element {
+  const t = useTheme()
+  if (t.flow) {
+    // Contínuo: o ecrã inteiro é um só painel; as secções separam-se por linhas finas
+    return (
+      <main className="ag-flow" style={{ flex: '999 1 560px', minWidth: 0, boxSizing: 'border-box', margin: '16px 16px 16px 0', padding: '28px 32px 40px', display: 'flex', flexDirection: 'column', gap: Math.round(gap * 0.75), borderRadius: 20, alignSelf: 'flex-start', ...glass(t) }}>
+        {children}
+      </main>
+    )
+  }
   return (
     <main style={{ flex: '999 1 560px', minWidth: 0, boxSizing: 'border-box', padding: `${top - 8}px 40px 48px 28px`, display: 'flex', flexDirection: 'column', gap }}>
       {children}
