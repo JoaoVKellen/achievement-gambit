@@ -236,6 +236,21 @@ describe('perfil v2', () => {
   })
 })
 
+describe('quick overlay (ipc)', () => {
+  it('sem overlay ligado devolve vazio e recusa comandos estranhos', async () => {
+    expect((await h.getOverlay()).game).toBeNull()
+    expect(await h.getMedia()).toBeNull()
+    await expect(h.mediaControl('apagar' as never)).rejects.toThrow()
+  })
+  it('passa os comandos ao leitor e fecha', async () => {
+    const got: string[] = []
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(c), close: () => void got.push('fechar') } })
+    await hh.mediaControl('next')
+    await hh.closeOverlay()
+    expect(got).toEqual(['next', 'fechar'])
+  })
+})
+
 describe('tema e definições', () => {
   it('setAppearance guarda e aplica; valores estranhos são recusados', async () => {
     expect(readAppearance(db)).toEqual({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' })
