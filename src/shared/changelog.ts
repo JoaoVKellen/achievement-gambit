@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.10.5',
+    items: [
+      'A Descobrir mostra sempre o preço mais baixo. Nas promoções, no destaque, na pesquisa e na lista de desejos aparece o preço mais barato entre a Steam e as lojas de keys, com a loja e a etiqueta KEY.',
+      'Quando outra loja é mais barata, o preço da Steam fica ao lado.'
+    ]
+  },
+  {
     version: '0.10.4',
     items: [
       'Quando não há nada a tocar, a ilha da música fica só com a nota. Ao passar o rato diz «Põe música no Spotify» e, ao clicar, abre o Spotify.'
