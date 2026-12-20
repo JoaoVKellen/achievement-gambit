@@ -9,7 +9,7 @@ import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './li
 import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
-import { createOverlay, overlayHotkey } from './overlay/window'
+import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
 import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc } from './ipc'
 import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
@@ -206,7 +206,8 @@ async function cycle(): Promise<void> {
 }
 
 const mediaBridge = createMediaBridge()
-const overlay = createOverlay({ preload: join(__dirname, '../preload/index.js') })
+// sem janela principal (o jogo continua e a app fica a vigiar) o overlay ainda abre, mas não fica escondido a segurar a app
+const overlay = createOverlay({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
 const toaster = createToaster({ position: () => readNotificationSettings(db).position, preload: join(__dirname, '../preload/index.js') })
 
@@ -347,15 +348,19 @@ function applyAppearance(a: Appearance): void {
 
 let mainWindow: BrowserWindow | null = null
 
+/** Janela principal. A página escondida do Social Club e o overlay escondido não podem manter a app viva sem ela. */
+function openMainWindow(): BrowserWindow {
+  const w = createWindow()
+  w.on('closed', () => { rockstarPage.close(); releaseOverlay(overlay); mediaBridge.stop() })
+  return w
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
     if (needsWindow(mainWindow) || !mainWindow) {
-      mainWindow = createWindow()
-      // a página escondida do Social Club não pode manter a app viva sem janela
-      mainWindow.on('closed', () => { rockstarPage.close(); hotkey?.unregister(); overlay.destroy(); mediaBridge.stop() })
-      hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
+      mainWindow = openMainWindow()
       return
     }
     if (mainWindow.isMinimized()) mainWindow.restore()
@@ -417,9 +422,9 @@ if (!app.requestSingleInstanceLock()) {
         }),
         ipcMain
       )
-      mainWindow = createWindow()
-      // a página escondida do Social Club não pode manter a app viva sem janela
-      mainWindow.on('closed', () => rockstarPage.close())
+      mainWindow = openMainWindow()
+      // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
+      hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
       void startUpdates(app.isPackaged, () => notifyDataChanged())
     })
     .catch((e) => {

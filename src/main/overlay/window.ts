@@ -15,7 +15,12 @@ export interface Overlay {
  * (aparece em jogos em janela ou sem moldura; o ecrã inteiro exclusivo não deixa nada por cima).
  * Fica criada e escondida, para abrir logo. Abre e fecha com Ctrl+Shift+G; Esc também fecha.
  */
-export function createOverlay(opts: { preload: string; onShow?(): void }): Overlay {
+export function createOverlay(opts: {
+  preload: string
+  onShow?(): void
+  /** false quando a janela principal já fechou: ao esconder, o overlay fecha de vez para não segurar a app aberta */
+  keepWindow?(): boolean
+}): Overlay {
   let win: BrowserWindow | null = null
 
   function make(): BrowserWindow {
@@ -64,7 +69,9 @@ export function createOverlay(opts: { preload: string; onShow?(): void }): Overl
   }
 
   function hide(): void {
-    if (win && !win.isDestroyed() && win.isVisible()) win.hide()
+    if (!win || win.isDestroyed()) return
+    if (opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; return }
+    if (win.isVisible()) win.hide()
   }
 
   return {
@@ -76,6 +83,11 @@ export function createOverlay(opts: { preload: string; onShow?(): void }): Overl
     isOpen: () => !!win && !win.isDestroyed() && win.isVisible(),
     destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null }
   }
+}
+
+/** Ao fechar a janela principal: um overlay escondido fecha já; um aberto fecha quando for escondido. */
+export function releaseOverlay(overlay: Overlay): void {
+  if (!overlay.isOpen()) overlay.destroy()
 }
 
 /**
