@@ -79,3 +79,68 @@ describe('estado da atualização', () => {
     expect(s?.ready).toBe(false)
   })
 })
+
+describe('Procurar atualizações (botão)', () => {
+  async function setup(opts: { available?: string } = {}) {
+    const mod = await import('../../src/main/updates')
+    mod.resetUpdatesForTests()
+    const handlers: Record<string, (x: unknown) => void> = {}
+    const u = {
+      autoInstallOnAppQuit: false,
+      checks: 0,
+      installs: 0,
+      on(ev: string, cb: (x: unknown) => void) { handlers[ev] = cb },
+      async checkForUpdates() {
+        u.checks++
+        if (opts.available) {
+          handlers['update-available']({ version: opts.available })
+          return { isUpdateAvailable: true, updateInfo: { version: opts.available } }
+        }
+        return { isUpdateAvailable: false, updateInfo: { version: '0.5.0' } }
+      },
+      quitAndInstall() { u.installs++ }
+    }
+    await mod.startUpdates(true, () => undefined, () => undefined, async () => u as never, () => undefined)
+    return { mod, u, handlers }
+  }
+
+  it('sem versão nova diz que já está atualizada', async () => {
+    const s = await setup()
+    expect(await s.mod.checkNow(false)).toEqual({ status: 'latest' })
+    expect(s.u.checks).toBe(2)
+    // um download que chegue depois não instala sozinho
+    s.handlers['update-downloaded']({ version: '0.6.0' })
+    expect(s.u.installs).toBe(0)
+  })
+
+  it('com versão nova descarrega e instala logo que acaba', async () => {
+    const s = await setup({ available: '0.6.0' })
+    expect(await s.mod.checkNow(false)).toEqual({ status: 'downloading', version: '0.6.0' })
+    expect(s.u.installs).toBe(0)
+    s.handlers['update-downloaded']({ version: '0.6.0' })
+    expect(s.u.installs).toBe(1)
+  })
+
+  it('com a versão já descarregada instala agora', async () => {
+    const s = await setup()
+    s.handlers['update-downloaded']({ version: '0.6.0' })
+    expect(s.u.installs).toBe(0)
+    expect(await s.mod.checkNow(false)).toEqual({ status: 'installing', version: '0.6.0' })
+    expect(s.u.installs).toBe(1)
+  })
+
+  it('na versão Portátil e em desenvolvimento não procura', async () => {
+    const s = await setup()
+    expect(await s.mod.checkNow(true)).toEqual({ status: 'unavailable', reason: 'portable' })
+    s.mod.resetUpdatesForTests()
+    expect(await s.mod.checkNow(false)).toEqual({ status: 'unavailable', reason: 'dev' })
+    expect(s.mod.isPortable({ PORTABLE_EXECUTABLE_FILE: 'C:\\x\\AG.exe' })).toBe(true)
+    expect(s.mod.isPortable({})).toBe(false)
+  })
+
+  it('erro de rede devolve erro', async () => {
+    const s = await setup()
+    s.u.checkForUpdates = async () => { throw new Error('offline') }
+    expect(await s.mod.checkNow(false, () => undefined)).toEqual({ status: 'error' })
+  })
+})

@@ -1,3 +1,5 @@
+import type { ManualCheck } from '../shared/api'
+
 /**
  * Atualizações pelo GitHub Releases (JoaoVKellen/achievement-gambit). Se OWNER/REPO voltarem a ser marcadores de posição
  * (iguais aos de electron-builder.yml), as atualizações ficam desligadas.
@@ -28,6 +30,8 @@ interface Updater {
 let readyVersion: string | null = null
 let found: { version: string; percent: number } | null = null
 let updater: Updater | null = null
+/** pedido pelo botão "Procurar atualizações": instala logo que acabar de descarregar */
+let installWhenReady = false
 
 /** Versão já descarregada e pronta a instalar. */
 export function updateReady(): string | null {
@@ -44,6 +48,42 @@ export function resetUpdatesForTests(): void {
   readyVersion = null
   found = null
   updater = null
+  installWhenReady = false
+}
+
+/** A versão Portátil (electron-builder define esta variável) não se atualiza sozinha. */
+export function isPortable(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env['PORTABLE_EXECUTABLE_FILE'])
+}
+
+/** Página onde se descarrega a versão nova à mão (Portátil). */
+export const RELEASES_URL = `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`
+
+/**
+ * Botão "Procurar atualizações": procura já e, se houver versão nova, descarrega-a e instala-a
+ * logo que acabar (fecha a app, instala e volta a abrir). Se já estiver descarregada, instala agora. Nunca lança.
+ */
+export async function checkNow(portable = isPortable(), log: (...a: unknown[]) => void = console.warn): Promise<ManualCheck> {
+  if (portable) return { status: 'unavailable', reason: 'portable' }
+  const u = updater
+  if (!u) return { status: 'unavailable', reason: 'dev' }
+  if (readyVersion) {
+    u.quitAndInstall(true, true)
+    return { status: 'installing', version: readyVersion }
+  }
+  installWhenReady = true
+  try {
+    const r = (await u.checkForUpdates()) as { isUpdateAvailable?: boolean; updateInfo?: { version?: string } } | null | undefined
+    if (readyVersion) return { status: 'installing', version: readyVersion }
+    const version = found?.version ?? (r?.isUpdateAvailable ? r.updateInfo?.version : undefined)
+    if (version) return { status: 'downloading', version }
+    installWhenReady = false
+    return { status: 'latest' }
+  } catch (e) {
+    installWhenReady = false
+    log('Atualizações: não foi possível verificar', e)
+    return { status: 'error' }
+  }
 }
 
 /** Fecha a app, instala e volta a abrir. */
@@ -86,6 +126,7 @@ export async function startUpdates(
     u.on('update-downloaded', (info) => {
       readyVersion = info?.version ?? found?.version ?? 'nova'
       onReady(readyVersion)
+      if (installWhenReady) u.quitAndInstall(true, true)
     })
     const check = (): void => {
       if (readyVersion) return

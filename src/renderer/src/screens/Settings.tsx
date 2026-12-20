@@ -1,4 +1,5 @@
-import type { Appearance, LayoutChoice, LookChoice, ModeChoice, SteamStatus } from '../../../shared/api'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Appearance, LayoutChoice, LookChoice, ManualCheck, ModeChoice, SteamStatus } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
@@ -101,9 +102,79 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
         <SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} />
       </section>
 
-      <p style={{ margin: 0, fontSize: 13, color: t.sub }}>
-        Achievement Gambit {data.appVersion ? `versão ${data.appVersion}` : '(versão de desenvolvimento)'}
-      </p>
+      <UpdatesSection appVersion={data.appVersion} />
     </Screen>
+  )
+}
+
+export const RELEASES_URL = 'https://github.com/JoaoVKellen/achievement-gambit/releases/latest'
+
+type CheckUi = ManualCheck | { status: 'checking' } | null
+
+/** Versão instalada e botão "Procurar atualizações", que descarrega e instala logo a versão nova. */
+export function UpdatesSection({ appVersion }: { appVersion?: string | null }): JSX.Element {
+  const t = useTheme()
+  const [check, setCheck] = useState<CheckUi>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+  const busy = check?.status === 'checking'
+
+  async function run(): Promise<void> {
+    if (busy) return
+    setCheck({ status: 'checking' })
+    let r: ManualCheck
+    try {
+      r = await api().checkForUpdates()
+    } catch {
+      r = { status: 'error' }
+    }
+    if (alive.current) setCheck(r)
+  }
+
+  let message: ReactNode = null
+  if (check) {
+    switch (check.status) {
+      case 'checking':
+        message = 'A procurar…'
+        break
+      case 'latest':
+        message = 'Já tens a versão mais recente.'
+        break
+      case 'downloading':
+        message = `Encontrei a versão ${check.version}. Está a descarregar, e a app fecha e volta a abrir sozinha para a instalar quando acabar.`
+        break
+      case 'installing':
+        message = `A instalar a versão ${check.version}. A app fecha e volta a abrir sozinha.`
+        break
+      case 'unavailable':
+        message = check.reason === 'portable'
+          ? <>A versão Portátil não se atualiza sozinha. Descarrega a nova em <a href={RELEASES_URL} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>github.com › Releases</a>, ou instala o Setup para passares a receber as atualizações automaticamente.</>
+          : 'As atualizações só funcionam na app instalada.'
+        break
+      case 'error':
+        message = 'Não foi possível verificar. Confirma a ligação à internet e tenta outra vez.'
+        break
+    }
+  }
+
+  return (
+    <section id="atualizacoes" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Atualizações</SectionTitle>
+      <p style={{ margin: 0, fontSize: 14, color: t.sub }}>
+        Achievement Gambit {appVersion ? `versão ${appVersion}` : '(versão de desenvolvimento)'}
+      </p>
+      <div>
+        <button
+          type="button" disabled={busy} onClick={() => void run()} className="ag-chip"
+          style={{ height: 40, padding: '0 18px', borderRadius: 999, ...glass(t), color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
+        >
+          {busy ? 'A procurar…' : 'Procurar atualizações'}
+        </button>
+      </div>
+      {message && <p role="status" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: t.text }}>{message}</p>}
+    </section>
   )
 }

@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.5.1',
+    items: [
+      'Definições › Atualizações: botão "Procurar atualizações". Se houver versão nova, descarrega-a e instala-a logo.'
+    ]
+  },
+  {
     version: '0.5.0',
     items: [
       'Conquistas da Epic e da GOG com ícones e raridade, e da EA, com os teus desbloqueios.',

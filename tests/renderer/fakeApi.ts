@@ -59,6 +59,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getWhatsNew: vi.fn(async () => null),
     dismissWhatsNew: vi.fn(async () => undefined),
     installUpdate: vi.fn(async () => undefined),
+    checkForUpdates: vi.fn(async () => ({ status: 'latest' as const })),
     onDataChanged: vi.fn(() => () => undefined),
     ...over
   }
