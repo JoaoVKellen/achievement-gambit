@@ -208,6 +208,7 @@ if (!app.requestSingleInstanceLock()) {
           applyTheme: (source) => {
             nativeTheme.themeSource = source
           },
+          onChanged: notifyDataChanged,
           now: Date.now
         }),
         ipcMain

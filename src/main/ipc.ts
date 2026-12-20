@@ -29,6 +29,8 @@ export interface IpcDeps {
   resolveSteamId(): Promise<string | null>
   triggerCycle(): Promise<void> | void
   applyTheme(source: 'system' | 'light' | 'dark'): void
+  /** Avisa a interface de que os dados mudaram (tema, título, distintivos em destaque). */
+  onChanged?(): void
   /** milissegundos */
   now(): number
 }
@@ -189,6 +191,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!THEMES.includes(t)) throw new Error('Tema inválido')
       repo.setSyncState(db, 'theme', t)
       deps.applyTheme(themeSource(t))
+      deps.onChanged?.()
     },
 
     async setFeaturedBadges(ids) {
@@ -201,11 +204,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
         if (!b || b.tier < 1) throw new Error(`Distintivo não disponível: ${id}`)
       }
       repo.saveProfile(db, { featuredBadges: JSON.stringify(unique) })
+      deps.onChanged?.()
     },
 
     async setTitle(t) {
       if (t !== null && !titlesFor(currentBadges(db)).includes(t)) throw new Error('Título não disponível')
       repo.saveProfile(db, { title: t })
+      deps.onChanged?.()
     }
   }
 }

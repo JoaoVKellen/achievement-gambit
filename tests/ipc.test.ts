@@ -34,6 +34,7 @@ let summary: () => Promise<{ name: string; avatarUrl: string }>
 let steamId: string | null
 let themes: string[]
 let gameId: number
+let changed: number
 
 beforeEach(() => {
   db = openDatabase(':memory:')
@@ -42,6 +43,7 @@ beforeEach(() => {
   watched = []
   triggered = 0
   themes = []
+  changed = 0
   steamId = '7656'
   summary = async () => ({ name: 'Joao', avatarUrl: 'http://av' })
   gameId = repo.upsertGame(db, { name: 'DS3', coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: true })
@@ -60,6 +62,7 @@ beforeEach(() => {
     resolveSteamId: async () => steamId,
     triggerCycle: async () => void triggered++,
     applyTheme: (s) => void themes.push(s),
+    onChanged: () => void changed++,
     now: () => 2_000_000_000_000
   }
   h = createHandlers(deps)
@@ -208,5 +211,19 @@ describe('refresh e registo', () => {
     expect(reg.has('gambit:getHome')).toBe(true)
     expect(reg.has('gambit:setSteamKey')).toBe(true)
     expect(await reg.get('gambit:setSteamKey')!({}, 'abc')).toEqual({ ok: false, error: 'formato' })
+  })
+})
+
+describe('onChanged', () => {
+  it('é chamado depois de guardar tema, título e distintivos, e não quando falha', async () => {
+    await h.setTheme('escuro')
+    expect(changed).toBe(1)
+    await h.setTitle(null)
+    expect(changed).toBe(2)
+    await h.setFeaturedBadges([])
+    expect(changed).toBe(3)
+    await expect(h.setTitle('Fénix')).rejects.toThrow()
+    await expect(h.setTheme('rosa' as never)).rejects.toThrow()
+    expect(changed).toBe(3)
   })
 })

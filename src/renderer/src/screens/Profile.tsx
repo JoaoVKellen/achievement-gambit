@@ -14,6 +14,7 @@ export function Profile(): JSX.Element {
   const { data } = useData((a) => a.getProfile(), [])
   const [featured, setFeatured] = useState<string[]>([])
   const [title, setTitleState] = useState('')
+  const [message, setMessage] = useState<string | null>(null)
   useEffect(() => {
     if (!data) return
     setFeatured(data.featuredBadges.map((b) => b.id))
@@ -23,10 +24,24 @@ export function Profile(): JSX.Element {
 
   const earned = data.badges.filter((b) => b.tier >= 1)
   const toggle = (id: string): void => {
-    const next = featured.includes(id) ? featured.filter((x) => x !== id) : featured.length < MAX_FEATURED ? [...featured, id] : featured
-    if (next === featured) return
+    const prev = featured
+    const next = prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < MAX_FEATURED ? [...prev, id] : prev
+    if (next === prev) return
     setFeatured(next)
-    void api().setFeaturedBadges(next)
+    setMessage(null)
+    api().setFeaturedBadges(next).catch(() => {
+      setFeatured(prev)
+      setMessage('Não foi possível guardar os distintivos em destaque.')
+    })
+  }
+  const changeTitle = (value: string): void => {
+    const prev = title
+    setTitleState(value)
+    setMessage(null)
+    api().setTitle(value === '' ? null : value).catch(() => {
+      setTitleState(prev)
+      setMessage('Não foi possível guardar o título.')
+    })
   }
   const name = data.name ?? 'Jogador'
 
@@ -70,9 +85,10 @@ export function Profile(): JSX.Element {
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Título</SectionTitle>
+        {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
         <select
           aria-label="Título" value={title}
-          onChange={(e) => { setTitleState(e.target.value); void api().setTitle(e.target.value === '' ? null : e.target.value) }}
+          onChange={(e) => changeTitle(e.target.value)}
           style={{ alignSelf: 'flex-start', minWidth: 240, height: 36, borderRadius: 10, border: `1px solid ${t.sep}`, background: t.surface, color: t.text, font: 'inherit', fontSize: 14, padding: '0 10px' }}
         >
           <option value="">Sem título</option>
