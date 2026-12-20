@@ -1,0 +1,10 @@
+
+HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\GOG.com\Games\1207664663
+    gameName    REG_SZ    The Witcher 3
+    path    REG_SZ    C:\GOG Games\The Witcher 3
+    exe    REG_SZ    C:\GOG Games\The Witcher 3\bin\x64\witcher3.exe
+    gameID    REG_SZ    1207664663
+    dependsOn    REG_SZ    
+    launchParam    REG_SZ    
+    ver    REG_DWORD    0x1
+
