@@ -4,7 +4,7 @@ import { api } from '../data'
 import { glass, pane } from '../glass'
 import { useTheme } from '../theme'
 
-export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games', psn: 'PlayStation' }
+export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games', psn: 'PlayStation', nintendo: 'Nintendo' }
 
 const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
   cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
@@ -107,6 +107,17 @@ function guides(link: (href: string, label: string) => ReactNode): Record<Accoun
         <>Os troféus chegam aos poucos, até 25 jogos por recolha. Os troféus que ganhares na consola aparecem quando a app voltar a recolher.</>
       ],
       revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. A sessão dura cerca de dois meses; depois a app pede para entrares outra vez. Para terminar também as sessões do lado da Sony, entra em {link('https://www.playstation.com/', 'playstation.com')} e usa Definições da conta › Segurança.</>
+    },
+    nintendo: {
+      gives: 'Os jogos de Nintendo Switch e Switch 2 em que jogaste com a tua Conta Nintendo, com as horas oficiais e a capa de cada um.',
+      missing: 'A Nintendo não tem conquistas: estes jogos contam só com as conquistas da app (horas, sessões e dias seguidos). Os jogos de consola não se lançam a partir do PC: aparecem com a etiqueta Nintendo Switch e "Ver na loja" abre a Nintendo eShop. A ligação usa a mesma autorização da app Nintendo Switch para telemóvel, que a Nintendo não publica para outras apps nem prevê nos seus termos: usa-a por tua conta. Se a Nintendo a mudar, a conta passa a "Ligação expirada" e os jogos já guardados ficam.',
+      steps: [
+        <>Carrega em <strong>Ligar conta</strong>. Abre-se uma janela com a página oficial de login da Nintendo (accounts.nintendo.com).</>,
+        <>Entra com o e-mail ou ID de utilizador e a palavra-passe da Conta Nintendo, ou com a conta que usas para entrar (Google, Apple…). A app nunca vê a palavra-passe.</>,
+        <>Se tiveres a verificação em dois passos, escreve o código da app de autenticação.</>,
+        <>A Nintendo mostra a tua conta com o botão <strong>Selecionar esta pessoa</strong>. Carrega nele: a janela fecha-se sozinha e a linha passa a <strong>Ligado como &lt;alcunha&gt;</strong>.</>
+      ],
+      revoke: <>Carrega em <strong>Desligar</strong> para apagar a autorização deste PC. A sessão dura cerca de dois anos. Para terminar também as sessões do lado da Nintendo, entra em {link('https://accounts.nintendo.com/', 'accounts.nintendo.com')} e usa Iniciar sessão e segurança.</>
     }
   }
 }

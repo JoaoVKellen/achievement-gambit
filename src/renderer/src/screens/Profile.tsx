@@ -34,7 +34,8 @@ const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; co
   { id: 'xbox', name: 'Xbox', short: 'XB', color: '#5DC21E' },
   { id: 'ubisoft', name: 'Ubisoft Connect', short: 'UB', color: '#6FA8FF' },
   { id: 'ea', name: 'EA app', short: 'EA', color: '#FF6B6B' },
-  { id: 'psn', name: 'PlayStation', short: 'PS', color: '#4C9BFF' }
+  { id: 'psn', name: 'PlayStation', short: 'PS', color: '#4C9BFF' },
+  { id: 'nintendo', name: 'Nintendo', short: 'NS', color: '#FF5A5A' }
 ]
 
 function readAsBase64(file: File): Promise<string> {
