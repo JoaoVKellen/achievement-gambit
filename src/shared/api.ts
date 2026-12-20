@@ -260,7 +260,46 @@ export interface MediaState {
   updatedAt: number
   /** capa em data:image/…;base64 (Windows) ou https://i.scdn.co/… (Spotify), ou null */
   cover: string | null
+  /** Spotify: a playlist (ou álbum) de onde vem a faixa, spotify:playlist:…, e a própria faixa */
+  contextUri?: string | null
+  itemUri?: string | null
 }
+
+/** Uma playlist da conta do Spotify, para a ilha da música. */
+export interface MusicPlaylist {
+  id: string
+  /** spotify:playlist:… */
+  uri: string
+  name: string
+  /** capa (https, dos servidores de imagens do Spotify) ou null */
+  cover: string | null
+  /** número de músicas; null quando o Spotify não o dá (playlists de outras pessoas) */
+  tracks: number | null
+  collaborative: boolean
+  /** nome de quem a criou */
+  owner: string
+}
+
+/** Uma música de uma playlist do Spotify. */
+export interface MusicTrack {
+  /** spotify:track:… ou spotify:episode:… */
+  uri: string
+  name: string
+  artist: string
+  /** segundos */
+  duration: number
+}
+
+/**
+ * As playlists para a ilha: ok; windows = a fonte é o Windows (ou o Spotify não está ligado);
+ * reconnect = falta a permissão nova (ligar outra vez em Definições › Música); offline = o Spotify não respondeu.
+ */
+export type MusicLibrary =
+  | { state: 'ok'; playlists: MusicPlaylist[] }
+  | { state: 'windows' | 'reconnect' | 'offline' }
+
+/** Resultado de pôr uma playlist a tocar. no-device = nenhum Spotify aberto; premium = a conta não é Premium. */
+export type PlayResult = 'ok' | 'no-device' | 'premium' | 'reconnect' | 'failed'
 
 /** Notícia oficial de um jogo (anúncio do criador na Steam). */
 export interface NewsItem {
@@ -344,7 +383,7 @@ export interface SettingsView {
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
   /** música da ilha: sessão de multimédia do Windows ou a conta do Spotify */
-  music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string }
+  music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string; /** ligado antes das playlists: falta dar a permissão nova */ spotifyNeedsReconnect: boolean }
 }
 
 export const TOAST_POSITIONS = [
@@ -552,6 +591,61 @@ export interface StoreSearchResult {
   wishlistId: number | null
 }
 
+/** Descobrir › Explorar: predefinições como as da Allkeyshop. */
+export type ExplorePreset = 'promo' | 'pop' | 'new' | 'soon' | 'deckv' | 'deckp' | 'u5' | 'u10' | 'free' | 'pre' | 'low'
+export type ExploreStore = 'all' | 'steam' | 'epic' | 'gog'
+export type ExploreSort = 'pop' | 'cut' | 'price' | 'date'
+export type ExploreGenre = 'acao' | 'aventura' | 'rpg' | 'estrategia' | 'indie' | 'corrida' | 'desporto' | 'simulacao'
+
+export interface ExploreQuery {
+  preset: ExplorePreset
+  store: ExploreStore
+  sort: ExploreSort
+  genre: ExploreGenre | null
+  /** só o que não está na biblioteca */
+  notOwned: boolean
+  /** só jogos com conquistas */
+  withAch: boolean
+  /** página, a contar de 0 (24 jogos cada) */
+  page: number
+}
+
+/** Um jogo do Explorar, com o preço mais baixo entre a loja e as keys. */
+export interface ExploreItem {
+  /** "steam:123", "gog:456", "epic:slug" (para abrir a página e para o React) */
+  key: string
+  /** lojas onde está (a primeira é a de onde veio) */
+  stores: ('steam' | 'epic' | 'gog')[]
+  appId: number | null
+  name: string
+  imageUrl: string | null
+  /** texto da data de lançamento, como a loja o dá; null sem data */
+  released: string | null
+  soon: boolean
+  preorder: boolean
+  isNew: boolean
+  deck: 'verificado' | 'jogavel' | null
+  free: boolean
+  /** preço da loja oficial mais barata; null sem preço (por anunciar ou grátis) */
+  official: { price: number; regular: number; cut: number; currency: string; shop: string } | null
+  /** o mais barato agora (loja ou keys); null sem preço */
+  best: BestPrice | null
+  atHistoryLow: boolean
+  owned: boolean
+  wishlistId: number | null
+}
+
+export interface ExplorePage {
+  items: ExploreItem[]
+  /** jogos no catálogo com estes filtros (aproximado quando junta lojas) */
+  total: number
+  hasMore: boolean
+  /** lojas que não responderam (mostra-se o resto) */
+  problems: ('steam' | 'epic' | 'gog')[]
+  /** a loja escolhida não tem esta lista (ex.: Steam Deck na GOG); texto para o ecrã */
+  note: string | null
+}
+
 /** Juntar à lista de desejos: da pesquisa ou das promoções da Steam. */
 export interface WishlistAdd {
   appId: number
@@ -564,6 +658,7 @@ export type DiscoverLink =
   | { to: 'allkeyshop' | 'ggdeals' }
   | { to: 'steam'; appId: number }
   | { to: 'ofertas'; wishlistId: number }
+  | { to: 'explorar'; key: string }
 
 /** Conquistas › Backlog: um jogo começado que ainda não está a 100%. */
 export interface BacklogItem {
@@ -642,6 +737,8 @@ export interface GambitApi {
   setWishlistAlert(id: number, on: boolean): Promise<void>
   /** pesquisa na loja da Steam, para juntar à lista de desejos */
   searchStore(term: string): Promise<StoreSearchResult[]>
+  /** Descobrir › Explorar: uma página do catálogo das lojas (os preços das keys chegam a seguir) */
+  getExplore(q: ExploreQuery): Promise<ExplorePage>
   openDiscoverLink(link: DiscoverLink): Promise<void>
   /** Conquistas › Backlog */
   getBacklog(): Promise<BacklogView>
@@ -660,6 +757,12 @@ export interface GambitApi {
   mediaControl(cmd: MediaCommand): Promise<void>
   /** abre o Spotify (a app, se estiver instalada; senão, o leitor no navegador) */
   openMusicApp(): Promise<void>
+  /** as playlists da conta do Spotify (guardadas 2 min) */
+  getMusicLibrary(): Promise<MusicLibrary>
+  /** as músicas de uma playlist (até 100) */
+  getPlaylistTracks(id: string): Promise<MusicTrack[]>
+  /** põe uma playlist a tocar, desde o início ou a partir de uma música; abre o Spotify se estiver fechado */
+  playMusic(playlistUri: string, trackUri?: string | null): Promise<PlayResult>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
@@ -868,6 +971,7 @@ export const INVOKE_METHODS = [
   'setWishlistTarget',
   'setWishlistAlert',
   'searchStore',
+  'getExplore',
   'openDiscoverLink',
   'getBacklog',
   'setBacklogHidden',
@@ -878,6 +982,9 @@ export const INVOKE_METHODS = [
   'getMedia',
   'mediaControl',
   'openMusicApp',
+  'getMusicLibrary',
+  'getPlaylistTracks',
+  'playMusic',
   'closeOverlay',
   'setOverlayHotkey',
   'setMusicSource',

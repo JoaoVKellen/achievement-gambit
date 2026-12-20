@@ -102,9 +102,9 @@ describe('loja da Steam', () => {
       }
     })
     expect(items).toEqual([
-      { appId: 100, name: 'Chrono Reach', imageUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/100/header.jpg', price: { final: 23.99, initial: 59.99, cut: 60, currency: 'EUR' } },
-      { appId: 7, name: 'Jogo 7', imageUrl: IMG(7), price: { final: 19.99, initial: 19.99, cut: 0, currency: 'EUR' } },
-      { appId: 8, name: 'Grátis', imageUrl: IMG(8), price: null }
+      { appId: 100, name: 'Chrono Reach', imageUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/100/header.jpg', price: { final: 23.99, initial: 59.99, cut: 60, currency: 'EUR' }, deck: null },
+      { appId: 7, name: 'Jogo 7', imageUrl: IMG(7), price: { final: 19.99, initial: 19.99, cut: 0, currency: 'EUR' }, deck: null },
+      { appId: 8, name: 'Grátis', imageUrl: IMG(8), price: null, deck: null }
     ])
   })
 

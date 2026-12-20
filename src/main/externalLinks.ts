@@ -6,6 +6,7 @@ export const EXTERNAL_HOSTS = [
   'steamdb.info',
   'www.gog.com',
   'www.epicgames.com',
+  'store.epicgames.com',
   'account.live.com',
   'account.ubisoft.com',
   'myaccount.ea.com',

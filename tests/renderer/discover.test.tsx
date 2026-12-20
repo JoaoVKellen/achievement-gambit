@@ -9,7 +9,7 @@ import { endsLabel } from '../../src/renderer/src/components/Challenges'
 import { sortBacklog } from '../../src/renderer/src/components/Backlog'
 import { LaunchProvider } from '../../src/renderer/src/launch'
 import { discover, installFakeApi } from './fakeApi'
-import type { BacklogItem, BacklogView, ChallengesView, DiscoverView, PromoView, WishlistItemView } from '../../src/shared/api'
+import type { BacklogItem, BacklogView, ChallengesView, DiscoverView, ExploreItem, ExplorePage, ExploreQuery, PromoView, WishlistItemView } from '../../src/shared/api'
 
 const promo = (p: Partial<PromoView> & { appId: number; name: string }): PromoView => {
   const base = { imageUrl: null, price: 9.99, regular: 19.99, cut: 50, currency: 'EUR', endsAt: null, owned: false, wishlistId: null, historyLow: null, atHistoryLow: false, ...p }
@@ -31,7 +31,7 @@ describe('Descobrir', () => {
     expect(await screen.findByRole('heading', { name: 'Descobrir' })).toBeTruthy()
   })
 
-  it('mostra o destaque, a lista de desejos e as promoções; os filtros funcionam', async () => {
+  it('mostra o destaque e a lista de desejos com o preço mais baixo', async () => {
     const view: DiscoverView = {
       ...discover,
       featured: { promo: promo({ appId: 100, name: 'Chrono Reach', price: 23.99, regular: 59.99, cut: 60, atHistoryLow: true, wishlistId: 1, best: KINGUIN }), keyshop: { shop: 'Allkeyshop · Kinguin', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://www.allkeyshop.com/x', currency: 'EUR' }, inWishlist: true },
@@ -59,22 +59,6 @@ describe('Descobrir', () => {
     expect(row.textContent).toContain('-60% · Steam')
     expect(row.textContent).toContain('✓ No teu alvo')
     expect((screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' }) as HTMLInputElement).value).toBe('25,00')
-    expect(screen.getAllByTestId('promo')).toHaveLength(4)
-    // cada cartão mostra o preço mais baixo e a loja; quando não é a Steam, o da Steam fica ao lado
-    const cheap = screen.getAllByTestId('promo')[3]
-    expect(cheap.textContent).toContain('-79%')
-    expect(cheap.textContent).toContain('12,50 €')
-    expect(cheap.textContent).toContain('na Kinguin')
-    expect(cheap.textContent).toContain('Steam 29,99 €')
-    expect(screen.getAllByTestId('promo')[0].textContent).toContain('na Steam')
-    fireEvent.click(screen.getByRole('button', { name: 'Só o que não tens' }))
-    expect(screen.getAllByTestId('promo')).toHaveLength(3)
-    // "Até 15 €" conta com o preço mais baixo (as keys de 12,50 € entram)
-    fireEvent.click(screen.getByRole('button', { name: 'Até 15 €' }))
-    expect(screen.getAllByTestId('promo')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Mínimo histórico' }))
-    expect(screen.getAllByTestId('promo')).toHaveLength(1)
-
     // preço alvo, sino e ligações
     const input = screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' })
     fireEvent.change(input, { target: { value: '19,5' } })
@@ -86,6 +70,73 @@ describe('Descobrir', () => {
     expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'ofertas', wishlistId: 1 })
     fireEvent.click(screen.getByRole('button', { name: 'Allkeyshop ↗' }))
     expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'allkeyshop' })
+  })
+
+  it('Explorar: predefinições, Mais, loja, ordenar e Ver mais; sempre o preço mais baixo', async () => {
+    const item = (x: Partial<ExploreItem> & { key: string; name: string }): ExploreItem => ({
+      stores: ['steam'], appId: null, imageUrl: null, released: null, soon: false, preorder: false, isNew: false, deck: null, free: false,
+      official: null, best: null, atHistoryLow: false, owned: false, wishlistId: null, ...x
+    })
+    const page0: ExplorePage = {
+      items: [
+        item({ key: 'steam:6', appId: 6, name: 'Keys baratas', deck: 'verificado', official: { price: 29.99, regular: 59.99, cut: 50, currency: 'EUR', shop: 'Steam' }, best: { price: 12.5, currency: 'EUR', shop: 'Kinguin', kind: 'keys', cut: 79 } }),
+        item({ key: 'epic:free-now', stores: ['epic'], name: 'Free Now', free: true }),
+        item({ key: 'gog:1', stores: ['gog'], name: 'Na GOG', official: { price: 4.99, regular: 9.99, cut: 50, currency: 'EUR', shop: 'GOG' }, best: { price: 4.99, currency: 'EUR', shop: 'GOG', kind: 'oficial', cut: 50 }, atHistoryLow: true })
+      ],
+      total: 1240, hasMore: true, problems: [], note: null
+    }
+    const page1: ExplorePage = { items: [item({ key: 'steam:7', appId: 7, name: 'Página dois', owned: true })], total: 1240, hasMore: false, problems: ['gog'], note: null }
+    const getExplore = vi.fn(async (q: ExploreQuery) => (q.page === 0 ? page0 : page1))
+    const api = installFakeApi({ getExplore })
+    render(<Discover />)
+    const cards = await screen.findAllByTestId('explore-card')
+    expect(cards).toHaveLength(3)
+    expect(getExplore).toHaveBeenCalledWith({ preset: 'promo', store: 'all', sort: 'pop', genre: null, notOwned: false, withAch: false, page: 0 })
+    expect(screen.getByText('A mostrar 3 de 1.240')).toBeTruthy()
+    // o preço mais baixo, a loja com KEY e o oficial ao lado
+    expect(cards[0].textContent).toContain('-79%')
+    expect(cards[0].textContent).toContain('12,50 €')
+    expect(cards[0].textContent).toContain('na Kinguin')
+    expect(cards[0].textContent).toContain('KEY')
+    expect(cards[0].textContent).toContain('Steam 29,99 €')
+    expect(cards[0].textContent).toContain('Deck')
+    expect(cards[1].textContent).toContain('Grátis')
+    expect(cards[2].textContent).toContain('na GOG')
+    expect(cards[2].textContent).toContain('▼ Mínimo histórico')
+    // coração só nos jogos da Steam; abrir vai pela chave do cartão
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar Keys baratas à lista de desejos' }))
+    expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 6, title: 'Keys baratas', imageUrl: null })
+    expect(screen.queryByRole('button', { name: 'Juntar Na GOG à lista de desejos' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver Na GOG na GOG' }))
+    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'explorar', key: 'gog:1' })
+
+    // Ver mais: a página seguinte junta-se às outras
+    fireEvent.click(screen.getByRole('button', { name: 'Ver mais' }))
+    await waitFor(() => expect(screen.getAllByTestId('explore-card')).toHaveLength(4))
+    expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+    expect(screen.getByText('Chegaste ao fim.')).toBeTruthy()
+    expect(screen.getByText(/A GOG não respondeu agora/)).toBeTruthy()
+
+    // predefinição, loja e ordem: recomeça da primeira página
+    fireEvent.click(screen.getByRole('button', { name: 'Populares' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'pop', page: 0 })))
+    fireEvent.click(screen.getByRole('button', { name: 'GOG' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ store: 'gog', page: 0 })))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ordenar' }), { target: { value: 'price' } })
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'price' })))
+
+    // Mais: listas e género, com etiquetas para tirar
+    fireEvent.click(screen.getByRole('button', { name: 'Mais' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Só o que não tens' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ notOwned: true })))
+    fireEvent.click(screen.getByRole('button', { name: 'RPG' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ genre: 'rpg' })))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Pré-compras' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'pre' })))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar o filtro RPG' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ genre: null, notOwned: true, preset: 'pre' })))
   })
 
   it('pesquisa na Steam e junta à lista', async () => {

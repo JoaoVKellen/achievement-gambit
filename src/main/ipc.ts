@@ -33,7 +33,7 @@ import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
-import { SPOTIFY_REDIRECT, isSpotifyClientId, type Spotify } from './music/spotify'
+import { SPOTIFY_REDIRECT, isContextUri, isItemUri, isSpotifyClientId, isSpotifyId, type Spotify } from './music/spotify'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
@@ -70,6 +70,7 @@ import { checkShowcase, cleanBio, profilePageView } from './profilePage'
 import { discoverDue, discoverRefreshing, discoverView, readPromos, searchForWishlist } from './discover/discover'
 import { addWishlistItem, getWishlistItem, removeWishlistItem, setWishlistAlert, setWishlistTarget, wishlistView, MAX_TITLE } from './discover/wishlist'
 import { steamAppUrl, steamImage } from './discover/steamStore'
+import { ExploreService, readExploreQuery } from './discover/explore'
 import { isAllowedExternal } from './externalLinks'
 import type { DiscordService } from './discord/service'
 import { aksSearchUrl } from './store/allkeyshop'
@@ -121,7 +122,7 @@ export interface IpcDeps {
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
   /** conta do Spotify (fonte de música à escolha) */
-  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'>
+  spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'> & Partial<Pick<Spotify, 'canBrowse' | 'playlists' | 'playlistTracks' | 'play'>>
   /** abre a app do Spotify (ou o leitor no navegador) */
   musicApp?: { open(): Promise<unknown> }
   overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
@@ -392,8 +393,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
   /** appids vistos nas últimas pesquisas (só esses, as promoções e a lista abrem na loja) */
   const searched = new Set<number>()
+  let explore: ExploreService | null = null
+  const exploreService = (): ExploreService | null => {
+    if (!deps.http) return null
+    explore ??= new ExploreService({ db, http: deps.http, now: deps.now, keys: priceKeys, changed: () => deps.onChanged?.(), log: console.warn })
+    return explore
+  }
   const knownAppId = (id: number): boolean =>
     searched.has(id) ||
+    explore?.urlOf(`steam:${id}`) != null ||
     (readPromos(db)?.items ?? []).some((p) => p.appId === id) ||
     wishlistView(db, keysOn()).some((w) => w.appId === id)
 
@@ -458,6 +466,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       return res
     },
+    async getExplore(q) {
+      const query = readExploreQuery(q)
+      const svc = exploreService()
+      if (!svc) return { items: [], total: 0, hasMore: false, problems: [], note: null }
+      return svc.page(query)
+    },
     async openDiscoverLink(link) {
       if (!link || typeof link !== 'object') throw new Error('Ligação inválida')
       switch (link.to) {
@@ -469,6 +483,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
           const id = link.appId
           if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || !knownAppId(id)) throw new Error('Jogo desconhecido')
           return openSteamApp(id)
+        }
+        case 'explorar': {
+          const key = typeof link.key === 'string' ? link.key : ''
+          const url = explore?.urlOf(key) ?? null
+          if (!url) throw new Error('Jogo desconhecido')
+          const m = /^steam:(\d+)$/.exec(key)
+          if (m) return openSteamApp(Number(m[1]))
+          if (!isAllowedExternal(url)) throw new Error('Ligação inválida')
+          return deps.opener.openExternal(url)
         }
         case 'ofertas': {
           const row = getWishlistItem(db, requireWishId(link.wishlistId))
@@ -523,6 +546,22 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async openMusicApp() {
       await deps.musicApp?.open()
+    },
+    async getMusicLibrary() {
+      if (!useSpotify() || !deps.spotify?.playlists) return { state: 'windows' }
+      return deps.spotify.playlists()
+    },
+    async getPlaylistTracks(id) {
+      if (!isSpotifyId(id)) throw new Error('Playlist inválida')
+      if (!useSpotify() || !deps.spotify?.playlistTracks) return []
+      return deps.spotify.playlistTracks(id)
+    },
+    async playMusic(playlistUri, trackUri) {
+      if (!isContextUri(playlistUri)) throw new Error('Playlist inválida')
+      if (trackUri != null && !isItemUri(trackUri)) throw new Error('Música inválida')
+      if (!useSpotify() || !deps.spotify?.play) return 'reconnect'
+      const launch = deps.musicApp ? () => deps.musicApp!.open() : undefined
+      return deps.spotify.play({ playlistUri, trackUri: trackUri ?? null }, launch)
     },
     async setMusicSource(source) {
       if (source !== 'windows' && source !== 'spotify') throw new Error('Fonte inválida')
@@ -772,7 +811,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
           source: readMusicSource(db),
           spotifyConnected: deps.spotify?.connected() ?? false,
           spotifyClientId: repo.getSyncState(db, 'spotify_client_id') || null,
-          redirectUri: SPOTIFY_REDIRECT
+          redirectUri: SPOTIFY_REDIRECT,
+          spotifyNeedsReconnect: !!deps.spotify?.connected() && deps.spotify.canBrowse?.() === false
         },
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
       }

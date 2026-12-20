@@ -454,10 +454,11 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
   const t = useTheme()
   const [source, setSource] = useState<MusicSource>(value.source)
   const [connected, setConnected] = useState(value.spotifyConnected)
+  const [needsReconnect, setNeedsReconnect] = useState(value.spotifyNeedsReconnect)
   const [clientId, setClientId] = useState(value.spotifyClientId ?? '')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  useEffect(() => { setSource(value.source); setConnected(value.spotifyConnected) }, [value.source, value.spotifyConnected])
+  useEffect(() => { setSource(value.source); setConnected(value.spotifyConnected); setNeedsReconnect(value.spotifyNeedsReconnect) }, [value.source, value.spotifyConnected, value.spotifyNeedsReconnect])
 
   const pick = (s: MusicSource): void => {
     setSource(s)
@@ -470,7 +471,7 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
     setMsg({ ok: true, text: 'Abrimos o Spotify no navegador. Aceita lá e volta aqui.' })
     try {
       const r = await api().connectSpotify(clientId.trim())
-      if (r.ok) { setConnected(true); setSource('spotify'); setMsg({ ok: true, text: 'Spotify ligado. A ilha passa a mostrar a tua conta.' }) }
+      if (r.ok) { setConnected(true); setNeedsReconnect(false); setSource('spotify'); setMsg({ ok: true, text: 'Spotify ligado. A ilha passa a mostrar a tua conta e as tuas playlists.' }) }
       else setMsg({ ok: false, text: r.error ?? 'Não foi possível ligar ao Spotify.' })
     } catch {
       setMsg({ ok: false, text: 'Não foi possível ligar ao Spotify.' })
@@ -503,6 +504,17 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span data-testid="spotify-status" style={{ fontSize: 14, color: t.green, fontWeight: 600 }}>Conta Spotify ligada</span>
             <button type="button" className="ag-btn" onClick={disconnect} style={{ ...btn, border: 0, background: 'transparent', color: t.accentText }}>Desligar</button>
+            {needsReconnect && (
+              <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, color: t.sub, lineHeight: 1.5, flex: '1 1 320px' }}>
+                  Para escolheres playlists na ilha da música, o Spotify tem de te pedir uma permissão nova: ler as tuas playlists, incluindo as privadas e as partilhadas.
+                </span>
+                <button type="button" className="ag-btn" disabled={busy || !clientId.trim()} onClick={() => void connect()}
+                  style={{ ...btn, border: 0, background: t.accentBtn, color: '#fff', opacity: busy || !clientId.trim() ? 0.6 : 1 }}>
+                  {busy ? 'À espera do Spotify…' : 'Ligar outra vez'}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

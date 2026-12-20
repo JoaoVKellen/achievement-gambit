@@ -275,7 +275,7 @@ describe('quick overlay (ipc)', () => {
       control: async (c: string) => void got.push(`spotify ${c}`)
     }
     const hh = createHandlers({ ...deps, spotify, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => winMedia, control: (c) => void got.push(`windows ${c}`), close: () => undefined } })
-    expect((await hh.getSettings()).music).toEqual({ source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' })
+    expect((await hh.getSettings()).music).toEqual({ source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false })
     expect((await hh.getMedia())?.app).toBe('Chrome')
 
     // escolher Spotify sem conta ligada continua a ler o Windows
@@ -302,6 +302,39 @@ describe('quick overlay (ipc)', () => {
     expect(opened).toBe(1)
     // sem quem o abra (fora do Windows), não falha
     await expect(hh.openMusicApp()).resolves.toBeUndefined()
+  })
+
+  it('playlists do Spotify: só com a fonte Spotify ligada, IDs validados e abre o Spotify se estiver fechado', async () => {
+    const PL = '37i9dQZF1DXcBWIGoYBM5M'
+    const TR = '4uLU6hMCjMI75M1A2tKUQC'
+    let browse = false
+    const plays: string[] = []
+    let opened = 0
+    const spotify = {
+      connect: async () => ({ ok: true }), disconnect: () => undefined, connected: () => true, state: () => null, control: async () => undefined,
+      canBrowse: () => browse,
+      playlists: async () => ({ state: 'ok' as const, playlists: [{ id: PL, uri: `spotify:playlist:${PL}`, name: 'Para jogar', cover: null, tracks: 3, collaborative: false, owner: 'João' }] }),
+      playlistTracks: async (id: string) => [{ uri: `spotify:track:${TR}`, name: `de ${id}`, artist: 'X', duration: 60 }],
+      play: async (t: { playlistUri: string; trackUri?: string | null }, launch?: () => Promise<unknown>) => { plays.push(`${t.playlistUri} ${t.trackUri ?? '-'}`); await launch?.(); return 'ok' as const }
+    }
+    const hh = createHandlers({ ...deps, spotify, musicApp: { open: async () => { opened++ } } })
+    // fonte Windows: a ilha não mostra as playlists
+    expect(await hh.getMusicLibrary()).toEqual({ state: 'windows' })
+    expect(await hh.getPlaylistTracks(PL)).toEqual([])
+    expect(await hh.playMusic(`spotify:playlist:${PL}`)).toBe('reconnect')
+    await hh.setMusicSource('spotify')
+    expect((await hh.getSettings()).music.spotifyNeedsReconnect).toBe(true)
+    browse = true
+    expect((await hh.getSettings()).music.spotifyNeedsReconnect).toBe(false)
+    expect(await hh.getMusicLibrary()).toMatchObject({ state: 'ok', playlists: [{ name: 'Para jogar' }] })
+    expect(await hh.getPlaylistTracks(PL)).toMatchObject([{ name: `de ${PL}` }])
+    expect(await hh.playMusic(`spotify:playlist:${PL}`, `spotify:track:${TR}`)).toBe('ok')
+    expect(await hh.playMusic(`spotify:playlist:${PL}`, null)).toBe('ok')
+    expect(plays).toEqual([`spotify:playlist:${PL} spotify:track:${TR}`, `spotify:playlist:${PL} -`])
+    expect(opened).toBe(2)
+    await expect(hh.getPlaylistTracks('../me/player')).rejects.toThrow('Playlist inválida')
+    await expect(hh.playMusic('https://evil.example')).rejects.toThrow('Playlist inválida')
+    await expect(hh.playMusic(`spotify:playlist:${PL}`, 'spotify:track:x')).rejects.toThrow('Música inválida')
   })
 })
 
@@ -347,7 +380,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback' }, priceKeys: { ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
