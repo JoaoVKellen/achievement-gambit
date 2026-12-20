@@ -62,7 +62,8 @@ import {
   type ProfileView,
   PROFILE_STATUSES,
   type SetSoundFileResult,
-  type NativeExeError
+  type NativeExeError,
+  type DiscordView
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
@@ -70,11 +71,14 @@ import { discoverDue, discoverRefreshing, discoverView, readPromos, searchForWis
 import { addWishlistItem, getWishlistItem, removeWishlistItem, setWishlistAlert, setWishlistTarget, wishlistView, MAX_TITLE } from './discover/wishlist'
 import { steamAppUrl, steamImage } from './discover/steamStore'
 import { isAllowedExternal } from './externalLinks'
+import type { DiscordService } from './discord/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
 
 export interface IpcDeps {
+  /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
+  discord?: DiscordService
   db: Db
   opener: Opener
   watcher: { watch(gameId: number, installDir: string): void }
@@ -207,6 +211,14 @@ export function readFolders(db: Db, key: string): string[] {
 }
 
 /** Pastas de jogos sem loja tirados da biblioteca pelo jogador (em minúsculas). */
+const NO_DISCORD: DiscordView = {
+  status: 'indisponivel',
+  detail: 'O Discord ainda não está configurado nesta versão.',
+  me: null,
+  friends: [],
+  settings: { presence: true, shareProfile: true, notifyMessages: true }
+}
+
 export const NATIVE_IGNORED_KEY = 'native_ignored'
 const MAX_NAME = 120
 const MAX_ARGS = 500
@@ -693,6 +705,33 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!g || !deps.openPath) return
       const dir = g.exePath ? gameFolderOf(g.exePath) : g.platforms.find((p) => p.platform === 'native')?.installDir
       if (dir) await deps.openPath(dir)
+    },
+
+    async getDiscord() {
+      return deps.discord?.view() ?? NO_DISCORD
+    },
+    async discordConnect() {
+      return deps.discord ? deps.discord.connect() : NO_DISCORD
+    },
+    async discordDisconnect() {
+      return deps.discord ? deps.discord.disconnect() : NO_DISCORD
+    },
+    async getDiscordChat(friendId) {
+      return deps.discord && typeof friendId === 'string' ? deps.discord.chat(friendId) : []
+    },
+    async sendDiscordMessage(friendId, text) {
+      if (!deps.discord) return { ok: false, error: 'desligado' }
+      return deps.discord.send(friendId, text)
+    },
+    async getFriendProfile(friendId) {
+      return deps.discord && typeof friendId === 'string' ? deps.discord.friendProfile(friendId) : null
+    },
+    async setDiscordSettings(settings) {
+      if (!settings || typeof settings !== 'object') throw new Error('Definições inválidas')
+      if (!deps.discord) return NO_DISCORD.settings
+      const r = await deps.discord.setSettings(settings)
+      deps.onChanged?.()
+      return r
     },
 
     getActivities: async () => deps.activities?.list() ?? [],

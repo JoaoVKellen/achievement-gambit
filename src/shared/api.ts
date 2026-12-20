@@ -702,6 +702,14 @@ export interface GambitApi {
   /** tira um jogo sem loja da biblioteca; a deteção não o volta a pôr */
   removeNativeGame(gameId: number): Promise<void>
   openGameFolder(gameId: number): Promise<void>
+  /** Discord: estado, amigos e definições */
+  getDiscord(): Promise<DiscordView>
+  discordConnect(): Promise<DiscordView>
+  discordDisconnect(): Promise<DiscordView>
+  getDiscordChat(friendId: string): Promise<ChatMessage[]>
+  sendDiscordMessage(friendId: string, text: string): Promise<SendMessageResult>
+  getFriendProfile(friendId: string): Promise<FriendProfile | null>
+  setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
   setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
   /** instalações e arranques em curso (pop-up discreto) */
@@ -792,6 +800,65 @@ export interface WhatsNew {
   items: string[]
 }
 
+// ---------- Discord (0.11.0) ----------
+
+export type DiscordStatus = 'indisponivel' | 'desligado' | 'a-ligar' | 'ligado' | 'erro'
+export type FriendStatus = 'online' | 'idle' | 'dnd' | 'offline'
+
+export interface DiscordSettings {
+  /** mostrar o jogo no Discord (Rich Presence) */
+  presence: boolean
+  /** partilhar o perfil Gambit com os amigos (servidor de perfis) */
+  shareProfile: boolean
+  /** aviso de mensagens novas */
+  notifyMessages: boolean
+}
+
+/** Perfil Gambit de um amigo, como o servidor de perfis o guarda. */
+export interface FriendProfile {
+  discordId: string
+  discordName: string
+  discordAvatarUrl: string | null
+  level: number
+  title: string | null
+  titleEffect: string | null
+  stats: { games: number; hours: number; achievements: number; legendary: number }
+  favorite: { name: string; steamAppId: number | null; hours: number; pct: number } | null
+  showcase: { name: string; gameName: string; iconUrl: string | null; rarityPct: number | null }[]
+  playing: { name: string; since: number } | null
+  /** milissegundos */
+  updatedAt: number
+}
+
+export interface FriendView {
+  id: string
+  name: string
+  avatarUrl: string | null
+  status: FriendStatus
+  /** jogo aberto no Gambit do amigo (só amigos com o Gambit e a partilha ligada) */
+  playing: { name: string; since: number } | null
+  hasGambit: boolean
+}
+
+export interface DiscordView {
+  status: DiscordStatus
+  /** porque está indisponível (sem SDK, sem configuração) ou o último erro */
+  detail: string | null
+  me: { id: string; name: string; avatarUrl: string | null } | null
+  friends: FriendView[]
+  settings: DiscordSettings
+}
+
+export interface ChatMessage {
+  id: string
+  mine: boolean
+  text: string
+  /** milissegundos */
+  at: number
+}
+
+export type SendMessageResult = { ok: true } | { ok: false; error: 'vazio' | 'nao-amigo' | 'desligado' | 'limite' | 'falhou' }
+
 export const INVOKE_METHODS = [
   'getHome',
   'getDiscover',
@@ -841,6 +908,13 @@ export const INVOKE_METHODS = [
   'renameGame',
   'removeNativeGame',
   'openGameFolder',
+  'getDiscord',
+  'discordConnect',
+  'discordDisconnect',
+  'getDiscordChat',
+  'sendDiscordMessage',
+  'getFriendProfile',
+  'setDiscordSettings',
   'setChosenPlatform',
   'getActivities',
   'dismissActivity',

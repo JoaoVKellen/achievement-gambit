@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type {
-  AchievementView, BacklogView, ChallengesView, DiscoverView, GambitApi, GameCard, GameView, HomeView, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -25,6 +25,18 @@ export const discover: DiscoverView = {
   promos: [],
   promosAt: null,
   refreshing: false
+}
+
+export const discordView: DiscordView = {
+  status: 'ligado',
+  detail: null,
+  me: { id: '111111111111', name: 'João', avatarUrl: null },
+  friends: [
+    { id: '222222222222', name: 'Diogo', avatarUrl: null, status: 'online', playing: { name: 'Peggle', since: 1_766_000_000_000 }, hasGambit: true },
+    { id: '333333333333', name: 'Rita', avatarUrl: null, status: 'idle', playing: null, hasGambit: false },
+    { id: '444444444444', name: 'Tiago', avatarUrl: null, status: 'offline', playing: null, hasGambit: true }
+  ],
+  settings: { presence: true, shareProfile: true, notifyMessages: true }
 }
 
 export const backlog: BacklogView = { items: [], hidden: [], totals: { games: 0, left: 0, hoursLeft: 0, xpLeft: 0 } }
@@ -136,6 +148,13 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     renameGame: vi.fn(async () => ({ ok: true as const })),
     removeNativeGame: vi.fn(async () => undefined),
     openGameFolder: vi.fn(async () => undefined),
+    getDiscord: vi.fn(async () => discordView),
+    discordConnect: vi.fn(async () => discordView),
+    discordDisconnect: vi.fn(async () => ({ ...discordView, status: 'desligado' as const, me: null, friends: [] })),
+    getDiscordChat: vi.fn(async () => []),
+    sendDiscordMessage: vi.fn(async () => ({ ok: true as const })),
+    getFriendProfile: vi.fn(async () => null),
+    setDiscordSettings: vi.fn(async (p) => ({ ...discordView.settings, ...p })),
     setChosenPlatform: vi.fn(async () => undefined),
     getActivities: vi.fn(async () => []),
     dismissActivity: vi.fn(async () => undefined),

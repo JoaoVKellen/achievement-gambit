@@ -1,0 +1,186 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { openDatabase, type Db } from '../../src/main/db/database'
+import { DiscordService, PUSH_EVERY_MS } from '../../src/main/discord/service'
+import { unavailableSocial, type DiscordSocial, type SocialActivity, type SocialFriend } from '../../src/main/discord/social'
+import { createProfileServer, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
+import type { FriendProfile } from '../../src/shared/api'
+
+const ME = { id: '111111111111', name: 'João', avatarUrl: null }
+
+function fakeSocial(): DiscordSocial & { activities: (SocialActivity | null)[]; sent: [string, string][]; connected: boolean; list: SocialFriend[]; failSend: string | null } {
+  const s = {
+    activities: [] as (SocialActivity | null)[],
+    sent: [] as [string, string][],
+    connected: false,
+    failSend: null as string | null,
+    list: [
+      { id: '222222222222', name: 'Diogo', avatarUrl: null, status: 'online' },
+      { id: '333333333333', name: 'Rita', avatarUrl: null, status: 'offline' },
+      { id: '444444444444', name: 'Ana', avatarUrl: null, status: 'idle' }
+    ] as SocialFriend[],
+    unavailableReason: () => null,
+    resume: async () => false,
+    connect: async () => void (s.connected = true),
+    disconnect: async () => void (s.connected = false),
+    me: () => (s.connected ? ME : null),
+    accessToken: () => (s.connected ? 'acesso-123' : null),
+    friends: () => (s.connected ? s.list : []),
+    setActivity: async (a: SocialActivity | null) => void s.activities.push(a),
+    messages: async () => [
+      { id: 'm2', authorId: ME.id, text: 'bora?', at: 2000 },
+      { id: 'm1', authorId: '222222222222', text: 'olá', at: 1000 }
+    ],
+    send: async (id: string, text: string) => {
+      if (s.failSend) throw new Error(s.failSend)
+      s.sent.push([id, text])
+    },
+    onChange: () => () => undefined
+  }
+  return s
+}
+
+function fakeServer(): ProfileServer & { puts: ProfilePayload[]; removed: number; stored: Record<string, FriendProfile> } {
+  const srv = {
+    puts: [] as ProfilePayload[],
+    removed: 0,
+    stored: {} as Record<string, FriendProfile>,
+    put: async (_t: string, p: ProfilePayload) => {
+      srv.puts.push(p)
+      return 'ok' as const
+    },
+    remove: async () => {
+      srv.removed++
+      return true
+    },
+    get: async (_t: string, ids: string[]) => Object.fromEntries(ids.filter((id) => srv.stored[id]).map((id) => [id, srv.stored[id]]))
+  }
+  return srv
+}
+
+const profile = (over: Partial<FriendProfile> = {}): FriendProfile => ({
+  discordId: '222222222222', discordName: 'Diogo', discordAvatarUrl: null, level: 5, title: null, titleEffect: null,
+  stats: { games: 1, hours: 2, achievements: 3, legendary: 0 }, favorite: null, showcase: [], playing: null, updatedAt: 0, ...over
+})
+
+let db: Db
+let social: ReturnType<typeof fakeSocial>
+let server: ReturnType<typeof fakeServer>
+let now: number
+let level: number
+let svc: DiscordService
+
+beforeEach(() => {
+  db = openDatabase(':memory:')
+  social = fakeSocial()
+  server = fakeServer()
+  now = 10_000_000
+  level = 7
+  svc = new DiscordService({
+    db, social, server, now: () => now, log: () => undefined,
+    buildProfile: () => ({ level, title: 'Completista', titleEffect: null, stats: { games: 3, hours: 10, achievements: 20, legendary: 1 }, favorite: null, showcase: [], playing: null })
+  })
+})
+
+describe('Discord', () => {
+  it('sem SDK fica indisponível e não tenta ligar', async () => {
+    const off = new DiscordService({ db, social: unavailableSocial('Sem SDK'), server, now: () => now, log: () => undefined, buildProfile: () => ({}) as ProfilePayload })
+    expect((await off.connect())).toMatchObject({ status: 'indisponivel', detail: 'Sem SDK', friends: [] })
+  })
+
+  it('ligar envia o perfil, lê os perfis dos amigos e arruma a lista (a jogar, online, offline)', async () => {
+    server.stored['222222222222'] = profile({ playing: { name: 'Peggle', since: 1 }, updatedAt: now })
+    server.stored['333333333333'] = profile({ discordId: '333333333333', playing: { name: 'Velho', since: 1 }, updatedAt: now })
+    const v = await svc.connect()
+    expect(v.status).toBe('ligado')
+    expect(v.me).toEqual(ME)
+    expect(server.puts).toHaveLength(1)
+    expect(v.friends.map((f) => [f.name, f.playing?.name ?? null, f.hasGambit])).toEqual([
+      ['Diogo', 'Peggle', true],
+      ['Ana', null, false],
+      // offline: o "a jogar" antigo não conta
+      ['Rita', null, true]
+    ])
+  })
+
+  it('o perfil só segue quando muda e no máximo a cada 10 minutos; o jogo aberto passa à frente', async () => {
+    await svc.connect()
+    await svc.tick()
+    expect(server.puts).toHaveLength(1)
+    level = 8
+    now += 60_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(1)
+    now += PUSH_EVERY_MS
+    await svc.tick()
+    expect(server.puts).toHaveLength(2)
+    now += 60_000
+    await svc.setPlaying({ name: 'Hades II', unlocked: 3, total: 49 })
+    expect(server.puts).toHaveLength(3)
+    expect(server.puts[2].playing).toEqual({ name: 'Hades II', since: now })
+    expect(social.activities.at(-1)).toEqual({ details: 'Hades II', state: '3/49 conquistas', startedAt: now })
+  })
+
+  it('sem Rich Presence não mostra o jogo; sem partilha apaga o perfil do servidor', async () => {
+    await svc.connect()
+    await svc.setSettings({ presence: false })
+    await svc.setPlaying({ name: 'Hades II' })
+    expect(social.activities.at(-1)).toBeNull()
+    await svc.setSettings({ shareProfile: false })
+    expect(server.removed).toBe(1)
+    const before = server.puts.length
+    now += PUSH_EVERY_MS * 2
+    level = 99
+    await svc.tick()
+    expect(server.puts).toHaveLength(before)
+    expect(svc.settings()).toEqual({ presence: false, shareProfile: false, notifyMessages: true })
+  })
+
+  it('chat: só com amigos, mensagens por ordem e erros claros', async () => {
+    expect(await svc.send('222222222222', 'olá')).toEqual({ ok: false, error: 'desligado' })
+    await svc.connect()
+    expect(await svc.chat('222222222222')).toEqual([
+      { id: 'm1', mine: false, text: 'olá', at: 1000 },
+      { id: 'm2', mine: true, text: 'bora?', at: 2000 }
+    ])
+    expect(await svc.chat('999999999999')).toEqual([])
+    expect(await svc.send('222222222222', '   ')).toEqual({ ok: false, error: 'vazio' })
+    expect(await svc.send('999999999999', 'olá')).toEqual({ ok: false, error: 'nao-amigo' })
+    expect(await svc.send('222222222222', '  gg \r\n ')).toEqual({ ok: true })
+    expect(social.sent).toEqual([['222222222222', 'gg']])
+    social.failSend = 'rate limited'
+    expect(await svc.send('222222222222', 'mais')).toEqual({ ok: false, error: 'limite' })
+  })
+
+  it('perfil de um amigo só para amigos', async () => {
+    server.stored['222222222222'] = profile()
+    await svc.connect()
+    expect((await svc.friendProfile('222222222222'))?.level).toBe(5)
+    expect(await svc.friendProfile('555555555555')).toBeNull()
+  })
+
+  it('desligar limpa a lista e o jogo no Discord', async () => {
+    await svc.connect()
+    const v = await svc.disconnect()
+    expect(v).toMatchObject({ status: 'desligado', me: null, friends: [] })
+    expect(social.activities.at(-1)).toBeNull()
+  })
+})
+
+describe('cliente do servidor de perfis', () => {
+  it('manda o acesso, traduz as respostas e ignora IDs estranhos', async () => {
+    const calls: [string, string | undefined][] = []
+    const http = async (url: string, init?: { method?: string; headers?: Record<string, string> }) => {
+      calls.push([url, init?.method])
+      if (url.includes('/v1/perfis')) return { ok: true, status: 200, json: async () => ({ perfis: { '222222222222': profile() } }) }
+      return { ok: false, status: 429, json: async () => ({}) }
+    }
+    const c = createProfileServer('https://perfis.example/', http)
+    expect(await c.put('t', {} as ProfilePayload)).toBe('cedo')
+    expect(Object.keys(await c.get('t', ['222222222222', 'x']))).toEqual(['222222222222'])
+    expect(await c.get('t', ['x'])).toEqual({})
+    expect(calls).toEqual([
+      ['https://perfis.example/v1/perfil', 'PUT'],
+      ['https://perfis.example/v1/perfis?ids=222222222222', undefined]
+    ])
+  })
+})

@@ -1,0 +1,225 @@
+import type { Db } from '../db/database'
+import * as repo from '../db/repo'
+import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
+import type { DiscordSocial } from './social'
+import type { ProfilePayload, ProfileServer } from './profileServer'
+
+export const SETTINGS_KEY = 'discord_settings'
+const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true }
+/** o perfil só segue quando muda, e no máximo a cada 10 min (o jogo aberto passa à frente, com 30 s de intervalo) */
+export const PUSH_EVERY_MS = 10 * 60_000
+const PLAYING_GAP_MS = 30_000
+/** perfis dos amigos: voltam a pedir-se de 5 em 5 min */
+export const FRIENDS_EVERY_MS = 5 * 60_000
+/** um "a jogar" com mais de 15 min sem o perfil ser atualizado já não conta */
+const PLAYING_STALE_MS = 15 * 60_000
+export const MAX_MESSAGE = 2000
+
+export interface DiscordServiceDeps {
+  db: Db
+  social: DiscordSocial
+  /** null enquanto o servidor de perfis não está configurado */
+  server: ProfileServer | null
+  /** milissegundos */
+  now(): number
+  /** o perfil Gambit atual, para partilhar */
+  buildProfile(): ProfilePayload
+  log(m: string): void
+  /** amigos, estado ou mensagens mudaram (o ecrã volta a ler) */
+  changed?(): void
+}
+
+export class DiscordService {
+  private status: DiscordStatus = 'desligado'
+  private detail: string | null = null
+  private friendProfiles = new Map<string, FriendProfile>()
+  private friendsAt = 0
+  private lastPush = { at: 0, hash: '' }
+  private playing: { name: string; since: number; state?: string } | null = null
+
+  constructor(private deps: DiscordServiceDeps) {
+    const reason = deps.social.unavailableReason()
+    if (reason) {
+      this.status = 'indisponivel'
+      this.detail = reason
+    }
+    deps.social.onChange(() => deps.changed?.())
+  }
+
+  settings(): DiscordSettings {
+    try {
+      const raw = JSON.parse(repo.getSyncState(this.deps.db, SETTINGS_KEY) ?? '{}') as Partial<DiscordSettings>
+      return {
+        presence: typeof raw.presence === 'boolean' ? raw.presence : DEFAULTS.presence,
+        shareProfile: typeof raw.shareProfile === 'boolean' ? raw.shareProfile : DEFAULTS.shareProfile,
+        notifyMessages: typeof raw.notifyMessages === 'boolean' ? raw.notifyMessages : DEFAULTS.notifyMessages
+      }
+    } catch {
+      return { ...DEFAULTS }
+    }
+  }
+
+  async setSettings(p: Partial<DiscordSettings>): Promise<DiscordSettings> {
+    const cur = this.settings()
+    const next: DiscordSettings = {
+      presence: typeof p.presence === 'boolean' ? p.presence : cur.presence,
+      shareProfile: typeof p.shareProfile === 'boolean' ? p.shareProfile : cur.shareProfile,
+      notifyMessages: typeof p.notifyMessages === 'boolean' ? p.notifyMessages : cur.notifyMessages
+    }
+    repo.setSyncState(this.deps.db, SETTINGS_KEY, JSON.stringify(next))
+    if (cur.presence && !next.presence) await this.deps.social.setActivity(null).catch(() => undefined)
+    if (!cur.presence && next.presence) await this.applyActivity()
+    const token = this.deps.social.accessToken()
+    if (cur.shareProfile && !next.shareProfile && token && this.deps.server) {
+      // partilha desligada: o perfil sai do servidor
+      await this.deps.server.remove(token)
+      this.lastPush = { at: 0, hash: '' }
+    }
+    if (!cur.shareProfile && next.shareProfile) await this.pushProfile(true)
+    return next
+  }
+
+  /** ao abrir a app: volta a ligar com o acesso guardado */
+  async start(): Promise<void> {
+    if (this.status === 'indisponivel') return
+    try {
+      if (await this.deps.social.resume()) {
+        this.status = 'ligado'
+        await this.afterConnect()
+      }
+    } catch (e) {
+      this.deps.log(`Discord: não voltou a ligar (${String(e)})`)
+    }
+  }
+
+  async connect(): Promise<DiscordView> {
+    if (this.status === 'indisponivel') return this.view()
+    this.status = 'a-ligar'
+    this.detail = null
+    this.deps.changed?.()
+    try {
+      await this.deps.social.connect()
+      this.status = 'ligado'
+      await this.afterConnect()
+    } catch (e) {
+      this.status = 'erro'
+      this.detail = e instanceof Error ? e.message : String(e)
+    }
+    return this.view()
+  }
+
+  async disconnect(): Promise<DiscordView> {
+    if (this.status === 'indisponivel') return this.view()
+    await this.deps.social.setActivity(null).catch(() => undefined)
+    await this.deps.social.disconnect().catch(() => undefined)
+    this.status = 'desligado'
+    this.detail = null
+    this.friendProfiles.clear()
+    this.friendsAt = 0
+    this.lastPush = { at: 0, hash: '' }
+    return this.view()
+  }
+
+  private async afterConnect(): Promise<void> {
+    await this.applyActivity()
+    await this.pushProfile(true)
+    await this.refreshFriendProfiles(true)
+  }
+
+  view(): DiscordView {
+    const connected = this.status === 'ligado'
+    const now = this.deps.now()
+    const friends: FriendView[] = connected
+      ? this.deps.social.friends().map((f) => {
+          const p = this.friendProfiles.get(f.id)
+          const fresh = p?.playing && f.status !== 'offline' && now - p.updatedAt < PLAYING_STALE_MS ? p.playing : null
+          return { id: f.id, name: f.name, avatarUrl: f.avatarUrl, status: f.status, playing: fresh, hasGambit: !!p }
+        })
+      : []
+    const rank = (f: FriendView): number => (f.playing ? 0 : f.status === 'offline' ? 2 : 1)
+    friends.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'pt'))
+    return { status: this.status, detail: this.detail, me: connected ? this.deps.social.me() : null, friends, settings: this.settings() }
+  }
+
+  /** um jogo abriu (com nome e conquistas) ou fechou (null) */
+  async setPlaying(game: { name: string; unlocked?: number; total?: number } | null): Promise<void> {
+    this.playing = game
+      ? { name: game.name, since: this.deps.now(), state: game.total ? `${game.unlocked ?? 0}/${game.total} conquistas` : undefined }
+      : null
+    await this.applyActivity()
+    await this.pushProfile(false, true)
+  }
+
+  private async applyActivity(): Promise<void> {
+    if (this.status !== 'ligado') return
+    const act = this.settings().presence && this.playing ? { details: this.playing.name, state: this.playing.state, startedAt: this.playing.since } : null
+    await this.deps.social.setActivity(act).catch((e) => this.deps.log(`Discord: Rich Presence falhou (${String(e)})`))
+  }
+
+  /** envia o perfil se mudou (no máximo a cada 10 min; o jogo aberto pode passar à frente) */
+  async pushProfile(force = false, playingChanged = false): Promise<void> {
+    const token = this.deps.social.accessToken()
+    if (this.status !== 'ligado' || !token || !this.deps.server || !this.settings().shareProfile) return
+    const payload = { ...this.deps.buildProfile(), playing: this.playing ? { name: this.playing.name, since: this.playing.since } : null }
+    const hash = JSON.stringify(payload)
+    const now = this.deps.now()
+    if (!force && hash === this.lastPush.hash) return
+    const gap = now - this.lastPush.at
+    if (!force && gap < (playingChanged ? PLAYING_GAP_MS : PUSH_EVERY_MS)) return
+    const r = await this.deps.server.put(token, payload)
+    if (r === 'ok') this.lastPush = { at: now, hash }
+    else this.deps.log(`Discord: perfil não enviado (${r})`)
+  }
+
+  private async refreshFriendProfiles(force = false): Promise<void> {
+    const token = this.deps.social.accessToken()
+    if (this.status !== 'ligado' || !token || !this.deps.server) return
+    const now = this.deps.now()
+    if (!force && now - this.friendsAt < FRIENDS_EVERY_MS) return
+    this.friendsAt = now
+    const got = await this.deps.server.get(token, this.deps.social.friends().map((f) => f.id))
+    this.friendProfiles = new Map(Object.entries(got))
+    this.deps.changed?.()
+  }
+
+  /** de minuto a minuto: perfil próprio e perfis dos amigos */
+  async tick(): Promise<void> {
+    await this.pushProfile()
+    await this.refreshFriendProfiles()
+  }
+
+  async friendProfile(id: string): Promise<FriendProfile | null> {
+    if (!this.isFriend(id)) return null
+    const cached = this.friendProfiles.get(id)
+    if (cached) return cached
+    const token = this.deps.social.accessToken()
+    if (!token || !this.deps.server) return null
+    const got = await this.deps.server.get(token, [id])
+    if (got[id]) this.friendProfiles.set(id, got[id])
+    return got[id] ?? null
+  }
+
+  private isFriend(id: unknown): id is string {
+    return typeof id === 'string' && this.status === 'ligado' && this.deps.social.friends().some((f) => f.id === id)
+  }
+
+  async chat(friendId: string): Promise<ChatMessage[]> {
+    if (!this.isFriend(friendId)) return []
+    const meId = this.deps.social.me()?.id
+    const list = await this.deps.social.messages(friendId, 50).catch(() => [])
+    return list.map((m) => ({ id: m.id, mine: m.authorId === meId, text: m.text, at: m.at })).sort((a, b) => a.at - b.at)
+  }
+
+  async send(friendId: string, text: unknown): Promise<SendMessageResult> {
+    if (this.status !== 'ligado') return { ok: false, error: 'desligado' }
+    const clean = typeof text === 'string' ? text.replace(/\r\n/g, '\n').trim().slice(0, MAX_MESSAGE) : ''
+    if (!clean) return { ok: false, error: 'vazio' }
+    if (!this.isFriend(friendId)) return { ok: false, error: 'nao-amigo' }
+    try {
+      await this.deps.social.send(friendId, clean)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, error: /rate|limit|429/i.test(String(e)) ? 'limite' : 'falhou' }
+    }
+  }
+}
