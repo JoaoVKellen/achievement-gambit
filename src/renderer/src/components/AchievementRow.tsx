@@ -1,0 +1,59 @@
+import type { AchievementView } from '../../../shared/api'
+import { fmtDay, fmtNum } from '../format'
+import { rarityIconColors, useTheme } from '../theme'
+import { IconCheck, IconClock, IconLock, IconTrophy } from './Icons'
+import { OriginBadge } from './OriginBadge'
+import { ProgressBar } from './ProgressBar'
+import { RarityPill } from './RarityPill'
+
+/** Linha da página do jogo (círculo de estado, nome, estado ou progresso, raridade, XP). */
+export function AchievementRow({ a, last, showGame = false }: { a: AchievementView; last?: boolean; showGame?: boolean }): JSX.Element {
+  const t = useTheme()
+  const done = a.unlockedAt !== null
+  const inProgress = !done && a.progress !== null && a.progress.total > 0 && a.progress.current > 0
+  const circle = done ? { bg: t.greenSoft, fg: t.green } : { bg: t.fill, fg: t.sub }
+  const sub = done
+    ? `${showGame ? `${a.gameName} · ` : ''}Desbloqueada ${fmtDay(a.unlockedAt as number)}`
+    : `${showGame ? `${a.gameName} · ` : ''}Por desbloquear`
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
+      <div aria-hidden="true" style={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {done ? <IconCheck /> : inProgress ? <IconClock /> : a.origin === 'app' ? <IconTrophy /> : <IconLock />}
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: inProgress ? 6 : 2 }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{a.name}</span>
+        {inProgress && a.progress ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <ProgressBar value={a.progress.current} max={a.progress.total} height={5} />
+            <span style={{ fontSize: 12, color: t.sub }}>{fmtNum(a.progress.current)} / {fmtNum(a.progress.total)}</span>
+          </div>
+        ) : (
+          <span style={{ fontSize: 12, color: t.sub }}>{sub}</span>
+        )}
+      </div>
+      {a.origin !== 'app' && <RarityPill pct={a.rarityPct} tier={a.rarityTier} />}
+      {showGame && <OriginBadge origin={a.origin} platform={a.platform} />}
+      <span style={{ width: 56, textAlign: 'right', fontSize: 13, fontWeight: 600, color: done ? t.accentText : t.sub }}>+{fmtNum(a.xp)} XP</span>
+    </div>
+  )
+}
+
+/** Linha compacta do Início (ícone de troféu com a cor da raridade). */
+export function RecentRow({ a, last }: { a: AchievementView; last?: boolean }): JSX.Element {
+  const t = useTheme()
+  const c = rarityIconColors(a.rarityTier, t)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
+      <div aria-hidden="true" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 10, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <IconTrophy size={20} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{a.name}</span>
+        <span style={{ fontSize: 12, color: t.sub }}>{a.gameName}{a.unlockedAt !== null ? ` · ${fmtDay(a.unlockedAt)}` : ''}</span>
+      </div>
+      {a.origin !== 'app' && <RarityPill pct={a.rarityPct} tier={a.rarityTier} />}
+      <OriginBadge origin={a.origin} platform={a.platform} />
+      <span style={{ width: 64, textAlign: 'right', fontSize: 13, fontWeight: 600, color: t.accentText }}>+{fmtNum(a.xp)} XP</span>
+    </div>
+  )
+}

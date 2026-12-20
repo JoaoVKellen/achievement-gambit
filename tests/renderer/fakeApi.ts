@@ -1,0 +1,63 @@
+import { vi } from 'vitest'
+import type {
+  AchievementView, GambitApi, GameView, HomeView, ProfileView, SettingsView
+} from '../../src/shared/api'
+
+export const profile: ProfileView = {
+  name: 'João', avatarUrl: null, title: 'Completista', level: 12, xpTotal: 6000, xpIntoLevel: 840, xpForNext: 1200,
+  featuredBadges: [], badges: [], availableTitles: ['Completista'],
+  stats: { games: 3, hoursPlayed: 120, achievements: 10, legendary: 1 }
+}
+
+export function ach(p: Partial<AchievementView> & { id: number; name: string }): AchievementView {
+  return {
+    gameId: 1, gameName: 'Jogo', origin: 'platform', platform: 'steam', description: null, iconUrl: null,
+    rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, ...p
+  }
+}
+
+export const game: GameView = {
+  id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', installed: true,
+  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2,
+  official: [
+    ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
+    ach({ id: 2, name: 'Lenda nórdica', rarityPct: 0.8, rarityTier: 'lendaria', xp: 200 })
+  ],
+  app: [ach({ id: 3, name: 'Primeira sessão', origin: 'app', platform: null, unlockedAt: 1_766_000_000, rarityPct: null, rarityTier: 'sem-dados', xp: 25 })]
+}
+
+export const settings: SettingsView = {
+  theme: 'sistema', steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao'
+}
+
+export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
+  const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], profile }
+  const api: GambitApi = {
+    getHome: vi.fn(async () => home),
+    getLibrary: vi.fn(async () => []),
+    getGame: vi.fn(async () => game),
+    getProfile: vi.fn(async () => profile),
+    getTimeline: vi.fn(async () => []),
+    getAllAchievements: vi.fn(async () => []),
+    play: vi.fn(async () => ({ ok: true })),
+    install: vi.fn(async () => ({ ok: true })),
+    refresh: vi.fn(async () => undefined),
+    getSettings: vi.fn(async () => settings),
+    setSteamKey: vi.fn(async () => ({ ok: true })),
+    setTheme: vi.fn(async () => undefined),
+    setFeaturedBadges: vi.fn(async () => undefined),
+    setTitle: vi.fn(async () => undefined),
+    onDataChanged: vi.fn(() => () => undefined),
+    ...over
+  }
+  ;(window as unknown as { gambit: GambitApi }).gambit = api
+  return api
+}
+
+export function mockSystemDark(dark: boolean): void {
+  window.matchMedia = ((q: string) => ({
+    matches: dark && q.includes('dark'), media: q, onchange: null,
+    addEventListener: () => undefined, removeEventListener: () => undefined,
+    addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false
+  })) as unknown as typeof window.matchMedia
+}

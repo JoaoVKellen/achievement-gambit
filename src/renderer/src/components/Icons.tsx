@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react'
+
+function Svg({ size = 18, sw = 1.8, fill = 'none', children }: { size?: number; sw?: number; fill?: string; children: ReactNode }): JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={fill === 'none' ? 'currentColor' : 'none'}
+      strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+  )
+}
+type P = { size?: number; sw?: number }
+
+export const IconTrophy = (p: P): JSX.Element => (
+  <Svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></Svg>
+)
+export const IconHome = (p: P): JSX.Element => <Svg {...p}><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></Svg>
+export const IconGrid = (p: P): JSX.Element => (
+  <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></Svg>
+)
+export const IconMedal = (p: P): JSX.Element => <Svg {...p}><circle cx="12" cy="14" r="6" /><path d="M8.5 9 6 3h4l2 4 2-4h4l-2.5 6" /></Svg>
+export const IconList = (p: P): JSX.Element => (
+  <Svg {...p}><circle cx="5" cy="6" r="1.5" /><circle cx="5" cy="12" r="1.5" /><circle cx="5" cy="18" r="1.5" /><path d="M10 6h10M10 12h8M10 18h10" /></Svg>
+)
+export const IconGear = (p: P): JSX.Element => (
+  <Svg {...p}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></Svg>
+)
+export const IconSearch = (p: P): JSX.Element => <Svg {...p} sw={2}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Svg>
+export const IconPlay = ({ size = 14 }: P): JSX.Element => <Svg size={size} fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></Svg>
+export const IconCheck = ({ size = 18 }: P): JSX.Element => <Svg size={size} sw={2.5}><path d="m5 12 5 5 9-10" /></Svg>
+export const IconLock = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={2}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Svg>
+export const IconBack = ({ size = 16 }: P): JSX.Element => <Svg size={size} sw={2}><path d="m15 18-6-6 6-6" /></Svg>
+export const IconClock = ({ size = 18 }: P): JSX.Element => <Svg size={size} sw={2}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></Svg>

@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config'
+import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] }
+  plugins: [react()],
+  // globals: o Testing Library só limpa o DOM entre testes se afterEach for global
+  test: { environment: 'node', globals: true, include: ['tests/**/*.test.{ts,tsx}'] }
 })

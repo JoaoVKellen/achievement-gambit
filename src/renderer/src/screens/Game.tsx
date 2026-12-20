@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react'
+import type { GameView, Platform } from '../../../shared/api'
+import { AchievementRow } from '../components/AchievementRow'
+import { IconBack, IconPlay } from '../components/Icons'
+import { OriginBadge } from '../components/OriginBadge'
+import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
+import { useData, useLaunch } from '../data'
+import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
+import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
+
+type Filter = 'todas' | 'desbloqueadas' | 'por-fazer'
+
+const steamImg = (appId: number, file: string): string =>
+  `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
+
+/** library_hero.jpg, depois header.jpg, depois cor sólida. */
+export function bannerSources(g: Pick<GameView, 'steamAppId' | 'coverUrl'>): string[] {
+  if (g.steamAppId !== null) return [steamImg(g.steamAppId, 'library_hero.jpg'), steamImg(g.steamAppId, 'header.jpg')]
+  return g.coverUrl ? [g.coverUrl] : []
+}
+
+function Banner({ game }: { game: GameView }): JSX.Element {
+  const sources = bannerSources(game)
+  const [stage, setStage] = useState(0)
+  useEffect(() => setStage(0), [game.id, game.steamAppId])
+  const src = sources[stage]
+  return (
+    <>
+      <div style={{ position: 'absolute', inset: 0, background: solidFor(game.id) }} />
+      {src && (
+        <img
+          key={src} src={src} alt="" data-testid="game-banner" onError={() => setStage((s) => s + 1)}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+      )}
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
+    </>
+  )
+}
+
+export function Game({ id, onBack }: { id: number; onBack: () => void }): JSX.Element {
+  const t = useTheme()
+  const { data: game, error } = useData((a) => a.getGame(id), [id])
+  const [filter, setFilter] = useState<Filter>('todas')
+  const launch = useLaunch()
+
+  if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
+  if (!game) return <Screen>{null}</Screen>
+
+  const keep = (unlocked: boolean): boolean => filter === 'todas' || (filter === 'desbloqueadas') === unlocked
+  const official = game.official.filter((a) => keep(a.unlockedAt !== null))
+  const app = game.app.filter((a) => keep(a.unlockedAt !== null))
+  const xp = [...game.official, ...game.app].reduce((n, a) => n + (a.unlockedAt !== null ? a.xp : 0), 0)
+  const primary: Platform | null = game.preferredPlatform ?? game.platforms[0] ?? null
+  const others = game.platforms.filter((p) => p !== primary)
+  const chip = { padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', fontSize: 12, fontWeight: 600 } as const
+
+  return (
+    <Screen gap={24} top={28}>
+      <button type="button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>
+        <IconBack />Biblioteca
+      </button>
+
+      <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
+        <Banner game={game} />
+        <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {game.platforms.map((p) => <span key={p} style={chip}>{PLATFORM_NAMES[p]}</span>)}
+          <span style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
+        </div>
+        <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
+        <div style={{ position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {game.installed ? (
+            <button type="button" onClick={() => void launch.play(game.id, primary ?? undefined)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+              <IconPlay />Jogar
+            </button>
+          ) : primary ? (
+            <button type="button" onClick={() => void launch.install(game.id, primary)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+              Instalar
+            </button>
+          ) : null}
+          {game.installed && others.map((p) => (
+            <button key={p} type="button" onClick={() => void launch.play(game.id, p)}
+              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              Jogar na {PLATFORM_NAMES[p]}
+            </button>
+          ))}
+        </div>
+        {launch.message && (
+          <p role="alert" style={{ position: 'relative', margin: 0, alignSelf: 'flex-start', padding: '6px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#FFFFFF', fontSize: 13 }}>{launch.message}</p>
+        )}
+      </section>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+        <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />
+        <StatTile label="Última sessão" value={game.lastPlayedAt === null ? 'Nunca' : capitalize(fmtDay(game.lastPlayedAt))} />
+        <StatTile label="Conquistas oficiais" value={`${fmtNum(game.achievementsUnlocked)} / ${fmtNum(game.achievementsTotal)}`} />
+        <StatTile label="XP ganho neste jogo" value={fmtNum(xp)} color={t.accentText} />
+      </div>
+
+      <Segmented
+        label="Filtrar conquistas" value={filter} onChange={setFilter}
+        options={[{ value: 'todas', label: 'Todas' }, { value: 'desbloqueadas', label: 'Desbloqueadas' }, { value: 'por-fazer', label: 'Por fazer' }]}
+      />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24, alignItems: 'start' }}>
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Conquistas oficiais</h2>
+            {game.official[0] && <OriginBadge origin={game.official[0].origin} platform={game.official[0].platform} />}
+          </div>
+          <Panel>
+            {official.length === 0
+              ? <Empty>{game.official.length === 0 ? 'Este jogo não tem conquistas oficiais.' : 'Nenhuma conquista neste filtro.'}</Empty>
+              : official.map((a, i) => <AchievementRow key={a.id} a={a} last={i === official.length - 1} />)}
+          </Panel>
+        </section>
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Conquistas Achievement Gambit</h2>
+            <OriginBadge origin="app" platform={null} />
+          </div>
+          <Panel>
+            {app.length === 0
+              ? <Empty>{game.app.length === 0 ? 'Ainda não há conquistas da app para este jogo.' : 'Nenhuma conquista neste filtro.'}</Empty>
+              : app.map((a, i) => <AchievementRow key={a.id} a={a} last={i === app.length - 1} />)}
+          </Panel>
+        </section>
+      </div>
+    </Screen>
+  )
+}
