@@ -4,17 +4,29 @@ import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { hotkeyLabel } from '../../shared/hotkey'
-import { NEWS_MS, OVERLAY_WIDGETS, type OverlayWidgetId } from '../../shared/overlayLayout'
+import { NEWS_MS, OVERLAY_WIDGETS, WIDGET_LABELS, type OverlayLayout, type OverlayWidgetId } from '../../shared/overlayLayout'
 import { api } from './data'
-import { fmtNum } from './format'
+import { fmtLongDate, fmtNum } from './format'
 import { Avatar } from './look'
 import { IconChat, IconTrophy } from './components/Icons'
-import { Cover, Eq, ISLAND_CSS, useMedia } from './components/MusicIsland'
+import { Cover, Eq, ISLAND_CSS, IslandPanel, useMedia } from './components/MusicIsland'
 import {
-  ChatWidget, Pill, WIDGET_CSS, clock, duration, slotStyle, useDiscordChat, useNow, useOverlayData, useOverlayEvents, useOverlayLayout
+  ChatWidget, LABEL, Pill, WIDGET_CSS, clock, duration, slotStyle, useDiscordChat, useNow, useOverlayData, useOverlayEvents, useOverlayLayout
 } from './components/OverlayWidgets'
 
-const CSS = 'html,body{margin:0;background:transparent;overflow:hidden}'
+const CSS = `html,body{margin:0;background:transparent;overflow:hidden}
+.pn-bub{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap;box-sizing:border-box;cursor:default}
+.pn-card{width:290px;border-radius:22px;box-sizing:border-box;overflow:hidden}
+.pn-min{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.10)}
+.pn-min:hover{background:rgba(255,255,255,0.2)}
+.pn-tab{position:fixed;width:8px;height:46px;padding:0;border:0;cursor:pointer;background:linear-gradient(180deg,var(--acc),rgba(255,255,255,0.55));box-shadow:0 4px 14px rgba(0,0,0,0.35);transition:width .15s ease}
+.pn-tab:hover,.pn-tab:focus-visible{width:16px}
+.pn-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ED4245;color:#FFFFFF;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.pn-tab{transition:none}}
+`
+
+/** quanto tempo o widget aberto espera depois de o rato sair (para se poder ir até aos botões) */
+const CLOSE_MS = 300
 
 /**
  * Widgets fixos por cima do jogo (proposta v13): pequenos, meio transparentes e sem apanhar os
@@ -22,10 +34,52 @@ const CSS = 'html,body{margin:0;background:transparent;overflow:hidden}'
  */
 export function PinnedView(): JSX.Element {
   const { view, vars } = useOverlayData()
-  const [layout] = useOverlayLayout()
+  const [layout, setLayout] = useOverlayLayout()
   const chat = useDiscordChat()
   const now = useNow()
-  const { media } = useMedia(2000)
+  const { media, control } = useMedia(2000)
+  // v15: os fixos ficam encolhidos; passar o rato abre um (e a janela apanha os cliques só por cima dele)
+  const [open, setOpen] = useState<OverlayWidgetId | null>(null)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const interactive = useRef(false)
+  const setInteractive = (on: boolean): void => {
+    if (interactive.current === on) return
+    interactive.current = on
+    void api().setPinnedInteractive(on).catch(() => undefined)
+  }
+  const cancelClose = (): void => { if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null } }
+  const enter = (id: OverlayWidgetId): void => { cancelClose(); setOpen(id); setInteractive(true) }
+  const leave = (): void => {
+    setInteractive(false)
+    cancelClose()
+    closeTimer.current = setTimeout(() => { closeTimer.current = null; setOpen(null) }, CLOSE_MS)
+  }
+  // rede de segurança: se o rato sair sem passar pelo fim do widget, os cliques voltam logo ao jogo
+  const leaveRef = useRef(leave)
+  leaveRef.current = leave
+  useEffect(() => {
+    const onMove = (e: MouseEvent): void => {
+      if (!interactive.current) return
+      const el = e.target as Element | null
+      if (!el?.closest?.('[data-hit]')) leaveRef.current()
+    }
+    window.addEventListener('mousemove', onMove)
+    return () => { window.removeEventListener('mousemove', onMove); if (closeTimer.current) clearTimeout(closeTimer.current) }
+  }, [])
+  const saveLayout = (next: OverlayLayout): void => {
+    setLayout(next)
+    void api().setOverlayLayout(next).catch(() => undefined)
+  }
+  const minimize = (id: OverlayWidgetId): void => {
+    cancelClose()
+    setOpen(null)
+    setInteractive(false)
+    if (!layout.minimized.includes(id)) saveLayout({ ...layout, minimized: [...layout.minimized, id] })
+  }
+  const restore = (id: OverlayWidgetId): void => {
+    setInteractive(false)
+    saveLayout({ ...layout, minimized: layout.minimized.filter((x) => x !== id) })
+  }
   const [chatting, setChatting] = useState(false)
   const [toast, setToast] = useState<{ friendId: string; text: string; at: number } | null>(null)
   const [newsUntil, setNewsUntil] = useState(0)
@@ -118,15 +172,154 @@ export function PinnedView(): JSX.Element {
     )
   }
 
+  /** encolhido: só o essencial, numa bolha pequena */
+  const bubbles: Record<OverlayWidgetId, () => ReactNode> = {
+    hora: () => <div className="ov-w pn-bub" role="group" aria-label="Hora" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock(now)}</div>,
+    musica: () => media && (
+      <div className="ov-w pn-bub" role="group" aria-label={`Música: ${media.title}`} style={{ padding: '0 10px 0 7px' }}>
+        <Cover src={media.cover} size={28} radius={14} />
+        {media.playing ? <Eq height={14} /> : <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }}>Pausa</span>}
+      </div>
+    ),
+    sessao: () => view?.running && view.sessionStartedAt !== null && (
+      <div className="ov-w pn-bub" role="group" aria-label="Esta sessão" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {duration(Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt))}
+      </div>
+    ),
+    conquista: () => view?.next && (
+      <div className="ov-w pn-bub" role="group" aria-label="Próxima conquista">
+        <IconTrophy size={16} />
+        {view.next.progress && <span style={{ color: 'var(--acc)' }}>{Math.round((view.next.progress.current / view.next.progress.total) * 100)}%</span>}
+      </div>
+    ),
+    chat: () => chat.discord?.status === 'ligado' && (
+      <div className="ov-w pn-bub" role="group" aria-label="Chat do Discord">
+        <IconChat size={16} />
+        {unread > 0 && <span className="pn-badge" aria-label={unread === 1 ? '1 mensagem nova' : `${unread} mensagens novas`}>{unread > 99 ? '99+' : unread}</span>}
+      </div>
+    ),
+    amigos: () => chat.discord?.status === 'ligado' && (
+      <div className="ov-w pn-bub" role="group" aria-label="Amigos online" style={{ paddingLeft: 7 }}>
+        <span style={{ display: 'inline-flex' }}>
+          {friendsOnline.slice(0, 3).map((f, i) => (
+            <span key={f.id} style={{ marginLeft: i ? -8 : 0 }}><Avatar url={f.avatarUrl} name={f.name} emblem={null} size={24} /></span>
+          ))}
+        </span>
+        <span>{fmtNum(friendsOnline.length)}</span>
+      </div>
+    )
+  }
+
+  /** aberto (rato por cima): o widget inteiro, com o botão de minimizar */
+  const card = (id: OverlayWidgetId, body: ReactNode): ReactNode => (
+    <section className="ov-w pn-card" aria-label={WIDGET_LABELS[id]}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px 0 16px' }}>
+        <span style={{ ...LABEL, fontSize: 11, flex: 1 }}>{WIDGET_LABELS[id].toUpperCase()}</span>
+        <button type="button" className="ov-btn pn-min" aria-label={`Minimizar ${WIDGET_LABELS[id]}`} title="Minimizar" onClick={() => minimize(id)}>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      {body}
+    </section>
+  )
+  const secs = view?.sessionStartedAt ? Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt) : 0
+  const cards: Record<OverlayWidgetId, () => ReactNode> = {
+    hora: () => card('hora', (
+      <div style={{ padding: '4px 16px 16px' }}>
+        <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{clock(now)}</div>
+        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>{fmtLongDate(now)}</div>
+      </div>
+    )),
+    musica: () => card('musica', <IslandPanel media={media} onControl={control} />),
+    sessao: () => card('sessao', (
+      <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{duration(secs)}</div>
+        <div style={{ display: 'flex', gap: 14, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
+          {view?.game && <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{view.game.name}</span>}
+          <span style={{ color: 'var(--acc)', whiteSpace: 'nowrap' }}>+{fmtNum(view?.sessionXp ?? 0)} XP</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{view?.sessionUnlocks === 1 ? '1 conquista' : `${fmtNum(view?.sessionUnlocks ?? 0)} conquistas`}</span>
+        </div>
+      </div>
+    )),
+    conquista: () => card('conquista', view?.next && (
+      <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>{view.next.name}</div>
+        {view.next.description && <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.4 }}>{view.next.description}</div>}
+        {view.next.progress && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+            <div style={{ flex: 1, height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.15)' }}>
+              <div style={{ width: `${Math.min(100, (view.next.progress.current / view.next.progress.total) * 100)}%`, height: '100%', borderRadius: 4, background: 'var(--acc)' }} />
+            </div>
+            <span>{fmtNum(view.next.progress.current)} / {fmtNum(view.next.progress.total)}</span>
+          </div>
+        )}
+      </div>
+    )),
+    chat: () => card('chat', (
+      <div style={{ padding: '6px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 13, fontWeight: 600 }}>{chat.friend ? chat.friend.name : 'Discord'}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          {chat.msgs.length === 0 && <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.66)' }}>Ainda não há mensagens.</span>}
+          {chat.msgs.slice(-3).map((m) => (
+            <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '5px 10px', borderRadius: 12, fontSize: 12, lineHeight: 1.35, background: m.mine ? '#5865F2' : 'rgba(255,255,255,0.12)', overflowWrap: 'anywhere' }}>{m.text}</div>
+          ))}
+        </div>
+        <button type="button" className="ov-btn" onClick={() => { setOpen(null); setInteractive(false); setUnread(0); void api().startPinnedChat() }}
+          style={{ height: 32, borderRadius: 10, background: '#5865F2', color: '#FFFFFF', fontSize: 13, fontWeight: 600 }}>
+          Responder · {hotkeyLabel(layout.chatHotkey)}
+        </button>
+      </div>
+    )),
+    amigos: () => card('amigos', (
+      <ul style={{ listStyle: 'none', margin: 0, padding: '6px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {friendsOnline.length === 0 && <li style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>Ninguém online agora.</li>}
+        {friendsOnline.slice(0, 5).map((f) => (
+          <li key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={26} />
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{f.name}</span>
+              <span style={{ display: 'block', fontSize: 11, color: 'rgba(255,255,255,0.62)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.playing ? `A jogar ${f.playing.name}` : 'Online'}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    ))
+  }
+
+  const visible = (id: OverlayWidgetId): boolean => layout.widgets[id].pinned && !(id === 'chat' && toast)
   return (
     <div data-testid="pinned" style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
       <style>{WIDGET_CSS + CSS + ISLAND_CSS}</style>
       <div style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {/* com uma mensagem à vista, ela ocupa o lugar da pílula do chat */}
-        {showPinned && !chatting && OVERLAY_WIDGETS.filter((id) => layout.widgets[id].pinned && !(id === 'chat' && toast)).map((id) => {
-          const body = pills[id]()
+        {showPinned && !chatting && OVERLAY_WIDGETS.filter((id) => visible(id) && !layout.minimized.includes(id)).map((id) => {
+          if (!layout.collapse) {
+            // como antes: pílulas que nunca apanham o rato
+            const body = pills[id]()
+            if (!body) return null
+            return <div key={id} className="ov-fade" data-widget={id} style={{ ...pos(id), opacity: layout.opacity / 100 }}>{body}</div>
+          }
+          const isOpen = open === id
+          const body = isOpen ? cards[id]() : bubbles[id]()
           if (!body) return null
-          return <div key={id} className="ov-fade" data-widget={id} style={{ ...pos(id), opacity: layout.opacity / 100 }}>{body}</div>
+          const w = layout.widgets[id]
+          // abre para dentro do ecrã: os da direita crescem para a esquerda, os de baixo para cima
+          const anchor: CSSProperties = { position: 'absolute', [w.x > 50 ? 'right' : 'left']: 0, [w.y > 55 ? 'bottom' : 'top']: 0 }
+          return (
+            <div key={id} className="ov-fade" data-widget={id} data-open={isOpen ? '1' : undefined} style={{ ...pos(id), height: 40, opacity: isOpen ? 1 : layout.opacity / 100, zIndex: isOpen ? 2 : 1 }}>
+              <div data-hit="" style={{ ...anchor, pointerEvents: 'auto' }} onPointerEnter={() => enter(id)} onPointerLeave={leave}>{body}</div>
+            </div>
+          )
+        })}
+
+        {/* minimizados: uma lingueta na borda do ecrã; clicar volta a mostrar */}
+        {showPinned && !chatting && layout.minimized.filter((id) => layout.widgets[id].pinned).map((id) => {
+          const left = layout.widgets[id].x <= 50
+          return (
+            <button key={id} type="button" data-hit="" className="pn-tab ov-fade" data-tab={id} aria-label={`Mostrar ${WIDGET_LABELS[id]}`} title={WIDGET_LABELS[id]}
+              onPointerEnter={() => setInteractive(true)} onPointerLeave={() => setInteractive(false)} onClick={() => restore(id)}
+              style={{ top: `clamp(8px, ${layout.widgets[id].y}%, calc(100% - 54px))`, [left ? 'left' : 'right']: 0, borderRadius: left ? '0 8px 8px 0' : '8px 0 0 8px', pointerEvents: 'auto', opacity: Math.max(0.6, layout.opacity / 100) }} />
+          )
         })}
 
         {/* mensagem nova: aparece no sítio do chat, sem transparência */}

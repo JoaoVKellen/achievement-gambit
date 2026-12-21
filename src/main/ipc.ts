@@ -153,6 +153,10 @@ export interface IpcDeps {
     arrange?(): void
     /** a janela dos fixos acabou de escrever no chat */
     endChat?(): void
+    /** a janela dos fixos apanha os cliques (rato por cima de um widget) ou deixa-os passar */
+    setPinnedInteractive?(on: boolean): void
+    /** abre a caixa de escrever nos fixos */
+    startChat?(): void
   }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
@@ -613,6 +617,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async endPinnedChat() {
       deps.overlay?.endChat?.()
+    },
+    async setPinnedInteractive(on) {
+      deps.overlay?.setPinnedInteractive?.(on === true)
+    },
+    async startPinnedChat() {
+      deps.overlay?.startChat?.()
     },
     async getMedia() {
       if (useSpotify()) return deps.spotify!.state()

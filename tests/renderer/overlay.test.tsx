@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { OverlayView, isOverlay, overlayMode } from '../../src/renderer/src/Overlay'
-import { discordView, installFakeApi } from './fakeApi'
+import { discordView, installFakeApi, settings } from './fakeApi'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import type { OverlayEvent } from '../../src/shared/api'
 import { PinnedView } from '../../src/renderer/src/Pinned'
@@ -284,8 +284,8 @@ describe('quick overlay: chat do Discord', () => {
 })
 
 describe('widgets fixos por cima do jogo', () => {
-  it('mostra só os fixos, pequenos e com a opacidade escolhida', async () => {
-    const layout = defaultOverlayLayout()
+  it('mostra só os fixos, pequenos e com a opacidade escolhida (como pílulas, sem encolher)', async () => {
+    const layout = { ...defaultOverlayLayout(), collapse: false }
     layout.opacity = 55
     installFakeApi({ getOverlayLayout: async () => layout })
     render(<PinnedView />)
@@ -336,7 +336,7 @@ describe('widgets fixos por cima do jogo', () => {
 
   it('com as mensagens por cima do jogo desligadas, não aparece a mensagem', async () => {
     const ev = withEvents()
-    const layout = { ...defaultOverlayLayout(), chatToasts: false, opacity: 40 }
+    const layout = { ...defaultOverlayLayout(), chatToasts: false, opacity: 40, collapse: false }
     installFakeApi({ ...ev.over, getOverlayLayout: async () => layout })
     render(<PinnedView />)
     const pill = await screen.findByRole('group', { name: 'Chat do Discord' })
@@ -345,6 +345,76 @@ describe('widgets fixos por cima do jogo', () => {
     ev.emit({ kind: 'message', friendId: '222222222222' })
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.queryByRole('status', { name: 'Mensagem nova' })).toBeNull()
+  })
+})
+
+describe('widgets fixos que se encolhem (v15)', () => {
+  it('encolhidos por defeito; passar o rato abre, apanha os cliques e sair devolve-os ao jogo', async () => {
+    const layout = { ...defaultOverlayLayout(), opacity: 60 }
+    const api = installFakeApi({ getOverlayLayout: async () => layout })
+    render(<PinnedView />)
+    const bubble = await screen.findByRole('group', { name: 'Música: Midnight Drive' })
+    const slot = bubble.closest('[data-widget]') as HTMLElement
+    await waitFor(() => expect(slot.style.opacity).toBe('0.6'))
+    // encolhida: só a capa, sem o nome da música
+    expect(bubble.textContent).not.toContain('Midnight Drive')
+    fireEvent.pointerEnter(bubble.closest('[data-hit]')!)
+    const card = await screen.findByRole('region', { name: 'Música' })
+    expect(card.textContent).toContain('Midnight Drive')
+    expect(slot.style.opacity).toBe('1')
+    expect(api.setPinnedInteractive).toHaveBeenLastCalledWith(true)
+    fireEvent.click(within(card).getByRole('button', { name: 'Seguinte' }))
+    expect(api.mediaControl).toHaveBeenCalledWith('next')
+    fireEvent.pointerLeave(card.closest('[data-hit]')!)
+    expect(api.setPinnedInteractive).toHaveBeenLastCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Música' })).toBeNull())
+  })
+
+  it('o rato a passar fora de um widget devolve os cliques ao jogo', async () => {
+    const api = installFakeApi()
+    render(<PinnedView />)
+    const bubble = await screen.findByRole('group', { name: 'Música: Midnight Drive' })
+    fireEvent.pointerEnter(bubble.closest('[data-hit]')!)
+    expect(api.setPinnedInteractive).toHaveBeenLastCalledWith(true)
+    fireEvent.mouseMove(document.body)
+    expect(api.setPinnedInteractive).toHaveBeenLastCalledWith(false)
+  })
+
+  it('minimizar guarda e deixa uma lingueta na borda; clicar volta a mostrar', async () => {
+    const api = installFakeApi()
+    render(<PinnedView />)
+    const bubble = await screen.findByRole('group', { name: 'Chat do Discord' })
+    fireEvent.pointerEnter(bubble.closest('[data-hit]')!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Minimizar Chat do Discord' }))
+    await waitFor(() => expect(api.setOverlayLayout).toHaveBeenCalledWith(expect.objectContaining({ minimized: ['chat'] })))
+    expect(screen.queryByRole('group', { name: 'Chat do Discord' })).toBeNull()
+    const tab = screen.getByRole('button', { name: 'Mostrar Chat do Discord' })
+    // o chat fica à direita: a lingueta está na borda direita
+    expect(tab.style.right).toBe('0px')
+    fireEvent.click(tab)
+    await waitFor(() => expect(api.setOverlayLayout).toHaveBeenLastCalledWith(expect.objectContaining({ minimized: [] })))
+    expect(await screen.findByRole('group', { name: 'Chat do Discord' })).toBeTruthy()
+  })
+
+  it('o chat aberto mostra as últimas mensagens e "Responder" abre a caixa de escrever', async () => {
+    const api = installFakeApi({ getDiscordChat: async () => [{ id: 'm1', mine: false, text: 'Bora?', at: 1 }] })
+    render(<PinnedView />)
+    const bubble = await screen.findByRole('group', { name: 'Chat do Discord' })
+    fireEvent.pointerEnter(bubble.closest('[data-hit]')!)
+    const card = await screen.findByRole('region', { name: 'Chat do Discord' })
+    await waitFor(() => expect(card.textContent).toContain('Bora?'))
+    fireEvent.click(within(card).getByRole('button', { name: /Responder/ }))
+    expect(api.startPinnedChat).toHaveBeenCalledTimes(1)
+  })
+
+  it('a mensagem nova mostra o número na bolha do chat', async () => {
+    const ev = withEvents()
+    installFakeApi({ ...ev.over, getOverlayLayout: async () => ({ ...defaultOverlayLayout(), chatToasts: false }) })
+    render(<PinnedView />)
+    await screen.findByRole('group', { name: 'Chat do Discord' })
+    ev.emit({ kind: 'message', friendId: '222222222222' })
+    ev.emit({ kind: 'message', friendId: '222222222222' })
+    expect((await screen.findByLabelText('2 mensagens novas')).textContent).toBe('2')
   })
 })
 
@@ -374,6 +444,24 @@ describe('Definições › Overlay', () => {
     expect(saved[4].opacity).toBe(45)
     fireEvent.click(screen.getByRole('button', { name: 'Arrumar widgets' }))
     expect(api.arrangeOverlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('liga e desliga o encolher dos fixos e mostra outra vez os minimizados', async () => {
+    const { Settings } = await import('../../src/renderer/src/screens/Settings')
+    const saved: OverlayLayout[] = []
+    installFakeApi({
+      getSettings: async () => ({ ...settings, overlayLayout: { ...defaultOverlayLayout(), minimized: ['musica', 'chat'] } }),
+      setOverlayLayout: async (l) => { saved.push(l); return l }
+    })
+    render(<Settings />)
+    expect(await screen.findByText('Minimizados: Música, Chat do Discord')).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Encolher os fixos/ }))
+    await waitFor(() => expect(saved.length).toBe(1))
+    expect(saved[0].collapse).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar todos' }))
+    await waitFor(() => expect(saved.length).toBe(2))
+    expect(saved[1].minimized).toEqual([])
+    expect(saved[1].collapse).toBe(false)
   })
 
   it('muda o atalho do chat', async () => {
