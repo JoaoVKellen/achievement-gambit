@@ -556,6 +556,14 @@ if (!app.requestSingleInstanceLock()) {
             setHotkey: (accel) => hotkey?.set(accel) ?? false
           },
           discover: { refresh: refreshDiscoverNow },
+          bigPicture: {
+            set: (on) => {
+              if (!mainWindow || mainWindow.isDestroyed()) return
+              if (on && mainWindow.isMinimized()) mainWindow.restore()
+              mainWindow.setFullScreen(on)
+              if (on) mainWindow.focus()
+            }
+          },
           musicApp: createSpotifyOpener({ reg: winRegistry, openExternal: (u) => electronOpener.openExternal(u) }),
           spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined

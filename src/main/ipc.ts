@@ -63,7 +63,10 @@ import {
   PROFILE_STATUSES,
   type SetSoundFileResult,
   type NativeExeError,
-  type DiscordView
+  type DiscordView,
+  type BigPictureSettings,
+  type ControllerChoice,
+  CONTROLLER_CHOICES
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
@@ -130,6 +133,8 @@ export interface IpcDeps {
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
   /** Descobrir: atualiza a lista de desejos, promoções e preços em segundo plano (e mostra os alertas de preço) */
   discover?: { refresh(force: boolean): Promise<void> }
+  /** Big Picture: põe a janela principal em ecrã inteiro (ou tira) */
+  bigPicture?: { set(on: boolean): void }
   /** pop-up discreto de Instalar e Jogar */
   activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
 }
@@ -142,6 +147,16 @@ const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
+
+/** Definições do Big Picture guardadas (perguntar e A à direita na Switch, por defeito). */
+export function readBigPicture(db: Db): BigPictureSettings {
+  const on = repo.getSyncState(db, 'bp_on_controller')
+  const sw = repo.getSyncState(db, 'bp_switch_confirm')
+  return {
+    onController: CONTROLLER_CHOICES.includes(on as ControllerChoice) ? (on as ControllerChoice) : 'perguntar',
+    switchConfirm: sw === 'baixo' ? 'baixo' : 'direita'
+  }
+}
 
 export function readMusicSource(db: Db): MusicSource {
   return repo.getSyncState(db, 'music_source') === 'spotify' ? 'spotify' : 'windows'
@@ -820,8 +835,28 @@ export function createHandlers(deps: IpcDeps): Handlers {
           redirectUri: SPOTIFY_REDIRECT,
           spotifyNeedsReconnect: !!deps.spotify?.connected() && deps.spotify.canBrowse?.() === false
         },
-        priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null }
+        priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null },
+        bigPicture: readBigPicture(db)
       }
+    },
+
+    async setBigPicture(on) {
+      if (typeof on !== 'boolean') throw new Error('Valor inválido')
+      deps.bigPicture?.set(on)
+    },
+
+    async setBigPictureSettings(p) {
+      if (typeof p !== 'object' || p === null) throw new Error('Definições inválidas')
+      if (p.onController !== undefined) {
+        if (!CONTROLLER_CHOICES.includes(p.onController)) throw new Error('Escolha inválida')
+        repo.setSyncState(db, 'bp_on_controller', p.onController)
+      }
+      if (p.switchConfirm !== undefined) {
+        if (p.switchConfirm !== 'direita' && p.switchConfirm !== 'baixo') throw new Error('Escolha inválida')
+        repo.setSyncState(db, 'bp_switch_confirm', p.switchConfirm)
+      }
+      deps.onChanged?.()
+      return readBigPicture(db)
     },
 
     async addGameFolder() {

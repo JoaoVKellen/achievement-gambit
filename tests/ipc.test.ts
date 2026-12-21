@@ -386,7 +386,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -778,5 +778,28 @@ describe('jogos sem loja (ipc)', () => {
     await h.openGameFolder(r.gameId)
     await h.openGameFolder(gameId)
     expect(paths).toEqual(['D:\\Velho\\Jogo Antigo'])
+  })
+})
+
+describe('Big Picture (ipc)', () => {
+  it('por defeito pergunta ao ligar um comando e confirma à direita na Switch', async () => {
+    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'perguntar', switchConfirm: 'direita' })
+  })
+  it('guarda as escolhas, recusa valores estranhos e avisa a interface', async () => {
+    expect(await h.setBigPictureSettings({ onController: 'sempre' })).toEqual({ onController: 'sempre', switchConfirm: 'direita' })
+    expect(await h.setBigPictureSettings({ switchConfirm: 'baixo' })).toEqual({ onController: 'sempre', switchConfirm: 'baixo' })
+    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'sempre', switchConfirm: 'baixo' })
+    expect(changed).toBe(2)
+    await expect(h.setBigPictureSettings({ onController: 'talvez' as never })).rejects.toThrow()
+    await expect(h.setBigPictureSettings({ switchConfirm: 'cima' as never })).rejects.toThrow()
+    await expect(h.setBigPictureSettings(null as never)).rejects.toThrow()
+  })
+  it('ecrã inteiro: passa à janela e recusa o que não for verdadeiro/falso', async () => {
+    const got: boolean[] = []
+    const hh = createHandlers({ ...deps, bigPicture: { set: (on) => void got.push(on) } })
+    await hh.setBigPicture(true)
+    await hh.setBigPicture(false)
+    expect(got).toEqual([true, false])
+    await expect(hh.setBigPicture('sim' as never)).rejects.toThrow()
   })
 })

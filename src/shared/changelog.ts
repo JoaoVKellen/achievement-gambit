@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.12.0',
+    items: [
+      'Big Picture: a app em ecrã inteiro para a TV, toda pelo comando. Abre no botão da barra de cima, em Definições › Big Picture ou com View + Menu no comando.',
+      'Funciona com comandos Xbox, PlayStation e Switch, e os botões no ecrã mostram os símbolos do teu comando.',
+      'Ao ligar um comando, a app pergunta se queres mudar para o Big Picture. Com o rato e o teclado fica tudo como sempre.',
+      'Dentro do Big Picture: Início, Biblioteca, Conquistas, Perfil, a página de cada jogo e um Centro de controlo com a música, os amigos e a sessão.'
+    ]
+  },
+  {
     version: '0.11.3',
     items: [
       'Descobrir: há uma barra de pesquisa no topo para procurar qualquer jogo à venda na Steam, Epic e GOG, sempre com o preço mais baixo entre a loja e as keys.',

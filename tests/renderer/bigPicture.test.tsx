@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createRef, type MutableRefObject } from 'react'
+import { BigPicture } from '../../src/renderer/src/bigpicture/BigPicture'
+import { App } from '../../src/renderer/src/App'
+import { LaunchProvider } from '../../src/renderer/src/launch'
+import type { PadEvent } from '../../src/renderer/src/gamepad'
+import { card, game, installFakeApi, profile, settings } from './fakeApi'
+
+const recent = [
+  card({ id: 1, name: 'Dark Souls', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 300 }),
+  card({ id: 2, name: 'Hades', lastPlayedAt: 200 }),
+  card({ id: 3, name: 'Celeste', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 100 })
+]
+
+function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' | 'playstation' | 'switch' = 'xbox') {
+  const api = installFakeApi({
+    getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], profile }),
+    getLibrary: async () => recent,
+    ...over
+  })
+  const ref = createRef<((a: PadEvent) => void) | null>() as MutableRefObject<((a: PadEvent) => void) | null>
+  ref.current = null
+  const onExit = vi.fn()
+  render(
+    <LaunchProvider>
+      <BigPicture actionRef={ref} padKind={padKind} padConnected switchConfirm="direita" solid={false} onExit={onExit} />
+    </LaunchProvider>
+  )
+  const press = (a: PadEvent): void => { act(() => ref.current?.(a)) }
+  return { api, press, onExit }
+}
+
+describe('Big Picture', () => {
+  it('o foco anda pela fila do Início e o destaque segue-o', async () => {
+    const { press } = setup()
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Dark Souls')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hades' })).toBeTruthy())
+    press('right')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hades')
+    press('left')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dark Souls')
+  })
+
+  it('A abre a página do jogo, A outra vez joga pela loja do jogo e B volta', async () => {
+    const { api, press } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    press('confirm')
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(1))
+    await screen.findByRole('button', { name: /Jogar/ })
+    press('confirm')
+    await waitFor(() => expect(api.play).toHaveBeenCalledWith(1, 'steam'))
+    press('back')
+    expect(screen.queryByRole('button', { name: /Jogar/ })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dark Souls')
+    expect(game.id).toBe(1)
+  })
+
+  it('os ombros mudam de separador e o terceiro botão filtra os instalados', async () => {
+    const { press } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    press('nextTab')
+    expect(await screen.findByText('Biblioteca', { selector: 'span' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hades' })).toBeTruthy()
+    press('option')
+    expect(screen.queryByRole('button', { name: 'Hades' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Celeste' })).toBeTruthy()
+  })
+
+  it('o Menu abre o Centro de controlo e "Sair do Big Picture" sai', async () => {
+    const { press, onExit } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    press('menu')
+    expect(screen.getByRole('complementary', { name: 'Centro de controlo' })).toBeTruthy()
+    press('down')
+    press('down')
+    press('confirm')
+    expect(onExit).toHaveBeenCalled()
+  })
+
+  it('com o rato: clicar seleciona e o botão direito volta', async () => {
+    const { api } = setup()
+    const hades = await screen.findByRole('button', { name: 'Hades' })
+    fireEvent.click(hades)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hades')
+    fireEvent.click(hades)
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(2))
+    fireEvent.contextMenu(screen.getByTestId('big-picture'))
+    expect(screen.getByRole('button', { name: 'Hades' })).toBeTruthy()
+  })
+
+  it('mostra os botões do comando ligado (PlayStation: L1 e R1)', async () => {
+    setup({}, 'playstation')
+    await screen.findByRole('button', { name: 'Hades' })
+    expect(screen.getByText('L1')).toBeTruthy()
+    expect(screen.getByText('R1')).toBeTruthy()
+  })
+})
+
+describe('ligar um comando no modo normal', () => {
+  function fakePad(id: string) {
+    const pad = { id, index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+    return pad
+  }
+  const frames = async (n = 3): Promise<void> => {
+    for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+  }
+
+  it('pergunta se muda para o Big Picture; A aceita e põe em ecrã inteiro', async () => {
+    const api = installFakeApi()
+    const pad = fakePad('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')
+    render(<App />)
+    await screen.findByTestId('app-root')
+    await frames()
+    expect(await screen.findByText('Comando PlayStation ligado')).toBeTruthy()
+    pad.buttons[0].pressed = true
+    await frames()
+    await waitFor(() => expect(api.setBigPicture).toHaveBeenCalledWith(true))
+    expect(screen.getByTestId('big-picture')).toBeTruthy()
+  })
+
+  it('"Agora não" fecha o aviso e a app fica como estava', async () => {
+    const api = installFakeApi()
+    fakePad('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')
+    render(<App />)
+    await frames()
+    fireEvent.click(await screen.findByRole('button', { name: /Agora não/ }))
+    expect(screen.queryByText('Comando Xbox ligado')).toBeNull()
+    expect(api.setBigPicture).not.toHaveBeenCalled()
+  })
+
+  it('com "Não fazer nada" não pergunta', async () => {
+    installFakeApi({ getSettings: async () => ({ ...settings, bigPicture: { onController: 'nunca', switchConfirm: 'direita' } }) })
+    render(<App />)
+    await screen.findByTestId('app-root')
+    await frames()
+    fakePad('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)')
+    await frames()
+    expect(screen.queryByText('Comando da Switch ligado')).toBeNull()
+  })
+})

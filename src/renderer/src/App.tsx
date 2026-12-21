@@ -21,6 +21,9 @@ import { DEFAULT_APPEARANCE, ThemeContext, makeTheme } from './theme'
 import { TitleBar } from './components/TitleBar'
 import { api } from './data'
 import { LaunchProvider } from './launch'
+import { BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
+import { usePads, type PadEvent } from './gamepad'
+import { glyphsFor, type PadKind } from '../../shared/gamepad'
 
 /** #RRGGBB → rgba com transparência, para o véu sobre a arte do jogo */
 const veil = (hex: string, a: number): string => {
@@ -63,6 +66,54 @@ export function App(): JSX.Element {
   }, [art, ambientOn])
   const theme = makeTheme(appearance, ambientOn ? palette : null)
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
+  // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
+  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const }
+  const [bigPicture, setBigPicture] = useState(false)
+  const [prompt, setPrompt] = useState<PadKind | null>(null)
+  const [promptAlways, setPromptAlways] = useState(false)
+  const asked = useRef(false)
+  const bpAction = useRef<((a: PadEvent) => void) | null>(null)
+  const enterBigPicture = useCallback(() => {
+    setPrompt(null)
+    setBigPicture(true)
+    void api().setBigPicture(true).catch(() => undefined)
+  }, [])
+  const exitBigPicture = useCallback(() => {
+    setBigPicture(false)
+    void api().setBigPicture(false).catch(() => undefined)
+  }, [])
+  const bpRef = useRef({ bigPicture, prompt, onController: bp.onController })
+  bpRef.current = { bigPicture, prompt, onController: bp.onController }
+  const answerPrompt = useCallback((yes: boolean, always: boolean) => {
+    if (yes && always) void api().setBigPictureSettings({ onController: 'sempre' }).catch(() => undefined)
+    if (yes) enterBigPicture()
+    else setPrompt(null)
+  }, [enterBigPicture])
+  const promptAlwaysRef = useRef(promptAlways)
+  promptAlwaysRef.current = promptAlways
+  const pads = usePads({
+    switchConfirm: bp.switchConfirm,
+    onConnect: (kind) => {
+      const st = bpRef.current
+      if (st.bigPicture || asked.current) return
+      asked.current = true
+      if (st.onController === 'sempre') enterBigPicture()
+      else if (st.onController === 'perguntar') { setPromptAlways(false); setPrompt(kind) }
+    },
+    // "Agora não" vale até o comando ser desligado
+    onDisconnect: () => { asked.current = false; setPrompt(null) },
+    onAction: (a) => {
+      const st = bpRef.current
+      if (st.bigPicture) { bpAction.current?.(a); return }
+      if (st.prompt) {
+        if (a === 'confirm') answerPrompt(true, promptAlwaysRef.current)
+        else if (a === 'back') answerPrompt(false, false)
+        return
+      }
+      if (a === 'view+menu') enterBigPicture()
+    }
+  })
+
   const changeAppearance = useCallback((a: Appearance) => {
     setOverride(a)
     void api().setAppearance(a).catch(() => setOverride(null))
@@ -140,8 +191,12 @@ export function App(): JSX.Element {
         )}
         <AmbientArtContext.Provider value={setArt}>
         <LaunchProvider>
+        {bigPicture ? (
+          <BigPicture actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} />
+        ) : (<>
         <TitleBar
           onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
+          onBigPicture={enterBigPicture} padConnected={pads.connected}
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
@@ -156,9 +211,16 @@ export function App(): JSX.Element {
           {screen === 'discover' && <Discover />}
           {screen === 'friends' && <Friends />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
-          {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} />}
+          {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} />}
           </div>
         </div>
+        </>)}
+        {prompt && !bigPicture && (
+          <ControllerPrompt
+            g={glyphsFor(prompt, bp.switchConfirm)} always={promptAlways} onAlways={setPromptAlways}
+            onYes={() => answerPrompt(true, promptAlways)} onNo={() => answerPrompt(false, false)}
+          />
+        )}
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>

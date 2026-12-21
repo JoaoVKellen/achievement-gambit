@@ -9,7 +9,7 @@ import { AccountRow, AutoDetectRow } from './Accounts'
 import { PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
 import { DiscordConnect } from './Friends'
-import type { DiscordSettings } from '../../../shared/api'
+import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
 import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
@@ -49,7 +49,7 @@ const LAYOUT_OPTIONS: { value: LayoutChoice; label: string }[] = [
   { value: 'continuo', label: 'Contínuo' }
 ]
 
-export function Settings({ appearance: shown, onAppearanceChange }: { appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void }): JSX.Element {
+export function Settings({ appearance: shown, onAppearanceChange, onBigPicture }: { appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void; onBigPicture?: () => void }): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getSettings(), [])
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
@@ -91,6 +91,7 @@ export function Settings({ appearance: shown, onAppearanceChange }: { appearance
 
       <NotificationsSection value={data.notifications} />
       <OverlaySection hotkey={data.overlayHotkey} />
+      {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
       <MusicSection value={data.music} />
       <DiscordSection />
 
@@ -388,6 +389,48 @@ export const RELEASES_URL = 'https://github.com/JoaoVKellen/achievement-gambit/r
 type CheckUi = ManualCheck | { status: 'checking' } | null
 
 /** Versão instalada e botão "Procurar atualizações", que descarrega e instala logo a versão nova. */
+const CONTROLLER_OPTIONS: { value: ControllerChoice; label: string }[] = [
+  { value: 'perguntar', label: 'Perguntar' },
+  { value: 'sempre', label: 'Mudar logo' },
+  { value: 'nunca', label: 'Não fazer nada' }
+]
+const SWITCH_OPTIONS: { value: SwitchConfirm; label: string }[] = [
+  { value: 'direita', label: 'A à direita (Nintendo)' },
+  { value: 'baixo', label: 'Botão de baixo (Xbox)' }
+]
+
+/** Big Picture (0.12.0): o que fazer ao ligar um comando, o botão de confirmar na Switch e abrir já. */
+export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings; onOpen?: () => void }): JSX.Element {
+  const t = useTheme()
+  const [v, setV] = useState(value)
+  useEffect(() => setV(value), [value])
+  const save = (p: Partial<BigPictureSettings>): void => {
+    setV((cur) => ({ ...cur, ...p }))
+    void api().setBigPictureSettings(p).then(setV).catch(() => setV(value))
+  }
+  return (
+    <section id="big-picture" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Big Picture</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14, ...pane(t) }}>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+          Ecrã inteiro para a TV, tudo pelo comando (Xbox, PlayStation ou Switch). Com o rato e o teclado a app fica como sempre.
+          No comando, View + Menu juntos abrem o Big Picture.
+        </p>
+        <Segmented label="Ao ligar um comando" value={v.onController} onChange={(onController) => save({ onController })} options={CONTROLLER_OPTIONS} />
+        <Segmented label="Confirmar na Switch" value={v.switchConfirm} onChange={(switchConfirm) => save({ switchConfirm })} options={SWITCH_OPTIONS} />
+        {onOpen && (
+          <div>
+            <button type="button" className="ag-btn" onClick={onOpen}
+              style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+              Abrir o Big Picture
+            </button>
+          </div>
+        )}
+      </Panel>
+    </section>
+  )
+}
+
 /** Quick overlay: escolher o atalho que o abre por cima do jogo. */
 export function OverlaySection({ hotkey }: { hotkey: string }): JSX.Element {
   const t = useTheme()

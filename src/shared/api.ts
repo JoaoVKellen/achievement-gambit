@@ -3,6 +3,8 @@ import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
 export type { AmbientPalette } from './ambient'
 export type { SoundChoice } from './sounds'
+import type { SwitchConfirm } from './gamepad'
+export type { PadKind, SwitchConfirm } from './gamepad'
 
 export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'nintendo' | 'native'
 export type Origin = 'platform' | 'save' | 'app'
@@ -408,6 +410,17 @@ export interface SettingsView {
   overlayHotkey: string
   /** música da ilha: sessão de multimédia do Windows ou a conta do Spotify */
   music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string; /** ligado antes das playlists: falta dar a permissão nova */ spotifyNeedsReconnect: boolean }
+  /** modo Big Picture (0.12.0) */
+  bigPicture: BigPictureSettings
+}
+
+/** O que fazer quando se liga um comando: perguntar, mudar logo para o Big Picture ou nada. */
+export type ControllerChoice = 'perguntar' | 'sempre' | 'nunca'
+export const CONTROLLER_CHOICES: ControllerChoice[] = ['perguntar', 'sempre', 'nunca']
+export interface BigPictureSettings {
+  onController: ControllerChoice
+  /** botão de confirmar na Switch: à direita (A) ou em baixo, como no Xbox */
+  switchConfirm: SwitchConfirm
 }
 
 export const TOAST_POSITIONS = [
@@ -879,6 +892,9 @@ export interface GambitApi {
   /** botão "Procurar atualizações": procura e, se houver, descarrega e instala logo */
   checkForUpdates(): Promise<ManualCheck>
   setNotifications(n: NotificationSettings): Promise<void>
+  /** Big Picture: ecrã inteiro ligado ou desligado */
+  setBigPicture(on: boolean): Promise<void>
+  setBigPictureSettings(p: Partial<BigPictureSettings>): Promise<BigPictureSettings>
   /** abre a janela do Windows para escolher uma pasta de jogos; devolve a pasta juntada ou null */
   addGameFolder(): Promise<string | null>
   removeGameFolder(path: string): Promise<void>
@@ -1077,6 +1093,8 @@ export const INVOKE_METHODS = [
   'installUpdate',
   'checkForUpdates',
   'setNotifications',
+  'setBigPicture',
+  'setBigPictureSettings',
   'addGameFolder',
   'removeGameFolder',
   'testNotification',
