@@ -139,14 +139,57 @@ describe('Descobrir', () => {
     await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ genre: null, notOwned: true, preset: 'pre' })))
   })
 
-  it('pesquisa na Steam e junta à lista', async () => {
-    const api = installFakeApi({ searchStore: async () => [{ appId: 7, name: 'Hollow Knight', imageUrl: null, price: 14.79, best: { price: 9.1, currency: 'EUR', shop: 'Eneba', kind: 'keys', cut: 38 }, owned: false, wishlistId: null }] })
+  it('barra de pesquisa: procura em todas as lojas, o destaque fica e a lista esconde-se', async () => {
+    const hk: ExploreItem = {
+      key: 'steam:7', stores: ['steam', 'gog'], appId: 7, name: 'Hollow Knight', imageUrl: null, released: null, soon: false, preorder: false, isNew: false, deck: null, free: false,
+      official: { price: 14.79, regular: 14.79, cut: 0, currency: 'EUR', shop: 'Steam' }, best: { price: 9.1, currency: 'EUR', shop: 'Eneba', kind: 'keys', cut: 38 },
+      atHistoryLow: false, owned: false, wishlistId: null
+    }
+    const getExplore = vi.fn(async (q: ExploreQuery): Promise<ExplorePage> => ({ items: q.term ? [hk] : [], total: q.term ? 1 : 0, hasMore: false, problems: [], note: null }))
+    const view: DiscoverView = {
+      ...discover,
+      featured: { promo: promo({ appId: 100, name: 'Chrono Reach', price: 23.99, regular: 59.99, cut: 60 }), keyshop: null, inWishlist: false },
+      wishlist: [wish({ id: 1, title: 'Na minha lista' })]
+    }
+    const api = installFakeApi({ getExplore, getDiscover: async () => view })
     render(<Discover />)
-    fireEvent.change(await screen.findByRole('searchbox', { name: 'Procurar na Steam para juntar à lista' }), { target: { value: 'hollow' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Juntar Hollow Knight à lista de desejos' }, { timeout: 2000 }))
+    // a pesquisa pequena da lista saiu
+    expect(screen.queryByRole('searchbox', { name: 'Procurar na Steam para juntar à lista' })).toBeNull()
+    const box = await screen.findByRole('searchbox', { name: 'Procurar jogos à venda' })
+    expect(await screen.findByText('Na minha lista')).toBeTruthy()
+    // escolhe outra predefinição antes de procurar
+    fireEvent.click(screen.getByRole('button', { name: 'Até 10 €' }))
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'u10' })))
+
+    fireEvent.change(box, { target: { value: '  hollow ' } })
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ term: 'hollow', preset: 'pop', page: 0 })), { timeout: 2000 })
+    expect(await screen.findByRole('heading', { name: 'Resultados' })).toBeTruthy()
+    // o destaque fica; a lista de desejos esconde-se
+    expect(screen.getByText('Chrono Reach')).toBeTruthy()
+    expect(screen.queryByText('Na minha lista')).toBeNull()
+    const card = await screen.findByTestId('explore-card')
+    expect(card.textContent).toContain('9,10 €')
+    expect(card.textContent).toContain('na Eneba')
+    fireEvent.click(within(card).getByRole('button', { name: 'Juntar Hollow Knight à lista de desejos' }))
     expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 7, title: 'Hollow Knight', imageUrl: null })
-    expect(screen.getByRole('listbox', { name: 'Resultados da pesquisa' }).textContent).toContain('9,10 €na Eneba')
-    expect(await screen.findByText('Na lista')).toBeTruthy()
+
+    // Esc limpa e volta ao que estava
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect((box as HTMLInputElement).value).toBe('')
+    await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.not.objectContaining({ term: expect.anything() })))
+    expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'u10', page: 0 }))
+    expect(await screen.findByText('Na minha lista')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Explorar' })).toBeTruthy()
+  })
+
+  it('pesquisa sem resultados diz o que procurou', async () => {
+    installFakeApi({ getExplore: async () => ({ items: [], total: 0, hasMore: false, problems: [], note: null }) })
+    render(<Discover />)
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Procurar jogos à venda' }), { target: { value: 'zzqx' } })
+    expect(await screen.findByText('Nenhum jogo com «zzqx» na Steam, Epic ou GOG. Confirma o nome.', undefined, { timeout: 2000 })).toBeTruthy()
+    // uma letra só não procura
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar a pesquisa' }))
+    expect(await screen.findByRole('heading', { name: 'Explorar' })).toBeTruthy()
   })
 
   it('explica porque a lista da Steam não veio', async () => {

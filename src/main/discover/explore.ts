@@ -35,6 +35,9 @@ export const EXPLORE_PRESETS: ExplorePreset[] = ['promo', 'pop', 'new', 'soon', 
 export const EXPLORE_STORES: ExploreStore[] = ['all', 'steam', 'epic', 'gog']
 export const EXPLORE_SORTS: ExploreSort[] = ['pop', 'cut', 'price', 'date']
 export const EXPLORE_GENRES: ExploreGenre[] = ['acao', 'aventura', 'rpg', 'estrategia', 'indie', 'corrida', 'desporto', 'simulacao']
+/** tamanho máximo do texto da pesquisa */
+export const MAX_EXPLORE_TERM = 80
+const termOf = (q: ExploreQuery): string => (q.term ?? '').trim()
 
 type StoreId = 'steam' | 'epic' | 'gog'
 
@@ -100,13 +103,16 @@ const STEAM_TAGS: Record<ExploreGenre, number> = { acao: 19, aventura: 21, rpg: 
 
 export function steamSearchUrl(q: ExploreQuery, start: number, count: number): string {
   const p = new URLSearchParams({ query: '', start: String(start), count: String(count), infinite: '1', cc: STORE_CC, l: 'portuguese', category1: '998', ndl: '1' })
+  const term = termOf(q)
+  // com pesquisa, "Populares" é a ordem de relevância da Steam (os mais vendidos só cortariam resultados)
+  if (term) p.set('term', term)
   switch (q.preset) {
     case 'promo':
     case 'low':
       p.set('specials', '1')
       break
     case 'pop':
-      p.set('filter', 'topsellers')
+      if (!term) p.set('filter', 'topsellers')
       break
     case 'new':
       p.set('filter', 'popularnew')
@@ -259,6 +265,8 @@ export function gogCatalogUrl(q: ExploreQuery, page: number, limit: number): str
     p.set(k, `in:${v}`)
   }
   if (q.withAch) p.set('features', 'in:achievements')
+  const term = termOf(q)
+  if (term) p.set('query', `like:${term}`)
   return `${GOG_CATALOG}?${p.toString()}`
 }
 
@@ -434,7 +442,12 @@ export function mergeStores(items: RawItem[]): MergedItem[] {
   return out
 }
 
+/** os grátis da Epic não têm pesquisa: filtra-se pelo nome */
+const matchesTerm = (name: string, term: string): boolean => !term || aksNorm(name).includes(aksNorm(term))
+
 export async function fetchExplore(http: Fetch, q: ExploreQuery, nowSec: number): Promise<Fetched> {
+  const term = termOf(q)
+  const epic = async (): Promise<RawItem[]> => (await epicFree(http, nowSec)).filter((i) => matchesTerm(i.name, term))
   const problems: StoreId[] = []
   const safe = async <T>(store: StoreId, job: () => Promise<T>): Promise<T | null> => {
     try {
@@ -446,7 +459,7 @@ export async function fetchExplore(http: Fetch, q: ExploreQuery, nowSec: number)
   }
   if (q.store === 'epic') {
     if (q.preset !== 'free') return { items: [], total: 0, hasMore: false, problems, note: NOTE_EPIC }
-    const items = q.page === 0 ? ((await safe('epic', () => epicFree(http, nowSec))) ?? []) : []
+    const items = q.page === 0 ? ((await safe('epic', epic)) ?? []) : []
     return { items, total: items.length, hasMore: false, problems, note: null }
   }
   if (q.store === 'gog') {
@@ -463,7 +476,7 @@ export async function fetchExplore(http: Fetch, q: ExploreQuery, nowSec: number)
   const [s, g, e] = await Promise.all([
     safe('steam', () => steamPage(http, q, q.page * steamCount, steamCount)),
     q.preset === 'deckv' || q.preset === 'deckp' ? Promise.resolve(null) : safe('gog', () => gogPage(http, q, q.page, GOG_IN_MIX, nowSec)),
-    q.preset === 'free' && q.page === 0 ? safe('epic', () => epicFree(http, nowSec)) : Promise.resolve(null)
+    q.preset === 'free' && q.page === 0 ? safe('epic', epic) : Promise.resolve(null)
   ])
   const steamItems = s?.items ?? []
   const gogItems = g?.items ?? []
@@ -517,7 +530,7 @@ export class ExploreService {
   }
 
   async page(q: ExploreQuery): Promise<ExplorePage> {
-    const k = JSON.stringify([q.preset, q.store, q.sort, q.genre, q.withAch, q.page])
+    const k = JSON.stringify([q.preset, q.store, q.sort, q.genre, q.withAch, q.page, aksNorm(termOf(q))])
     const nowMs = this.deps.now()
     let hit = this.pages.get(k)
     if (!hit || nowMs - hit.at >= PAGE_TTL_MS || (hit.page.problems.length > 0 && nowMs - hit.at >= RETRY_MS)) {
@@ -541,7 +554,10 @@ export class ExploreService {
       .filter((s) => !this.queued.has(s.appId !== null ? `a${s.appId}` : `t${s.title}`))
     for (const s of fresh) this.queued.add(s.appId !== null ? `a${s.appId}` : `t${s.title}`)
     // poucos de cada vez: a Allkeyshop limita os pedidos e a lista de desejos tem de ter preços primeiro
-    this.queue = [...fresh, ...this.queue].slice(0, 72)
+    const all = [...fresh, ...this.queue]
+    this.queue = all.slice(0, 72)
+    // os que ficaram de fora podem voltar a ser pedidos quando aparecerem outra vez
+    for (const r of all.slice(72)) this.queued.delete(r.appId !== null ? `a${r.appId}` : `t${r.title}`)
     if (this.running) return
     this.running = true
     void (async () => {
@@ -634,6 +650,8 @@ export function readExploreQuery(raw: unknown): ExploreQuery {
   }
   const page = num(r.page)
   if (page === null || !Number.isInteger(page) || page < 0 || page >= MAX_EXPLORE_PAGE) throw new Error('Página inválida')
+  if (r.term !== undefined && r.term !== null && typeof r.term !== 'string') throw new Error('Pesquisa inválida')
+  const term = typeof r.term === 'string' ? r.term.replace(/\s+/g, ' ').trim().slice(0, MAX_EXPLORE_TERM) : ''
   return {
     preset: pick(r.preset, EXPLORE_PRESETS, 'Filtro'),
     store: pick(r.store, EXPLORE_STORES, 'Loja'),
@@ -641,7 +659,8 @@ export function readExploreQuery(raw: unknown): ExploreQuery {
     genre: r.genre === null || r.genre === undefined ? null : pick(r.genre, EXPLORE_GENRES, 'Género'),
     notOwned: r.notOwned === true,
     withAch: r.withAch === true,
-    page
+    page,
+    ...(term ? { term } : {})
   }
 }
 

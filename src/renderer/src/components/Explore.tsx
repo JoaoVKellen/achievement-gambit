@@ -14,6 +14,16 @@ import { useTheme } from '../theme'
 
 type Filters = Omit<ExploreQuery, 'page'>
 
+/** Texto quando não aparece nada: com pesquisa, diz o que se procurou e se há filtros a cortar. */
+export function emptyText(f: Filters): string {
+  const term = (f.term ?? '').trim()
+  if (!term) return 'Nenhum jogo com estes filtros. Tira um dos filtros acima.'
+  const filtered = f.preset !== 'pop' || f.genre !== null || f.notOwned || f.withAch
+  return filtered
+    ? `Nenhum jogo com «${term}» com estes filtros. Tira um filtro ou volta a Populares, que tem todos.`
+    : `Nenhum jogo com «${term}» na Steam, Epic ou GOG. Confirma o nome.`
+}
+
 export const PRESET_NAMES: Record<ExplorePreset, string> = {
   promo: 'Promoções',
   pop: 'Populares',
@@ -228,9 +238,32 @@ function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) 
 
 const PROBLEM_NAMES = { steam: 'A Steam', epic: 'A Epic', gog: 'A GOG' } as const
 
-export function Explore(): JSX.Element {
+/**
+ * term: o que está na barra de pesquisa da Descobrir. Ao começar a procurar passa para Populares (tem todos os jogos);
+ * ao limpar volta à predefinição que estava.
+ */
+export function Explore({ term = '' }: { term?: string }): JSX.Element {
   const t = useTheme()
   const [f, setF] = useState<Filters>(DEFAULT_FILTERS)
+  const before = useRef<ExplorePreset | null>(null)
+  useEffect(() => {
+    setF((cur) => {
+      const had = !!(cur.term ?? '')
+      if (!term && !had) return cur
+      if (term === (cur.term ?? '')) return cur
+      if (term && !had) {
+        before.current = cur.preset
+        return { ...cur, term, preset: 'pop' }
+      }
+      if (!term) {
+        const preset = before.current ?? cur.preset
+        before.current = null
+        const { term: _drop, ...rest } = cur
+        return { ...rest, preset }
+      }
+      return { ...cur, term }
+    })
+  }, [term])
   const [pages, setPages] = useState<ExplorePage[]>([])
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -315,11 +348,14 @@ export function Explore(): JSX.Element {
     font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' as const
   })
 
+  const searching = !!(f.term ?? '')
   return (
-    <section aria-label="Explorar" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section aria-label={searching ? 'Resultados da pesquisa' : 'Explorar'} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
-        <SectionTitle>Explorar</SectionTitle>
-        <span style={{ fontSize: 12, color: t.sub }}>Steam, Epic e GOG, com o preço mais baixo entre a loja e as keys</span>
+        <SectionTitle>{searching ? 'Resultados' : 'Explorar'}</SectionTitle>
+        <span style={{ fontSize: 12, color: t.sub }}>
+          {searching ? `«${f.term}» na Steam, Epic e GOG, com o preço mais baixo entre a loja e as keys` : 'Steam, Epic e GOG, com o preço mais baixo entre a loja e as keys'}
+        </span>
       </div>
       <div role="group" aria-label="Predefinições" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, position: 'relative' }}>
         {CHIPS.map((p) => (
@@ -370,7 +406,7 @@ export function Explore(): JSX.Element {
       {failed && pages.length === 0 ? (
         <div style={{ borderRadius: 20, ...glass(t) }}><Empty>Não foi possível ler as lojas agora. Precisas de internet para explorar.</Empty></div>
       ) : pages.length > 0 && unique.length === 0 && !hasMore && !note ? (
-        <div style={{ borderRadius: 20, ...glass(t) }}><Empty>Nenhum jogo com estes filtros. Tira um dos filtros acima.</Empty></div>
+        <div style={{ borderRadius: 20, ...glass(t) }}><Empty>{emptyText(f)}</Empty></div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>
           {unique.map((it) => <Card key={it.key} it={it} />)}

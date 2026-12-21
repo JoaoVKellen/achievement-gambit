@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { BestPrice, DiscoverLink, DiscoverView, PriceOffer, PromoView, StoreSearchResult, WishlistItemView } from '../../../shared/api'
+import { useEffect, useState } from 'react'
+import type { BestPrice, DiscoverLink, DiscoverView, PriceOffer, PromoView, WishlistItemView } from '../../../shared/api'
 import { useAmbientArt } from '../ambient'
 import { IconBell, IconHeart } from '../components/Icons'
 import { Empty, PageTitle, Screen, SectionTitle } from '../components/ui'
@@ -65,79 +65,45 @@ const WISH_STATUS: Record<DiscoverView['wishlistStatus'], string | null> = {
   offline: 'Não foi possível ler a lista da Steam agora. Volta a tentar mais tarde.'
 }
 
-function Search(): JSX.Element {
+/** A barra de pesquisa grande: procura qualquer jogo à venda; os resultados aparecem no Explorar. */
+function SearchBar({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
   const t = useTheme()
-  const [q, setQ] = useState('')
-  const [res, setRes] = useState<StoreSearchResult[] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const seq = useRef(0)
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, boxSizing: 'border-box', padding: '0 10px 0 18px', borderRadius: 999, color: t.sub, ...glass(t) }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input
+        type="search" placeholder="Procurar qualquer jogo à venda: nome ou saga" aria-label="Procurar jogos à venda"
+        value={value} maxLength={80}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); onChange('') } }}
+        style={{ flex: 1, minWidth: 0, height: '100%', border: 0, outline: 0, background: 'transparent', font: 'inherit', fontSize: 16, color: t.text }}
+      />
+      {value && (
+        <button
+          type="button" onClick={() => onChange('')} aria-label="Limpar a pesquisa"
+          style={{ flex: '0 0 auto', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, cursor: 'pointer' }}
+        >
+          ✕
+        </button>
+      )}
+      <span style={{ flex: '0 0 auto', fontSize: 11, color: t.sub, padding: '0 8px', whiteSpace: 'nowrap' }}>Steam · Epic · GOG · keys</span>
+    </label>
+  )
+}
+
+/** O texto da pesquisa só segue para as lojas quando se para de escrever (350 ms) e com 2 letras ou mais. */
+export function useSearchTerm(value: string): string {
+  const [term, setTerm] = useState('')
   useEffect(() => {
-    const term = q.trim()
-    if (term.length < 2) {
-      setRes(null)
+    const v = value.replace(/\s+/g, ' ').trim()
+    if (v.length < 2) {
+      setTerm('')
       return
     }
-    const n = ++seq.current
-    const id = window.setTimeout(() => {
-      setBusy(true)
-      api()
-        .searchStore(term)
-        .then((r) => { if (n === seq.current) setRes(r) })
-        .catch(() => { if (n === seq.current) setRes([]) })
-        .finally(() => { if (n === seq.current) setBusy(false) })
-    }, 350)
+    const id = window.setTimeout(() => setTerm(v), 350)
     return () => window.clearTimeout(id)
-  }, [q])
-  const add = (r: StoreSearchResult): void => {
-    void api()
-      .addToWishlist({ appId: r.appId, title: r.name, imageUrl: r.imageUrl })
-      .then(() => setRes((xs) => xs?.map((x) => (x.appId === r.appId ? { ...x, wishlistId: -1 } : x)) ?? null))
-      .catch(() => undefined)
-  }
-  return (
-    <div style={{ position: 'relative', width: 320, maxWidth: '100%' }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, height: 40, boxSizing: 'border-box', padding: '0 14px', borderRadius: 999, color: t.sub, ...glass(t) }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input
-          type="search" placeholder="Procurar na Steam para juntar à lista" aria-label="Procurar na Steam para juntar à lista" value={q} onChange={(e) => setQ(e.target.value)}
-          style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: 'transparent', font: 'inherit', fontSize: 14, color: t.text }}
-        />
-      </label>
-      {res !== null && (
-        <div
-          role="listbox" aria-label="Resultados da pesquisa"
-          style={{ position: 'absolute', zIndex: 5, top: 46, right: 0, width: 400, maxWidth: '90vw', borderRadius: 16, padding: 6, ...glass(t, true) }}
-        >
-          {res.length === 0 ? (
-            <div style={{ padding: 12, fontSize: 13, color: t.sub }}>{busy ? 'A procurar…' : 'Nada encontrado na Steam.'}</div>
-          ) : (
-            res.map((r) => (
-              <div key={r.appId} role="option" aria-selected={false} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 10 }}>
-                {r.imageUrl ? <img src={r.imageUrl} alt="" width={64} height={24} style={{ width: 64, height: 24, objectFit: 'cover', borderRadius: 4 }} /> : <span style={{ width: 64 }} />}
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
-                <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                  <span style={{ color: t.text, fontWeight: 600 }}>{r.best ? eur(r.best.price, r.best.currency) : r.price !== null ? eur(r.price) : ''}</span>
-                  {r.best && !isSteam(r.best) && <Where shop={r.best.shop} keys={r.best.kind === 'keys'} />}
-                </span>
-                {r.owned ? (
-                  <span style={{ fontSize: 12, color: t.sub }}>Já tens</span>
-                ) : r.wishlistId !== null ? (
-                  <span style={{ fontSize: 12, color: t.green, fontWeight: 600 }}>Na lista</span>
-                ) : (
-                  <button
-                    type="button" onClick={() => add(r)} aria-label={`Juntar ${r.name} à lista de desejos`}
-                    style={{ height: 28, padding: '0 10px', border: 0, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
-                  >
-                    + Lista
-                  </button>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  )
+  }, [value])
+  return term
 }
 
 function Featured({ f }: { f: NonNullable<DiscoverView['featured']> }): JSX.Element {
@@ -302,6 +268,9 @@ export function Discover(): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getDiscover(), [])
   const [all, setAll] = useState(false)
+  const [q, setQ] = useState('')
+  const term = useSearchTerm(q)
+  const searching = term !== ''
   useAmbientArt(data?.featured ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${data.featured.promo.appId}/header.jpg` : null)
   const wish = data?.wishlist ?? []
   const shown = all ? wish : wish.slice(0, WISH_PREVIEW)
@@ -315,7 +284,6 @@ export function Discover(): JSX.Element {
           <p style={{ margin: 0, fontSize: 15, color: t.sub }}>Promoções e preços dos jogos que queres. Preços em euros, região Europa.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Search />
           {(['allkeyshop', 'ggdeals'] as const).map((s) => (
             <button
               key={s} type="button" onClick={() => open({ to: s })} className="ag-chip"
@@ -327,9 +295,11 @@ export function Discover(): JSX.Element {
         </div>
       </header>
 
+      <SearchBar value={q} onChange={setQ} />
+
       {data?.featured && <Featured f={data.featured} />}
 
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {!searching && <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
           <SectionTitle>A tua lista de desejos</SectionTitle>
           <span style={{ fontSize: 12, color: t.sub }}>
@@ -341,7 +311,7 @@ export function Discover(): JSX.Element {
         {status && <div role="note" style={{ padding: '10px 14px', borderRadius: 14, fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
         <div style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
           {!data ? null : wish.length === 0 ? (
-            <Empty>A tua lista está vazia. Procura um jogo na Steam (em cima) ou toca no coração de uma promoção para o juntar.</Empty>
+            <Empty>A tua lista está vazia. Procura um jogo na barra de cima e toca no coração para o juntar.</Empty>
           ) : (
             <>
               <div aria-hidden="true" style={{ display: 'flex', gap: 16, padding: '10px 18px', fontSize: 11, fontWeight: 700, letterSpacing: '.04em', color: t.sub, borderBottom: `1px solid ${t.sep}`, textTransform: 'uppercase' }}>
@@ -361,9 +331,9 @@ export function Discover(): JSX.Element {
           </button>
         )}
         <span style={{ fontSize: 12, color: t.sub }}>Com o sino ligado e um preço alvo, avisamos com um pop-up quando o melhor preço chegar lá. Os preços são vistos de 6 em 6 horas.</span>
-      </section>
+      </section>}
 
-      <Explore />
+      <Explore term={term} />
     </Screen>
   )
 }

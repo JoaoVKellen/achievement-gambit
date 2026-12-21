@@ -634,6 +634,8 @@ export interface ExploreQuery {
   withAch: boolean
   /** página, a contar de 0 (24 jogos cada) */
   page: number
+  /** procurar pelo nome (barra de pesquisa da Descobrir); vazio ou ausente = sem pesquisa */
+  term?: string
 }
 
 /** Um jogo do Explorar, com o preço mais baixo entre a loja e as keys. */
