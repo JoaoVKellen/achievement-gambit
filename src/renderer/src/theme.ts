@@ -152,7 +152,7 @@ function baseTheme(a: Appearance): Theme {
       }
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE }
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE, platformLabels: 'nome' }
 export const themes = { escuro: makeTheme(DEFAULT_APPEARANCE), claro: makeTheme({ ...DEFAULT_APPEARANCE, mode: 'claro' }) }
 
 export const ThemeContext = createContext<Theme>(themes.escuro)

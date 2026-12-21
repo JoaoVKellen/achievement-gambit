@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ExploreGenre, ExploreItem, ExplorePage, ExplorePreset, ExploreQuery, ExploreSort, ExploreStore } from '../../../shared/api'
 import { IconHeart } from './Icons'
+import { usePlatformNode } from './PlatformLabel'
 import { Empty, SectionTitle } from './ui'
 import { api } from '../data'
 import { fmtNum, fmtPrice } from '../format'
@@ -172,7 +173,7 @@ function Card({ it }: { it: ExploreItem }): JSX.Element {
   )
 }
 
-function Seg<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }): JSX.Element {
+function Seg<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string; node?: ReactNode }[]; value: T; onChange: (v: T) => void }): JSX.Element {
   const t = useTheme()
   return (
     <div role="group" aria-label={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: 3, borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill }}>
@@ -181,9 +182,10 @@ function Seg<T extends string>({ label, options, value, onChange }: { label: str
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
-            style={{ height: 26, padding: '0 11px', borderRadius: 999, border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+            {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
+            style={{ height: 26, padding: '0 11px', borderRadius: 999, border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
-            {o.label}
+            {o.node ?? o.label}
           </button>
         )
       })}
@@ -244,6 +246,8 @@ const PROBLEM_NAMES = { steam: 'A Steam', epic: 'A Epic', gog: 'A GOG' } as cons
  */
 export function Explore({ term = '' }: { term?: string }): JSX.Element {
   const t = useTheme()
+  const platformNode = usePlatformNode()
+  const storeOptions = STORES.map((o) => (o.value === 'all' ? o : { ...o, node: platformNode(o.value) }))
   const [f, setF] = useState<Filters>(DEFAULT_FILTERS)
   const before = useRef<ExplorePreset | null>(null)
   useEffect(() => {
@@ -386,7 +390,7 @@ export function Explore({ term = '' }: { term?: string }): JSX.Element {
           </button>
         ))}
         <div style={{ flex: 1 }} />
-        <Seg label="Loja" options={STORES} value={f.store} onChange={(store) => set({ store })} />
+        <Seg label="Loja" options={storeOptions} value={f.store} onChange={(store) => set({ store })} />
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 6px 0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill, fontSize: 12, color: t.sub }}>
           Ordenar
           <select

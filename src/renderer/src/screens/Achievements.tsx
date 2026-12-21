@@ -5,6 +5,7 @@ import { AchievementRow } from '../components/AchievementRow'
 import { Backlog } from '../components/Backlog'
 import { IconTrophy } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
+import { PlatformLabel, usePlatformNode } from '../components/PlatformLabel'
 import { RarityPill } from '../components/RarityPill'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, SectionTitle, Segmented, StatTile } from '../components/ui'
 import { useData } from '../data'
@@ -22,6 +23,7 @@ export type AchievementsTab = 'todas' | 'backlog'
 /** Ecrã Conquistas: todas as lojas num só sítio, e o Backlog (jogos por acabar). */
 export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?: AchievementsTab; onOpenGame?: (id: number) => void }): JSX.Element {
   const t = useTheme()
+  const platformNode = usePlatformNode()
   const [tab, setTab] = useState<AchievementsTab>(initialTab)
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
@@ -139,7 +141,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
           />
           <Chips
             label="Filtrar por loja" value={store} onChange={setStore}
-            options={[{ value: 'todas', label: 'Todas' }, ...STORES.map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s] })), { value: 'app', label: 'App' }]}
+            options={[{ value: 'todas', label: 'Todas' }, ...STORES.map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s], node: platformNode(s) })), { value: 'app', label: 'App' }]}
           />
           <Panel>
             {!all.data ? null : rows.length === 0 ? <Empty>Nenhuma conquista com estes filtros.</Empty>
@@ -153,7 +155,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
             {perStore.length === 0 ? <span style={{ fontSize: 13, color: t.sub }}>Ainda sem conquistas das lojas.</span> : perStore.map((x) => (
               <div key={x.p} className="ag-row" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '2px 4px', borderRadius: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                  <span style={{ fontWeight: 600 }}>{PLATFORM_SHORT[x.p]}</span>
+                  <span style={{ fontWeight: 600 }}><PlatformLabel p={x.p} short /></span>
                   <span style={{ color: t.sub }}>{fmtNum(x.done)} / {fmtNum(x.total)}</span>
                 </div>
                 <ProgressBar value={x.done} max={x.total} />

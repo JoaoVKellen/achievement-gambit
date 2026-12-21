@@ -18,6 +18,7 @@ import { Settings } from './screens/Settings'
 import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
+import { PlatformLabelContext } from './components/PlatformLabel'
 import { TitleBar } from './components/TitleBar'
 import { api } from './data'
 import { LaunchProvider } from './launch'
@@ -180,6 +181,7 @@ export function App(): JSX.Element {
 
   return (
     <ThemeContext.Provider value={theme}>
+      <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div
         data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout}
         style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
@@ -234,6 +236,7 @@ export function App(): JSX.Element {
         </ProfileSceneContext.Provider>
         </AmbientArtContext.Provider>
       </div>
+      </PlatformLabelContext.Provider>
     </ThemeContext.Provider>
   )
 }

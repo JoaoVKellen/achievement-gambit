@@ -6,6 +6,7 @@ import { BuyTab } from '../components/BuyTab'
 import { IconBack, IconPlay } from '../components/Icons'
 import { NativeOptions } from '../components/NativeOptions'
 import { OriginBadge } from '../components/OriginBadge'
+import { PlatformLabel } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { api, useData } from '../data'
 import { useAmbientArt } from '../ambient'
@@ -88,7 +89,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
       <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
         <Banner game={game} />
         <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {game.platforms.map((p) => <span key={p} style={chip}>{PLATFORM_NAMES[p]}</span>)}
+          {game.platforms.map((p) => <span key={p} style={chip}><PlatformLabel p={p} /></span>)}
           <span style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
         <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
@@ -117,7 +118,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
           {game.installed && others.map((p) => (
             <button key={p} type="button" onClick={() => void launch.start(game, 'play', p)}
               style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
-              Jogar na {PLATFORM_NAMES[p]}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Jogar na <PlatformLabel p={p} size={16} /></span>
             </button>
           ))}
           {game.native && (

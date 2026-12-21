@@ -175,6 +175,7 @@ const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
 const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
+const PLATFORM_LABELS = ['nome', 'ambos', 'icone'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
@@ -222,7 +223,8 @@ export function readAppearance(db: Db): Appearance {
     look: pick('appearance_look', LOOKS, 'vidro'),
     layout: pick('appearance_layout', LAYOUTS, 'blocos'),
     darkTone: pick('appearance_dark_tone', DARK_TONES.map((t) => t.key), DEFAULT_DARK_TONE),
-    lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE)
+    lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE),
+    platformLabels: pick('appearance_platform_labels', PLATFORM_LABELS, 'nome')
   }
 }
 
@@ -1163,14 +1165,17 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setAppearance(a) {
       if (!a || !MODES.includes(a.mode) || !COLORS.includes(a.colors) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout) ||
-        !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone)) throw new Error('Aparência inválida')
+        !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone) ||
+        !PLATFORM_LABELS.includes(a.platformLabels ?? 'nome')) throw new Error('Aparência inválida')
+      const platformLabels = a.platformLabels ?? 'nome'
       repo.setSyncState(db, 'appearance_mode', a.mode)
       repo.setSyncState(db, 'appearance_colors', a.colors)
       repo.setSyncState(db, 'appearance_look', a.look)
       repo.setSyncState(db, 'appearance_layout', a.layout)
       repo.setSyncState(db, 'appearance_dark_tone', a.darkTone)
       repo.setSyncState(db, 'appearance_light_tone', a.lightTone)
-      deps.applyAppearance({ mode: a.mode, colors: a.colors, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone })
+      repo.setSyncState(db, 'appearance_platform_labels', platformLabels)
+      deps.applyAppearance({ mode: a.mode, colors: a.colors, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone, platformLabels })
       deps.onChanged?.()
     },
 

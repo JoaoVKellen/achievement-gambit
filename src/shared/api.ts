@@ -21,6 +21,9 @@ export type LayoutChoice = 'blocos' | 'continuo'
 export type ModeChoice = 'escuro' | 'claro'
 /** Cores: tiradas da arte do jogo em destaque (por defeito) ou as cores fixas da app. */
 export type ColorsChoice = 'jogo' | 'app'
+/** Botões e etiquetas das lojas: só o nome, o ícone e o nome, ou só o ícone. */
+export type PlatformLabelChoice = 'nome' | 'ambos' | 'icone'
+export const PLATFORM_LABEL_CHOICES: readonly PlatformLabelChoice[] = ['nome', 'ambos', 'icone']
 export interface Appearance {
   mode: ModeChoice
   /** cores do jogo ou da app (Definições › Aparência) */
@@ -31,6 +34,8 @@ export interface Appearance {
   darkTone: string
   /** tom do tema claro (chave de LIGHT_TONES) */
   lightTone: string
+  /** como aparecem os botões e etiquetas das lojas (por defeito só o nome) */
+  platformLabels: PlatformLabelChoice
 }
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }

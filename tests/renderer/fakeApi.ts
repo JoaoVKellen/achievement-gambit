@@ -91,7 +91,7 @@ export const profilePage: ProfilePageView = {
 }
 
 export const settings: SettingsView = {
-  appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
+  appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
   notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null },
   gameFolders: { auto: ['D:\\Games'], custom: [] },

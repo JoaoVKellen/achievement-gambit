@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { GameCard as GameCardData } from '../../../shared/api'
 import { fmtHours } from '../format'
 import { glass } from '../glass'
 import { actionLabel, mainPlatform } from '../launch'
-import { PLATFORM_NAMES, PLATFORM_SHORT, solidFor, useTheme } from '../theme'
+import { PLATFORM_SHORT, solidFor, useTheme } from '../theme'
 import { IconPlay } from './Icons'
 import { ProgressBar } from './ProgressBar'
+import { PlatformLabel } from './PlatformLabel'
 
 /** "46 h (Steam)" ou "12 h (medido pela app)". */
 export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>): string {
@@ -55,8 +56,8 @@ export function GameCard({
           <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 18, fontWeight: 700, lineHeight: 1.15, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
         </button>
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
-          {focused && <Pill>{PLATFORM_NAMES[focused]}</Pill>}
-          {platform && <Pill>{focused ? `+ ${PLATFORM_SHORT[platform]}` : PLATFORM_NAMES[platform]}</Pill>}
+          {focused && <Pill><PlatformLabel p={focused} size={12} /></Pill>}
+          {platform && <Pill>{focused ? <PlatformLabel p={platform} short prefix="+ " size={12} /> : <PlatformLabel p={platform} size={12} />}</Pill>}
           {!game.installed && <Pill>{game.accountLost ? 'Conta desligada' : 'Não instalado'}</Pill>}
           {game.subscription && <Pill>Subscrição</Pill>}
         </div>
@@ -96,9 +97,9 @@ export function GameCard({
   )
 }
 
-function Pill({ children }: { children: string }): JSX.Element {
+function Pill({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.55)', border: '1px solid rgba(255,255,255,0.28)', color: '#FFFFFF', fontSize: 11, fontWeight: 600 }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.55)', border: '1px solid rgba(255,255,255,0.28)', color: '#FFFFFF', fontSize: 11, fontWeight: 600 }}>
       {children}
     </span>
   )

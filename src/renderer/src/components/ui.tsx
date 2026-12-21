@@ -4,7 +4,10 @@ import { useTheme } from '../theme'
 
 export function Segmented<T extends string>({
   options, value, onChange, label
-}: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }): JSX.Element {
+}: {
+  /** node: o que se vê no botão (ex.: ícone da loja); o label fica como nome acessível e dica */
+  options: { value: T; label: string; node?: ReactNode }[]; value: T; onChange: (v: T) => void; label: string
+}): JSX.Element {
   const t = useTheme()
   return (
     <div role="group" aria-label={label} style={{ display: 'flex', alignSelf: 'flex-start', padding: 4, borderRadius: 999, flexWrap: 'wrap', ...glass(t) }}>
@@ -13,9 +16,10 @@ export function Segmented<T extends string>({
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)} className="ag-chip"
-            style={{ height: 34, padding: '0 16px', border: 0, borderRadius: 999, background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+            {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
+            style={{ height: 34, padding: '0 16px', border: 0, borderRadius: 999, background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
-            {o.label}
+            {o.node ?? o.label}
           </button>
         )
       })}
@@ -84,7 +88,10 @@ export function SearchBox({ value, onChange, placeholder = 'Procurar jogos' }: {
 /** Filtros em cápsula de vidro (lojas, estados), com várias linhas quando não cabem. */
 export function Chips<T extends string>({
   options, value, onChange, label
-}: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }): JSX.Element {
+}: {
+  /** node: o que se vê no botão (ex.: ícone da loja); o label fica como nome acessível e dica */
+  options: { value: T; label: string; node?: ReactNode }[]; value: T; onChange: (v: T) => void; label: string
+}): JSX.Element {
   const t = useTheme()
   return (
     <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -93,9 +100,10 @@ export function Chips<T extends string>({
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)} className="ag-chip"
-            style={{ height: 32, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: on ? t.accentSoft : t.glass, color: on ? t.accentText : t.text, WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+            {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
+            style={{ height: 32, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: on ? t.accentSoft : t.glass, color: on ? t.accentText : t.text, WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
-            {o.label}
+            {o.node ?? o.label}
           </button>
         )
       })}

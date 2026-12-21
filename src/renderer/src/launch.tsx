@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ActivityView, GameCard, Platform } from '../../shared/api'
 import { ProgressBar } from './components/ProgressBar'
+import { PlatformLabel } from './components/PlatformLabel'
 import { api, launchMessage, nativeExeMessage } from './data'
 import { glass } from './glass'
-import { PLATFORM_NAMES, PLATFORM_SHORT, solidFor, useTheme } from './theme'
+import { PLATFORM_SHORT, solidFor, useTheme } from './theme'
 
 export type LaunchKind = 'play' | 'install'
 export type LaunchGame = Pick<
@@ -185,7 +186,7 @@ export function StoreChoice({
                 border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer'
               }}
             >
-              <span>{PLATFORM_NAMES[p]}</span>
+              <PlatformLabel p={p} size={16} />
               <span style={{ fontSize: 12, fontWeight: 500, color: t.sub }}>
                 {kind === 'play' ? 'Jogar' : 'Instalar'}
               </span>
