@@ -44,7 +44,7 @@ export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | '
   { key: 'vitrine', name: 'Vitrine', size: 'full' },
   { key: 'mapa', name: 'Mapa de atividade', size: 'full' },
   { key: 'rara', name: 'Conquista mais rara', size: 'small' },
-  { key: 'lojas', name: 'Horas por loja', size: 'half' },
+  { key: 'lojas', name: 'Horas por plataforma', size: 'half' },
   { key: 'atividade', name: 'Atividade recente', size: 'half' },
   { key: 'completos', name: 'Jogos a 100%', size: 'full' }
 ]

@@ -3,6 +3,7 @@ import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
 import type { OverlayLayout } from './overlayLayout'
 import type { ProfileCustom } from './profileCustom'
+import type { FriendPage } from './friendPage'
 export type { AvatarFrame, PageBackground, ProfileCustom, SectionKey } from './profileCustom'
 export type { AmbientPalette } from './ambient'
 export type { OverlayLayout, OverlayWidgetConfig, OverlayWidgetId } from './overlayLayout'
@@ -520,6 +521,10 @@ export interface SettingsView {
   music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string; /** ligado antes das playlists: falta dar a permissão nova */ spotifyNeedsReconnect: boolean }
   /** modo Big Picture (0.12.0) */
   bigPicture: BigPictureSettings
+  /** fechar a janela deixa a app em segundo plano, com o ícone junto ao relógio (0.16.2) */
+  closeToTray: boolean
+  /** iniciar com o Windows; null quando não dá (versão de desenvolvimento) */
+  openAtLogin: boolean | null
 }
 
 export type SteamFamilyStatus = 'desligado' | 'ligado' | 'sem-familia' | 'expirada' | 'erro'
@@ -1045,6 +1050,8 @@ export interface GambitApi {
   getDiscordChat(friendId: string): Promise<ChatMessage[]>
   sendDiscordMessage(friendId: string, text: string): Promise<SendMessageResult>
   getFriendProfile(friendId: string): Promise<FriendProfile | null>
+  /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Gambit ou não partilhar */
+  getFriendPage(friendId: string): Promise<FriendPage | null>
   setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
   setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
@@ -1081,6 +1088,9 @@ export interface GambitApi {
   /** botão "Procurar atualizações": procura e, se houver, descarrega e instala logo */
   checkForUpdates(): Promise<ManualCheck>
   setNotifications(n: NotificationSettings): Promise<void>
+  /** fechar a janela deixa a app em segundo plano */
+  setCloseToTray(on: boolean): Promise<void>
+  setOpenAtLogin(on: boolean): Promise<void>
   /** Big Picture: ecrã inteiro ligado ou desligado */
   setBigPicture(on: boolean): Promise<void>
   setBigPictureSettings(p: Partial<BigPictureSettings>): Promise<BigPictureSettings>
@@ -1302,6 +1312,7 @@ export const INVOKE_METHODS = [
   'getDiscordChat',
   'sendDiscordMessage',
   'getFriendProfile',
+  'getFriendPage',
   'setDiscordSettings',
   'setChosenPlatform',
   'getActivities',
@@ -1325,6 +1336,8 @@ export const INVOKE_METHODS = [
   'installUpdate',
   'checkForUpdates',
   'setNotifications',
+  'setCloseToTray',
+  'setOpenAtLogin',
   'setBigPicture',
   'setBigPictureSettings',
   'addGameFolder',

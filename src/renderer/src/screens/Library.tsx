@@ -48,6 +48,9 @@ export function Library({
     (a) => a.getLibrary({ search: search || undefined, platform: platform === 'todas' ? undefined : platform, installedOnly: state === 'instalados' || undefined, notInstalledOnly: state === 'nao-instalados' || undefined }),
     [search, platform, state]
   )
+  // só as plataformas com jogos na biblioteca (a escolhida fica sempre, para se poder voltar a Todas)
+  const all = useData((a) => a.getLibrary({}), [])
+  const shown = all.data ? PLATFORMS.filter((p) => p === platform || all.data?.some((g) => g.platforms.includes(p))) : PLATFORMS
   return (
     <Screen>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
@@ -71,7 +74,7 @@ export function Library({
         />
         <Chips
           label="Filtrar por loja" value={platform} onChange={setPlatform}
-          options={[{ value: 'todas', label: 'Todas' }, ...PLATFORMS.map((p) => ({ value: p, label: PLATFORM_SHORT[p], node: platformNode(p) }))]}
+          options={[{ value: 'todas', label: 'Todas' }, ...shown.map((p) => ({ value: p, label: PLATFORM_SHORT[p], node: platformNode(p) }))]}
         />
       </div>
       {!data ? null : data.length === 0 ? (

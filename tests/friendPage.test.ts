@@ -1,0 +1,58 @@
+import { describe, it, expect } from 'vitest'
+import { cleanFriendPage, imageUrl } from '../src/shared/friendPage'
+import { openDatabase } from '../src/main/db/database'
+import * as repo from '../src/main/db/repo'
+import { buildFriendPage } from '../src/main/discord/profilePayload'
+
+describe('cleanFriendPage', () => {
+  it('fica só com o que se conhece, com limites', () => {
+    const p = cleanFriendPage({
+      name: 'x'.repeat(100), emblem: 'coroa', tags: ['bronze-folha', 'nao-existe', 'bronze-folha'],
+      custom: { accent: 'violeta', background: 'imagem', order: ['vitrine'], hidden: ['mapa', 'qualquer'] },
+      banner: { kind: 'file', url: 'javascript:alert(1)' }, avatarUrl: 'https://avatars.steamstatic.com/a.jpg',
+      backgroundUrl: 'data:image/svg+xml;base64,PHN2Zz4=', linked: ['steam', 'caixa'], steamKey: 'nunca',
+      page: {
+        status: 'invisivel', bio: 'olá',
+        favorite: { id: 3, name: 'Hades', coverUrl: 'gambit-capa://3', installed: true, installedPlatforms: ['steam'], platforms: ['steam', 'x'] },
+        showcase: [{ kind: 'game', game: { name: 'A' } }, { kind: 'hack' }],
+        activity: { today: '2026-12-21', days: [{ day: '2026-12-20', seconds: 3600, unlocks: 2 }, { day: 'ontem' }] },
+        recent: [{ kind: 'session', at: 1, gameId: 1, gameName: 'B', seconds: 60 }, { kind: 'outro', gameName: 'C' }]
+      }
+    })!
+    expect(p.name).toHaveLength(40)
+    expect(p.emblem).toBe('coroa')
+    expect(p.tags).toEqual(['bronze-folha'])
+    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa', 'pet'] })
+    expect(p.banner.kind).toBe('preset')
+    expect(p.avatarUrl).toBe('https://avatars.steamstatic.com/a.jpg')
+    expect(p.backgroundUrl).toBeNull()
+    expect(p.linked).toEqual(['steam'])
+    expect(p).not.toHaveProperty('steamKey')
+    expect(p.page.status).toBe('auto')
+    expect(p.page.favorite).toMatchObject({ name: 'Hades', coverUrl: null, installed: false, installedPlatforms: [], platforms: ['steam'] })
+    expect(p.page.showcase).toHaveLength(1)
+    expect(p.page.activity.days).toEqual([{ day: '2026-12-20', seconds: 3600, unlocks: 2 }])
+    expect(p.page.recent).toEqual([{ kind: 'session', at: 1, gameId: 1, gameName: 'B', seconds: 60 }])
+    expect(cleanFriendPage('texto')).toBeNull()
+  })
+
+  it('imagens embutidas só PNG/JPG/GIF/WebP e até ao limite', () => {
+    expect(imageUrl('data:image/jpeg;base64,AAAA', 100)).toBe('data:image/jpeg;base64,AAAA')
+    expect(imageUrl(`data:image/jpeg;base64,${'A'.repeat(200)}`, 100)).toBeNull()
+    expect(imageUrl('data:text/html;base64,AAAA', 100)).toBeNull()
+    expect(imageUrl('http://x/a.png', 100)).toBeNull()
+  })
+})
+
+describe('buildFriendPage', () => {
+  it('não leva nada do PC e esconde o "invisível"', () => {
+    const db = openDatabase(':memory:')
+    repo.setSyncState(db, 'profile_status', 'invisivel')
+    repo.setSyncState(db, 'profile_banner', 'file')
+    const p = buildFriendPage(db, Date.now(), (k) => (k === 'banner' ? 'data:image/jpeg;base64,AAAA' : null), ['steam'])
+    expect(p.banner).toEqual({ kind: 'file', url: 'data:image/jpeg;base64,AAAA' })
+    expect(p.page.status).toBe('auto')
+    expect(p.linked).toEqual(['steam'])
+    expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))).toEqual(p)
+  })
+})

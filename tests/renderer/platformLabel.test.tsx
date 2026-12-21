@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { PlatformLabelChoice } from '../../src/shared/api'
@@ -41,7 +41,8 @@ describe('lojas com nome, ícone e nome, ou só ícone', () => {
   })
 
   it('os filtros da biblioteca seguem a escolha e continuam a ter o nome', async () => {
-    installFakeApi()
+    const { card } = await import('./fakeApi')
+    installFakeApi({ getLibrary: vi.fn(async () => [card({ id: 1, name: 'Portal', platforms: ['steam'] })]) })
     render(<Library onOpenGame={() => undefined} />, { wrapper: withMode('icone') })
     const group = await screen.findByRole('group', { name: 'Filtrar por loja' })
     const steam = within(group).getByRole('button', { name: 'Steam' })

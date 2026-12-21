@@ -102,7 +102,9 @@ export const settings: SettingsView = {
   priceKeys: { ggdeals: false },
   imageKey: false,
   steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
-  bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }
+  bigPicture: { onController: 'perguntar', switchConfirm: 'direita' },
+  closeToTray: false,
+  openAtLogin: false
 }
 
 export const petsEmpty: PetsView = {
@@ -210,6 +212,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getDiscordChat: vi.fn(async () => []),
     sendDiscordMessage: vi.fn(async () => ({ ok: true as const })),
     getFriendProfile: vi.fn(async () => null),
+    getFriendPage: vi.fn(async () => null),
     setDiscordSettings: vi.fn(async (p) => ({ ...discordView.settings, ...p })),
     setChosenPlatform: vi.fn(async () => undefined),
     getActivities: vi.fn(async () => []),
@@ -235,6 +238,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     installUpdate: vi.fn(async () => undefined),
     checkForUpdates: vi.fn(async () => ({ status: 'latest' as const })),
     setNotifications: vi.fn(async () => undefined),
+    setCloseToTray: vi.fn(async () => undefined),
+    setOpenAtLogin: vi.fn(async () => undefined),
     addGameFolder: vi.fn(async () => 'E:\\Coisas\\Jogos'),
     removeGameFolder: vi.fn(async () => undefined),
     testNotification: vi.fn(async () => undefined),

@@ -555,7 +555,7 @@ export function ActivityMap({ activity }: { activity: ProfilePageView['activity'
   )
 }
 
-/* ───────────────────────── horas por loja ───────────────────────── */
+/* ───────────────────────── horas por plataforma ───────────────────────── */
 
 export function StoreHours({ stores }: { stores: ProfilePageView['stores'] }): JSX.Element {
   const t = useTheme()
@@ -563,7 +563,7 @@ export function StoreHours({ stores }: { stores: ProfilePageView['stores'] }): J
   const max = Math.max(1, ...list.map((s) => s.hours))
   return (
     <section aria-labelledby="lojas-h" style={box(t)}>
-      <SectionHead id="lojas-h" title="Horas por loja"><span>Todas as contas</span></SectionHead>
+      <SectionHead id="lojas-h" title="Horas por plataforma"><span>Todas as contas</span></SectionHead>
       {list.length === 0 && <span style={{ fontSize: 13, color: t.sub }}>Ainda sem horas registadas.</span>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {list.map((s) => {

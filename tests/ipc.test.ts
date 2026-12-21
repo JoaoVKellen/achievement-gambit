@@ -481,7 +481,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }, closeToTray: false, openAtLogin: null })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -677,6 +677,27 @@ describe('onChanged', () => {
     await expect(h.setTitle('Fénix')).rejects.toThrow()
     await expect(h.setAppearance({ mode: 'rosa' } as never)).rejects.toThrow()
     expect(changed).toBe(3)
+  })
+})
+
+describe('segundo plano', () => {
+  it('desligado de origem; guarda e avisa a interface; recusa valores estranhos', async () => {
+    expect((await h.getSettings()).closeToTray).toBe(false)
+    await h.setCloseToTray(true)
+    expect(changed).toBe(1)
+    expect((await h.getSettings()).closeToTray).toBe(true)
+    await expect(h.setCloseToTray('sim' as never)).rejects.toThrow()
+  })
+
+  it('iniciar com o Windows: lê e muda o registo do Windows; sem ele fica indisponível', async () => {
+    let on = false
+    const hh = createHandlers({ ...deps, loginItem: { get: () => on, set: (v) => { on = v } } })
+    expect((await hh.getSettings()).openAtLogin).toBe(false)
+    await hh.setOpenAtLogin(true)
+    expect(on).toBe(true)
+    expect((await hh.getSettings()).openAtLogin).toBe(true)
+    await expect(hh.setOpenAtLogin(1 as never)).rejects.toThrow()
+    await expect(h.setOpenAtLogin(true)).rejects.toThrow()
   })
 })
 

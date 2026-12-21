@@ -97,6 +97,6 @@ describe('Biblioteca: voltar de um jogo', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Switch' }).getAttribute('aria-pressed')).toBe('true'))
     expect(screen.getByRole('button', { name: 'Não instalados' }).getAttribute('aria-pressed')).toBe('true')
     expect((screen.getByRole('searchbox', { name: 'Procurar jogos' }) as HTMLInputElement).value).toBe('zel')
-    expect(getLibrary).toHaveBeenLastCalledWith({ search: 'zel', platform: 'nintendo', installedOnly: undefined, notInstalledOnly: true })
+    expect(getLibrary).toHaveBeenCalledWith({ search: 'zel', platform: 'nintendo', installedOnly: undefined, notInstalledOnly: true })
   })
 })

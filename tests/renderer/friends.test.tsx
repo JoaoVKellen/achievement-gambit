@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Friends } from '../../src/renderer/src/screens/Friends'
 import { DiscordSection } from '../../src/renderer/src/screens/Settings'
 import { discordView, installFakeApi } from './fakeApi'
+import { cleanFriendPage } from '../../src/shared/friendPage'
+import { INVITE_TEXT } from '../../src/renderer/src/screens/FriendProfile'
 
 describe('Amigos', () => {
   it('arruma os amigos em A jogar no Gambit, Online e Offline', async () => {
@@ -81,20 +83,50 @@ describe('Amigos', () => {
     expect(api.getDiscordChat).toHaveBeenCalledWith('222222222222')
   })
 
-  it('Ver perfil mostra o perfil Gambit, ou que ainda não tem o Gambit', async () => {
-    installFakeApi({
-      getFriendProfile: vi.fn(async (id: string) =>
-        id === '222222222222'
-          ? { discordId: id, discordName: 'Diogo', discordAvatarUrl: null, level: 9, title: 'Caçador', titleEffect: null, stats: { games: 12, hours: 300, achievements: 410, legendary: 2 }, favorite: { name: 'Peggle', steamAppId: 3480, hours: 50, pct: 90 }, showcase: [], playing: null, updatedAt: 0 }
-          : null
-      )
+  const diogoProfile = (id: string) =>
+    id === '222222222222'
+      ? { discordId: id, discordName: 'Diogo', discordAvatarUrl: null, level: 9, title: 'Caçador', titleEffect: null, stats: { games: 12, hours: 300, achievements: 410, legendary: 2 }, favorite: { name: 'Peggle', steamAppId: 3480, hours: 50, pct: 90 }, showcase: [], playing: null, updatedAt: 0 }
+      : null
+
+  it('Ver perfil abre o perfil inteiro do amigo, com o aspeto dele', async () => {
+    const page = cleanFriendPage({
+      name: 'Dikatra', emblem: 'coroa', tags: ['bronze-folha'], xpIntoLevel: 770, xpForNext: 5500, linked: ['steam', 'epic'],
+      custom: { accent: 'verde', background: 'liso', hidden: ['mapa'] },
+      page: { bio: 'Só jogos antigos', numbers: { games: 12, achievements: 410 }, favorite: { id: 1, name: 'Peggle', steamAppId: 3480 } }
     })
+    installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)), getFriendPage: vi.fn(async () => page) })
+    const { container } = render(<Friends />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Diogo' }))
+    const prof = await screen.findByRole('region', { name: 'Perfil de Dikatra' })
+    expect(within(prof).getByRole('heading', { name: 'Dikatra' })).toBeTruthy()
+    expect(within(prof).getByText('Só jogos antigos')).toBeTruthy()
+    expect(within(prof).getByText('Nível 9')).toBeTruthy()
+    expect(within(prof).getByText(/770 \/ 5\.500 XP/)).toBeTruthy()
+    expect(container.querySelector('[data-section="numeros"]')).toBeTruthy()
+    expect(container.querySelector('[data-section="mapa"]')).toBeNull()
+    // só para ver: nada de editar
+    expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '← Amigos' }))
+    expect(await screen.findByRole('region', { name: 'Online' })).toBeTruthy()
+  })
+
+  it('amigo com uma versão antiga: o resumo e o aviso', async () => {
+    installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)) })
     render(<Friends />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Diogo' }))
     expect(await screen.findByText('Nível 9 · Caçador')).toBeTruthy()
     expect(screen.getByText('410')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Ver perfil de Rita' }))
-    expect(await screen.findByText(/Ainda não tem o Gambit/)).toBeTruthy()
+    expect(screen.getByText(/versão antiga do Gambit/)).toBeTruthy()
+  })
+
+  it('amigo sem o Gambit: Convidar abre a conversa com o convite escrito', async () => {
+    installFakeApi()
+    render(<Friends />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Rita' }))
+    expect(await screen.findByText(/ainda não tem o Gambit/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Convidar para o Gambit' }))
+    const box = (await screen.findByLabelText('Mensagem')) as HTMLInputElement
+    expect(box.value).toBe(INVITE_TEXT)
   })
 })
 

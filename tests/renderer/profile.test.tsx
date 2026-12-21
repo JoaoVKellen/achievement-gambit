@@ -130,7 +130,7 @@ describe('Profile v6', () => {
     expect(screen.getByRole('region', { name: 'Jogo favorito' }).textContent).toContain('Dark Souls')
     expect(screen.getByRole('region', { name: 'CONQUISTA MAIS RARA' }).textContent).toContain('Sem um arranhão')
     expect(screen.getByRole('region', { name: 'Vitrine' }).textContent).toContain('Fim da saga')
-    expect(screen.getByRole('region', { name: 'Horas por loja' }).textContent).toContain('Epic Games')
+    expect(screen.getByRole('region', { name: 'Horas por plataforma' }).textContent).toContain('Epic Games')
     const recent = screen.getByRole('region', { name: 'Atividade recente' })
     expect(recent.textContent).toContain('Desbloqueaste «Sem um arranhão» em')
     expect(recent.textContent).toContain('Sessão de 2h 14m em')
