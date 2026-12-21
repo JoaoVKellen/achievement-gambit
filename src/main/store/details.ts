@@ -142,7 +142,11 @@ function writeCache(db: Db, appId: number, nowSec: number, view: GameDetailsView
  */
 export async function gameDetails(db: Db, gameId: number, deps: { http: Fetch; nowSec: number }): Promise<GameDetailsView | null> {
   const appId = detailsAppId(db, gameId)
-  if (appId === null) return null
+  return appId === null ? null : detailsForApp(db, appId, deps)
+}
+
+/** Detalhes da página da Steam de um appid (o mesmo cache da página do jogo; serve também a Loja). */
+export async function detailsForApp(db: Db, appId: number, deps: { http: Fetch; nowSec: number }): Promise<GameDetailsView | null> {
   const cached = readCache(db, appId)
   const fresh = cached && deps.nowSec - cached.fetchedAt < (cached.json ? DETAILS_TTL_SEC : MISSING_TTL_SEC)
   const fromCache = (): GameDetailsView | null => {

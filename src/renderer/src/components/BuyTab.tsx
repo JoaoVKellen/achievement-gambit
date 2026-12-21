@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import type { GamePricesView, PriceOffer } from '../../../shared/api'
+import type { GambitApi, GamePricesView, PriceOffer, StoreGameRef } from '../../../shared/api'
 import { api, useData } from '../data'
 import { capitalize, fmtAgo, fmtDay, fmtPrice } from '../format'
 import { PLATFORM_NAMES, useTheme } from '../theme'
@@ -17,25 +17,34 @@ const PROBLEM_TEXT = {
 
 const list = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`)
 
-/** Separador Comprar da página do jogo: preços nas lojas oficiais e nas lojas de keys. */
-export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSettings?: () => void }): JSX.Element {
+/**
+ * Separador Comprar: preços nas lojas oficiais e nas lojas de keys. Na página do jogo da biblioteca (gameId)
+ * ou na página de um jogo da Loja (store).
+ */
+export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; store?: StoreGameRef; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
-  const loaded = useData((a) => a.getGamePrices(gameId).then((v) => ({ v })), [gameId])
+  const key = store ? `loja:${store.appId}` : `jogo:${gameId}`
+  const fetchPrices = (a: GambitApi, refresh?: boolean): Promise<GamePricesView | null> =>
+    store ? a.getStorePrices(store, refresh) : gameId !== undefined ? a.getGamePrices(gameId, refresh) : Promise.resolve(null)
+  const loaded = useData((a) => fetchPrices(a).then((v) => ({ v })), [key])
   const [fresh, setFresh] = useState<GamePricesView | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
-  useEffect(() => { setFresh(null); setCopied(null) }, [gameId])
+  useEffect(() => { setFresh(null); setCopied(null) }, [key])
 
   if (loaded.data === null && !loaded.error) return <Panel><Empty>A procurar preços…</Empty></Panel>
   if (loaded.error) return <Panel><Empty>Não foi possível ler os preços. Tenta mais tarde.</Empty></Panel>
   const v = fresh ?? loaded.data?.v ?? null
   if (!v) return <Panel><Empty>Os preços não estão disponíveis nesta versão.</Empty></Panel>
 
-  const open = (o: { url: string }): void => void api().openPriceOffer(gameId, o.url).catch(() => undefined)
+  const open = (o: { url: string }): void => {
+    const call = store ? api().openStoreOffer(store, o.url) : gameId !== undefined ? api().openPriceOffer(gameId, o.url) : null
+    void call?.catch(() => undefined)
+  }
   const refresh = (): void => {
     if (busy) return
     setBusy(true)
-    api().getGamePrices(gameId, true).then((r) => r && setFresh(r), () => undefined).finally(() => setBusy(false))
+    fetchPrices(api(), true).then((r) => r && setFresh(r), () => undefined).finally(() => setBusy(false))
   }
   const copy = (code: string): void => {
     void navigator.clipboard?.writeText(code).then(() => setCopied(code), () => undefined)

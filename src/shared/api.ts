@@ -112,6 +112,37 @@ export interface NativeGameOptions {
 export type NativeExeError = 'cancelado' | 'nao-exe' | 'nao-encontrado' | 'proibido' | 'loja'
 export type ChooseExeResult = { ok: true; exePath: string } | { ok: false; error: NativeExeError }
 export type AddNativeGameResult = { ok: true; gameId: number } | { ok: false; error: NativeExeError }
+
+/** Loja (0.15.0): um jogo do catálogo, pelo appid da Steam e o nome. */
+export interface StoreGameRef {
+  appId: number
+  title: string
+}
+export interface StoreGameView {
+  appId: number
+  name: string
+  /** página da Steam (Acerca de, galeria, requisitos); null sem página ou sem ligação */
+  details: GameDetailsView | null
+  /** o jogo da biblioteca que já é este (comprado numa loja ou juntado pela Loja); null se não está */
+  libraryGameId: number | null
+  /** na lista de desejos (id), ou null */
+  wishlistId: number | null
+}
+/** "existe": o jogo já está na biblioteca (gameId é o dele). */
+export type AddStoreGameResult = { ok: true; gameId: number } | { ok: false; error: 'existe'; gameId: number }
+export interface StoreAchievementView {
+  name: string
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  xp: number
+}
+/** Conquistas na Steam de um jogo da Loja. "sem-chave": sem a chave da Steam só se sabe quantas são. */
+export interface StoreAchievementsView {
+  status: 'ok' | 'sem-chave' | 'erro'
+  total: number
+  list: StoreAchievementView[]
+}
 /** Mudar imagem de um jogo: escolher um ficheiro do PC, ou voltar à imagem automática. */
 export type SetCoverResult = { ok: true } | { ok: false; error: 'cancelado' | 'vazio' | 'grande' | 'formato' | 'steam' }
 
@@ -886,6 +917,16 @@ export interface GambitApi {
   getGamePrices(id: number, refresh?: boolean): Promise<GamePricesView | null>
   /** abre a página de compra (só endereços que vieram das fontes de preços) */
   openPriceOffer(id: number, url: string): Promise<void>
+  /** Loja: a página de um jogo do catálogo (detalhes da Steam, se já está na biblioteca, lista de desejos) */
+  getStoreGame(ref: StoreGameRef): Promise<StoreGameView>
+  /** Loja: preços do jogo (o mesmo comparador do separador Comprar); null sem ligação */
+  getStorePrices(ref: StoreGameRef, refresh?: boolean): Promise<GamePricesView | null>
+  /** Loja: abre uma oferta da última leitura de preços (a Steam abre na app) */
+  openStoreOffer(ref: StoreGameRef, url: string): Promise<void>
+  /** Loja: conquistas do jogo na Steam */
+  getStoreAchievements(appId: number): Promise<StoreAchievementsView>
+  /** Loja: junta o jogo à biblioteca, em Nativo e por instalar */
+  addStoreGame(ref: StoreGameRef): Promise<AddStoreGameResult>
   setPriceKey(source: PriceSourceId, key: string): Promise<SetPriceKeyResult>
   clearPriceKey(source: PriceSourceId): Promise<void>
   /** chave gratuita da SteamGridDB, para as capas dos jogos que a Steam não tem; fica cifrada só neste PC */
@@ -1125,6 +1166,11 @@ export const INVOKE_METHODS = [
   'getGameDetails',
   'getGamePrices',
   'openPriceOffer',
+  'getStoreGame',
+  'getStorePrices',
+  'openStoreOffer',
+  'getStoreAchievements',
+  'addStoreGame',
   'setPriceKey',
   'clearPriceKey',
   'setImageKey',

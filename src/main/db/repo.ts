@@ -91,6 +91,33 @@ export function addPlatformLink(db: Db, gameId: number, link: PlatformLink): voi
   ).run(gameId, link.platform, link.platformGameId, link.installDir)
 }
 
+export function removePlatformLink(db: Db, platform: Platform, platformGameId: string): void {
+  db.prepare('DELETE FROM game_platforms WHERE platform = ? AND platform_game_id = ?').run(platform, platformGameId)
+}
+
+/** Ligação dos jogos juntados pela Loja (sem loja nem pasta): "loja:<appid da Steam>". */
+export const STORE_LINK_PREFIX = 'loja:'
+
+/**
+ * Jogos juntados pela Loja que depois chegaram por uma loja (comprados, instalados): a ligação provisória
+ * sai e o jogo passa a abrir pela loja. Devolve quantas saíram.
+ */
+export function dropStorePlaceholders(db: Db): number {
+  const n = db
+    .prepare(
+      `DELETE FROM game_platforms WHERE platform = 'native' AND platform_game_id LIKE 'loja:%' AND install_dir IS NULL
+         AND game_id IN (SELECT game_id FROM game_platforms WHERE platform <> 'native')`
+    )
+    .run().changes
+  if (n > 0) {
+    db.prepare(
+      `UPDATE games SET preferred_platform = NULL WHERE preferred_platform = 'native'
+         AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = games.id AND p.platform = 'native')`
+    ).run()
+  }
+  return n
+}
+
 export function listGames(db: Db): GameWithPlatforms[] {
   const games = db
     .prepare(

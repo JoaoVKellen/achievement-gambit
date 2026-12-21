@@ -12,7 +12,7 @@ const ITEMS: { key: ScreenName; label: string; icon: ReactNode; also?: ScreenNam
   { key: 'home', label: 'Início', icon: <IconHome /> },
   { key: 'library', label: 'Biblioteca', icon: <IconGrid />, also: 'game' },
   { key: 'achievements', label: 'Conquistas', icon: <IconTrophy /> },
-  { key: 'discover', label: 'Descobrir', icon: <IconTag /> },
+  { key: 'discover', label: 'Loja', icon: <IconTag /> },
   { key: 'friends', label: 'Amigos', icon: <IconFriends /> },
   { key: 'profile', label: 'Perfil', icon: <IconUser /> },
   { key: 'settings', label: 'Definições', icon: <IconGear /> }

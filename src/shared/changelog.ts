@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.15.0',
+    items: [
+      'A Descobrir passa a chamar-se Loja e tem três separadores: Destaques (a promoção em destaque e as promoções da Steam, com filtros), Catálogo (Steam, Epic e GOG, com os filtros de antes) e Lista de desejos. A barra de pesquisa procura em todas as lojas a partir de qualquer separador.',
+      'Cada jogo da Loja abre uma página dentro da app, com Acerca de, Galeria, Requisitos, as conquistas da Steam (com a raridade e o XP que valem) e Comprar, o comparador de preços entre as lojas oficiais e as de keys. Comprar abre sempre a loja oficial ou a página da oferta: a app nunca descarrega jogos.',
+      'Na página do jogo da Loja: junta-o à lista de desejos, vê-o na Steam, ou usa "Adicionar à biblioteca". O jogo entra em Nativo, por instalar, com a capa e as conquistas da Steam por confirmar. Quando o tiveres instalado, abre-o na Biblioteca e usa Escolher executável. Se depois o jogo chegar por uma loja (por exemplo, compraste-o na Steam), passa a abrir por essa loja.',
+      'Jogos que já tens aparecem com "Na tua biblioteca", que leva à página do jogo. Voltar da página de um jogo deixa a Loja como estava: o mesmo separador, os filtros e o sítio da lista.'
+    ]
+  },
+  {
     version: '0.14.0',
     items: [
       'Steam Family: os jogos que a tua família Steam partilha contigo aparecem na Biblioteca, com a etiqueta Família. Liga em Definições › Lojas e contas › Steam Family, entrando uma vez na página oficial da Steam (a chave da Steam não chega para isto). Jogar e Instalar abrem a Steam, como nos teus jogos.',
