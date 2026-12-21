@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { openDatabase } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
-import { coverCandidates, findCovers, steamHeaderUrl, COVER_RETRY_S } from '../../src/main/library/covers'
+import { coverCandidates, findCovers, resetCoverChecks, steamHeaderUrl, COVER_RETRY_S } from '../../src/main/library/covers'
 
 const reply = (items: { id: number; name: string }[]) => ({ ok: true, status: 200, json: async () => ({ items }) }) as unknown as Response
 
@@ -53,5 +53,29 @@ describe('capas para jogos sem imagem', () => {
     expect(await findCovers({ db, http, nowSec: 1_800_000_000, log })).toBe(0)
     expect(coverCandidates(db, 1_800_000_000).map((g) => g.id)).toContain(wow)
     expect(log).toHaveBeenCalled()
+  })
+
+  it('com a chave da SteamGridDB, o que a Steam não tem vai buscar a imagem lá', async () => {
+    const { db, wow, d4 } = lib()
+    const sgdb = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ success: true, data }) }) as unknown as Response
+    const http = vi.fn(async (url: string) => {
+      if (url.includes('steamgriddb.com/api/v2/search/autocomplete/World')) return sgdb([{ id: 77, name: 'World of Warcraft' }])
+      if (url.includes('steamgriddb.com/api/v2/search/autocomplete/')) return sgdb([])
+      if (url.includes('steamgriddb.com/api/v2/grids/game/77')) return sgdb([{ url: 'https://cdn2.steamgriddb.com/grid/wow.png' }])
+      return url.includes('Diablo') ? reply([{ id: 2344520, name: 'Diablo® IV' }]) : reply([])
+    })
+    expect(await findCovers({ db, http, nowSec: 1_800_000_000, log: () => undefined, sgdbKey: 'a'.repeat(32) })).toBe(2)
+    const cover = (id: number) => (db.prepare('SELECT cover_url AS c FROM games WHERE id = ?').get(id) as { c: string | null }).c
+    expect(cover(wow)).toBe('https://cdn2.steamgriddb.com/grid/wow.png')
+    expect(cover(d4)).toBe(steamHeaderUrl(2344520)) // a Steam continua primeiro
+    expect(http.mock.calls.some(([u]) => String(u).includes('steamgriddb') && String(u).includes('Diablo'))).toBe(false)
+  })
+
+  it('guardar a chave faz os jogos sem capa voltarem a ser procurados já', async () => {
+    const { db, wow, d4 } = lib()
+    await findCovers({ db, http: vi.fn(async () => reply([])), nowSec: 1_800_000_000, log: () => undefined })
+    expect(coverCandidates(db, 1_800_000_000 + 60)).toEqual([])
+    resetCoverChecks(db)
+    expect(coverCandidates(db, 1_800_000_000 + 60).map((g) => g.id)).toEqual([wow, d4])
   })
 })

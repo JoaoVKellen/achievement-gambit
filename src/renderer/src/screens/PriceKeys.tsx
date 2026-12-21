@@ -7,16 +7,25 @@ import { Panel, SectionTitle } from '../components/ui'
 const NAMES: Record<PriceSourceId, string> = { ggdeals: 'GG.deals' }
 
 type Failure = Extract<SetPriceKeyResult, { ok: false }>['error']
-const ERRORS: Record<Failure | 'erro', (name: string) => string> = {
+const ERRORS: Record<Failure | 'erro', (name: string, art: string) => string> = {
   formato: () => 'A chave parece incompleta: confirma que a copiaste toda.',
   cifra: () => 'O Windows não permitiu guardar a chave de forma segura.',
-  invalida: (n) => `O ${n} recusou esta chave. Confirma que a copiaste completa e que é a tua.`,
+  invalida: (n, art) => `${art.toUpperCase()} ${n} recusou esta chave. Confirma que a copiaste completa e que é a tua.`,
   erro: () => 'Algo correu mal. Tenta outra vez.'
 }
 
-function KeyCard({ source, saved, steps }: { source: PriceSourceId; saved: boolean; steps: ReactNode[] }): JSX.Element {
+/** Uma chave gratuita de um serviço, guardada cifrada só neste PC: passos para a obter, guardar, trocar e tirar. */
+export function KeyCard({ name, feminine = false, saved, steps, onSave, onClear, uncheckedNote }: {
+  name: string; saved: boolean; steps: ReactNode[]
+  /** "a SteamGridDB", "o GG.deals" */
+  feminine?: boolean
+  onSave: (key: string) => Promise<SetPriceKeyResult>
+  onClear: () => Promise<void>
+  /** o que dizer quando a chave ficou guardada mas não deu para a confirmar */
+  uncheckedNote: string
+}): JSX.Element {
   const t = useTheme()
-  const name = NAMES[source]
+  const art = feminine ? 'a' : 'o'
   const [value, setValue] = useState('')
   const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -29,7 +38,7 @@ function KeyCard({ source, saved, steps }: { source: PriceSourceId; saved: boole
     setBusy(true)
     let r: SetPriceKeyResult | { ok: false; error: 'erro' }
     try {
-      r = await api().setPriceKey(source, value.trim())
+      r = await onSave(value.trim())
     } catch {
       r = { ok: false, error: 'erro' }
     }
@@ -38,9 +47,9 @@ function KeyCard({ source, saved, steps }: { source: PriceSourceId; saved: boole
     setShown(false)
     if (r.ok) {
       setEditing(false)
-      setNote({ ok: true, text: r.checked ? 'Chave guardada e confirmada.' : 'Chave guardada. Não consegui confirmá-la agora; volto a tentar quando abrires o separador Comprar.' })
+      setNote({ ok: true, text: r.checked ? 'Chave guardada e confirmada.' : uncheckedNote })
     } else {
-      setNote({ ok: false, text: ERRORS[r.error](name) })
+      setNote({ ok: false, text: ERRORS[r.error](name, art) })
     }
   }
 
@@ -58,8 +67,8 @@ function KeyCard({ source, saved, steps }: { source: PriceSourceId; saved: boole
             <button type="button" onClick={() => setEditing(true)} style={{ ...btn, height: 28, fontSize: 12, background: t.fill, color: t.text }}>Trocar chave</button>
           )}
           <button
-            type="button" aria-label={`Tirar a chave do ${name}`}
-            onClick={() => { setNote(null); setEditing(false); void api().clearPriceKey(source).catch(() => undefined) }}
+            type="button" aria-label={`Tirar a chave d${art} ${name}`}
+            onClick={() => { setNote(null); setEditing(false); void onClear().catch(() => undefined) }}
             style={{ ...btn, height: 28, fontSize: 12, background: 'transparent', border: `1px solid ${t.edge}`, color: t.text }}
           >
             Tirar chave
@@ -69,7 +78,7 @@ function KeyCard({ source, saved, steps }: { source: PriceSourceId; saved: boole
       {showForm && (
         <form onSubmit={(e) => { e.preventDefault(); void save() }} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: t.sub }}>
-            Chave do {name}
+            Chave d{art} {name}
             <input
               type={shown ? 'text' : 'password'} value={value} onChange={(e) => setValue(e.target.value)}
               autoComplete="off" spellCheck={false} disabled={busy}
@@ -77,7 +86,7 @@ function KeyCard({ source, saved, steps }: { source: PriceSourceId; saved: boole
             />
           </label>
           <button type="button" onClick={() => setShown((s) => !s)} style={{ ...btn, background: t.fill, color: t.text }}>{shown ? 'Esconder' : 'Mostrar'}</button>
-          <button type="submit" aria-label={`Guardar a chave do ${name}`} disabled={busy || !value.trim()} style={{ ...btn, background: t.accentBtn, color: '#fff', opacity: busy || !value.trim() ? 0.5 : 1 }}>
+          <button type="submit" aria-label={`Guardar a chave d${art} ${name}`} disabled={busy || !value.trim()} style={{ ...btn, background: t.accentBtn, color: '#fff', opacity: busy || !value.trim() ? 0.5 : 1 }}>
             {busy ? 'A confirmar…' : 'Guardar'}
           </button>
         </form>
@@ -100,12 +109,41 @@ export function PriceKeysSection({ keys }: { keys: Record<PriceSourceId, boolean
         é opcional e junta uma segunda opinião. Fica cifrada só neste PC.
       </p>
       <KeyCard
-        source="ggdeals" saved={keys.ggdeals}
+        name={NAMES.ggdeals} saved={keys.ggdeals}
+        onSave={(k) => api().setPriceKey('ggdeals', k)} onClear={() => api().clearPriceKey('ggdeals')}
+        uncheckedNote="Chave guardada. Não consegui confirmá-la agora; volto a tentar quando abrires o separador Comprar."
         steps={[
           <>Cria uma conta em {link('https://gg.deals/', 'gg.deals')}.</>,
           <>Abre {link('https://gg.deals/api/', 'gg.deals/api')} e carrega em "Get your API key". A chave fica nas definições da tua conta.</>,
           <>Copia a chave e cola-a aqui em baixo.</>,
           <>É grátis para uso pessoal.</>
+        ]}
+      />
+    </section>
+  )
+}
+
+/** Definições › Imagens dos jogos: a chave gratuita da SteamGridDB, para os jogos que a Steam não tem (World of Warcraft…). */
+export function ImageKeySection({ saved }: { saved: boolean }): JSX.Element {
+  const t = useTheme()
+  const link = (href: string, label: string): ReactNode => <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
+  return (
+    <section id="imagens" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Imagens dos jogos</SectionTitle>
+      <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+        Os jogos sem imagem vão buscá-la à Steam quando também lá estão. Para os outros (World of Warcraft e outros da Battle.net,
+        jogos antigos ou sem loja), a chave gratuita da {link('https://www.steamgriddb.com/', 'SteamGridDB')} junta as imagens feitas
+        pela comunidade. Fica cifrada só neste PC. Em qualquer jogo podes sempre escolher outra imagem em "Mudar imagem".
+      </p>
+      <KeyCard
+        name="SteamGridDB" feminine saved={saved}
+        onSave={(k) => api().setImageKey(k)} onClear={() => api().clearImageKey()}
+        uncheckedNote="Chave guardada. Não consegui confirmá-la agora; as imagens aparecem quando a SteamGridDB responder."
+        steps={[
+          <>Entra em {link('https://www.steamgriddb.com/', 'steamgriddb.com')} com a tua conta da Steam (canto de cima, "Login").</>,
+          <>Abre {link('https://www.steamgriddb.com/profile/preferences/api', 'Preferências › API')} e carrega em "Generate API Key".</>,
+          <>Copia a chave e cola-a aqui em baixo. Os jogos sem imagem são procurados logo a seguir.</>,
+          <>É grátis.</>
         ]}
       />
     </section>

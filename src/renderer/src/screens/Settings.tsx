@@ -6,7 +6,7 @@ import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { AccountRow, AutoDetectRow } from './Accounts'
-import { PriceKeysSection } from './PriceKeys'
+import { ImageKeySection, PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
 import { DiscordConnect } from './Friends'
 import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
@@ -124,6 +124,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture }
       <GameFoldersSection folders={data.gameFolders} />
 
       <PriceKeysSection keys={data.priceKeys} />
+      <ImageKeySection saved={data.imageKey} />
 
       <section id="steam-key" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Chave da Steam</SectionTitle>

@@ -418,6 +418,8 @@ export interface SettingsView {
   gameFolders: { auto: string[]; custom: string[] }
   /** chaves das fontes de preços guardadas neste PC */
   priceKeys: Record<PriceSourceId, boolean>
+  /** chave da SteamGridDB (imagens dos jogos sem capa) guardada neste PC */
+  imageKey: boolean
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
   /** widgets do overlay e fixos no jogo */
@@ -853,6 +855,9 @@ export interface GambitApi {
   openPriceOffer(id: number, url: string): Promise<void>
   setPriceKey(source: PriceSourceId, key: string): Promise<SetPriceKeyResult>
   clearPriceKey(source: PriceSourceId): Promise<void>
+  /** chave gratuita da SteamGridDB, para as capas dos jogos que a Steam não tem; fica cifrada só neste PC */
+  setImageKey(key: string): Promise<SetPriceKeyResult>
+  clearImageKey(): Promise<void>
   getProfile(): Promise<ProfileView>
   getProfilePage(): Promise<ProfilePageView>
   setProfileBio(bio: string): Promise<void>
@@ -1082,6 +1087,8 @@ export const INVOKE_METHODS = [
   'openPriceOffer',
   'setPriceKey',
   'clearPriceKey',
+  'setImageKey',
+  'clearImageKey',
   'getProfile',
   'getProfilePage',
   'setProfileBio',

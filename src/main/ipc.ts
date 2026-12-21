@@ -13,8 +13,11 @@ import { win32 } from 'node:path'
 import { checkChosenExe, cleanName, gameFolderOf } from './platform/native'
 import type { FileSystem } from './platform/types'
 import {
+  clearImageKey,
   clearPriceKey,
   clearSteamKey,
+  loadImageKey,
+  saveImageKey,
   isValidPriceKeyFormat,
   isValidSteamKeyFormat,
   loadPriceKey,
@@ -72,6 +75,8 @@ import {
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
 import { customCoverUrl, removeCustomCover, saveCustomCover } from './library/customCovers'
+import { resetCoverChecks } from './library/covers'
+import { checkSgdbKey } from './library/steamGridDb'
 import { discoverDue, discoverRefreshing, discoverView, readPromos, searchForWishlist } from './discover/discover'
 import { addWishlistItem, getWishlistItem, removeWishlistItem, setWishlistAlert, setWishlistTarget, wishlistView, MAX_TITLE } from './discover/wishlist'
 import { steamAppUrl, steamImage } from './discover/steamStore'
@@ -720,6 +725,26 @@ export function createHandlers(deps: IpcDeps): Handlers {
       clearPriceKey(requirePriceSource(source), deps.store)
       deps.onChanged?.()
     },
+    async setImageKey(raw) {
+      const key = typeof raw === 'string' ? raw.trim() : ''
+      if (!isValidPriceKeyFormat(key)) return { ok: false, error: 'formato' }
+      const check = deps.http ? await checkSgdbKey(deps.http, key) : 'sem-resposta'
+      if (check === 'invalida') return { ok: false, error: 'invalida' }
+      try {
+        saveImageKey(key, deps.store, deps.cipher)
+      } catch {
+        return { ok: false, error: 'cifra' }
+      }
+      // os jogos sem capa voltam a ser procurados já, agora também na SteamGridDB
+      resetCoverChecks(db)
+      deps.onChanged?.()
+      fireCycle()
+      return { ok: true, checked: check === 'ok' }
+    },
+    async clearImageKey() {
+      clearImageKey(deps.store)
+      deps.onChanged?.()
+    },
     getProfile: async () => fullProfile(),
     async getProfilePage() {
       const ov = deps.overlay?.data()
@@ -922,6 +947,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
           spotifyNeedsReconnect: !!deps.spotify?.connected() && deps.spotify.canBrowse?.() === false
         },
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null },
+        imageKey: loadImageKey(deps.store, deps.cipher) !== null,
         bigPicture: readBigPicture(db)
       }
     },

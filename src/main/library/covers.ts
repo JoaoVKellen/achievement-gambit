@@ -3,6 +3,7 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { findSteamApp } from '../achievements/fallback'
 import { appIdKey } from '../saves/engine'
+import { findSgdbGame, sgdbCover } from './steamGridDb'
 
 /** Um jogo sem capa volta a ser procurado ao fim de uma semana (pode entrar na Steam entretanto). */
 export const COVER_RETRY_S = 7 * 24 * 3600
@@ -23,11 +24,17 @@ export function coverCandidates(db: Db, nowSec: number): { id: number; name: str
   return rows.filter((g) => nowSec - Number(repo.getSyncState(db, tried(g.id)) ?? 0) >= COVER_RETRY_S)
 }
 
+/** Ao guardar uma chave nova (ou uma melhor fonte), os jogos sem capa voltam a ser procurados já. */
+export function resetCoverChecks(db: Db): void {
+  db.prepare(`DELETE FROM sync_state WHERE key LIKE 'cover_checked_%'`).run()
+}
+
 /**
  * Capas para os jogos que não trazem imagem (Battle.net, jogos sem loja, alguns da Xbox): se o jogo
- * também está à venda na Steam com o mesmo nome, usa a imagem de lá. Devolve quantos ganharam capa. Nunca lança.
+ * também está à venda na Steam com o mesmo nome, usa a imagem de lá; senão, com a chave da SteamGridDB,
+ * a imagem larga mais votada de lá. Devolve quantos ganharam capa. Nunca lança.
  */
-export async function findCovers(deps: { db: Db; http: Fetch; nowSec: number; log(m: string): void; limit?: number }): Promise<number> {
+export async function findCovers(deps: { db: Db; http: Fetch; nowSec: number; log(m: string): void; limit?: number; sgdbKey?: string | null }): Promise<number> {
   const { db } = deps
   let found = 0
   let candidates: { id: number; name: string }[]
@@ -42,8 +49,13 @@ export async function findCovers(deps: { db: Db; http: Fetch; nowSec: number; lo
       // o plano de recurso das conquistas pode já ter encontrado o jogo na Steam
       const known = Number(repo.getSyncState(db, appIdKey(g.id)))
       const appId = Number.isInteger(known) && known > 0 ? known : await findSteamApp(deps.http, g.name)
-      if (appId !== null) {
-        repo.setCoverIfMissing(db, g.id, steamHeaderUrl(appId))
+      let url = appId !== null ? steamHeaderUrl(appId) : null
+      if (!url && deps.sgdbKey) {
+        const sgdbId = await findSgdbGame(deps.http, deps.sgdbKey, g.name)
+        if (sgdbId !== null) url = await sgdbCover(deps.http, deps.sgdbKey, sgdbId)
+      }
+      if (url) {
+        repo.setCoverIfMissing(db, g.id, url)
         found++
       }
       repo.setSyncState(db, tried(g.id), String(deps.nowSec))

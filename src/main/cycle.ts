@@ -34,7 +34,7 @@ export interface CycleDeps {
   /** Contas das lojas ligadas por login (cada uma isolada: uma falha não pára as outras). */
   accounts?: { providers: AccountProvider[]; deps: Omit<AccountDeps, 'db' | 'log' | 'nowSec'> }
   /** Plano de recurso de conquistas (lista da Steam para jogos de outras lojas); precisa da chave Steam. */
-  fallback?: { http: Fetch }
+  fallback?: { http: Fetch; /** chave da SteamGridDB para as capas que a Steam não tem */ sgdbKey?: () => string | null }
   /** Regras de save: confirmam as conquistas "por confirmar" lendo o save do próprio jogo. */
   saves?: SavesConfig
 }
@@ -119,7 +119,7 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
     }
   }
   if (deps.fallback) {
-    const n = await findCovers({ db, http: deps.fallback.http, nowSec, log: deps.log })
+    const n = await findCovers({ db, http: deps.fallback.http, nowSec, log: deps.log, sgdbKey: deps.fallback.sgdbKey?.() ?? null })
     if (n > 0) step(deps)
   }
   await confirmBySaves(deps, nowSec)

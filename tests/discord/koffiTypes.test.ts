@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { coalesce, fixSdkLib, fixVoidGetters, protoOnce, watchFriends, withTimeout, type KoffiLoader, type KoffiProtos, type KoffiSpans, type SdkCallbacks, type SdkLib } from '../../src/main/discord/koffiTypes'
+import { coalesce, isDiscordFault, fixSdkLib, fixVoidGetters, protoOnce, watchFriends, withTimeout, type KoffiLoader, type KoffiProtos, type KoffiSpans, type SdkCallbacks, type SdkLib } from '../../src/main/discord/koffiTypes'
 import { nameOf } from '../../src/main/discord/nativeSocial'
 import { readFileSync } from 'node:fs'
 
@@ -238,5 +238,18 @@ describe('estados dos amigos do Discord', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('rede de segurança do processo principal', () => {
+  it('reconhece o erro do Discord da captura do João e deixa passar os outros', () => {
+    const e = new TypeError('Unexpected Object value for reference, expected pointer')
+    e.stack = `TypeError: Unexpected Object value for reference, expected pointer
+    at Object.readSpan (file:///C:/Program%20Files/Achievement%20Gambit/resources/app.asar/node_modules/@discordkit/native/dist/ffi/koffi-backend.mjs:89:32)
+    at readMessages (file:///C:/Program%20Files/Achievement%20Gambit/resources/app.asar/node_modules/@discordkit/native/dist/messaging/messages.mjs:102:51)`
+    expect(isDiscordFault(e)).toBe(true)
+    const other = new Error('Não foi possível ler a base de dados')
+    other.stack = 'Error: Não foi possível ler a base de dados\n    at openDatabase (C:\\app\\out\\main\\index.js:10:3)'
+    expect(isDiscordFault(other)).toBe(false)
   })
 })

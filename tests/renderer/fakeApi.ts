@@ -97,6 +97,7 @@ export const settings: SettingsView = {
   overlayLayout: defaultOverlayLayout(),
   music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false },
   priceKeys: { ggdeals: false },
+  imageKey: false,
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }
 }
 
@@ -150,6 +151,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     openPriceOffer: vi.fn(async () => undefined),
     setPriceKey: vi.fn(async () => ({ ok: true as const, checked: true })),
     clearPriceKey: vi.fn(async () => undefined),
+    setImageKey: vi.fn(async () => ({ ok: true as const, checked: true })),
+    clearImageKey: vi.fn(async () => undefined),
     getProfile: vi.fn(async () => profile),
     getTimeline: vi.fn(async () => []),
     getAllAchievements: vi.fn(async () => []),

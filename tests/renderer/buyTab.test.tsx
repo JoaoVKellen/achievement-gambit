@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { GamePricesView, PriceOffer } from '../../src/shared/api'
 import { BuyTab, RESALE_NOTE } from '../../src/renderer/src/components/BuyTab'
-import { PriceKeysSection } from '../../src/renderer/src/screens/PriceKeys'
+import { ImageKeySection, PriceKeysSection } from '../../src/renderer/src/screens/PriceKeys'
 import { installFakeApi } from './fakeApi'
 
 const AKS = 'https://www.allkeyshop.com/blog/buy-cp-cd-key-compare-prices/'
@@ -121,5 +121,22 @@ describe('Definições › Preços', () => {
     expect(screen.queryByLabelText('Chave do GG.deals')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Tirar a chave do GG.deals' }))
     expect(api.clearPriceKey).toHaveBeenCalledWith('ggdeals')
+  })
+})
+
+describe('Definições › Imagens dos jogos', () => {
+  it('guarda a chave da SteamGridDB e tira-a', async () => {
+    const api = installFakeApi()
+    const { unmount } = render(<ImageKeySection saved={false} />)
+    expect(screen.getByRole('heading', { name: 'Imagens dos jogos' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Preferências › API' }).getAttribute('href')).toBe('https://www.steamgriddb.com/profile/preferences/api')
+    fireEvent.change(screen.getByLabelText('Chave da SteamGridDB'), { target: { value: 'a'.repeat(32) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar a chave da SteamGridDB' }))
+    expect(await screen.findByText('Chave guardada e confirmada.')).toBeTruthy()
+    expect(api.setImageKey).toHaveBeenCalledWith('a'.repeat(32))
+    unmount()
+    render(<ImageKeySection saved />)
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar a chave da SteamGridDB' }))
+    await waitFor(() => expect(api.clearImageKey).toHaveBeenCalled())
   })
 })

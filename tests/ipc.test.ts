@@ -429,7 +429,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -559,6 +559,23 @@ describe('preços', () => {
     expect((await h.getSettings()).priceKeys.ggdeals).toBe(false)
     // o IsThereAnyDeal saiu: já não aceita chave dele
     await expect(h.setPriceKey('itad' as 'ggdeals', 'chave-boa-1234567890')).rejects.toThrow('Fonte de preços inválida')
+  })
+  it('imagens dos jogos: guarda a chave da SteamGridDB só se for aceite, e volta a procurar as capas já', async () => {
+    const urls: string[] = []
+    h = createHandlers({ ...deps, http: async (u: string) => { urls.push(u); return { ok: false, status: 401, json: async () => ({}) } } })
+    expect(await h.setImageKey('curta')).toEqual({ ok: false, error: 'formato' })
+    expect(await h.setImageKey('a'.repeat(32))).toEqual({ ok: false, error: 'invalida' })
+    expect(urls.every((u) => u.startsWith('https://www.steamgriddb.com/api/v2/'))).toBe(true)
+    expect((await h.getSettings()).imageKey).toBe(false)
+    db.prepare(`INSERT OR REPLACE INTO sync_state (key, value) VALUES ('cover_checked_${gameId}', '1800000000')`).run()
+    const before = triggered
+    h = createHandlers({ ...deps, http: async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: [] }) }) })
+    expect(await h.setImageKey(` ${'a'.repeat(32)} `)).toEqual({ ok: true, checked: true })
+    expect((await h.getSettings()).imageKey).toBe(true)
+    expect(db.prepare(`SELECT 1 FROM sync_state WHERE key LIKE 'cover_checked_%'`).get()).toBeUndefined()
+    expect(triggered).toBe(before + 1)
+    await h.clearImageKey()
+    expect((await h.getSettings()).imageKey).toBe(false)
   })
   it('sem rede guarda a chave sem a confirmar', async () => {
     h = createHandlers({ ...deps, http: async () => { throw new Error('offline') } })

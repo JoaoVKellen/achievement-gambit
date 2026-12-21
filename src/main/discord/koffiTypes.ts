@@ -194,3 +194,12 @@ export function coalesce(fn: () => void, ms: number): () => void {
     ;(timer as { unref?: () => void }).unref?.()
   }
 }
+
+/**
+ * Um erro que vem da ligação ao Discord (a @discordkit/native ou o koffi) e escapou aos outros cuidados.
+ * A app regista-o e continua, em vez de mostrar a caixa de erro do processo principal.
+ */
+export function isDiscordFault(e: unknown): boolean {
+  const stack = e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)
+  return /[\\/]@discordkit[\\/]|[\\/]koffi[\\/]|expected pointer|Discord_[A-Za-z]+_/.test(stack)
+}

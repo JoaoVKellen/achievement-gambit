@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.12.4',
+    items: [
+      'Imagens para os jogos que a Steam não tem (World of Warcraft, outros da Battle.net, jogos antigos ou sem loja): em Definições › Imagens dos jogos juntas a chave grátis da SteamGridDB e as capas aparecem sozinhas. A chave fica cifrada só neste PC.',
+      'Rede de segurança: se a ligação ao Discord falhar, a app regista o erro e continua, sem a caixa de erro.'
+    ]
+  },
+  {
     version: '0.12.3',
     items: [
       'Amigos: abrir uma conversa ou enviar uma mensagem já não fecha a app com um erro. Se o Discord não responder, aparece um aviso em vez de ficar à espera.',

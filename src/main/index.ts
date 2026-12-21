@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
+import { isDiscordFault } from './discord/koffiTypes'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
@@ -36,7 +37,7 @@ import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
 import { createSpotifyOpener } from './music/spotifyApp'
-import { electronCipher, fileSecretStore, forgetItadKey, loadPriceKey, loadSteamKey, type SecretStore } from './secrets'
+import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadSteamKey, type SecretStore } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
 import { takeNewlyCompleted } from './challenges'
 import { detectSteamId } from './steam/account'
@@ -263,7 +264,7 @@ async function cycle(): Promise<void> {
       providers: Object.values(PROVIDERS),
       deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
     },
-    fallback: { http: storeFetch },
+    fallback: { http: storeFetch, sgdbKey: () => loadImageKey(fileSecretStore(app.getPath('userData')), electronCipher) },
     saves: savesConfig()
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
@@ -503,6 +504,16 @@ function openMainWindow(): BrowserWindow {
 }
 
 // capas escolhidas à mão: <img src="gambit-capa://jogo/7"> (tem de ser registado antes de a app estar pronta)
+// Rede de segurança: um erro da ligação ao Discord nunca fecha nem bloqueia a app com a caixa de erro.
+process.on('uncaughtException', (e) => {
+  if (isDiscordFault(e)) {
+    console.warn('Discord: erro apanhado', e)
+    return
+  }
+  console.error(e)
+  dialog.showErrorBox('Achievement Gambit', `Ocorreu um erro inesperado.\n\n${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)
+})
+
 protocol.registerSchemesAsPrivileged([{ scheme: COVER_SCHEME, privileges: { standard: true, secure: true } }])
 const coversDir = (): string => join(app.getPath('userData'), 'capas')
 

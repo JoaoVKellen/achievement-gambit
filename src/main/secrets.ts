@@ -81,6 +81,31 @@ export function clearPriceKey(source: PriceKeySource, store: SecretStore): void 
   store.remove(PRICE_KEY_FILES[source])
 }
 
+/** Chave da SteamGridDB (imagens dos jogos sem capa): cifrada como as outras, nunca no código. */
+const IMAGE_KEY_FILE = 'steamgriddb-key.bin'
+
+export function saveImageKey(key: string, store: SecretStore, cipher: Cipher): void {
+  const trimmed = key.trim()
+  if (!isValidPriceKeyFormat(trimmed)) throw new Error('Chave inválida')
+  if (!cipher.isAvailable() || !store.isAvailable()) throw new Error('A cifra do sistema não está disponível; a chave não foi guardada.')
+  store.write(IMAGE_KEY_FILE, cipher.encrypt(trimmed))
+}
+
+export function loadImageKey(store: SecretStore, cipher: Cipher): string | null {
+  if (!cipher.isAvailable()) return null
+  const data = store.read(IMAGE_KEY_FILE)
+  if (!data) return null
+  try {
+    return cipher.decrypt(data)
+  } catch {
+    return null
+  }
+}
+
+export function clearImageKey(store: SecretStore): void {
+  store.remove(IMAGE_KEY_FILE)
+}
+
 /** Cifra real via safeStorage. Electron é importado só quando é usado. */
 export const electronCipher: Cipher = {
   isAvailable() {

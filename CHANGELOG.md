@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.12.4
+
+- Imagens para os jogos que a Steam não tem (World of Warcraft, outros da Battle.net, jogos antigos ou sem loja): em Definições › Imagens dos jogos juntas a chave grátis da SteamGridDB e as capas aparecem sozinhas. A chave fica cifrada só neste PC.
+- Rede de segurança: se a ligação ao Discord falhar, a app regista o erro e continua, sem a caixa de erro.
+
 ## 0.12.3
 
 - Amigos: abrir uma conversa ou enviar uma mensagem já não fecha a app com um erro. Se o Discord não responder, aparece um aviso em vez de ficar à espera.
