@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.12.2',
+    items: [
+      'Overlay à medida: em Definições › Overlay escolhes o que aparece no overlay e o que fica fixo por cima do jogo, e em "Arrumar widgets" arrastas cada um para onde quiseres.',
+      'O chat do Discord está no overlay. As mensagens novas aparecem 6 s por cima do jogo e o Ctrl+Shift+Enter abre a caixa para responder sem sair do jogo.',
+      'Quando a loja não abre um jogo (por exemplo, a EA app com outra conta ou o EA Play acabado), o Gambit diz o que costuma ser e o aviso fica até o fechares.'
+    ]
+  },
+  {
     version: '0.12.1',
     items: [
       'Amigos: os nomes e as fotos dos amigos do Discord voltam a aparecer.',
