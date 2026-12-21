@@ -3,6 +3,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.11.1',
     items: [
+      'Discord: corrigido o erro "Duplicate type name MessageCallback" que impedia o Discord de arrancar.',
       'Spotify: a pesquisa e as músicas das playlists voltam a funcionar e o leitor deixa de parar ao fim de algum tempo.',
       'O Gambit pede menos vezes ao Spotify, para não gastar a quota da tua app. Quando o Spotify pede para esperar, a ilha mostra até que horas.',
       'Os erros do Spotify aparecem agora com a mensagem do próprio Spotify.',
