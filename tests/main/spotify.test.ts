@@ -207,6 +207,37 @@ describe('Spotify: estado e controlos', () => {
     expect(calls).toEqual(['PUT pause', 'PUT play', 'POST next', 'POST previous'])
   })
 
+  it('um 401 noutro pedido durante a renovação não deita fora o refresh token novo', async () => {
+    const now = { v: 10_000 }
+    let releaseToken: (v: ReturnType<typeof res>) => void = () => undefined
+    let releaseSlow: (v: ReturnType<typeof res>) => void = () => undefined
+    let tokenCalls = 0
+    const http = vi.fn((url: string, init?: { headers?: Record<string, string> }) => {
+      if (url.includes('/api/token')) {
+        tokenCalls++
+        return new Promise<ReturnType<typeof res>>((r) => { releaseToken = r })
+      }
+      const bearer = init?.headers?.Authorization
+      if (bearer === 'Bearer A1' && url.includes('q=lenta')) return new Promise<ReturnType<typeof res>>((r) => { releaseSlow = r })
+      if (bearer === 'Bearer A1') return Promise.resolve(res(401))
+      return Promise.resolve(res(200, { tracks: { items: [] }, playlists: { items: [] } }))
+    })
+    const store = memStore()
+    store.write('spotify-token.bin', cipher.encrypt(JSON.stringify({ access: 'A1', refresh: 'R1', expiresAt: 100_000, clientId: CLIENT })))
+    const sp = createSpotify({ http, store, cipher, openExternal: vi.fn(), now: () => now.v })
+    const slow = sp.search('lenta')
+    const fast = sp.search('rapida')
+    await flush(); await flush()
+    expect(tokenCalls).toBe(1) // o 401 do pedido rápido começou a renovação
+    releaseSlow(res(401)) // o pedido lento também falha com o token antigo, a meio da renovação
+    await flush()
+    releaseToken(res(200, { access_token: 'A2', refresh_token: 'R2', expires_in: 3600 }))
+    await expect(fast).resolves.toMatchObject({ state: 'ok' })
+    await expect(slow).resolves.toMatchObject({ state: 'ok' })
+    expect(loadSpotifyTokens(store, cipher)).toMatchObject({ access: 'A2', refresh: 'R2' })
+    expect(tokenCalls).toBe(1)
+  })
+
   it('desligar apaga os tokens do PC', () => {
     const now = { v: 10_000 }
     const sp = connected(now, vi.fn(async () => res(204)))

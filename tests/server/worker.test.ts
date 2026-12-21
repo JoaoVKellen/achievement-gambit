@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { handle, cleanPet, cleanProfile, type Deps, type Env, type Kv } from '../../server/worker'
+import { handle, cleanPet, cleanProfile, friendKey, type Deps, type Env, type Kv } from '../../server/worker'
 
 function memKv(): Kv & { data: Map<string, string> } {
   const data = new Map<string, string>()
@@ -79,11 +79,52 @@ describe('servidor de perfis', () => {
   })
 
   it('um amigo com sessão lê os perfis pedidos; IDs estranhos são ignorados', async () => {
-    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)
+    const amigos = [await friendKey('111111111111', '222222222222')]
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos }), env, deps)
     const ok = await handle(req('GET', '/v1/perfis?ids=111111111111,333333333333,abc,1', 'token-do-amigo-456'), env, deps)
     const body = (await ok.json()) as { perfis: Record<string, { level: number }> }
     expect(Object.keys(body.perfis)).toEqual(['111111111111'])
     expect(body.perfis['111111111111'].level).toBe(12)
+  })
+
+  it('só os amigos do dono veem o perfil', async () => {
+    const amigos = [await friendKey('111111111111', '222222222222')]
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos }), env, deps)
+    // o servidor guarda a lista cifrada, nunca os IDs dos amigos
+    expect(env.PERFIS.data.get('amigos:111111111111')).toBe(JSON.stringify(amigos))
+    expect(env.PERFIS.data.get('amigos:111111111111')).not.toContain('222222222222')
+    // alguém com sessão do Discord que não é amigo não vê nada
+    const outro = await handle(req('GET', '/v1/perfis?ids=111111111111', 'token-so-openid-789'), env, deps)
+    expect(((await outro.json()) as { perfis: Record<string, unknown> }).perfis).toEqual({})
+    // e nem a chave de amigo de outra pessoa serve
+    now += 60_000
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos: [await friendKey('999999999999', '333333333333')] }), env, deps)
+    const ainda = await handle(req('GET', '/v1/perfis?ids=111111111111', 'token-so-openid-789'), env, deps)
+    expect(((await ainda.json()) as { perfis: Record<string, unknown> }).perfis).toEqual({})
+  })
+
+  it('um perfil sem lista de amigos (de uma versão antiga) não aparece a ninguém', async () => {
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)
+    expect(env.PERFIS.data.has('amigos:111111111111')).toBe(false)
+    const r = await handle(req('GET', '/v1/perfis?ids=111111111111', 'token-do-amigo-456'), env, deps)
+    expect(((await r.json()) as { perfis: Record<string, unknown> }).perfis).toEqual({})
+  })
+
+  it('a lista de amigos só se escreve quando muda e sai com o perfil', async () => {
+    let writes = 0
+    const put = env.PERFIS.put
+    env.PERFIS.put = async (k, v, o) => {
+      if (k.startsWith('amigos:')) writes++
+      return put(k, v, o)
+    }
+    const amigos = [await friendKey('111111111111', '222222222222'), 'nao-e-chave', 'f'.repeat(32)]
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos }), env, deps)
+    now += 60_000
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos: [...amigos].reverse() }), env, deps)
+    expect(writes).toBe(1)
+    expect(JSON.parse(env.PERFIS.data.get('amigos:111111111111') as string)).toHaveLength(2)
+    await handle(req('DELETE', '/v1/perfil', 'token-do-joao-123'), env, deps)
+    expect(env.PERFIS.data.has('amigos:111111111111')).toBe(false)
   })
 
   it('se o Discord só responder pelo OpenID, o ID vem do sub', async () => {
@@ -108,7 +149,7 @@ describe('servidor de perfis', () => {
   })
 
   it('corpo grande demais ou JSON partido', async () => {
-    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', 'x'.repeat(20_000)), env, deps)).status).toBe(413)
+    expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', 'x'.repeat(70_000)), env, deps)).status).toBe(413)
     expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', '{partido'), env, deps)).status).toBe(400)
   })
 

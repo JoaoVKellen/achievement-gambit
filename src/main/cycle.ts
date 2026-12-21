@@ -11,6 +11,7 @@ import { findCovers } from './library/covers'
 import { runSaveRules } from './saves/engine'
 import type { SaveEnv } from './saves/rules'
 import { SAVE_PACKS } from './saves/packs'
+import { syncSteamFamily, type FamilySyncDeps } from './steam/family'
 import { loadUserPacks, mergePacks } from './saves/userPacks'
 
 export interface SteamAccess {
@@ -37,6 +38,8 @@ export interface CycleDeps {
   fallback?: { http: Fetch; /** chave da SteamGridDB para as capas que a Steam não tem */ sgdbKey?: () => string | null }
   /** Regras de save: confirmam as conquistas "por confirmar" lendo o save do próprio jogo. */
   saves?: SavesConfig
+  /** Steam Family: jogos que a família partilha contigo (só com a ligação feita em Definições) */
+  steamFamily?: Omit<FamilySyncDeps, 'db' | 'log'>
 }
 
 export interface SavesConfig {
@@ -110,6 +113,13 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
     }
   }
   if (deps.accounts?.providers.length) step(deps)
+  if (deps.steamFamily && (await syncSteamFamily({ ...deps.steamFamily, db, log: deps.log }))) step(deps)
+  try {
+    // jogos juntados pela Loja que entretanto chegaram por uma loja
+    if (repo.dropStorePlaceholders(db) > 0) step(deps)
+  } catch (e) {
+    deps.log(`Limpeza dos jogos da Loja falhou: ${String(e)}`)
+  }
   if (deps.fallback && deps.steam) {
     try {
       const n = await runFallback({ db, http: deps.fallback.http, steam: deps.steam.api, nowSec, log: deps.log })

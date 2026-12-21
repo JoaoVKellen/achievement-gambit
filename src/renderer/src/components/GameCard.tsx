@@ -6,7 +6,7 @@ import { actionLabel, mainPlatform } from '../launch'
 import { PLATFORM_SHORT, solidFor, useTheme } from '../theme'
 import { IconPlay } from './Icons'
 import { ProgressBar } from './ProgressBar'
-import { PlatformLabel } from './PlatformLabel'
+import { PlatformLabel, emulationText } from './PlatformLabel'
 
 /** "46 h (Steam)" ou "12 h (medido pela app)". */
 export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>): string {
@@ -43,7 +43,12 @@ export function GameCard({
             width: '100%', height: 150, position: 'relative', border: 0, padding: 14, boxSizing: 'border-box', cursor: 'pointer',
             display: 'flex', alignItems: 'flex-end', textAlign: 'left', font: 'inherit',
             filter: game.installed ? undefined : 'saturate(0.55) brightness(0.85)',
-            background: !art && game.coverUrl ? `center / cover url("${game.coverUrl}") ${solidFor(game.id)}` : solidFor(game.id)
+            background: !art && game.coverUrl
+              // capa da caixa de um jogo de consola: inteira, à direita, sobre a cor do cartão
+              ? game.emulation && game.coverUrl.includes('/Named_Boxarts/')
+                ? `right 14px center / auto 84% no-repeat url("${game.coverUrl}"), ${solidFor(game.id)}`
+                : `center / cover url("${game.coverUrl}") ${solidFor(game.id)}`
+              : solidFor(game.id)
           }}
         >
           {art && (
@@ -57,9 +62,16 @@ export function GameCard({
         </button>
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
           {focused && <Pill><PlatformLabel p={focused} size={12} /></Pill>}
-          {platform && <Pill>{focused ? <PlatformLabel p={platform} short prefix="+ " size={12} /> : <PlatformLabel p={platform} size={12} />}</Pill>}
+          {platform && (
+            <Pill>
+              {focused
+                ? <PlatformLabel p={platform} short prefix="+ " size={12} label={platform === 'emulacao' ? emulationText(game.emulation) : undefined} />
+                : <PlatformLabel p={platform} size={12} label={platform === 'emulacao' ? emulationText(game.emulation) : undefined} />}
+            </Pill>
+          )}
           {!game.installed && <Pill>{game.accountLost ? 'Conta desligada' : 'Não instalado'}</Pill>}
           {game.subscription && <Pill>Subscrição</Pill>}
+          {game.family && <Pill>Família</Pill>}
         </div>
         {onPlay && (
           <button

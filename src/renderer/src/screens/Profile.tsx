@@ -73,7 +73,8 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const c = custom ?? data?.custom ?? null
   const bg = c?.background ?? 'jogo'
   useProfileScene({
-    art: !data || bg === 'jogo' ? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(data) : data.backgroundUrl,
+    // "Arte do jogo" é uma escolha do perfil: aparece mesmo com as cores "Da app" no resto da app
+    art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(data) : data.backgroundUrl,
     blur: c?.blur,
     accent: c && c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: editing
@@ -107,11 +108,26 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       setMessage('Não foi possível guardar a personalização.')
     })
   }
+  /**
+   * Uma mudança da personalização por guardar segue antes da imagem: senão chegava depois e
+   * repunha o fundo antigo por cima do que a imagem acabou de escolher.
+   */
+  const flushCustom = async (): Promise<void> => {
+    const p = pending.current
+    if (!p) return
+    window.clearTimeout(p.timer)
+    pending.current = null
+    await api().setProfileCustom(p.next)
+  }
+  const mediaWhat = (kind: MediaKind): string => (kind === 'banner' ? 'o banner' : kind === 'fundo' ? 'o fundo' : 'o avatar')
   const upload = (kind: MediaKind, f: File): void => {
     if (f.size > MAX_MEDIA_BYTES) { setMessage('O ficheiro tem mais de 8 MB.'); return }
     setMessage(null)
-    const what = kind === 'banner' ? 'o banner' : kind === 'fundo' ? 'o fundo' : 'o avatar'
-    readAsBase64(f).then((base64) => api().setProfileMedia(kind, { base64 })).catch(fail(what))
+    readAsBase64(f).then(async (base64) => { await flushCustom(); await api().setProfileMedia(kind, { base64 }) }).catch(fail(mediaWhat(kind)))
+  }
+  const removeMedia = (kind: MediaKind): void => {
+    setMessage(null)
+    flushCustom().then(() => api().setProfileMedia(kind, null)).catch(fail(mediaWhat(kind)))
   }
 
   const name = data.name ?? 'Jogador'
@@ -200,7 +216,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     {editing && (
       <ProfileEditor
         data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
-        run={run} upload={upload} gameArt={gameArt} onDone={() => { setEditing(false); setMessage(null) }}
+        run={run} upload={upload} removeMedia={removeMedia} gameArt={gameArt} onDone={() => { setEditing(false); setMessage(null) }}
       />
     )}
     </>

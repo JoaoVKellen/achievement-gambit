@@ -1,4 +1,6 @@
 import { matchesSearch } from '../shared/search'
+import { emulationLabel, emulationLinks } from './emulation/config'
+import type { SystemId } from '../shared/emulation'
 import type { Db } from './db/database'
 import { parseProfileCustom } from '../shared/profileCustom'
 import * as repo from './db/repo'
@@ -179,14 +181,29 @@ export function cards(db: Db): GameCard[] {
   }
   const lost = new Set<number>()
   const subscription = new Set<number>()
+  const family = new Set<number>()
   for (const [gameId, links] of byGame) {
+    // da Steam Family: partilhado pela família e sem nenhuma cópia tua numa loja
+    if (links.some((l) => l.family) && !links.some((o) => o.inAccount && !o.subscription)) family.add(gameId)
     if (links.some((l) => l.accountLost) && !links.some((o) => o.inAccount && !o.accountLost)) lost.add(gameId)
     // só de subscrição: tem uma ligação de subscrição e nenhuma compra (nem Steam ou nativo)
     if (links.some((l) => l.subscription && l.inAccount) && !links.some((o) => o.platform === 'steam' || o.platform === 'native' || (o.inAccount && !o.subscription))) subscription.add(gameId)
   }
   const times = repo.playTimes(db)
+  // jogos de emulação: sistema e emulador do cartão ("PS2 · PCSX2")
+  const emu = emulationLinks(db)
+  const labels = new Map<SystemId, { systemShort: string; emulator: string | null }>()
+  const labelOf = (system: SystemId): { systemShort: string; emulator: string | null } => {
+    let l = labels.get(system)
+    if (!l) {
+      l = emulationLabel(db, system)
+      labels.set(system, l)
+    }
+    return l
+  }
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
+    const e = emu.get(g.id)?.[0]
     const time = times.get(g.id) ?? { seconds: 0, source: 'app' as const }
     return {
       id: g.id,
@@ -204,9 +221,11 @@ export function cards(db: Db): GameCard[] {
       hoursSource: time.source,
       accountLost: !g.installed && lost.has(g.id),
       subscription: subscription.has(g.id),
+      family: family.has(g.id),
       lastPlayedAt: last.get(g.id) ?? null,
       achievementsUnlocked: c?.unlocked ?? 0,
-      achievementsTotal: c?.total ?? 0
+      achievementsTotal: c?.total ?? 0,
+      ...(e ? { emulation: { system: e.system, path: e.path, ...labelOf(e.system) } } : {})
     }
   })
 }
@@ -258,8 +277,10 @@ export function profileView(db: Db): ProfileView {
     .get() as { achievements: number; legendary: number }
   const games = repo.listGames(db)
   const seconds = games.reduce((n, g) => n + repo.playTime(db, g.id).seconds, 0)
+  const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
   return {
-    name: p.name,
+    // o nome escolhido em Editar perfil vale em todo o lado (Início, Big Picture); vazio = o da Steam
+    name: custom.displayName || p.name,
     avatarUrl: p.avatarUrl,
     title: p.title,
     level: lvl.level,
@@ -279,7 +300,7 @@ export function profileView(db: Db): ProfileView {
     banner: { kind: 'preset', key: 'montanhas' },
     customAvatarUrl: null,
     steamName: p.name,
-    custom: parseProfileCustom(repo.getSyncState(db, 'profile_custom')),
+    custom,
     backgroundUrl: null,
     stats: {
       games: games.length,

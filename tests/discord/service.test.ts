@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
 import { DiscordService, PUSH_EVERY_MS } from '../../src/main/discord/service'
 import { unavailableSocial, type DiscordSocial, type SocialActivity, type SocialFriend } from '../../src/main/discord/social'
-import { createProfileServer, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
+import { createProfileServer, friendKeys, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
+import { friendKey } from '../../server/worker'
 import type { FriendProfile } from '../../src/shared/api'
 
 const ME = { id: '111111111111', name: 'João', avatarUrl: null }
@@ -39,13 +40,15 @@ function fakeSocial(): DiscordSocial & { activities: (SocialActivity | null)[]; 
   return s
 }
 
-function fakeServer(): ProfileServer & { puts: ProfilePayload[]; removed: number; stored: Record<string, FriendProfile> } {
+function fakeServer(): ProfileServer & { puts: ProfilePayload[]; friends: string[][]; removed: number; stored: Record<string, FriendProfile> } {
   const srv = {
     puts: [] as ProfilePayload[],
+    friends: [] as string[][],
     removed: 0,
     stored: {} as Record<string, FriendProfile>,
-    put: async (_t: string, p: ProfilePayload) => {
+    put: async (_t: string, p: ProfilePayload, f: string[]) => {
       srv.puts.push(p)
+      srv.friends.push(f)
       return 'ok' as const
     },
     remove: async () => {
@@ -166,6 +169,39 @@ describe('Discord', () => {
   })
 })
 
+describe('Discord: perfil só para amigos', () => {
+  it('a lista de amigos segue com o perfil, cifrada, e uma mudança na lista volta a enviar em 30 s', async () => {
+    await svc.connect()
+    expect(server.friends[0]).toEqual(friendKeys(ME.id, ['222222222222', '333333333333', '444444444444']))
+    expect(server.friends[0].join(',')).not.toContain('222222222222')
+    // um amigo novo no Discord: não espera 10 minutos
+    social.list = [...social.list, { id: '555555555555', name: 'Novo', avatarUrl: null, status: 'online' }]
+    now += 31_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(2)
+    expect(server.friends[1]).toHaveLength(4)
+  })
+
+  it('a app e o servidor calculam a mesma chave de amigo', async () => {
+    const [k] = friendKeys(ME.id, ['222222222222'])
+    expect(k).toBe(await friendKey(ME.id, '222222222222'))
+    expect(k).toMatch(/^[0-9a-f]{32}$/)
+    // a chave depende do dono: o mesmo amigo de outra pessoa dá outra chave
+    expect(friendKeys('999999999999', ['222222222222'])[0]).not.toBe(k)
+  })
+
+  it('o cliente manda a lista no corpo do pedido', async () => {
+    let sent = ''
+    const http = async (_url: string, init?: { body?: string }) => {
+      sent = init?.body ?? ''
+      return { ok: true, status: 200, json: async () => ({}) }
+    }
+    const c = createProfileServer('https://perfis.example', http)
+    expect(await c.put('t', { level: 3 } as ProfilePayload, ['a'.repeat(32)])).toBe('ok')
+    expect(JSON.parse(sent)).toMatchObject({ level: 3, amigos: ['a'.repeat(32)] })
+  })
+})
+
 describe('cliente do servidor de perfis', () => {
   it('manda o acesso, traduz as respostas e ignora IDs estranhos', async () => {
     const calls: [string, string | undefined][] = []
@@ -175,7 +211,7 @@ describe('cliente do servidor de perfis', () => {
       return { ok: false, status: 429, json: async () => ({}) }
     }
     const c = createProfileServer('https://perfis.example/', http)
-    expect(await c.put('t', {} as ProfilePayload)).toBe('cedo')
+    expect(await c.put('t', {} as ProfilePayload, [])).toBe('cedo')
     expect(Object.keys(await c.get('t', ['222222222222', 'x']))).toEqual(['222222222222'])
     expect(await c.get('t', ['x'])).toEqual({})
     expect(calls).toEqual([
@@ -203,5 +239,48 @@ describe('Discord: mensagens novas para o overlay', () => {
     emit('message')
     expect(got).toEqual(['222222222222'])
     expect(changed).toBe(4)
+  })
+
+  it('com "Avisar quando chega uma mensagem" desligado não aparece nada por cima do jogo', async () => {
+    const s = fakeSocial()
+    let emit: (kind: 'friends' | 'message', userId?: string) => void = () => undefined
+    s.onChange = (cb) => { emit = cb; return () => undefined }
+    const got: string[] = []
+    const d = new DiscordService({
+      db, social: s, server, now: () => now, log: () => undefined, buildProfile: () => ({}) as ProfilePayload,
+      onMessage: (id) => void got.push(id)
+    })
+    await d.setSettings({ notifyMessages: false })
+    await s.connect()
+    emit('message', '222222222222')
+    expect(got).toEqual([])
+  })
+})
+
+describe('Discord: jogo aberto no perfil', () => {
+  it('uma mudança de jogo dentro dos 30 s não se perde: segue no tick seguinte', async () => {
+    await svc.connect()
+    expect(server.puts).toHaveLength(1)
+    now += 5_000
+    await svc.setPlaying({ name: 'Hades II' })
+    expect(server.puts).toHaveLength(1)
+    now += 30_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(2)
+    expect(server.puts[1].playing?.name).toBe('Hades II')
+  })
+
+  it('a jogar muito tempo, o perfil volta a seguir antes de os amigos o darem como velho', async () => {
+    await svc.connect()
+    now += 60_000
+    await svc.setPlaying({ name: 'Hades II' })
+    expect(server.puts).toHaveLength(2)
+    now += 5 * 60_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(2)
+    now += 5 * 60_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(3)
+    expect(server.puts[2].playing?.name).toBe('Hades II')
   })
 })

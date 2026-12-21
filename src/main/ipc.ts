@@ -4,7 +4,18 @@ import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } fro
 import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
 import { SOUND_CHOICES, type SoundChoice } from '../shared/sounds'
 import { gameDetails } from './store/details'
-import { checkPriceKey, gamePrices, offerUrls, resolveOfferUrl, steamStoreAppId, type PriceKeys } from './store/prices'
+import {
+  checkPriceKey,
+  gamePrices,
+  offerUrls,
+  resolveOfferUrl,
+  resolveSubjectOfferUrl,
+  steamStoreAppId,
+  subjectOfferUrls,
+  subjectPrices,
+  type PriceKeys
+} from './store/prices'
+import { addStoreGame, readStoreRef, storeAchievements, storeGameView } from './store/storeGame'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
@@ -15,7 +26,6 @@ import type { FileSystem } from './platform/types'
 import {
   clearImageKey,
   clearPriceKey,
-  clearSteamKey,
   loadImageKey,
   saveImageKey,
   isValidPriceKeyFormat,
@@ -32,6 +42,7 @@ import { allAchievementsView, currentBadges, gameView, homeView, libraryView, pr
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
 import { createPets } from './pets'
+import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected, syncSteamFamily } from './steam/family'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
 import { checkProfileCustom, parseProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
@@ -52,6 +63,9 @@ import {
   type GambitApi,
   type InvokeMethod,
   type LaunchResult,
+  type AddEmulatorResult,
+  type AddRomFolderResult,
+  type EmulationView,
   type Platform,
   type SettingsView,
   type UpdateState,
@@ -72,6 +86,7 @@ import {
   type DiscordView,
   type BigPictureSettings,
   type ControllerChoice,
+  type ConnectSteamFamilyResult,
   CONTROLLER_CHOICES
 } from '../shared/api'
 
@@ -88,6 +103,21 @@ import type { DiscordService } from './discord/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
+import { emulatorInfo, isEmulatorId, isSystemId, parseEmuLinkId, systemInfo, type EmulatorId, type SystemId } from '../shared/emulation'
+import { emulatorArgs, emulatorOfExe, findEmulators, pickEmulator, supports, systemsOf, type FoundEmulator } from './emulation/emulators'
+import {
+  isInside,
+  readChoices,
+  readFoundEmulators,
+  readManualEmulators,
+  readRomFolders,
+  saveChoice,
+  saveFoundEmulators,
+  saveManualEmulators,
+  saveRomFolders
+} from './emulation/config'
+import { isBlockedFolder } from './emulation/roms'
+import type { RegistryReader } from './platform/types'
 
 export interface IpcDeps {
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
@@ -117,21 +147,27 @@ export interface IpcDeps {
   openLogin?(provider: AccountProvider): Promise<string | null>
   /** apaga a sessão de navegador guardada de uma loja (Rockstar) */
   clearSession?(partition: string): Promise<void>
+  /** Steam Family: login na página da loja (devolve o acesso lido no fim, ou null se fechou a janela) */
+  steamFamilyLogin?(): Promise<string | null>
   providers?: Record<AccountId, AccountProvider>
   /** atualização automática (só na versão instalada) */
   updates?: { state(): UpdateState | null; install(): void; check(): Promise<ManualCheck> }
   /** versão instalada da app */
   appVersion?: string
   /** janela do Windows para escolher uma pasta (Pastas de jogos) */
-  pickFolder?(): Promise<string | null>
+  pickFolder?(title?: string): Promise<string | null>
   /** janela do Windows para escolher o .exe de um jogo sem loja */
-  pickExe?(): Promise<string | null>
+  pickExe?(title?: string): Promise<string | null>
   /** janela do Windows para escolher uma imagem (capa de um jogo); devolve os bytes */
   pickImage?(): Promise<Buffer | null>
   /** pasta das capas escolhidas à mão */
   coversDir?: string
   /** ficheiros do PC (verificar o executável escolhido) */
   fs?: FileSystem
+  /** registo do Windows (procura de emuladores instalados) */
+  reg?: RegistryReader
+  /** variáveis de ambiente (pastas de programas, para procurar emuladores) */
+  env?: Record<string, string | undefined>
   /** abre uma pasta no Explorador do Windows */
   openPath?(dir: string): Promise<void>
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
@@ -177,7 +213,7 @@ const LOOKS = ['vidro', 'solido'] as const
 const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
 const PLATFORM_LABELS = ['nome', 'ambos', 'icone'] as const
-const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native']
+const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native', 'emulacao']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
 /** Definições do Big Picture guardadas (perguntar e A à direita na Switch, por defeito). */
@@ -354,8 +390,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
     return {
       ...p,
-      name: custom.displayName || p.name,
-      steamName: p.name,
+      steamName: repo.getProfile(db).name,
       custom,
       backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
@@ -364,6 +399,90 @@ export function createHandlers(deps: IpcDeps): Handlers {
       banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: presetKey },
       customAvatarUrl: dir ? loadMedia(dir, 'avatar') : null
     }
+  }
+
+  function startActivity(id: number, game: repo.GameWithPlatforms, link: repo.PlatformLink, kind: 'play' | 'install'): void {
+    try {
+      deps.activities?.start({
+        gameId: id,
+        gameName: game.name,
+        steamAppId: repo.steamAppIdOf(db, id),
+        coverUrl: game.coverUrl,
+        platform: link.platform,
+        platformGameId: link.platformGameId,
+        kind
+      })
+      deps.activities?.wake?.()
+    } catch (e) {
+      console.warn('Pop-up de atividade falhou', e)
+    }
+  }
+
+  /** Emuladores deste PC: procurados de novo no máximo a cada 2 minutos. */
+  let emuCache: { at: number; list: FoundEmulator[] } | null = null
+  async function emulatorsNow(force = false): Promise<FoundEmulator[]> {
+    if (!deps.fs || !deps.reg) return readFoundEmulators(db)
+    if (!force && emuCache && deps.now() - emuCache.at < 2 * 60_000) return emuCache.list
+    const list = await findEmulators({
+      fs: deps.fs,
+      reg: deps.reg,
+      env: deps.env ?? {},
+      manual: readManualEmulators(db),
+      extraRoots: [...readFolders(db, 'game_folders'), ...readFolders(db, 'game_folders_auto')],
+      log: (m) => console.warn(m)
+    })
+    saveFoundEmulators(db, list)
+    emuCache = { at: deps.now(), list }
+    return list
+  }
+
+  /**
+   * Jogo de emulação: abre o ficheiro do jogo pelo emulador do sistema (o escolhido, o único que há, ou
+   * o que o jogador escolheu agora). Com vários e nenhum escolhido, pergunta.
+   */
+  async function playEmulation(id: number, game: repo.GameWithPlatforms, emulatorId?: EmulatorId, remember = false): Promise<LaunchResult> {
+    const links = game.platforms
+      .filter((l) => l.platform === 'emulacao')
+      .map((l) => ({ link: l, at: parseEmuLinkId(l.platformGameId) }))
+      .filter((x): x is { link: repo.PlatformLink; at: { system: SystemId; path: string } } => x.at !== null)
+    let chosen: (typeof links)[number] | null = null
+    for (const x of links) {
+      if (deps.fs && (await deps.fs.exists(x.at.path).catch(() => false))) {
+        chosen = x
+        break
+      }
+    }
+    if (!chosen) return { ok: false, error: 'sem-ficheiro', ...(links[0] ? { system: links[0].at.system } : {}) }
+    const { system, path } = chosen.at
+    const list = await emulatorsNow()
+    let emu: FoundEmulator | null = null
+    if (emulatorId) {
+      emu = list.find((e) => e.id === emulatorId && supports(e, system)) ?? null
+      if (!emu) return { ok: false, error: 'sem-emulador', system }
+      if (remember) saveChoice(db, system, emulatorId)
+    } else {
+      const pick = pickEmulator(list, system, readChoices(db)[system])
+      if (pick === null) return { ok: false, error: 'sem-emulador', system }
+      if (pick === 'perguntar') {
+        const ids = [...new Set(list.filter((e) => supports(e, system)).map((e) => e.id))]
+        return { ok: false, error: 'escolher-emulador', system, emulators: ids.map((e) => ({ id: e, name: emulatorInfo(e).name })) }
+      }
+      emu = pick
+    }
+    const args = emulatorArgs(emu, system, path)
+    if (!args) return { ok: false, error: 'sem-emulador', system }
+    try {
+      await launch({ kind: 'exe', value: emu.exePath, args }, deps.opener)
+    } catch (e) {
+      console.warn('Emulador não abriu', e)
+      return { ok: false, error: 'launcher', system }
+    }
+    // as horas contam enquanto o emulador estiver aberto (nunca a raiz de um disco inteiro)
+    const dir = win32.dirname(emu.exePath)
+    if (win32.dirname(dir) !== dir) deps.watcher.watch(id, dir)
+    startActivity(id, game, chosen.link, 'play')
+    deps.onChanged?.()
+    return { ok: true }
   }
 
   async function runLaunch(
@@ -381,6 +500,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         : has(game.chosenPlatform) ? game.chosenPlatform : (game.preferredPlatform ?? game.platforms[0]?.platform)
       const link = game.platforms.find((p) => p.platform === wanted)
       if (!link) return { ok: false, error: 'nao-encontrado' }
+      if (link.platform === 'emulacao') return kind === 'play' ? await playEmulation(id, game) : { ok: false, error: 'sem-executavel' }
       // consola: abre a página do jogo na loja, sem pop-up de instalação nem vigia de processos
       const store = consoleStoreUrl(link.platform, game.name)
       if (store) {
@@ -413,20 +533,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       // jogo sem loja: vigia a pasta do executável escolhido (pode não ser a da ligação)
       const watchDir = link.platform === 'native' && game.exePath ? gameFolderOf(game.exePath) : link.installDir
       if (kind === 'play' && watchDir) deps.watcher.watch(id, watchDir)
-      try {
-        deps.activities?.start({
-          gameId: id,
-          gameName: game.name,
-          steamAppId: repo.steamAppIdOf(db, id),
-          coverUrl: game.coverUrl,
-          platform: link.platform,
-          platformGameId: link.platformGameId,
-          kind
-        })
-        deps.activities?.wake?.()
-      } catch (e) {
-        console.warn('Pop-up de atividade falhou', e)
-      }
+      startActivity(id, game, link, kind)
       return { ok: true }
     } catch (e) {
       console.warn('Pedido de arranque inválido', e)
@@ -439,6 +546,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const g = repo.listGames(db).find((x) => x.id === id)
     if (!g) throw new Error(`Jogo ${id} não encontrado`)
     return g.platforms.every((p) => p.platform === 'native') ? g : null
+  }
+
+  /** o jogo, se só se abrir por emulação (ou também sem loja); null nos jogos de loja */
+  function emulatedOnly(id: number): repo.GameWithPlatforms | null {
+    const g = repo.listGames(db).find((x) => x.id === id)
+    if (!g) throw new Error(`Jogo ${id} não encontrado`)
+    return g.platforms.length > 0 && g.platforms.every((p) => p.platform === 'emulacao' || p.platform === 'native') ? g : null
   }
 
   /** Janela do Windows para escolher o .exe, e a verificação da pasta (cracks e emuladores da Steam não). */
@@ -744,19 +858,46 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       await deps.opener.openExternal(await resolveOfferUrl(db, gameId, url, deps.http))
     },
+    async getStoreGame(ref) {
+      return storeGameView(db, readStoreRef(ref), { http: deps.http, nowSec: nowSec() })
+    },
+    async getStorePrices(ref, refresh) {
+      const subject = readStoreRef(ref)
+      if (!deps.http) return null
+      return subjectPrices(db, subject, { http: deps.http, keys: priceKeys(), nowSec: nowSec(), refresh: refresh === true })
+    },
+    async openStoreOffer(ref, url) {
+      const subject = readStoreRef(ref)
+      if (typeof url !== 'string' || !subjectOfferUrls(db, subject, keysOn()).has(url)) throw new Error('Endereço de compra desconhecido')
+      const steamApp = steamStoreAppId(url)
+      if (steamApp !== null) return openSteamApp(steamApp)
+      await deps.opener.openExternal(await resolveSubjectOfferUrl(db, subject, url, deps.http))
+    },
+    async getStoreAchievements(appId) {
+      if (typeof appId !== 'number' || !Number.isSafeInteger(appId) || appId <= 0) throw new Error('Jogo inválido')
+      const key = loadSteamKey(deps.store, deps.cipher)
+      return storeAchievements(appId, { api: deps.createApi(key ?? ''), hasKey: key !== null, nowSec: nowSec() })
+    },
+    async addStoreGame(ref) {
+      const r = readStoreRef(ref)
+      const res = addStoreGame(db, r)
+      if (res.ok) {
+        deps.onChanged?.()
+        fireCycle()
+      }
+      return res
+    },
     async setPriceKey(source, raw) {
       const s = requirePriceSource(source)
       const key = typeof raw === 'string' ? raw.trim() : ''
       if (!isValidPriceKeyFormat(key)) return { ok: false, error: 'formato' }
+      // confirma primeiro: uma chave recusada não pode apagar a que já estava guardada
+      const check = deps.http ? await checkPriceKey(deps.http, s, key, Math.floor(deps.now() / 1000)) : 'sem-resposta'
+      if (check === 'invalida') return { ok: false, error: 'invalida' }
       try {
         savePriceKey(s, key, deps.store, deps.cipher)
       } catch {
         return { ok: false, error: 'cifra' }
-      }
-      const check = deps.http ? await checkPriceKey(deps.http, s, key, Math.floor(deps.now() / 1000)) : 'sem-resposta'
-      if (check === 'invalida') {
-        clearPriceKey(s, deps.store)
-        return { ok: false, error: 'invalida' }
       }
       deps.onChanged?.()
       return { ok: true, checked: check === 'ok' }
@@ -824,7 +965,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!g) return { ok: false, error: 'loja' }
       const picked = await pickCheckedExe()
       if (!picked.ok) return picked
-      if (!g.platforms.some((p) => p.platform === 'native')) {
+      if (!g.platforms.some((p) => p.platform === 'native' && p.installDir !== null)) {
+        // jogo juntado pela Loja: a ligação provisória ("loja:<appid>") dá lugar à pasta, como a deteção a vê
+        for (const p of g.platforms) if (p.platform === 'native' && p.installDir === null) repo.removePlatformLink(db, 'native', p.platformGameId)
         const folder = gameFolderOf(picked.exePath)
         repo.addPlatformLink(db, g.id, { platform: 'native', platformGameId: folder.toLowerCase(), installDir: folder })
       }
@@ -863,7 +1006,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
 
     async renameGame(gameId, name) {
-      const g = nativeOnly(requireId(gameId))
+      const id = requireId(gameId)
+      const g = nativeOnly(id) ?? emulatedOnly(id)
       if (!g) return { ok: false, error: 'loja' }
       const clean = typeof name === 'string' ? name.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, MAX_NAME) : ''
       if (!clean) return { ok: false, error: 'vazio' }
@@ -903,7 +1047,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async removeNativeGame(gameId) {
       const g = nativeOnly(requireId(gameId))
       if (!g) throw new Error('Só se tiram da biblioteca jogos sem loja')
-      const ids = g.platforms.filter((p) => p.platform === 'native').map((p) => p.platformGameId.toLowerCase())
+      // só as pastas ficam na lista das ignoradas (a ligação da Loja não é uma pasta)
+      const ids = g.platforms.filter((p) => p.platform === 'native' && p.installDir !== null).map((p) => p.platformGameId.toLowerCase())
       const ignored = [...new Set([...readFolders(db, NATIVE_IGNORED_KEY), ...ids])].slice(-500)
       repo.setSyncState(db, NATIVE_IGNORED_KEY, JSON.stringify(ignored))
       repo.deleteGame(db, g.id)
@@ -988,6 +1133,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         },
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null },
         imageKey: loadImageKey(deps.store, deps.cipher) !== null,
+        steamFamily: familyView(db),
         bigPicture: readBigPicture(db)
       }
     },
@@ -1033,6 +1179,103 @@ export function createHandlers(deps: IpcDeps): Handlers {
       fireCycle()
     },
 
+    async getEmulation(): Promise<EmulationView> {
+      const list = await emulatorsNow()
+      const games: Partial<Record<SystemId, number>> = {}
+      const rows = db.prepare("SELECT DISTINCT game_id AS id, platform_game_id AS pid FROM game_platforms WHERE platform = 'emulacao'").all() as { id: number; pid: string }[]
+      const counted = new Set<string>()
+      for (const r of rows) {
+        const at = parseEmuLinkId(r.pid)
+        if (!at || counted.has(`${at.system}:${r.id}`)) continue
+        counted.add(`${at.system}:${r.id}`)
+        games[at.system] = (games[at.system] ?? 0) + 1
+      }
+      return {
+        emulators: list.map((e) => ({ id: e.id, name: emulatorInfo(e.id).name, exePath: e.exePath, systems: systemsOf(e), manual: e.manual })),
+        folders: readRomFolders(db),
+        choices: readChoices(db),
+        games
+      }
+    },
+
+    async addEmulator(): Promise<AddEmulatorResult> {
+      const exe = deps.pickExe ? await deps.pickExe('Escolher o executável do emulador') : null
+      if (!exe) return { ok: false, error: 'cancelado' }
+      const id = emulatorOfExe(exe)
+      if (!id) return { ok: false, error: 'desconhecido' }
+      if (!deps.fs || !(await deps.fs.exists(exe).catch(() => false))) return { ok: false, error: 'nao-encontrado' }
+      saveManualEmulators(db, [...readManualEmulators(db), win32.normalize(exe)])
+      await emulatorsNow(true)
+      deps.onChanged?.()
+      fireCycle()
+      return { ok: true, name: emulatorInfo(id).name }
+    },
+
+    async removeEmulator(exePath) {
+      if (typeof exePath !== 'string') throw new Error('Emulador inválido')
+      const key = win32.normalize(exePath).toLowerCase()
+      saveManualEmulators(db, readManualEmulators(db).filter((p) => win32.normalize(p).toLowerCase() !== key))
+      await emulatorsNow(true)
+      deps.onChanged?.()
+    },
+
+    async addRomFolder(system): Promise<AddRomFolderResult> {
+      if (!isSystemId(system)) throw new Error('Sistema inválido')
+      const picked = await deps.pickFolder?.(`Escolher a pasta dos jogos de ${systemInfo(system).name}`)
+      if (!picked) return { ok: false, error: 'cancelado' }
+      const path = win32.normalize(picked).replace(/[\\/]+$/, '')
+      if (!/^[A-Za-z]:\\./.test(path)) return { ok: false, error: 'invalida' }
+      // regra do projeto: nunca as pastas de BIOS, firmware ou chaves dos emuladores
+      if (isBlockedFolder(path)) return { ok: false, error: 'bloqueada' }
+      const list = readRomFolders(db)
+      if (!list.some((f) => f.system === system && f.path.toLowerCase() === path.toLowerCase())) {
+        saveRomFolders(db, [...list, { system, path }])
+        deps.onChanged?.()
+        fireCycle()
+      }
+      return { ok: true, path }
+    },
+
+    async removeRomFolder(system, path) {
+      if (!isSystemId(system) || typeof path !== 'string') throw new Error('Pasta inválida')
+      saveRomFolders(db, readRomFolders(db).filter((f) => !(f.system === system && f.path.toLowerCase() === path.toLowerCase())))
+      // os jogos dessa pasta saem; os que já foram jogados ficam, como não instalados
+      const rows = db.prepare("SELECT game_id AS id, platform_game_id AS pid FROM game_platforms WHERE platform = 'emulacao'").all() as { id: number; pid: string }[]
+      const stillCovered = (p: { system: SystemId; path: string }): boolean => readRomFolders(db).some((f) => f.system === p.system && isInside(p.path, f.path))
+      db.transaction(() => {
+        for (const r of rows) {
+          const at = parseEmuLinkId(r.pid)
+          if (!at || at.system !== system || !isInside(at.path, path) || stillCovered(at)) continue
+          const links = (db.prepare('SELECT COUNT(*) AS n FROM game_platforms WHERE game_id = ?').get(r.id) as { n: number }).n
+          const played = repo.playTime(db, r.id).seconds > 0 || (db.prepare('SELECT 1 FROM sessions WHERE game_id = ? LIMIT 1').get(r.id) !== undefined)
+          if (links > 1) repo.removePlatformLink(db, 'emulacao', r.pid)
+          else if (!played) repo.deleteGame(db, r.id)
+          else repo.setInstalled(db, r.id, false)
+        }
+      })()
+      deps.onChanged?.()
+      fireCycle()
+    },
+
+    async setSystemEmulator(system, emulator) {
+      if (!isSystemId(system) || (emulator !== null && !isEmulatorId(emulator))) throw new Error('Escolha inválida')
+      saveChoice(db, system, emulator)
+      deps.onChanged?.()
+    },
+
+    async playEmulated(gameId, emulator, remember) {
+      if (!isEmulatorId(emulator)) throw new Error('Emulador inválido')
+      const id = requireId(gameId)
+      const game = repo.listGames(db).find((g) => g.id === id)
+      if (!game) return { ok: false, error: 'nao-encontrado' }
+      try {
+        return await playEmulation(id, game, emulator, remember === true)
+      } catch (e) {
+        console.warn('Arranque pelo emulador falhou', e)
+        return { ok: false, error: 'launcher' }
+      }
+    },
+
     async setNotifications(n) {
       saveNotificationSettings(db, n)
       deps.onChanged?.()
@@ -1069,10 +1312,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setSteamKey(raw): Promise<SetSteamKeyResult> {
       const key = typeof raw === 'string' ? raw.trim() : ''
       if (!isValidSteamKeyFormat(key)) return { ok: false, error: 'formato' }
-      try {
-        saveSteamKey(key, deps.store, deps.cipher)
-      } catch {
-        return { ok: false, error: 'cifra' }
+      if (!deps.cipher.isAvailable()) return { ok: false, error: 'cifra' }
+      const hadKey = loadSteamKey(deps.store, deps.cipher) !== null
+      const keep = (): boolean => {
+        try {
+          saveSteamKey(key, deps.store, deps.cipher)
+          return true
+        } catch {
+          return false
+        }
       }
       let steamId: string | null = null
       try {
@@ -1081,20 +1329,24 @@ export function createHandlers(deps: IpcDeps): Handlers {
         steamId = null
       }
       if (!steamId) {
+        // sem conta da Steam neste PC não dá para confirmar: guarda-a para quando houver
+        if (!keep()) return { ok: false, error: 'cifra' }
         repo.setSyncState(db, 'steam_status', 'sem-conta')
         return { ok: false, error: 'sem-conta' }
       }
       try {
         const summary = await deps.createApi(key).playerSummary(steamId)
+        if (!keep()) return { ok: false, error: 'cifra' }
         repo.saveProfile(db, { name: summary.name || null, avatarUrl: summary.avatarUrl || null, steamId })
         fireCycle()
         return { ok: true, name: summary.name }
       } catch (e) {
         if (e instanceof SteamKeyError) {
-          clearSteamKey(deps.store)
-          repo.setSyncState(db, 'steam_status', 'chave')
+          // a chave nova foi recusada: a que já estava guardada (se havia) continua a valer
+          if (!hadKey) repo.setSyncState(db, 'steam_status', 'chave')
           return { ok: false, error: 'chave' }
         }
+        if (!keep()) return { ok: false, error: 'cifra' }
         if (e instanceof SteamPrivateProfileError) {
           repo.setSyncState(db, 'steam_status', 'perfil-privado')
           return { ok: false, error: 'perfil-privado' }
@@ -1136,6 +1388,29 @@ export function createHandlers(deps: IpcDeps): Handlers {
         console.warn(`${provider.id}: login falhou`, e instanceof Error ? e.message : String(e))
         return { ok: false, error: e instanceof AccountOfflineError ? 'offline' : 'erro' }
       }
+    },
+
+    async connectSteamFamily(): Promise<ConnectSteamFamilyResult> {
+      if (!deps.steamFamilyLogin || !deps.http) return { ok: false, error: 'erro' }
+      let token: string | null
+      try {
+        token = await deps.steamFamilyLogin()
+      } catch (e) {
+        console.warn('Janela de login da Steam falhou', e)
+        return { ok: false, error: 'erro' }
+      }
+      if (!token) return { ok: false, error: 'cancelado' }
+      setFamilyConnected(db)
+      // primeira leitura já, com o acesso que acabou de chegar
+      await syncSteamFamily({ db, http: deps.http, token: async () => token, log: (m) => console.warn(m) })
+      deps.onChanged?.()
+      return { ok: true }
+    },
+
+    async disconnectSteamFamily() {
+      disconnectFamily(db)
+      await deps.clearSession?.(STEAM_STORE_PARTITION).catch(() => undefined)
+      deps.onChanged?.()
     },
 
     async disconnectAccount(raw) {

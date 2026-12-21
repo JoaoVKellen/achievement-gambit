@@ -73,6 +73,27 @@ describe('contas pela interface', () => {
     await h.disconnectAccount('gog')
     expect(cleared).toHaveLength(1)
   })
+  it('Steam Family: liga pela página da Steam, lê logo os jogos, e desligar apaga a sessão guardada', async () => {
+    const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString('base64url')
+    const token = `${b64({ typ: 'JWT' })}.${b64({ sub: '76561198000000001' })}.x`
+    const { http } = fakeHttp({
+      'https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/': () => ({ status: 200, body: { response: { family_groupid: '7', family_group: { name: 'Casa', members: [{}, {}] } } } }),
+      'https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/': () => ({ status: 200, body: { response: { apps: [{ appid: 620, name: 'Portal 2', owner_steamids: ['76561198000000002'] }] } } })
+    })
+    const cleared: string[] = []
+    let login: string | null = null
+    const h = createHandlers({ ...deps, http, steamFamilyLogin: async () => login, clearSession: async (p) => void cleared.push(p) })
+    expect(await h.connectSteamFamily()).toEqual({ ok: false, error: 'cancelado' })
+    expect((await h.getSettings()).steamFamily.status).toBe('desligado')
+    login = token
+    expect(await h.connectSteamFamily()).toEqual({ ok: true })
+    expect((await h.getSettings()).steamFamily).toEqual({ status: 'ligado', name: 'Casa', gameCount: 1, members: 2 })
+    expect((await h.getLibrary({})).map((g) => [g.name, g.family])).toEqual([['Portal 2', true]])
+    await h.disconnectSteamFamily()
+    expect(cleared).toEqual(['persist:steam-store'])
+    expect((await h.getSettings()).steamFamily.status).toBe('desligado')
+    expect(await h.getLibrary({})).toEqual([])
+  })
   it('recusa contas desconhecidas', async () => {
     const h = createHandlers(deps)
     await expect(h.connectAccount('origin' as never)).rejects.toThrow()

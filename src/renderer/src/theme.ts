@@ -201,7 +201,8 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   rockstar: 'Rockstar Games',
   psn: 'PlayStation',
   nintendo: 'Nintendo Switch',
-  native: 'Nativo'
+  native: 'Nativo',
+  emulacao: 'Emulação'
 }
 
 export const PLATFORM_SHORT: Record<Platform, string> = {
@@ -215,7 +216,8 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   rockstar: 'Rockstar',
   psn: 'PlayStation',
   nintendo: 'Switch',
-  native: 'Nativo'
+  native: 'Nativo',
+  emulacao: 'Emulação'
 }
 
 export function originLabel(origin: Origin, platform: Platform | null): string {

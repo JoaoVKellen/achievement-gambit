@@ -6,10 +6,12 @@ import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components
 import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
+import { SteamFamilySection } from './SteamFamily'
 import { AccountRow, AutoDetectRow } from './Accounts'
 import { ImageKeySection, PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
 import { DiscordConnect } from './Friends'
+import { EmulationSection } from './EmulationSettings'
 import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
@@ -56,11 +58,12 @@ const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = 
   { value: 'icone', label: 'Só ícone' }
 ]
 
-export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'jogo' | 'musica' | 'precos'
+export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'musica' | 'precos'
 export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'geral', label: 'Geral' },
   { key: 'aparencia', label: 'Aparência' },
   { key: 'lojas', label: 'Lojas e contas' },
+  { key: 'emulacao', label: 'Emulação' },
   { key: 'jogo', label: 'No jogo' },
   { key: 'musica', label: 'Música e Discord' },
   { key: 'precos', label: 'Preços e imagens' }
@@ -156,6 +159,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
               )}
             </section>
 
+            {data.steamFamily && <SteamFamilySection f={data.steamFamily} />}
+
             <section id="contas" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <SectionTitle>Contas das lojas</SectionTitle>
               <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
@@ -173,6 +178,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
             </section>
           </>
         )}
+
+        {tab === 'emulacao' && <EmulationSection />}
 
         {tab === 'jogo' && (
           <>
@@ -392,10 +399,20 @@ function NotificationSound({ n, customSound, save }: { n: NotificationSettings; 
   const [vol, setVol] = useState(n.volume)
   const [error, setError] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => setVol(n.volume), [n.volume])
-  useEffect(() => () => {
+  // o volume grava-se com as definições de agora (não as de quando se começou a arrastar)
+  const latest = useRef({ n, save })
+  latest.current = { n, save }
+  const pendingVol = useRef<number | null>(null)
+  const flushVolume = (): void => {
     if (timer.current) clearTimeout(timer.current)
-  }, [])
+    timer.current = null
+    const v = pendingVol.current
+    pendingVol.current = null
+    if (v !== null) latest.current.save({ ...latest.current.n, volume: v })
+  }
+  useEffect(() => setVol(n.volume), [n.volume])
+  // sair das Definições logo a seguir a mexer no volume não o perde
+  useEffect(() => () => flushVolume(), []) // eslint-disable-line react-hooks/exhaustive-deps
   const off = !n.enabled
   const pick = (sound: SoundChoice): void => {
     setError(null)
@@ -407,9 +424,10 @@ function NotificationSound({ n, customSound, save }: { n: NotificationSettings; 
   }
   const changeVolume = (v: number): void => {
     setVol(v)
+    pendingVol.current = v
     if (timer.current) clearTimeout(timer.current)
     // grava quando o utilizador para de arrastar
-    timer.current = setTimeout(() => save({ ...n, volume: v }), 300)
+    timer.current = setTimeout(flushVolume, 300)
   }
   const listen = (): void => {
     void api()
@@ -571,6 +589,8 @@ function HotkeyField({ label, value, fallback, buttonLabel, testId, onSave }: {
         <button
           type="button" className="ag-btn" aria-pressed={listening} aria-label={buttonLabel}
           onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
+          // ao sair do botão (clique noutro sítio, Tab) deixa de esperar pelas teclas
+          onBlur={() => setListening(false)}
           style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
         >
           {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
@@ -896,7 +916,7 @@ function ToneSwatches({ label, tones, value, onChange }: { label: string; tones:
 
 const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string }[] = [
   { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
-  { key: 'shareProfile', label: 'Partilhar o meu perfil Gambit com amigos', help: 'Nível, título, vitrine, números e jogo atual. Desligado, o perfil sai do servidor.' },
+  { key: 'shareProfile', label: 'Partilhar o meu perfil Gambit com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
   { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' }
 ]
 

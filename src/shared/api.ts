@@ -8,9 +8,10 @@ export type { AmbientPalette } from './ambient'
 export type { OverlayLayout, OverlayWidgetConfig, OverlayWidgetId } from './overlayLayout'
 export type { SoundChoice } from './sounds'
 import type { SwitchConfirm } from './gamepad'
+import type { EmulatorId, SystemId } from './emulation'
 export type { PadKind, SwitchConfirm } from './gamepad'
 
-export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'nintendo' | 'native'
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'nintendo' | 'native' | 'emulacao'
 export type Origin = 'platform' | 'save' | 'app'
 export type RarityTier = 'lendaria' | 'epica' | 'rara' | 'incomum' | 'comum' | 'sem-dados'
 /** Aparência do tema escuro: vidro fosco ou painéis sólidos. */
@@ -88,7 +89,49 @@ export interface GameCard {
   accountLost: boolean
   /** jogo na biblioteca só por subscrição (Ubisoft+, EA Play) */
   subscription: boolean
+  /** jogo partilhado pela Steam Family (de outra pessoa da família) */
+  family: boolean
+  /** jogo de consola aberto por um emulador do jogador: sistema e emulador ("PS2 · PCSX2") */
+  emulation?: GameEmulation | null
 }
+
+export interface GameEmulation {
+  system: SystemId
+  /** "PS2", "GameCube"… */
+  systemShort: string
+  /** emulador que o abre (o escolhido, ou o único que há); null se houver vários por escolher ou nenhum */
+  emulator: string | null
+  /** ficheiro do jogo */
+  path: string
+}
+
+/** Emulador encontrado neste PC (Definições › Emulação). */
+export interface EmulatorView {
+  id: EmulatorId
+  name: string
+  exePath: string
+  /** sistemas que lança (no RetroArch, os que têm núcleo instalado) */
+  systems: SystemId[]
+  /** juntado à mão (pode sair da lista) */
+  manual: boolean
+}
+
+export interface RomFolderView {
+  system: SystemId
+  path: string
+}
+
+export interface EmulationView {
+  emulators: EmulatorView[]
+  folders: RomFolderView[]
+  /** emulador escolhido para cada sistema */
+  choices: Partial<Record<SystemId, EmulatorId>>
+  /** jogos na biblioteca de cada sistema */
+  games: Partial<Record<SystemId, number>>
+}
+
+export type AddEmulatorResult = { ok: true; name: string } | { ok: false; error: 'cancelado' | 'desconhecido' | 'nao-encontrado' }
+export type AddRomFolderResult = { ok: true; path: string } | { ok: false; error: 'cancelado' | 'invalida' | 'bloqueada' }
 
 export interface GameView extends GameCard {
   /** origin 'platform' ou 'save' */
@@ -110,6 +153,37 @@ export interface NativeGameOptions {
 export type NativeExeError = 'cancelado' | 'nao-exe' | 'nao-encontrado' | 'proibido' | 'loja'
 export type ChooseExeResult = { ok: true; exePath: string } | { ok: false; error: NativeExeError }
 export type AddNativeGameResult = { ok: true; gameId: number } | { ok: false; error: NativeExeError }
+
+/** Loja (0.15.0): um jogo do catálogo, pelo appid da Steam e o nome. */
+export interface StoreGameRef {
+  appId: number
+  title: string
+}
+export interface StoreGameView {
+  appId: number
+  name: string
+  /** página da Steam (Acerca de, galeria, requisitos); null sem página ou sem ligação */
+  details: GameDetailsView | null
+  /** o jogo da biblioteca que já é este (comprado numa loja ou juntado pela Loja); null se não está */
+  libraryGameId: number | null
+  /** na lista de desejos (id), ou null */
+  wishlistId: number | null
+}
+/** "existe": o jogo já está na biblioteca (gameId é o dele). */
+export type AddStoreGameResult = { ok: true; gameId: number } | { ok: false; error: 'existe'; gameId: number }
+export interface StoreAchievementView {
+  name: string
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  xp: number
+}
+/** Conquistas na Steam de um jogo da Loja. "sem-chave": sem a chave da Steam só se sabe quantas são. */
+export interface StoreAchievementsView {
+  status: 'ok' | 'sem-chave' | 'erro'
+  total: number
+  list: StoreAchievementView[]
+}
 /** Mudar imagem de um jogo: escolher um ficheiro do PC, ou voltar à imagem automática. */
 export type SetCoverResult = { ok: true } | { ok: false; error: 'cancelado' | 'vazio' | 'grande' | 'formato' | 'steam' }
 
@@ -434,6 +508,8 @@ export interface SettingsView {
   priceKeys: Record<PriceSourceId, boolean>
   /** chave da SteamGridDB (imagens dos jogos sem capa) guardada neste PC */
   imageKey: boolean
+  /** jogos partilhados pela Steam Family (0.14.0) */
+  steamFamily: SteamFamilyView
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
   /** widgets do overlay e fixos no jogo */
@@ -443,6 +519,17 @@ export interface SettingsView {
   /** modo Big Picture (0.12.0) */
   bigPicture: BigPictureSettings
 }
+
+export type SteamFamilyStatus = 'desligado' | 'ligado' | 'sem-familia' | 'expirada' | 'erro'
+export interface SteamFamilyView {
+  status: SteamFamilyStatus
+  /** nome da família na Steam */
+  name: string | null
+  /** jogos partilhados contigo (sem os teus) */
+  gameCount: number | null
+  members: number | null
+}
+export type ConnectSteamFamilyResult = { ok: true } | { ok: false; error: 'cancelado' | 'offline' | 'erro' }
 
 /** O que fazer quando se liga um comando: perguntar, mudar logo para o Big Picture ou nada. */
 export type ControllerChoice = 'perguntar' | 'sempre' | 'nunca'
@@ -499,7 +586,13 @@ export type ToastPayload =
   | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }
   | { kind: 'challenge'; title: string; xp: number; rewardTitle: string | null; dark: boolean }
 
-export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
+export type LaunchResult = {
+  ok: boolean
+  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro'
+  /** jogos de emulação: o sistema e, em 'escolher-emulador', os emuladores à escolha */
+  system?: SystemId
+  emulators?: { id: EmulatorId; name: string }[]
+}
 
 /** Fontes de preços que pedem chave pessoal (guardada cifrada, só no PC). */
 export type PriceSourceId = 'ggdeals'
@@ -889,11 +982,35 @@ export interface GambitApi {
   getGamePrices(id: number, refresh?: boolean): Promise<GamePricesView | null>
   /** abre a página de compra (só endereços que vieram das fontes de preços) */
   openPriceOffer(id: number, url: string): Promise<void>
+  /** Loja: a página de um jogo do catálogo (detalhes da Steam, se já está na biblioteca, lista de desejos) */
+  getStoreGame(ref: StoreGameRef): Promise<StoreGameView>
+  /** Loja: preços do jogo (o mesmo comparador do separador Comprar); null sem ligação */
+  getStorePrices(ref: StoreGameRef, refresh?: boolean): Promise<GamePricesView | null>
+  /** Loja: abre uma oferta da última leitura de preços (a Steam abre na app) */
+  openStoreOffer(ref: StoreGameRef, url: string): Promise<void>
+  /** Loja: conquistas do jogo na Steam */
+  getStoreAchievements(appId: number): Promise<StoreAchievementsView>
+  /** Loja: junta o jogo à biblioteca, em Nativo e por instalar */
+  addStoreGame(ref: StoreGameRef): Promise<AddStoreGameResult>
+  /** Emulação (0.16.0): emuladores que o jogador já tem e as pastas dos jogos dele */
+  getEmulation(): Promise<EmulationView>
+  /** janela do Windows para escolher o .exe de um emulador portátil */
+  addEmulator(): Promise<AddEmulatorResult>
+  removeEmulator(exePath: string): Promise<void>
+  /** janela do Windows para escolher a pasta dos jogos de um sistema */
+  addRomFolder(system: SystemId): Promise<AddRomFolderResult>
+  removeRomFolder(system: SystemId, path: string): Promise<void>
+  setSystemEmulator(system: SystemId, emulator: EmulatorId | null): Promise<void>
+  /** joga com este emulador (e lembra-o para o sistema, se pedido) */
+  playEmulated(gameId: number, emulator: EmulatorId, remember: boolean): Promise<LaunchResult>
   setPriceKey(source: PriceSourceId, key: string): Promise<SetPriceKeyResult>
   clearPriceKey(source: PriceSourceId): Promise<void>
   /** chave gratuita da SteamGridDB, para as capas dos jogos que a Steam não tem; fica cifrada só neste PC */
   setImageKey(key: string): Promise<SetPriceKeyResult>
   clearImageKey(): Promise<void>
+  /** login na página da Steam para ler os jogos que a família partilha contigo */
+  connectSteamFamily(): Promise<ConnectSteamFamilyResult>
+  disconnectSteamFamily(): Promise<void>
   getProfile(): Promise<ProfileView>
   getProfilePage(): Promise<ProfilePageView>
   setProfileBio(bio: string): Promise<void>
@@ -1141,10 +1258,24 @@ export const INVOKE_METHODS = [
   'getGameDetails',
   'getGamePrices',
   'openPriceOffer',
+  'getStoreGame',
+  'getStorePrices',
+  'openStoreOffer',
+  'getStoreAchievements',
+  'addStoreGame',
+  'getEmulation',
+  'addEmulator',
+  'removeEmulator',
+  'addRomFolder',
+  'removeRomFolder',
+  'setSystemEmulator',
+  'playEmulated',
   'setPriceKey',
   'clearPriceKey',
   'setImageKey',
   'clearImageKey',
+  'connectSteamFamily',
+  'disconnectSteamFamily',
   'getProfile',
   'getProfilePage',
   'setProfileBio',

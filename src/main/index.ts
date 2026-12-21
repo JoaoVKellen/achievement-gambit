@@ -4,10 +4,11 @@ import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
-import { isAllowedExternal } from './externalLinks'
+import { isAllowedExternal, isOwnPage } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
@@ -36,6 +37,7 @@ import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
+import { createEmulationDetector } from './emulation/detector'
 import { createSpotifyOpener } from './music/spotifyApp'
 import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadSteamKey, type SecretStore } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
@@ -45,6 +47,7 @@ import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
+import { STEAM_STORE_PARTITION, STEAM_TOKEN_URL, parseToken, steamFamilyLogin } from './steam/family'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import type { Fetch } from './accounts/types'
@@ -76,7 +79,13 @@ const detectNative = createNativeDetector({
   knownGame: (name) => (db ? findAksGame(db, name)?.name ?? null : null),
   now: Date.now
 })
-const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative]
+/** Emulação: emuladores que o jogador já tem e os jogos das pastas que escolheu (Definições › Emulação). */
+const detectEmulation = createEmulationDetector({
+  db: () => db ?? null,
+  env: process.env,
+  extraRoots: () => (db ? [...readFolders(db, 'game_folders'), ...readFolders(db, 'game_folders_auto')] : [])
+})
+const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative, detectEmulation]
 
 let db: Db
 
@@ -120,6 +129,9 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
   discord = svc
   onReady(svc)
   await svc.start()
+  // um jogo que já estava aberto antes de o Discord arrancar também aparece
+  const open = watcher?.runningGames()[0]
+  if (open !== undefined) discordPlaying(open)
   setInterval(() => void svc.tick().catch((e) => console.warn('Discord: atualização falhou', e)), 60_000)
 }
 function discordPlaying(gameId: number | null): void {
@@ -140,15 +152,7 @@ async function cachedSteamLibraries(): Promise<string[]> {
 }
 
 function isOwnOrigin(url: string): boolean {
-  const dev = process.env['ELECTRON_RENDERER_URL']
-  if (dev) {
-    try {
-      return new URL(url).origin === new URL(dev).origin
-    } catch {
-      return false
-    }
-  }
-  return url.startsWith('file://')
+  return isOwnPage(url, process.env['ELECTRON_RENDERER_URL'], pathToFileURL(join(__dirname, '../renderer/index.html')).href)
 }
 
 /** Altura da barra de título própria (a do Windows fica escondida). */
@@ -248,6 +252,17 @@ async function resolveSteam(): Promise<SteamResolution> {
   }
 }
 
+/**
+ * Steam Family: pede à loja um acesso novo com a sessão guardada do login (dura ~24 h; nunca é
+ * guardado). null quando a sessão acabou e é preciso entrar outra vez.
+ */
+async function steamFamilyToken(): Promise<string | null> {
+  const { session } = await import('electron')
+  const res = await session.fromPartition(STEAM_STORE_PARTITION).fetch(STEAM_TOKEN_URL, { credentials: 'include', signal: AbortSignal.timeout(15_000) })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return parseToken(await res.text())
+}
+
 async function cycle(): Promise<void> {
   const steam = await resolveSteam()
   const { errors } = await runSyncCycle({
@@ -265,7 +280,8 @@ async function cycle(): Promise<void> {
       deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
     },
     fallback: { http: storeFetch, sgdbKey: () => loadImageKey(fileSecretStore(app.getPath('userData')), electronCipher) },
-    saves: savesConfig()
+    saves: savesConfig(),
+    steamFamily: { http: storeFetch, token: steamFamilyToken }
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
@@ -575,15 +591,16 @@ if (!app.requestSingleInstanceLock()) {
           http: storeFetch,
           artPixels,
           openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
+          steamFamilyLogin: () => openLoginWindow(steamFamilyLogin, mainWindow ?? undefined),
           clearSession: async (partition) => {
             rockstarPage.close()
             const { session } = await import('electron')
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
-          pickExe: async () => {
+          pickExe: async (title?: string) => {
             const opts = {
-              title: 'Escolher o executável do jogo',
+              title: title ?? 'Escolher o executável do jogo',
               properties: ['openFile' as const],
               filters: [{ name: 'Executável', extensions: ['exe'] }]
             }
@@ -602,12 +619,14 @@ if (!app.requestSingleInstanceLock()) {
             return file ? readFile(file) : null
           },
           fs: nodeFileSystem,
+          reg: winRegistry,
+          env: process.env,
           openPath: async (dir) => {
             const err = await shell.openPath(dir)
             if (err) throw new Error(err)
           },
-          pickFolder: async () => {
-            const opts = { title: 'Escolher uma pasta de jogos', properties: ['openDirectory' as const] }
+          pickFolder: async (title?: string) => {
+            const opts = { title: title ?? 'Escolher uma pasta de jogos', properties: ['openDirectory' as const] }
             const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
             return r.canceled ? null : (r.filePaths[0] ?? null)
           },

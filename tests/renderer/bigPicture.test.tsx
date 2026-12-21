@@ -99,6 +99,16 @@ describe('Big Picture', () => {
     expect(onExit).toHaveBeenCalledTimes(1)
   })
 
+  it('com o rato, clicar em Voltar na página do jogo volta (não lança o jogo)', async () => {
+    const { api, press } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    press('confirm')
+    await screen.findByRole('button', { name: /Jogar/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.queryByRole('button', { name: /Jogar/ })).toBeNull()
+    expect(api.play).not.toHaveBeenCalled()
+  })
+
   it('com o rato: clicar seleciona e o botão direito volta', async () => {
     const { api } = setup()
     const hades = await screen.findByRole('button', { name: 'Hades' })

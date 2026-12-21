@@ -21,25 +21,22 @@ const wish = (w: Partial<WishlistItemView> & { id: number; title: string }): Wis
   historyLow: null, atTarget: false, owned: false, allkeyshopUrl: null, ggdealsUrl: null, fetchedAt: null, ...w
 })
 
-describe('Descobrir', () => {
-  it('a barra lateral troca o Percurso pela Descobrir', async () => {
+describe('Loja', () => {
+  it('a barra lateral mostra a Loja no lugar da Descobrir', async () => {
     installFakeApi()
     render(<App />)
     const nav = await screen.findByRole('navigation', { name: 'Navegação principal' })
     expect(nav.textContent).not.toContain('Percurso')
-    fireEvent.click(within(nav).getByRole('button', { name: 'Descobrir' }))
-    expect(await screen.findByRole('heading', { name: 'Descobrir' })).toBeTruthy()
+    expect(nav.textContent).not.toContain('Descobrir')
+    fireEvent.click(within(nav).getByRole('button', { name: 'Loja' }))
+    expect(await screen.findByRole('heading', { name: 'Loja' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Destaques' }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('mostra o destaque e a lista de desejos com o preço mais baixo', async () => {
+  it('Destaques: o destaque com o preço mais baixo e as promoções da Steam, que abrem a página do jogo', async () => {
     const view: DiscoverView = {
       ...discover,
       featured: { promo: promo({ appId: 100, name: 'Chrono Reach', price: 23.99, regular: 59.99, cut: 60, atHistoryLow: true, wishlistId: 1, best: KINGUIN }), keyshop: { shop: 'Allkeyshop · Kinguin', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://www.allkeyshop.com/x', currency: 'EUR' }, inWishlist: true },
-      wishlist: [wish({
-        id: 1, title: 'Chrono Reach', target: 25, atTarget: true,
-        official: { shop: 'Steam', kind: 'oficial', price: 23.99, regular: 59.99, cut: 60, voucher: null, url: 'https://store.steampowered.com/app/100/', currency: 'EUR' },
-        best: { shop: 'GG.deals (melhor oferta)', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://gg.deals/game/x/', currency: 'EUR', via: 'ggdeals' }
-      })],
       promos: [promo({ appId: 100, name: 'Chrono Reach', price: 23.99, atHistoryLow: true, wishlistId: 1 }), promo({ appId: 400, name: 'Owned Game', owned: true }), promo({ appId: 5, name: 'Caro', price: 39.99, regular: 59.99 }), promo({ appId: 6, name: 'Keys baratas', price: 29.99, regular: 59.99, best: { price: 12.5, currency: 'EUR', shop: 'Kinguin', kind: 'keys', cut: 79 } })]
     }
     const api = installFakeApi({ getDiscover: async () => view })
@@ -53,26 +50,70 @@ describe('Descobrir', () => {
     expect(hero.textContent).toContain('KEY')
     expect(hero.textContent).toContain('Na Steam: 23,99 €')
     expect(hero.textContent).toContain('O preço mais baixo de sempre na Steam. Nas lojas de keys está ainda mais barato.')
-    const row = screen.getByTestId('wish-row')
+    // as promoções: o preço mais baixo e a loja; os filtros
+    const cards = screen.getAllByTestId('promo-card')
+    expect(cards).toHaveLength(4)
+    expect(cards[3].textContent).toContain('12,50 €')
+    expect(cards[3].textContent).toContain('na Kinguin')
+    expect(cards[1].textContent).toContain('Já tens')
+    fireEvent.click(screen.getByRole('button', { name: 'Que não tens' }))
+    expect(screen.getAllByTestId('promo-card')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar Caro à lista de desejos' }))
+    expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 5, title: 'Caro', imageUrl: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Allkeyshop ↗' }))
+    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'allkeyshop' })
+
+    // Comparar preços abre a página do jogo, no separador Comprar
+    fireEvent.click(within(hero).getByRole('button', { name: 'Comparar preços' }))
+    expect(await screen.findByTestId('store-game')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Comprar' }).some((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true)
+    await waitFor(() => expect(api.getStorePrices).toHaveBeenCalledWith({ appId: 100, title: 'Chrono Reach' }, undefined))
+    // voltar: a Loja está como estava (o filtro das promoções também)
+    fireEvent.click(screen.getByRole('button', { name: 'Loja' }))
+    expect(screen.queryByTestId('store-game')).toBeNull()
+    expect(screen.getAllByTestId('promo-card')).toHaveLength(3)
+    // abrir uma promoção
+    fireEvent.click(screen.getByRole('button', { name: 'Ver Keys baratas' }))
+    await waitFor(() => expect(api.getStoreGame).toHaveBeenCalledWith({ appId: 6, title: 'Keys baratas' }))
+    expect(screen.getByRole('heading', { name: 'Keys baratas' })).toBeTruthy()
+  })
+
+  it('Lista de desejos: o preço mais baixo, alvo, alerta e ofertas na página do jogo', async () => {
+    const view: DiscoverView = {
+      ...discover,
+      wishlist: [wish({
+        id: 1, title: 'Chrono Reach', target: 25, atTarget: true,
+        official: { shop: 'Steam', kind: 'oficial', price: 23.99, regular: 59.99, cut: 60, voucher: null, url: 'https://store.steampowered.com/app/100/', currency: 'EUR' },
+        best: { shop: 'GG.deals (melhor oferta)', kind: 'keys', price: 19.4, regular: null, cut: 0, voucher: null, url: 'https://gg.deals/game/x/', currency: 'EUR', via: 'ggdeals' }
+      }), wish({ id: 2, appId: null, title: 'Sem Steam' })]
+    }
+    const api = installFakeApi({ getDiscover: async () => view })
+    render(<Discover />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Lista de desejos (2)' }))
+    const row = screen.getAllByTestId('wish-row')[0]
     // a primeira coluna de preços é o melhor preço, com o nome curto da loja e a etiqueta de keys
     expect(row.textContent).toContain('19,40 €na GG.dealsKEY')
     expect(row.textContent).toContain('-60% · Steam')
     expect(row.textContent).toContain('✓ No teu alvo')
-    expect((screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' }) as HTMLInputElement).value).toBe('25,00')
-    // preço alvo, sino e ligações
-    const input = screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' })
+    const input = screen.getByRole('textbox', { name: 'Preço alvo de Chrono Reach' }) as HTMLInputElement
+    expect(input.value).toBe('25,00')
     fireEvent.change(input, { target: { value: '19,5' } })
     fireEvent.blur(input)
     expect(api.setWishlistTarget).toHaveBeenCalledWith(1, 19.5)
     fireEvent.click(screen.getByRole('button', { name: 'Desligar o alerta de Chrono Reach' }))
     expect(api.setWishlistAlert).toHaveBeenCalledWith(1, false)
-    fireEvent.click(screen.getByRole('button', { name: 'Comparar preços' }))
-    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'ofertas', wishlistId: 1 })
-    fireEvent.click(screen.getByRole('button', { name: 'Allkeyshop ↗' }))
-    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'allkeyshop' })
+    // sem appid da Steam, as ofertas abrem fora
+    fireEvent.click(screen.getByRole('button', { name: 'Ver ofertas de Sem Steam' }))
+    expect(api.openDiscoverLink).toHaveBeenCalledWith({ to: 'ofertas', wishlistId: 2 })
+    // com appid, abrem a página do jogo no Comprar
+    fireEvent.click(screen.getByRole('button', { name: 'Ver ofertas de Chrono Reach' }))
+    expect(await screen.findByTestId('store-game')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Comprar' }).some((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Loja' }))
+    expect(screen.getAllByTestId('wish-row')).toHaveLength(2)
   })
 
-  it('Explorar: predefinições, Mais, loja, ordenar e Ver mais; sempre o preço mais baixo', async () => {
+  it('Catálogo: predefinições, Mais, loja, ordenar e Ver mais; sempre o preço mais baixo', async () => {
     const item = (x: Partial<ExploreItem> & { key: string; name: string }): ExploreItem => ({
       stores: ['steam'], appId: null, imageUrl: null, released: null, soon: false, preorder: false, isNew: false, deck: null, free: false,
       official: null, best: null, atHistoryLow: false, owned: false, wishlistId: null, ...x
@@ -89,6 +130,10 @@ describe('Descobrir', () => {
     const getExplore = vi.fn(async (q: ExploreQuery) => (q.page === 0 ? page0 : page1))
     const api = installFakeApi({ getExplore })
     render(<Discover />)
+    await screen.findByRole('heading', { name: 'Loja' })
+    // o catálogo só carrega quando se abre
+    expect(getExplore).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Catálogo' }))
     const cards = await screen.findAllByTestId('explore-card')
     expect(cards).toHaveLength(3)
     expect(getExplore).toHaveBeenCalledWith({ preset: 'promo', store: 'all', sort: 'pop', genre: null, notOwned: false, withAch: false, page: 0 })
@@ -103,7 +148,7 @@ describe('Descobrir', () => {
     expect(cards[1].textContent).toContain('Grátis')
     expect(cards[2].textContent).toContain('na GOG')
     expect(cards[2].textContent).toContain('▼ Mínimo histórico')
-    // coração só nos jogos da Steam; abrir vai pela chave do cartão
+    // coração só nos jogos da Steam; sem appid, o jogo abre na loja dele
     fireEvent.click(screen.getByRole('button', { name: 'Juntar Keys baratas à lista de desejos' }))
     expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 6, title: 'Keys baratas', imageUrl: null })
     expect(screen.queryByRole('button', { name: 'Juntar Na GOG à lista de desejos' })).toBeNull()
@@ -116,6 +161,19 @@ describe('Descobrir', () => {
     expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
     expect(screen.getByText('Chegaste ao fim.')).toBeTruthy()
     expect(screen.getByText(/A GOG não respondeu agora/)).toBeTruthy()
+
+    // com appid da Steam, o jogo abre dentro da app; voltar não perde as páginas lidas
+    fireEvent.click(screen.getByRole('button', { name: 'Ver Keys baratas' }))
+    expect(await screen.findByTestId('store-game')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Loja' }))
+    expect(screen.getAllByTestId('explore-card')).toHaveLength(4)
+    const calls = getExplore.mock.calls.length
+
+    // trocar de separador também não perde o catálogo
+    fireEvent.click(screen.getByRole('button', { name: 'Destaques' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Catálogo' }))
+    expect(screen.getAllByTestId('explore-card')).toHaveLength(4)
+    expect(getExplore.mock.calls.length).toBe(calls)
 
     // predefinição, loja e ordem: recomeça da primeira página
     fireEvent.click(screen.getByRole('button', { name: 'Populares' }))
@@ -139,7 +197,7 @@ describe('Descobrir', () => {
     await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ genre: null, notOwned: true, preset: 'pre' })))
   })
 
-  it('barra de pesquisa: procura em todas as lojas, o destaque fica e a lista esconde-se', async () => {
+  it('barra de pesquisa: procura em todas as lojas a partir de qualquer separador; Esc volta ao que estava', async () => {
     const hk: ExploreItem = {
       key: 'steam:7', stores: ['steam', 'gog'], appId: 7, name: 'Hollow Knight', imageUrl: null, released: null, soon: false, preorder: false, isNew: false, deck: null, free: false,
       official: { price: 14.79, regular: 14.79, cut: 0, currency: 'EUR', shop: 'Steam' }, best: { price: 9.1, currency: 'EUR', shop: 'Eneba', kind: 'keys', cut: 38 },
@@ -153,19 +211,20 @@ describe('Descobrir', () => {
     }
     const api = installFakeApi({ getExplore, getDiscover: async () => view })
     render(<Discover />)
-    // a pesquisa pequena da lista saiu
-    expect(screen.queryByRole('searchbox', { name: 'Procurar na Steam para juntar à lista' })).toBeNull()
     const box = await screen.findByRole('searchbox', { name: 'Procurar jogos à venda' })
-    expect(await screen.findByText('Na minha lista')).toBeTruthy()
-    // escolhe outra predefinição antes de procurar
-    fireEvent.click(screen.getByRole('button', { name: 'Até 10 €' }))
+    expect(await screen.findByTestId('discover-featured')).toBeTruthy()
+    // escolhe outra predefinição no catálogo antes de procurar
+    fireEvent.click(screen.getByRole('button', { name: 'Catálogo' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Até 10 €' }))
     await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'u10' })))
+    fireEvent.click(screen.getByRole('button', { name: 'Lista de desejos (1)' }))
+    expect(screen.getByText('Na minha lista')).toBeTruthy()
 
     fireEvent.change(box, { target: { value: '  hollow ' } })
     await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ term: 'hollow', preset: 'pop', page: 0 })), { timeout: 2000 })
     expect(await screen.findByRole('heading', { name: 'Resultados' })).toBeTruthy()
-    // o destaque fica; a lista de desejos esconde-se
-    expect(screen.getByText('Chrono Reach')).toBeTruthy()
+    // a procurar, os separadores e a lista escondem-se
+    expect(screen.queryByRole('button', { name: 'Destaques' })).toBeNull()
     expect(screen.queryByText('Na minha lista')).toBeNull()
     const card = await screen.findByTestId('explore-card')
     expect(card.textContent).toContain('9,10 €')
@@ -173,13 +232,13 @@ describe('Descobrir', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Juntar Hollow Knight à lista de desejos' }))
     expect(api.addToWishlist).toHaveBeenCalledWith({ appId: 7, title: 'Hollow Knight', imageUrl: null })
 
-    // Esc limpa e volta ao que estava
+    // Esc limpa e volta ao separador e à predefinição de antes
     fireEvent.keyDown(box, { key: 'Escape' })
     expect((box as HTMLInputElement).value).toBe('')
     await waitFor(() => expect(getExplore).toHaveBeenLastCalledWith(expect.not.objectContaining({ term: expect.anything() })))
     expect(getExplore).toHaveBeenLastCalledWith(expect.objectContaining({ preset: 'u10', page: 0 }))
     expect(await screen.findByText('Na minha lista')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Explorar' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Lista de desejos (1)' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('pesquisa sem resultados diz o que procurou', async () => {
@@ -187,14 +246,14 @@ describe('Descobrir', () => {
     render(<Discover />)
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Procurar jogos à venda' }), { target: { value: 'zzqx' } })
     expect(await screen.findByText('Nenhum jogo com «zzqx» na Steam, Epic ou GOG. Confirma o nome.', undefined, { timeout: 2000 })).toBeTruthy()
-    // uma letra só não procura
     fireEvent.click(screen.getByRole('button', { name: 'Limpar a pesquisa' }))
-    expect(await screen.findByRole('heading', { name: 'Explorar' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Destaques' })).toBeTruthy()
   })
 
   it('explica porque a lista da Steam não veio', async () => {
     installFakeApi({ getDiscover: async () => ({ ...discover, wishlistStatus: 'sem-chave' }) })
     render(<Discover />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Lista de desejos' }))
     expect((await screen.findByRole('note')).textContent).toContain('guarda a chave da Steam em Definições')
   })
 
@@ -232,6 +291,18 @@ describe('Conquistas › Backlog', () => {
     fireEvent.click(screen.getByRole('button', { name: /1 jogo tirado do backlog/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Voltar a pôr: Gama' }))
     expect(api.setBacklogHidden).toHaveBeenCalledWith(3, false)
+  })
+
+  it('abrir um jogo do Backlog e voltar regressa ao Backlog', async () => {
+    const view: BacklogView = { items: [item({ gameId: 1, name: 'Alfa' })], hidden: [], totals: { games: 1, left: 5, hoursLeft: 5, xpLeft: 100 } }
+    installFakeApi({ getBacklog: async () => view })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Conquistas' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Backlog' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Alfa' }))
+    await screen.findByRole('button', { name: /Jogar|Instalar/ })
+    fireEvent.click(within(screen.getByTestId('content')).getAllByRole('button', { name: 'Conquistas' })[0])
+    expect(await screen.findByRole('button', { name: 'Abrir Alfa' })).toBeTruthy()
   })
 
   it('a tab Backlog aparece nas Conquistas', async () => {

@@ -139,7 +139,12 @@ export function OverlayView(): JSX.Element {
     layoutRef.current = { ...cur, widgets: { ...cur.widgets, [id]: { ...cur.widgets[id], x, y } } }
     setLayout(layoutRef.current)
   }
-  const save = (l: OverlayLayout = layoutRef.current): void => { void api().setOverlayLayout(l).then(setLayout).catch(() => undefined) }
+  // com as setas guarda-se a cada toque: só a resposta do último pedido conta (as antigas puxavam o widget para trás)
+  const saveSeq = useRef(0)
+  const save = (l: OverlayLayout = layoutRef.current): void => {
+    const n = ++saveSeq.current
+    void api().setOverlayLayout(l).then((saved) => { if (n === saveSeq.current) setLayout(saved) }).catch(() => undefined)
+  }
   const reset = (): void => {
     const l = { ...layout, widgets: { ...layout.widgets } }
     for (const id of OVERLAY_WIDGETS) l.widgets[id] = { ...l.widgets[id], ...defaultPosition(id) }

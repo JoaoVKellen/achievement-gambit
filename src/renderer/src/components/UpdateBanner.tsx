@@ -42,7 +42,7 @@ export function UpdateBanner(): JSX.Element | null {
         </button>
         {u.ready && (
           <button
-            type="button" disabled={busy} onClick={() => { setBusy(true); void api().installUpdate() }}
+            type="button" disabled={busy} onClick={() => { setBusy(true); api().installUpdate().catch(() => setBusy(false)) }}
             style={{ height: 34, padding: '0 14px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
           >
             {busy ? 'A reiniciar…' : 'Instalar agora'}

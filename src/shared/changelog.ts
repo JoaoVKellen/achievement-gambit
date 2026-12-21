@@ -1,9 +1,45 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
-    version: '0.13.2',
+    version: '0.16.1',
     items: [
-      'Companheiro no perfil: recebe um ovo aleatório, alimenta-o com o XP das conquistas, dá-lhe banho e põe-no a dormir, escolhe casinhas, cria ovos novos e luta com os pets dos amigos.'
+      'O teu perfil do Gambit partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.'
+    ]
+  },
+  {
+    version: '0.16.0',
+    items: [
+      'Emulação: joga os teus jogos de consola pelos emuladores que já tens (RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, RPCS3, Cemu, Ryujinx, xemu, melonDS e mGBA). A app encontra sozinha os que estão instalados ou em pastas com o nome deles, e em Definições › Emulação podes juntar um emulador portátil.',
+      'Em Definições › Emulação escolhe a pasta dos jogos de cada consola. Os jogos entram na Biblioteca com o nome limpo (sem região nem versão), a etiqueta "PS2 · PCSX2" e a capa da caixa. Há um filtro Emulação na Biblioteca, e o nome muda-se em Opções do jogo.',
+      'Jogar abre o jogo no emulador, em ecrã inteiro, e as horas contam enquanto o emulador estiver aberto. Se tiveres mais do que um emulador para a mesma consola, a app pergunta qual, e podes lembrar a escolha para todos os jogos dessa consola.',
+      'A app só lê os nomes dos ficheiros das pastas que escolheres. Nunca descarrega jogos, BIOS, firmware ou chaves, nem lê as pastas onde os emuladores os guardam.'
+    ]
+  },
+  {
+    version: '0.15.1',
+    items: [
+      'Grande ronda de correções. Uma chave da Steam nova que seja recusada já não apaga a que funcionava.',
+      'Xbox e PlayStation já não param a sincronização por causa de um jogo.',
+      'O Discord mantém o "A jogar" enquanto jogas, também num jogo aberto antes de o Discord arrancar.',
+      'A pesquisa encontra jogos pelo início de qualquer palavra.',
+      'No Big Picture, "Voltar" com o rato já não abre o jogo. Abrir um jogo do Backlog e voltar regressa ao Backlog.',
+      'O chat já não mistura mensagens ao mudar de amigo. E várias correções no perfil, no overlay e nos sons.'
+    ]
+  },
+  {
+    version: '0.15.0',
+    items: [
+      'A Descobrir passa a chamar-se Loja e tem três separadores: Destaques (a promoção em destaque e as promoções da Steam, com filtros), Catálogo (Steam, Epic e GOG, com os filtros de antes) e Lista de desejos. A barra de pesquisa procura em todas as lojas a partir de qualquer separador.',
+      'Cada jogo da Loja abre uma página dentro da app, com Acerca de, Galeria, Requisitos, as conquistas da Steam (com a raridade e o XP que valem) e Comprar, o comparador de preços entre as lojas oficiais e as de keys. Comprar abre sempre a loja oficial ou a página da oferta: a app nunca descarrega jogos.',
+      'Na página do jogo da Loja: junta-o à lista de desejos, vê-o na Steam, ou usa "Adicionar à biblioteca". O jogo entra em Nativo, por instalar, com a capa e as conquistas da Steam por confirmar. Quando o tiveres instalado, abre-o na Biblioteca e usa Escolher executável. Se depois o jogo chegar por uma loja (por exemplo, compraste-o na Steam), passa a abrir por essa loja.',
+      'Jogos que já tens aparecem com "Na tua biblioteca", que leva à página do jogo. Voltar da página de um jogo deixa a Loja como estava: o mesmo separador, os filtros e o sítio da lista.'
+    ]
+  },
+  {
+    version: '0.14.0',
+    items: [
+      'Steam Family: os jogos que a tua família Steam partilha contigo aparecem na Biblioteca, com a etiqueta Família. Liga em Definições › Lojas e contas › Steam Family, entrando uma vez na página oficial da Steam (a chave da Steam não chega para isto). Jogar e Instalar abrem a Steam, como nos teus jogos.',
+      'Quando a família deixa de partilhar um jogo que nunca jogaste, ele sai da Biblioteca. Os que já jogaste ou instalaste ficam. Os teus jogos continuam a vir da tua conta, e um jogo que também tens deixa de ter a etiqueta Família.'
     ]
   },
   {

@@ -284,7 +284,9 @@ export const psnProvider: AccountProvider = {
         if (list.length) out.set(g.platformGameId, list)
         cache.set(seenKey(g.platformGameId), link.upd)
       } catch (err) {
-        if (err instanceof AccountExpiredError || err instanceof AccountOfflineError) throw err
+        if (err instanceof AccountOfflineError) throw err
+        // troféus de um jogo recusados (401/403) não invalidam a conta: pára este ciclo e tenta no próximo
+        if (err instanceof AccountExpiredError) break
         // lista que a PSN já não tem: não volta a pedir até mudar; outros erros tentam no próximo ciclo
         if (err instanceof Error && /^HTTP 404/.test(err.message)) cache.set(seenKey(g.platformGameId), link.upd)
       }
