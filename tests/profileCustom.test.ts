@@ -14,7 +14,7 @@ describe('perfil à medida', () => {
     expect(c.bannerY).toBe(0)
     expect(c.frame).toBe('cor')
     expect(c.order[0]).toBe('mapa')
-    expect(c.order).toHaveLength(8)
+    expect(c.order).toHaveLength(9)
     expect(c.hidden).toEqual(['rara'])
   })
 
@@ -37,11 +37,11 @@ describe('perfil à medida', () => {
   it('duas metades seguidas ficam lado a lado; uma sozinha ocupa a linha', () => {
     const all = DEFAULT_PROFILE_CUSTOM.order
     expect(sectionLayout(all, [])).toEqual([
-      { key: 'numeros', span: 6 }, { key: 'destaque', span: 4 }, { key: 'rara', span: 2 }, { key: 'vitrine', span: 6 },
+      { key: 'numeros', span: 6 }, { key: 'pet', span: 6 }, { key: 'destaque', span: 4 }, { key: 'rara', span: 2 }, { key: 'vitrine', span: 6 },
       { key: 'mapa', span: 6 }, { key: 'lojas', span: 3 }, { key: 'atividade', span: 3 }, { key: 'completos', span: 6 }
     ])
     expect(sectionLayout(all, ['rara', 'atividade'])).toEqual([
-      { key: 'numeros', span: 6 }, { key: 'destaque', span: 6 }, { key: 'vitrine', span: 6 },
+      { key: 'numeros', span: 6 }, { key: 'pet', span: 6 }, { key: 'destaque', span: 6 }, { key: 'vitrine', span: 6 },
       { key: 'mapa', span: 6 }, { key: 'lojas', span: 6 }, { key: 'completos', span: 6 }
     ])
     expect(sectionLayout(['rara', 'lojas', 'destaque', 'numeros', 'vitrine', 'mapa', 'atividade', 'completos'], []).slice(0, 3))

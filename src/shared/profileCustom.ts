@@ -35,10 +35,11 @@ export const AVATAR_FRAMES: (LookItem & { key: AvatarFrame })[] = [
   { key: 'aura', name: 'Aura animada', level: 50 }
 ]
 
-export type SectionKey = 'numeros' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
+export type SectionKey = 'numeros' | 'pet' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
 /** full: linha inteira; half: metade; small: ao lado de outra, fica com um terço */
 export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | 'half' | 'small' }[] = [
   { key: 'numeros', name: 'Números', size: 'full' },
+  { key: 'pet', name: 'Companheiro', size: 'full' },
   { key: 'destaque', name: 'Jogo favorito', size: 'half' },
   { key: 'rara', name: 'Conquista mais rara', size: 'small' },
   { key: 'vitrine', name: 'Vitrine', size: 'full' },
