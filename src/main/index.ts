@@ -4,10 +4,11 @@ import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
-import { isAllowedExternal } from './externalLinks'
+import { isAllowedExternal, isOwnPage } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
@@ -141,15 +142,7 @@ async function cachedSteamLibraries(): Promise<string[]> {
 }
 
 function isOwnOrigin(url: string): boolean {
-  const dev = process.env['ELECTRON_RENDERER_URL']
-  if (dev) {
-    try {
-      return new URL(url).origin === new URL(dev).origin
-    } catch {
-      return false
-    }
-  }
-  return url.startsWith('file://')
+  return isOwnPage(url, process.env['ELECTRON_RENDERER_URL'], pathToFileURL(join(__dirname, '../renderer/index.html')).href)
 }
 
 /** Altura da barra de título própria (a do Windows fica escondida). */

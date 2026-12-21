@@ -137,6 +137,9 @@ export async function syncSteam(
         repo.markInAccount(db, 'steam', String(o.appId))
         repo.setPlaytimeMinutes(db, 'steam', String(o.appId), o.playtimeMinutes)
       }
+      // jogos que saíram da conta (reembolso, licença retirada) deixam de contar como teus;
+      // uma lista vazia pode ser só a privacidade da Steam, por isso aí não mexe em nada
+      if (owned.length > 0) repo.clearMissingFromAccount(db, 'steam', new Set(owned.map((o) => String(o.appId))))
     })()
 
     const todo = new Set<number>()

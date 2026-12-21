@@ -155,6 +155,32 @@ describe('conquistas das contas', () => {
   })
 })
 
+describe('marcas das conquistas', () => {
+  it('só ficam guardadas depois de as conquistas entrarem na base de dados', async () => {
+    const { stagedCache, providerCache } = await import('../../src/main/accounts/sync')
+    const base = providerCache(db, 'gog')
+    const staged = stagedCache(base)
+    staged.set('ach_1', '3/10')
+    expect(staged.get('ach_1')).toBe('3/10')
+    expect(base.get('ach_1')).toBeNull()
+    staged.commit()
+    expect(base.get('ach_1')).toBe('3/10')
+  })
+
+  it('uma falha a meio das conquistas não deixa jogos marcados como vistos', async () => {
+    const provider = {
+      ...gogProvider,
+      achievements: async (_c: unknown, _h: unknown, cache: { set(k: string, v: string): void }) => {
+        cache.set('seen_100', 'x')
+        throw new Error('HTTP 500')
+      }
+    }
+    saveCredentials('gog', { accessToken: 'AT', refreshToken: 'RT', expiresAt: NOW + 3600, userId: '9' }, store, cipher)
+    expect(await syncAccount(provider, deps())).toBe('ligado')
+    expect(repo.getSyncState(db, 'account_gog_cache_seen_100')).toBeNull()
+  })
+})
+
 describe('jogos de subscrição', () => {
   it('ficam com a etiqueta só quando não há compra noutra loja', async () => {
     const { mergeAccountGames } = await import('../../src/main/accounts/sync')

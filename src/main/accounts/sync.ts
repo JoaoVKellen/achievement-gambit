@@ -63,6 +63,22 @@ export function providerCache(db: Db, id: AccountId): ProviderCache {
   }
 }
 
+/**
+ * Cache que só grava no fim: as marcas "já vi este jogo" das conquistas só ficam guardadas depois
+ * de as conquistas estarem na base de dados. Se algo falhar a meio, o próximo ciclo volta a pedir.
+ */
+export function stagedCache(base: ProviderCache): ProviderCache & { commit(): void } {
+  const pending = new Map<string, string>()
+  return {
+    get: (k) => (pending.has(k) ? (pending.get(k) as string) : base.get(k)),
+    set: (k, v) => void pending.set(k, v),
+    commit: () => {
+      for (const [k, v] of pending) base.set(k, v)
+      pending.clear()
+    }
+  }
+}
+
 /** Grava as conquistas oficiais de uma conta. Devolve quantas foram desbloqueadas de novo. */
 export function mergeAccountAchievements(
   db: Db,
@@ -125,8 +141,10 @@ export async function syncAccount(provider: AccountProvider, deps: AccountDeps):
     mergeAccountGames(db, provider, games)
     if (provider.achievements) {
       try {
-        const byGame = await provider.achievements(c, http, cache, games)
+        const staged = stagedCache(cache)
+        const byGame = await provider.achievements(c, http, staged, games)
         mergeAccountAchievements(db, provider, byGame, deps.nowSec())
+        staged.commit()
       } catch (e) {
         // as conquistas falharem não estraga a biblioteca já recolhida
         if (e instanceof AccountExpiredError) throw e
