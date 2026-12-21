@@ -3,6 +3,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.13.1',
     items: [
+      'As Definições estão organizadas em separadores: Geral, Aparência, Lojas e contas, No jogo, Música e Discord, e Preços e imagens. Quando a Steam tem um problema, aparece um ponto de aviso em Lojas e contas.',
       'Em Definições › Aparência › Lojas escolhes como aparecem as lojas: só o nome, o ícone e o nome, ou só o ícone. Vale para os filtros, os cartões dos jogos e a página de cada jogo.'
     ]
   },

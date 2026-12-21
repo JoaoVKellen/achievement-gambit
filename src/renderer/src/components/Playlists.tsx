@@ -54,7 +54,7 @@ const songs = (n: number | null): string => (n === null ? '' : n === 1 ? '1 mús
 const PLAY_ERRORS: Record<Exclude<PlayResult, 'ok'>, string> = {
   'no-device': 'Não encontrámos o Spotify aberto. Abre-o e tenta outra vez.',
   premium: 'Pôr a tocar a partir do Gambit pede Spotify Premium.',
-  reconnect: 'Liga outra vez o Spotify em Definições › Música.',
+  reconnect: 'Liga outra vez o Spotify em Definições › Música e Discord.',
   limited: 'O Spotify está a limitar os pedidos desta app. Tenta daqui a pouco.',
   failed: 'O Spotify não respondeu. Tenta outra vez.'
 }
@@ -70,7 +70,7 @@ export function spotifyProblem(f: Partial<SpotifyFailure>, what: 'search' | 'tra
       : 'O Spotify está a limitar os pedidos desta app. Tenta daqui a um minuto.'
   }
   if (s === 0) return 'Sem ligação ao Spotify. Confirma a internet e tenta outra vez.'
-  if (s === 401) return 'O login no Spotify caducou. Carrega em "Ligar outra vez" em Definições › Música.'
+  if (s === 401) return 'O login no Spotify caducou. Carrega em "Ligar outra vez" em Definições › Música e Discord.'
   if (what === 'tracks' && (s === 403 || s === 404)) {
     return 'O Spotify não deixa outras apps lerem as músicas desta playlist (as do próprio Spotify, como as Daily Mix, ficam de fora). O "Tocar tudo" funciona na mesma.'
   }
@@ -218,9 +218,9 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
 
   let body: JSX.Element
   if (!lib) body = note('A carregar as tuas playlists…')
-  else if (lib.state === 'reconnect') body = note('Para veres as tuas playlists, carrega em "Ligar outra vez" em Definições › Música e aceita a permissão nova no Spotify.')
+  else if (lib.state === 'reconnect') body = note('Para veres as tuas playlists, carrega em "Ligar outra vez" em Definições › Música e Discord e aceita a permissão nova no Spotify.')
   else if (lib.state === 'offline') body = note(spotifyProblem(lib, 'library'), true)
-  else if (lib.state === 'windows') body = note('Liga a tua conta Spotify em Definições › Música para escolheres playlists aqui.')
+  else if (lib.state === 'windows') body = note('Liga a tua conta Spotify em Definições › Música e Discord para escolheres playlists aqui.')
   else if (view) {
     const viewActive = media?.contextUri === view.uri
     body = (
@@ -293,7 +293,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
             {query.length < 2 && mine.length === 0 && note('Escreve mais uma letra para procurar no Spotify.')}
             {searching && note('A procurar no Spotify…')}
             {res?.state === 'offline' && note(spotifyProblem(res, 'search'))}
-            {res?.state === 'reconnect' && note('Liga outra vez o Spotify em Definições › Música para procurar.')}
+            {res?.state === 'reconnect' && note('Liga outra vez o Spotify em Definições › Música e Discord para procurar.')}
             {res?.state === 'ok' && (
               <>
                 {res.tracks.length > 0 && (

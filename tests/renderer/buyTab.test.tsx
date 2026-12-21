@@ -86,7 +86,7 @@ describe('separador Comprar', () => {
       )
     })
     const { unmount } = render(<BuyTab gameId={7} onOpenSettings={onOpenSettings} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Definições › Preços' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Definições › Preços e imagens' }))
     expect(onOpenSettings).toHaveBeenCalled()
     expect(screen.getByText(/Allkeyshop não respondeu e Steam pediu para esperar um pouco: mostro os últimos preços guardados/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'GG.deals' })).toBeNull()

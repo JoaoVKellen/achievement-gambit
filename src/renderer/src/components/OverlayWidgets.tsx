@@ -213,7 +213,7 @@ function Bubble({ m }: { m: ChatMessage }): JSX.Element {
 export function discordEmpty(d: DiscordView | null): string | null {
   if (!d) return 'A ligar ao Discord…'
   if (d.status === 'indisponivel') return 'O Discord não está disponível nesta versão.'
-  if (d.status !== 'ligado') return 'Liga o Discord em Definições › Discord para falares com os amigos aqui.'
+  if (d.status !== 'ligado') return 'Liga o Discord em Definições › Música e Discord para falares com os amigos aqui.'
   if (d.friends.length === 0) return 'Ainda não há amigos do Discord para mostrar.'
   return null
 }

@@ -270,7 +270,7 @@ describe('quick overlay: chat do Discord', () => {
   it('sem Discord ligado diz onde ligar', async () => {
     installFakeApi({ getDiscord: async () => ({ ...discordView, status: 'desligado', me: null, friends: [] }) })
     render(<OverlayView />)
-    expect((await screen.findByRole('region', { name: 'Chat do Discord' })).textContent).toContain('Liga o Discord em Definições › Discord')
+    expect((await screen.findByRole('region', { name: 'Chat do Discord' })).textContent).toContain('Liga o Discord em Definições › Música e Discord')
   })
 
   it('erros ao enviar aparecem por baixo', async () => {

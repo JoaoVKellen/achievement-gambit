@@ -11,7 +11,7 @@ const SOURCE_NAMES = { steam: 'Steam', allkeyshop: 'Allkeyshop', ggdeals: 'GG.de
 const VIA_LABEL = { allkeyshop: 'Ver na Allkeyshop', ggdeals: 'Ver no GG.deals' } as const
 const PROBLEM_TEXT = {
   limite: 'pediu para esperar um pouco',
-  chave: 'recusou a chave (troca-a em Definições › Preços)',
+  chave: 'recusou a chave (troca-a em Definições › Preços e imagens)',
   erro: 'não respondeu'
 } as const
 
@@ -196,7 +196,7 @@ export function BuyTab({ gameId, onOpenSettings }: { gameId: number; onOpenSetti
         {!v.keys.ggdeals && onOpenSettings && (
           <>
             {' '}Para uma segunda opinião, junta a chave gratuita do GG.deals em{' '}
-            <button type="button" onClick={onOpenSettings} style={{ padding: 0, border: 0, background: 'none', color: t.accentText, font: 'inherit', cursor: 'pointer' }}>Definições › Preços</button>.
+            <button type="button" onClick={onOpenSettings} style={{ padding: 0, border: 0, background: 'none', color: t.accentText, font: 'inherit', cursor: 'pointer' }}>Definições › Preços e imagens</button>.
           </>
         )}
       </p>

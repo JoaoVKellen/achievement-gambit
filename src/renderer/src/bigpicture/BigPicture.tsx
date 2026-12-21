@@ -311,7 +311,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
                 )}
               </div>
             ) : (
-              <Empty text={home.data || library.data ? 'Ainda não há jogos. Liga as tuas lojas no modo normal, em Definições › Contas.' : 'A carregar…'} />
+              <Empty text={home.data || library.data ? 'Ainda não há jogos. Liga as tuas lojas no modo normal, em Definições › Lojas e contas.' : 'A carregar…'} />
             )}
             <div style={{ position: 'absolute', left: 80, right: 80, bottom: 140, display: 'flex', flexDirection: 'column', gap: 22 }}>
               {recent.length > 0 && <span style={{ fontSize: 24, fontWeight: 700, paddingLeft: 4 }}>Continuar a jogar</span>}
