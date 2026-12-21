@@ -2,6 +2,15 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.15.1
+
+- Grande ronda de correções. Uma chave da Steam nova que seja recusada já não apaga a que funcionava.
+- Xbox e PlayStation já não param a sincronização por causa de um jogo.
+- O Discord mantém o "A jogar" enquanto jogas, também num jogo aberto antes de o Discord arrancar.
+- A pesquisa encontra jogos pelo início de qualquer palavra.
+- No Big Picture, "Voltar" com o rato já não abre o jogo. Abrir um jogo do Backlog e voltar regressa ao Backlog.
+- O chat já não mistura mensagens ao mudar de amigo. E várias correções no perfil, no overlay e nos sons.
+
 ## 0.15.0
 
 - A Descobrir passa a chamar-se Loja e tem três separadores: Destaques (a promoção em destaque e as promoções da Steam, com filtros), Catálogo (Steam, Epic e GOG, com os filtros de antes) e Lista de desejos. A barra de pesquisa procura em todas as lojas a partir de qualquer separador.
