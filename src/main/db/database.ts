@@ -48,6 +48,11 @@ export function openDatabase(path: string): Db {
   if (!gameCols.includes('launch_args')) {
     db.exec('ALTER TABLE games ADD COLUMN launch_args TEXT')
   }
+  // migração: última vez que o vigia viu o jogo aberto (para não perder o tempo se a app ou o PC forem abaixo)
+  const sessionCols = (db.prepare('PRAGMA table_info(sessions)').all() as { name: string }[]).map((c) => c.name)
+  if (!sessionCols.includes('last_seen')) {
+    db.exec('ALTER TABLE sessions ADD COLUMN last_seen INTEGER')
+  }
   cacheStatements(db)
   return db
 }

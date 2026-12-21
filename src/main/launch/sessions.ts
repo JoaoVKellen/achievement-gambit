@@ -2,7 +2,7 @@ import path from 'node:path'
 import { PersistentShell } from './procShell'
 import { execFile } from 'node:child_process'
 import type { Db } from '../db/database'
-import { startSession, endSession } from '../db/repo'
+import { startSession, endSession, touchSession } from '../db/repo'
 import { GENERIC_EXES } from './exeIndex'
 
 export interface ProcInfo {
@@ -201,6 +201,8 @@ export class SessionWatcher {
           endSession(this.deps.db, w.sessionId, nowSec)
           this.watched.delete(gameId)
           this.deps.onGameClosed(gameId)
+        } else {
+          touchSession(this.deps.db, w.sessionId, nowSec)
         }
       }
     } catch {

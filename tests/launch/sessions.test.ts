@@ -93,6 +93,18 @@ describe('SessionWatcher', () => {
     expect(closed).toEqual([gameId])
   })
 
+  it('regista que o jogo continua aberto: se a app for abaixo, o tempo jogado não se perde', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    nowMs += 1_800_000
+    await w.tick()
+    // a app morre aqui: a sessão fica aberta; no arranque seguinte fecha-se até à última vez visto
+    expect(rows()[0].ended_at).toBeNull()
+    repo.closeOrphanSessions(db)
+    expect(repo.totalSeconds(db, gameId)).toBe(1800)
+  })
+
   it('não arranca em 120 s: deixa de vigiar, sem sessão nem onGameClosed', async () => {
     w.watch(gameId, 'C:\\Games\\DS')
     nowMs += 121_000

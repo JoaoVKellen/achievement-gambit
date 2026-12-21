@@ -97,7 +97,7 @@ export function PinnedView(): JSX.Element {
       <Pill label="Próxima conquista">
         <IconTrophy size={16} />
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{view.next.name}</span>
-        {view.next.progress && <span style={{ color: 'var(--acc)' }}>{Math.round((view.next.progress.current / view.next.progress.total) * 100)}%</span>}
+        {view.next.progress && <span style={{ color: 'var(--acc)' }}>{Math.min(100, Math.round((view.next.progress.current / view.next.progress.total) * 100))}%</span>}
       </Pill>
     ),
     chat: () => chat.discord?.status === 'ligado' && (
