@@ -65,7 +65,8 @@ interface Entry extends ActivityView {
 /** Tempo que as fases finais ficam no ecrã. */
 export const DONE_SHOW_MS = 8000
 const PLAYING_SHOW_MS = 5000
-const NO_SIGNAL_SHOW_MS = 10000
+/** "O jogo não abriu" fica até ser fechado (no máximo 10 min): costuma pedir uma ação na loja */
+const NO_SIGNAL_SHOW_MS = 10 * 60 * 1000
 /** Sem vigia de sessões (jogo sem pasta conhecida): só um "A iniciar…" curto. */
 const PLAY_NO_WATCH_MS = 12000
 /** Instalações das outras lojas: a cada 30 s volta a ver se o jogo já aparece instalado. */
@@ -129,6 +130,11 @@ export class ActivityTracker {
         try {
           if (it.endAt !== null) {
             if (now >= it.endAt) this.dismiss(it.id)
+            // o jogo acabou por abrir (resolveste na loja): o aviso dá lugar ao "Bom jogo!"
+            else if (it.phase === 'sem-sinal' && this.deps.playStatus(it.gameId) === 'running') {
+              it.phase = 'a-jogar'
+              it.endAt = now + PLAYING_SHOW_MS
+            }
             continue
           }
           if (it.kind === 'play') {

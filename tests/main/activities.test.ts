@@ -107,6 +107,23 @@ describe('ActivityTracker', () => {
     status = null
     await t.tick()
     expect(t.list()[0].phase).toBe('sem-sinal')
+    // o aviso fica no ecrã: pede uma ação na loja
+    now += 5 * 60 * 1000
+    await t.tick()
+    expect(t.list()[0].phase).toBe('sem-sinal')
+  })
+
+  it('jogar: depois do aviso, se o jogo acabar por abrir, passa a "Bom jogo!"', async () => {
+    t.start({ ...base, kind: 'play' })
+    status = 'waiting'
+    await t.tick()
+    status = null
+    await t.tick()
+    expect(t.list()[0].phase).toBe('sem-sinal')
+    now += 60_000
+    status = 'running'
+    await t.tick()
+    expect(t.list()[0].phase).toBe('a-jogar')
   })
 
   it('jogar sem vigia (sem pasta): só um "a iniciar" curto', async () => {

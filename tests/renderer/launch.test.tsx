@@ -80,7 +80,12 @@ describe('Pop-up de instalar e jogar', () => {
     expect(activityText(act({ percent: 42, bytesDone: 3 * 1024 ** 3, bytesTotal: 7.1 * 1024 ** 3 })).detail).toBe('42% · 3,0 GB de 7,1 GB')
     expect(activityText(act({ platform: 'epic' })).title).toBe('A instalar na Epic…')
     expect(activityText(act({ kind: 'play', phase: 'a-iniciar' })).title).toBe('A iniciar pela Steam…')
-    expect(activityText(act({ kind: 'play', phase: 'sem-sinal' })).title).toBe('O jogo não abriu')
+    expect(activityText(act({ kind: 'play', phase: 'sem-sinal' })).title).toBe('A Steam não abriu o jogo')
+    // o caso do Peggle: a EA recusa quando a conta não tem o jogo ou o EA Play acabou
+    const ea = activityText(act({ kind: 'play', phase: 'sem-sinal', platform: 'ea' }))
+    expect(ea.title).toBe('A EA não abriu o jogo')
+    expect(ea.detail).toBe('Confirma que entraste na EA app com a conta que tem o jogo. Se veio do EA Play, a subscrição tem de estar ativa. Se a loja estiver a atualizar, espera um pouco.')
+    expect(activityText(act({ kind: 'play', phase: 'sem-sinal', platform: 'native' })).detail).toMatch(/Em Opções do jogo podes escolher outro/)
   })
 
   it('mostra as atividades do núcleo, com barra de progresso, e fechar avisa o núcleo', async () => {
