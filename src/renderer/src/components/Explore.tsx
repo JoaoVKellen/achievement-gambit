@@ -318,7 +318,8 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
       const count = pagesRef.current.length
       if (count === 0 || loadingRef.current) return
       void Promise.all(Array.from({ length: count }, (_, i) => api().getExplore({ ...f, page: i })))
-        .then((ps) => { if (n === seq.current) setPages(ps) })
+        // uma página que chegou entretanto (a descer) fica: só as relidas são trocadas
+        .then((ps) => { if (n === seq.current) setPages((cur) => [...ps, ...cur.slice(ps.length)]) })
         .catch(() => undefined)
     })
   }, [f])

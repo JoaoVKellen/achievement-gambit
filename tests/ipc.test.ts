@@ -106,6 +106,16 @@ describe('setSteamKey', () => {
     expect(triggered).toBe(0)
   })
 
+  it('chave nova recusada não apaga a que já funcionava', async () => {
+    expect(await h.setSteamKey(KEY)).toEqual({ ok: true, name: 'Joao' })
+    repo.setSyncState(db, 'steam_status', 'ok')
+    summary = async () => { throw new SteamKeyError() }
+    const other = 'B'.repeat(32)
+    expect(await h.setSteamKey(other)).toEqual({ ok: false, error: 'chave' })
+    expect(loadSteamKey(store, cipher)).toBe(KEY)
+    expect(repo.getSyncState(db, 'steam_status')).toBe('ok')
+  })
+
   it('perfil privado: mantém a chave', async () => {
     summary = async () => { throw new SteamPrivateProfileError() }
     expect(await h.setSteamKey(KEY)).toEqual({ ok: false, error: 'perfil-privado' })
@@ -257,6 +267,8 @@ describe('perfil v2', () => {
     const p = await h.getProfile()
     expect(p.name).toBe('Kellen')
     expect(p.steamName).toBe(repo.getProfile(db).name)
+    // o Início e o Big Picture também mostram o nome escolhido
+    expect((await h.getHome()).profile.name).toBe('Kellen')
     expect(p.custom.accent).toBe('#12AB34')
     expect(p.custom.order.slice(0, 3)).toEqual(['vitrine', 'numeros', 'destaque'])
     expect(p.custom.order).toHaveLength(8)
@@ -594,6 +606,10 @@ describe('preços', () => {
     expect((await h.getSettings()).priceKeys).toEqual({ ggdeals: false })
     h = createHandlers({ ...deps, http: okHttp })
     expect(await h.setPriceKey('ggdeals', '  chave-boa-1234567890  ')).toEqual({ ok: true, checked: true })
+    expect((await h.getSettings()).priceKeys).toEqual({ ggdeals: true })
+    // uma chave nova recusada não apaga a boa
+    h = createHandlers({ ...deps, http: async () => ({ ok: false, status: 401, json: async () => ({}) }) })
+    expect(await h.setPriceKey('ggdeals', 'chave-recusada-1234567890')).toEqual({ ok: false, error: 'invalida' })
     expect((await h.getSettings()).priceKeys).toEqual({ ggdeals: true })
     await h.clearPriceKey('ggdeals')
     expect((await h.getSettings()).priceKeys.ggdeals).toBe(false)

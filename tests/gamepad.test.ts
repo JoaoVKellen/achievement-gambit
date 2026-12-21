@@ -38,6 +38,11 @@ describe('glyphsFor', () => {
     expect(glyphsFor('playstation')).toMatchObject({ confirmShape: 'cross', backShape: 'circle', lb: 'L1', rb: 'R1', menu: 'Options' })
     expect(glyphsFor('switch')).toMatchObject({ confirm: 'A', back: 'B', lb: 'L', rb: 'R', menu: '+' })
     expect(glyphsFor('switch', 'baixo')).toMatchObject({ confirm: 'B', back: 'A' })
+    // o glifo das opções é o do botão que se lê: o 2 (Y, à esquerda) ou, com o confirmar em baixo, o 3 (X, em cima)
+    expect([...heldActions(btns(2), [0, 0], 'switch')]).toEqual(['option'])
+    expect(glyphsFor('switch').option).toBe('Y')
+    expect([...heldActions(btns(3), [0, 0], 'switch', 'baixo')]).toEqual(['option'])
+    expect(glyphsFor('switch', 'baixo').option).toBe('X')
   })
 })
 

@@ -140,17 +140,18 @@ function longestRun(db: Db, from: number, to: number, nowSec: number): number {
 }
 
 /** jogos (com conquistas oficiais) e quantas faltam a cada um */
-function leftByGame(db: Db, ids: number[]): Map<number, number> {
+/** conquistas por fazer em cada jogo; com upTo, conta só os desbloqueios até esse instante */
+function leftByGame(db: Db, ids: number[], upTo = Number.MAX_SAFE_INTEGER): Map<number, number> {
   if (ids.length === 0) return new Map()
   const rows = db
     .prepare(
-      `SELECT a.game_id AS id, COUNT(*) - COUNT(u.achievement_id) AS left
+      `SELECT a.game_id AS id, COUNT(*) - COUNT(CASE WHEN u.unlocked_at <= ? THEN 1 END) AS left
        FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
        WHERE a.origin != 'app' AND COALESCE(a.save_state, '') != 'unverifiable'
          AND a.game_id IN (${ids.map(() => '?').join(',')})
        GROUP BY a.game_id`
     )
-    .all(...ids) as { id: number; left: number }[]
+    .all(upTo, ...ids) as { id: number; left: number }[]
   return new Map(rows.map((r) => [r.id, r.left]))
 }
 
@@ -327,7 +328,8 @@ function measure(db: Db, r: Row, nowSec: number): number {
     case 'esquecido':
       return Math.floor(totalSeconds(secondsByDay(db, from, to, nowSec, parseGames(r.baseline))) / 3600)
     case 'acabar-backlog': {
-      const left = leftByGame(db, parseGames(r.baseline))
+      // só conta o que ficou acabado dentro da semana (acabar o jogo depois já não cumpre o desafio antigo)
+      const left = leftByGame(db, parseGames(r.baseline), to)
       return [...left.values()].filter((n) => n === 0).length
     }
   }

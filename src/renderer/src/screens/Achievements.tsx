@@ -22,10 +22,13 @@ const RARE = new Set(['rara', 'epica', 'lendaria'])
 export type AchievementsTab = 'todas' | 'backlog'
 
 /** Ecrã Conquistas: todas as lojas num só sítio, e o Backlog (jogos por acabar). */
-export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?: AchievementsTab; onOpenGame?: (id: number) => void }): JSX.Element {
+export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: {
+  initialTab?: AchievementsTab; onOpenGame?: (id: number) => void; onTabChange?: (tab: AchievementsTab) => void
+}): JSX.Element {
   const t = useTheme()
   const platformNode = usePlatformNode()
-  const [tab, setTab] = useState<AchievementsTab>(initialTab)
+  const [tab, setTabState] = useState<AchievementsTab>(initialTab)
+  const setTab = (next: AchievementsTab): void => { setTabState(next); onTabChange?.(next) }
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
   const [search, setSearch] = useState('')

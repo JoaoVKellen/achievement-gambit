@@ -138,6 +138,8 @@ export interface EditorProps {
   /** guarda e mostra a mensagem de erro com o nome do que falhou */
   run: (p: Promise<void>, what: string) => void
   upload: (kind: MediaKind, f: File) => void
+  /** tira a imagem própria (o fundo volta a "Arte do jogo") */
+  removeMedia: (kind: MediaKind) => void
   /** arte do jogo favorito, para a amostra "Do jogo" */
   gameArt: string | null
   onDone: () => void
@@ -205,7 +207,7 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
 
 /* ───────────── Aspeto: cor, fundo, banner, foto, moldura ───────────── */
 
-function LookTab({ data, custom, onCustom, run, upload, gameArt }: EditorProps): JSX.Element {
+function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: EditorProps): JSX.Element {
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const isHex = custom.accent.startsWith('#')
@@ -254,7 +256,7 @@ function LookTab({ data, custom, onCustom, run, upload, gameArt }: EditorProps):
         {data.backgroundUrl && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <FileButton label="Trocar a minha imagem" ariaLabel="Fundo da página: trocar a imagem" onFile={(f) => upload('fundo', f)} />
-            <button type="button" onClick={() => run(api().setProfileMedia('fundo', null), 'o fundo')}
+            <button type="button" onClick={() => removeMedia('fundo')}
               style={{ height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
               Remover a minha imagem
             </button>
@@ -279,7 +281,7 @@ function LookTab({ data, custom, onCustom, run, upload, gameArt }: EditorProps):
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <FileButton label="Carregar imagem ou GIF" ariaLabel="Banner: carregar imagem ou GIF" onFile={(f) => upload('banner', f)} />
           {data.banner.kind === 'file' && (
-            <button type="button" onClick={() => run(api().setProfileMedia('banner', null), 'o banner')}
+            <button type="button" onClick={() => removeMedia('banner')}
               style={{ height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
               Remover o meu banner
             </button>
@@ -291,7 +293,7 @@ function LookTab({ data, custom, onCustom, run, upload, gameArt }: EditorProps):
 
       <Block title="Foto">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="button" aria-pressed={!data.customAvatarUrl} onClick={() => run(api().setProfileMedia('avatar', null), 'o avatar')}
+          <button type="button" aria-pressed={!data.customAvatarUrl} onClick={() => removeMedia('avatar')}
             style={{ height: 34, padding: '0 12px', borderRadius: 10, ...selected(t, !data.customAvatarUrl), color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
             Foto da Steam
           </button>

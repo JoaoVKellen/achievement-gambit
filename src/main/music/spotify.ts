@@ -230,9 +230,14 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
     if (!r) return null
     // 400 invalid_grant: o login foi revogado ou caducou; não adianta repetir
     if (r.status === 400 || r.status === 401) { dead = true; current = null; return null }
-    if (!r.token || tokens !== t0) return tokens && tokens !== t0 ? tokens.access : null
+    if (!r.token) return null
+    // desligou ou ligou outra vez entretanto: fica a ligação nova. Só a identidade do login conta,
+    // porque um 401 noutro pedido só marca o token de acesso como velho (não é outra ligação), e
+    // perder aqui o refresh token novo que o Spotify acabou de dar deixava o login inválido.
+    if (!tokens || tokens.refresh !== t0.refresh || tokens.clientId !== t0.clientId) return tokens ? tokens.access : null
     const t = r.token
-    save({ ...t0, access: t.access_token, refresh: t.refresh_token ?? t0.refresh, expiresAt: deps.now() + t.expires_in * 1000, scope: t.scope ?? t0.scope })
+    const cur = tokens
+    save({ ...cur, access: t.access_token, refresh: t.refresh_token ?? cur.refresh, expiresAt: deps.now() + t.expires_in * 1000, scope: t.scope ?? cur.scope })
     return t.access_token
   }
 

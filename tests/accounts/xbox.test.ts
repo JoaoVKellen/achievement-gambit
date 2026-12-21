@@ -86,4 +86,13 @@ describe('Xbox: biblioteca e conquistas', () => {
     const again = await xboxProvider.achievements!(c, http, cache, games)
     expect(again.size).toBe(0)
   })
+
+  it('conquistas de um jogo recusadas (403) não desligam a conta nem marcam o jogo como visto', async () => {
+    const cache = memCache()
+    const { http } = fakeHttp({ ...routes, 'https://achievements.xboxlive.com/': () => ({ status: 403 }) })
+    const games: AccountGame[] = await xboxProvider.listGames(c, http, cache)
+    const byGame = await xboxProvider.achievements!(c, http, cache, games)
+    expect(byGame.size).toBe(0)
+    expect([...cache.data.keys()].some((k) => k.startsWith('ach_'))).toBe(false)
+  })
 })

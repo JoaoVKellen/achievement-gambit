@@ -1,6 +1,7 @@
 import {
   getJson,
   AccountExpiredError,
+  AccountOfflineError,
   type AccountAchievement,
   type AccountGame,
   type AccountProvider,
@@ -209,11 +210,7 @@ export const xboxProvider: AccountProvider = {
       // só volta a pedir quando o número de desbloqueadas muda
       const stamp = `${t.cur}/${t.tot}`
       if (cache.get(`ach_${t.id}`) === stamp) continue
-      const r = (await getJson(
-        http,
-        `https://achievements.xboxlive.com/users/xuid(${a.xuid})/achievements?titleId=${encodeURIComponent(t.id)}&maxItems=1000`,
-        { headers: xbl(a) }
-      )) as {
+      let r: {
         achievements?: {
           id?: string
           name?: string
@@ -224,6 +221,19 @@ export const xboxProvider: AccountProvider = {
           mediaAssets?: { type?: string; url?: string }[]
           rarity?: { currentPercentage?: number }
         }[]
+      }
+      try {
+        r = (await getJson(
+          http,
+          `https://achievements.xboxlive.com/users/xuid(${a.xuid})/achievements?titleId=${encodeURIComponent(t.id)}&maxItems=1000`,
+          { headers: xbl(a) }
+        )) as typeof r
+      } catch (e) {
+        if (e instanceof AccountOfflineError) throw e
+        // conquistas de um jogo recusadas (401/403) não invalidam a conta: pára este ciclo e tenta no próximo
+        if (e instanceof AccountExpiredError) break
+        // outro erro neste jogo: segue para os outros e tenta este no próximo ciclo
+        continue
       }
       const list: AccountAchievement[] = []
       for (const x of r?.achievements ?? []) {

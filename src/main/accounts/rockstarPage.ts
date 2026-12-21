@@ -92,6 +92,8 @@ export function createRockstarPage(): { fetch: Fetch; close(): void } {
       if (status === 0) throw new Error(text || 'Sem ligação ao Social Club')
       return { ok: status >= 200 && status < 300, status, json: async () => JSON.parse(text) as unknown }
     } finally {
+      // pedidos em paralelo: só fica um temporizador (um esquecido fechava a página a meio de outro pedido)
+      if (idle) clearTimeout(idle)
       idle = setTimeout(close, IDLE_MS)
     }
   }

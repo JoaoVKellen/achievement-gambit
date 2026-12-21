@@ -27,3 +27,31 @@ export function isAllowedExternal(url: string): boolean {
     return false
   }
 }
+
+/**
+ * A janela só pode navegar para a própria página da app. Em desenvolvimento é a origem do
+ * servidor do Vite; no instalado é o ficheiro index.html exato (com ou sem ?query/#hash).
+ * Qualquer outro file:// (por exemplo um ficheiro largado em cima da janela) fica de fora,
+ * senão essa página ganhava acesso à API da app.
+ */
+export function isOwnPage(url: string, devUrl: string | undefined, indexUrl: string): boolean {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  if (devUrl) {
+    try {
+      return u.origin === new URL(devUrl).origin
+    } catch {
+      return false
+    }
+  }
+  try {
+    const own = new URL(indexUrl)
+    return u.protocol === 'file:' && decodeURIComponent(u.pathname).toLowerCase() === decodeURIComponent(own.pathname).toLowerCase()
+  } catch {
+    return false
+  }
+}

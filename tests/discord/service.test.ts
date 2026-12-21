@@ -204,4 +204,47 @@ describe('Discord: mensagens novas para o overlay', () => {
     expect(got).toEqual(['222222222222'])
     expect(changed).toBe(4)
   })
+
+  it('com "Avisar quando chega uma mensagem" desligado não aparece nada por cima do jogo', async () => {
+    const s = fakeSocial()
+    let emit: (kind: 'friends' | 'message', userId?: string) => void = () => undefined
+    s.onChange = (cb) => { emit = cb; return () => undefined }
+    const got: string[] = []
+    const d = new DiscordService({
+      db, social: s, server, now: () => now, log: () => undefined, buildProfile: () => ({}) as ProfilePayload,
+      onMessage: (id) => void got.push(id)
+    })
+    await d.setSettings({ notifyMessages: false })
+    await s.connect()
+    emit('message', '222222222222')
+    expect(got).toEqual([])
+  })
+})
+
+describe('Discord: jogo aberto no perfil', () => {
+  it('uma mudança de jogo dentro dos 30 s não se perde: segue no tick seguinte', async () => {
+    await svc.connect()
+    expect(server.puts).toHaveLength(1)
+    now += 5_000
+    await svc.setPlaying({ name: 'Hades II' })
+    expect(server.puts).toHaveLength(1)
+    now += 30_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(2)
+    expect(server.puts[1].playing?.name).toBe('Hades II')
+  })
+
+  it('a jogar muito tempo, o perfil volta a seguir antes de os amigos o darem como velho', async () => {
+    await svc.connect()
+    now += 60_000
+    await svc.setPlaying({ name: 'Hades II' })
+    expect(server.puts).toHaveLength(2)
+    now += 5 * 60_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(2)
+    now += 5 * 60_000
+    await svc.tick()
+    expect(server.puts).toHaveLength(3)
+    expect(server.puts[2].playing?.name).toBe('Hades II')
+  })
 })

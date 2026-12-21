@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.15.1',
+    items: [
+      'Grande ronda de correções. Uma chave da Steam nova que seja recusada já não apaga a que funcionava.',
+      'Xbox e PlayStation já não param a sincronização por causa de um jogo.',
+      'O Discord mantém o "A jogar" enquanto jogas, também num jogo aberto antes de o Discord arrancar.',
+      'A pesquisa encontra jogos pelo início de qualquer palavra.',
+      'No Big Picture, "Voltar" com o rato já não abre o jogo. Abrir um jogo do Backlog e voltar regressa ao Backlog.',
+      'O chat já não mistura mensagens ao mudar de amigo. E várias correções no perfil, no overlay e nos sons.'
+    ]
+  },
+  {
     version: '0.15.0',
     items: [
       'A Descobrir passa a chamar-se Loja e tem três separadores: Destaques (a promoção em destaque e as promoções da Steam, com filtros), Catálogo (Steam, Epic e GOG, com os filtros de antes) e Lista de desejos. A barra de pesquisa procura em todas as lojas a partir de qualquer separador.',

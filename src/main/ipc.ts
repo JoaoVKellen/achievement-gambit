@@ -26,7 +26,6 @@ import type { FileSystem } from './platform/types'
 import {
   clearImageKey,
   clearPriceKey,
-  clearSteamKey,
   loadImageKey,
   saveImageKey,
   isValidPriceKeyFormat,
@@ -361,8 +360,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
     return {
       ...p,
-      name: custom.displayName || p.name,
-      steamName: p.name,
+      steamName: repo.getProfile(db).name,
       custom,
       backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
@@ -770,15 +768,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const s = requirePriceSource(source)
       const key = typeof raw === 'string' ? raw.trim() : ''
       if (!isValidPriceKeyFormat(key)) return { ok: false, error: 'formato' }
+      // confirma primeiro: uma chave recusada não pode apagar a que já estava guardada
+      const check = deps.http ? await checkPriceKey(deps.http, s, key, Math.floor(deps.now() / 1000)) : 'sem-resposta'
+      if (check === 'invalida') return { ok: false, error: 'invalida' }
       try {
         savePriceKey(s, key, deps.store, deps.cipher)
       } catch {
         return { ok: false, error: 'cifra' }
-      }
-      const check = deps.http ? await checkPriceKey(deps.http, s, key, Math.floor(deps.now() / 1000)) : 'sem-resposta'
-      if (check === 'invalida') {
-        clearPriceKey(s, deps.store)
-        return { ok: false, error: 'invalida' }
       }
       deps.onChanged?.()
       return { ok: true, checked: check === 'ok' }
@@ -1095,10 +1091,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setSteamKey(raw): Promise<SetSteamKeyResult> {
       const key = typeof raw === 'string' ? raw.trim() : ''
       if (!isValidSteamKeyFormat(key)) return { ok: false, error: 'formato' }
-      try {
-        saveSteamKey(key, deps.store, deps.cipher)
-      } catch {
-        return { ok: false, error: 'cifra' }
+      if (!deps.cipher.isAvailable()) return { ok: false, error: 'cifra' }
+      const hadKey = loadSteamKey(deps.store, deps.cipher) !== null
+      const keep = (): boolean => {
+        try {
+          saveSteamKey(key, deps.store, deps.cipher)
+          return true
+        } catch {
+          return false
+        }
       }
       let steamId: string | null = null
       try {
@@ -1107,20 +1108,24 @@ export function createHandlers(deps: IpcDeps): Handlers {
         steamId = null
       }
       if (!steamId) {
+        // sem conta da Steam neste PC não dá para confirmar: guarda-a para quando houver
+        if (!keep()) return { ok: false, error: 'cifra' }
         repo.setSyncState(db, 'steam_status', 'sem-conta')
         return { ok: false, error: 'sem-conta' }
       }
       try {
         const summary = await deps.createApi(key).playerSummary(steamId)
+        if (!keep()) return { ok: false, error: 'cifra' }
         repo.saveProfile(db, { name: summary.name || null, avatarUrl: summary.avatarUrl || null, steamId })
         fireCycle()
         return { ok: true, name: summary.name }
       } catch (e) {
         if (e instanceof SteamKeyError) {
-          clearSteamKey(deps.store)
-          repo.setSyncState(db, 'steam_status', 'chave')
+          // a chave nova foi recusada: a que já estava guardada (se havia) continua a valer
+          if (!hadKey) repo.setSyncState(db, 'steam_status', 'chave')
           return { ok: false, error: 'chave' }
         }
+        if (!keep()) return { ok: false, error: 'cifra' }
         if (e instanceof SteamPrivateProfileError) {
           repo.setSyncState(db, 'steam_status', 'perfil-privado')
           return { ok: false, error: 'perfil-privado' }

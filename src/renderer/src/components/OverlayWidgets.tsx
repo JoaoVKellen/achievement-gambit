@@ -150,11 +150,16 @@ export function useDiscordChat(): DiscordChat {
   const friends = discord?.status === 'ligado' ? discord.friends : []
   const friend = friends.find((f) => f.id === friendId) ?? friends.find(online) ?? friends[0] ?? null
   const fid = friend?.id ?? null
+  // a conversa que chega tarde de um amigo que já não está escolhido não aparece no do lado
+  const current = useRef<string | null>(fid)
+  current.current = fid
   const loadChat = (): void => {
     if (!fid) { setMsgs([]); return }
-    void api().getDiscordChat(fid).then(setMsgs).catch(() => undefined)
+    const asked = fid
+    void api().getDiscordChat(asked).then((m) => { if (current.current === asked) setMsgs(m) }).catch(() => undefined)
   }
   useEffect(() => {
+    setMsgs([])
     loadChat()
     return api().onDataChanged(loadChat)
     // eslint-disable-next-line react-hooks/exhaustive-deps

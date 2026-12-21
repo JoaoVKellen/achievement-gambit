@@ -60,7 +60,9 @@ function Chat({ friend, onClose }: { friend: FriendView; onClose: () => void }):
   const [text, setText] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
-  const load = (): void => void api().getDiscordChat(friend.id).then(setMsgs).catch(() => undefined)
+  const live = useRef(true)
+  useEffect(() => () => { live.current = false }, [])
+  const load = (): void => void api().getDiscordChat(friend.id).then((m) => { if (live.current) setMsgs(m) }).catch(() => undefined)
   useEffect(() => {
     load()
     return api().onDataChanged(load)
@@ -206,7 +208,7 @@ export function Friends(): JSX.Element {
         </Panel>
       ) : (
         <>
-          {friend && open?.kind === 'chat' && <Chat friend={friend} onClose={() => setOpen(null)} />}
+          {friend && open?.kind === 'chat' && <Chat key={friend.id} friend={friend} onClose={() => setOpen(null)} />}
           {friend && open?.kind === 'perfil' && <FriendProfilePanel friend={friend} onClose={() => setOpen(null)} />}
           {view.friends.length === 0 && <Empty>Ainda não tens amigos no Discord.</Empty>}
           {groups.filter(([, list]) => list.length > 0).map(([title, list]) => (

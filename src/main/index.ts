@@ -4,10 +4,11 @@ import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
+import { pathToFileURL } from 'url'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
 import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
-import { isAllowedExternal } from './externalLinks'
+import { isAllowedExternal, isOwnPage } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
@@ -121,6 +122,9 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
   discord = svc
   onReady(svc)
   await svc.start()
+  // um jogo que já estava aberto antes de o Discord arrancar também aparece
+  const open = watcher?.runningGames()[0]
+  if (open !== undefined) discordPlaying(open)
   setInterval(() => void svc.tick().catch((e) => console.warn('Discord: atualização falhou', e)), 60_000)
 }
 function discordPlaying(gameId: number | null): void {
@@ -141,15 +145,7 @@ async function cachedSteamLibraries(): Promise<string[]> {
 }
 
 function isOwnOrigin(url: string): boolean {
-  const dev = process.env['ELECTRON_RENDERER_URL']
-  if (dev) {
-    try {
-      return new URL(url).origin === new URL(dev).origin
-    } catch {
-      return false
-    }
-  }
-  return url.startsWith('file://')
+  return isOwnPage(url, process.env['ELECTRON_RENDERER_URL'], pathToFileURL(join(__dirname, '../renderer/index.html')).href)
 }
 
 /** Altura da barra de título própria (a do Windows fica escondida). */
