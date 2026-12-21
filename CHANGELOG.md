@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.11.3
+
+- Descobrir: há uma barra de pesquisa no topo para procurar qualquer jogo à venda na Steam, Epic e GOG, sempre com o preço mais baixo entre a loja e as keys.
+- Os filtros continuam a funcionar e o destaque fica. O coração junta o jogo à lista de desejos.
+
 ## 0.11.2
 
 - Lista de desejos: os preços já não desaparecem. Quando a Allkeyshop pede para esperar, o resto da lista tenta outra vez ao fim de 15 minutos, e os 200 jogos mais recentes têm preços das keys.

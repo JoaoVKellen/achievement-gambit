@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.11.3',
+    items: [
+      'Descobrir: há uma barra de pesquisa no topo para procurar qualquer jogo à venda na Steam, Epic e GOG, sempre com o preço mais baixo entre a loja e as keys.',
+      'Os filtros continuam a funcionar e o destaque fica. O coração junta o jogo à lista de desejos.'
+    ]
+  },
+  {
     version: '0.11.2',
     items: [
       'Lista de desejos: os preços já não desaparecem. Quando a Allkeyshop pede para esperar, o resto da lista tenta outra vez ao fim de 15 minutos, e os 200 jogos mais recentes têm preços das keys.',
