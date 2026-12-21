@@ -32,6 +32,9 @@ export const WIDGET_CSS = `
 @keyframes ovFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .ov-input{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.25);color:#F2F4F8;font:inherit;font-size:14px}
 .ov-input:focus{outline:2px solid var(--acc);outline-offset:0}
+.ov-friends::-webkit-scrollbar{height:4px}
+.ov-friends::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.22);border-radius:4px}
+.ov-friends::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion: reduce){.ov-in,.ov-fade{animation:none}}
 `
 
@@ -112,6 +115,15 @@ const SEND_ERRORS: Record<Exclude<SendMessageResult, { ok: true }>['error'], str
 }
 
 const online = (f: FriendView): boolean => f.status !== 'offline'
+
+const STATUS_ORDER: Record<FriendView['status'], number> = { online: 0, idle: 1, dnd: 2, offline: 3 }
+const STATUS_DOT: Record<FriendView['status'], string | null> = { online: '#3BA55C', idle: '#FAA61A', dnd: '#ED4245', offline: null }
+const STATUS_TEXT: Record<FriendView['status'], string> = { online: 'online', idle: 'ausente', dnd: 'não incomodar', offline: 'offline' }
+
+/** Todos os amigos: os online primeiro, depois ausentes e ocupados, e no fim os offline; cada grupo por nome. */
+export function friendsForChat(friends: FriendView[]): FriendView[] {
+  return [...friends].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name, 'pt', { sensitivity: 'base' }))
+}
 
 export interface DiscordChat {
   discord: DiscordView | null
@@ -212,11 +224,16 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
 }): JSX.Element {
   const list = useRef<HTMLDivElement>(null)
   const empty = discordEmpty(chat.discord)
-  const people = (chat.discord?.friends ?? []).filter(online).slice(0, 6)
-  if (chat.friend && !people.some((f) => f.id === chat.friend!.id)) people.unshift(chat.friend)
+  const people = friendsForChat(chat.discord?.friends ?? [])
+  const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
     list.current?.scrollTo?.({ top: list.current.scrollHeight })
   }, [chat.msgs.length, chat.friend?.id])
+  useEffect(() => {
+    // o amigo escolhido fica sempre à vista na fila
+    const el = row.current?.querySelector<HTMLElement>('[aria-checked="true"]')
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [chat.friend?.id])
   return (
     <section className="ov-w" aria-label="Chat do Discord" style={{ ...BOX, gap: 10, height: WIDGET_SIZE.chat.h }}>
       <div style={{ ...LABEL, display: 'flex', alignItems: 'center', gap: 8 }}><IconChat size={14} /> DISCORD</div>
@@ -224,13 +241,18 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
         <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5 }}>{empty}</div>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Com quem falar" style={{ display: 'flex', gap: 6 }}>
+          <div ref={row} role="radiogroup" aria-label="Com quem falar" className="ov-friends"
+            onWheel={(e) => { if (row.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) row.current.scrollLeft += e.deltaY }}
+            style={{ display: 'flex', gap: 6, overflowX: 'auto', overflowY: 'hidden', padding: '3px 3px 6px', margin: '-3px -3px -6px', flexShrink: 0, scrollbarWidth: 'thin' }}>
             {people.map((f) => {
               const on = f.id === chat.friend?.id
+              const dot = STATUS_DOT[f.status]
               return (
-                <button key={f.id} type="button" role="radio" aria-checked={on} aria-label={f.name} title={f.name} className="ov-btn"
-                  onClick={() => chat.pick(f.id)} style={{ padding: 2, borderRadius: '50%', boxShadow: on ? '0 0 0 2px var(--acc)' : 'none', opacity: on ? 1 : 0.75 }}>
+                <button key={f.id} type="button" role="radio" aria-checked={on} aria-label={f.name} aria-description={STATUS_TEXT[f.status]}
+                  title={`${f.name} · ${STATUS_TEXT[f.status]}`} className="ov-btn"
+                  onClick={() => chat.pick(f.id)} style={{ position: 'relative', flexShrink: 0, padding: 2, borderRadius: '50%', boxShadow: on ? '0 0 0 2px var(--acc)' : 'none', opacity: on ? 1 : f.status === 'offline' ? 0.45 : 0.85 }}>
                   <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={28} />
+                  {dot && <span aria-hidden="true" style={{ position: 'absolute', right: 1, bottom: 1, width: 9, height: 9, borderRadius: '50%', background: dot, boxShadow: '0 0 0 2px rgba(20,22,28,0.9)' }} />}
                 </button>
               )
             })}

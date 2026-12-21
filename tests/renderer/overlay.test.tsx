@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { OverlayView, isOverlay, overlayMode } from '../../src/renderer/src/Overlay'
 import { discordView, installFakeApi } from './fakeApi'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
@@ -32,6 +32,10 @@ describe('quick overlay', () => {
     // chat do Discord: amigos online para escolher e a caixa de escrever
     const chat = await screen.findByRole('region', { name: 'Chat do Discord' })
     expect(await screen.findByRole('radio', { name: 'Diogo' })).toBeTruthy()
+    // todos os amigos, online primeiro e os offline no fim (antes só apareciam os online)
+    const who = within(chat).getByRole('radiogroup', { name: 'Com quem falar' })
+    expect(Array.from(who.querySelectorAll('[role=radio]')).map((b) => b.getAttribute('aria-label'))).toEqual(['Diogo', 'Rita', 'Tiago'])
+    expect(screen.getByRole('radio', { name: 'Tiago' }).getAttribute('title')).toBe('Tiago · offline')
     expect(chat.querySelector('input[aria-label="Mensagem"]')).toBeTruthy()
     // amigos online vem desligado no overlay
     expect(screen.queryByRole('region', { name: 'Amigos online' })).toBeNull()
