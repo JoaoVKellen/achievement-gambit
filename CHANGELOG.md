@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.16.1
+
+- O teu perfil do Gambit partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.
+
 ## 0.16.0
 
 - Emulação: joga os teus jogos de consola pelos emuladores que já tens (RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, RPCS3, Cemu, Ryujinx, xemu, melonDS e mGBA). A app encontra sozinha os que estão instalados ou em pastas com o nome deles, e em Definições › Emulação podes juntar um emulador portátil.

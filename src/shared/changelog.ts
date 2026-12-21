@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.16.1',
+    items: [
+      'O teu perfil do Gambit partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.'
+    ]
+  },
+  {
     version: '0.16.0',
     items: [
       'Emulação: joga os teus jogos de consola pelos emuladores que já tens (RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, RPCS3, Cemu, Ryujinx, xemu, melonDS e mGBA). A app encontra sozinha os que estão instalados ou em pastas com o nome deles, e em Definições › Emulação podes juntar um emulador portátil.',
