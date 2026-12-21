@@ -395,6 +395,8 @@ export interface MusicTrack {
   duration: number
   /** capa do álbum (só nos resultados da pesquisa) */
   cover?: string | null
+  /** spotify:album:… da música (só nos resultados da pesquisa): tocar a partir dela continua pelo álbum */
+  album?: string | null
 }
 
 /** O Spotify recusou um pedido: o código HTTP (0 = sem ligação) e a mensagem dele, para se ver o que falhou. */

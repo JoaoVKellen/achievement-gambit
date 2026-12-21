@@ -460,7 +460,7 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
         }
       }
       const start = async (device: string): Promise<number> => {
-        // com playlist: a playlist a partir da música; sem playlist: só a música
+        // com playlist ou álbum: continua a partir da música; sem nada: só a música (e o Spotify para no fim)
         const body: Record<string, unknown> = ctx ? { context_uri: ctx } : { uris: [target.trackUri] }
         if (ctx && target.trackUri) body.offset = { uri: target.trackUri }
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -561,12 +561,16 @@ export function parsePlaylistItem(j: unknown): MusicTrack | null {
 
 /** Uma música (ou episódio) do Spotify; com withCover, junta a capa do álbum (resultados da pesquisa). */
 export function parseTrack(j: unknown, withCover = true): MusicTrack | null {
-  const it = j as { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; show?: { name?: unknown; images?: unknown }; album?: { images?: unknown }; images?: unknown } | null | undefined
+  const it = j as { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; show?: { name?: unknown; images?: unknown }; album?: { uri?: unknown; images?: unknown }; images?: unknown } | null | undefined
   if (!it || typeof it !== 'object' || !isItemUri(it.uri) || typeof it.name !== 'string' || !it.name) return null
   const artists = Array.isArray(it.artists) ? it.artists.map((a) => (typeof a?.name === 'string' ? a.name : '')).filter(Boolean).join(', ') : ''
   const ms = typeof it.duration_ms === 'number' && Number.isFinite(it.duration_ms) && it.duration_ms > 0 ? it.duration_ms : 0
   const t: MusicTrack = { uri: it.uri, name: it.name, artist: artists || (typeof it.show?.name === 'string' ? it.show.name : ''), duration: Math.round(ms / 1000) }
-  if (withCover) t.cover = smallestImage(it.album?.images ?? it.images ?? it.show?.images)
+  if (withCover) {
+    t.cover = smallestImage(it.album?.images ?? it.images ?? it.show?.images)
+    const album = it.album?.uri
+    t.album = typeof album === 'string' && album.startsWith('spotify:album:') && isContextUri(album) ? album : null
+  }
   return t
 }
 
