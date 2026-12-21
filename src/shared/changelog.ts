@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.11.1',
+    items: [
+      'Spotify: a pesquisa e as músicas das playlists voltam a funcionar e o leitor deixa de parar ao fim de algum tempo.',
+      'O Gambit pede menos vezes ao Spotify, para não gastar a quota da tua app. Quando o Spotify pede para esperar, a ilha mostra até que horas.',
+      'Os erros do Spotify aparecem agora com a mensagem do próprio Spotify.',
+      'Bibliotecas grandes: o recálculo do progresso e o ecrã Conquistas ficaram 3 a 6 vezes mais rápidos, e a pesquisa nas Conquistas já não prende a escrita.'
+    ]
+  },
+  {
     version: '0.11.0',
     items: [
       'Discord: entra com a tua conta do Discord em Amigos ou em Definições › Discord.',
