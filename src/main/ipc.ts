@@ -31,7 +31,6 @@ import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamA
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
-import { createPets } from './pets'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
 import { checkProfileCustom, parseProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
@@ -296,13 +295,6 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
-  const pets = createPets({
-    db,
-    now: () => Math.floor(deps.now() / 1000),
-    rng: Math.random,
-    playerXp: () => repo.getProfile(db).xpTotal,
-    friendPets: () => deps.discord?.friendPets() ?? []
-  })
   // os distintivos saíram da app: os títulos vêm só dos marcos de nível
   // mais os títulos ganhos nos desafios do mês
   const titlesNow = (): string[] => [...new Set([...levelTitlesFor(level()), ...earnedTitles(db)])]
@@ -593,18 +585,6 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
       return challengesView(db, nowSec())
     },
-    getPets: async () => pets.view(),
-    receivePetEgg: async () => pets.receiveEgg(),
-    feedPet: async (id, all) => pets.feed(id, all),
-    bathePet: async (id) => pets.bathe(id),
-    setPetSleeping: async (id, sleeping) => pets.sleep(id, sleeping),
-    setActivePet: async (id) => pets.setActive(id),
-    setPetHome: async (id, home) => pets.setHome(id, home),
-    renamePet: async (id, name) => pets.rename(id, name),
-    breedPets: async (a, b) => pets.breed(a, b),
-    startPetBattle: async (opponent) => pets.startBattle(opponent),
-    petBattleMove: async (slot) => pets.move(slot),
-    leavePetBattle: async () => pets.leaveBattle(),
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }

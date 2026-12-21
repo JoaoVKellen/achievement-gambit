@@ -2,7 +2,6 @@ import type { Db } from '../db/database'
 import { profileView } from '../views'
 import { profilePageView } from '../profilePage'
 import type { ProfilePayload } from './profileServer'
-import { sharedPetOf } from '../pets'
 
 /** O perfil Gambit que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
 export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
@@ -26,7 +25,6 @@ export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
       .flatMap((e) => (e.kind === 'achievement' ? [e.achievement] : []))
       .slice(0, 6)
       .map((a) => ({ name: a.name, gameName: a.gameName, iconUrl: a.iconUrl && /^https:\/\//.test(a.iconUrl) ? a.iconUrl : null, rarityPct: a.rarityPct })),
-    playing: null,
-    pet: sharedPetOf(db)
+    playing: null
   }
 }

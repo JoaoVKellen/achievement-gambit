@@ -2,7 +2,6 @@ import { vi } from 'vitest'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
 import type {
-  PetsView,
   AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
@@ -104,11 +103,6 @@ export const settings: SettingsView = {
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }
 }
 
-export const petsEmpty: PetsView = {
-  started: false, pool: 0, feedCost: 50, breedCost: 500, breedMinLevel: 25, active: null, pets: [],
-  homes: [{ id: 'ninho', name: 'Ninho', level: 1, unlocked: true }], battlesWithXpLeft: 3, friends: [], battle: null
-}
-
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
   const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], profile }
   const api: GambitApi = {
@@ -126,18 +120,6 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getBacklog: vi.fn(async () => backlog),
     setBacklogHidden: vi.fn(async () => undefined),
     getChallenges: vi.fn(async () => challenges),
-    getPets: vi.fn(async () => petsEmpty),
-    receivePetEgg: vi.fn(async () => petsEmpty),
-    feedPet: vi.fn(async () => petsEmpty),
-    bathePet: vi.fn(async () => petsEmpty),
-    setPetSleeping: vi.fn(async () => petsEmpty),
-    setActivePet: vi.fn(async () => petsEmpty),
-    setPetHome: vi.fn(async () => petsEmpty),
-    renamePet: vi.fn(async () => petsEmpty),
-    breedPets: vi.fn(async () => petsEmpty),
-    startPetBattle: vi.fn(async () => { throw new Error('sem luta') }),
-    petBattleMove: vi.fn(async () => { throw new Error('sem luta') }),
-    leavePetBattle: vi.fn(async () => petsEmpty),
     swapChallenge: vi.fn(async () => challenges),
     getProfilePage: vi.fn(async () => profilePage),
     setProfileBio: vi.fn(async () => undefined),
