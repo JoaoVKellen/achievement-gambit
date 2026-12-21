@@ -75,7 +75,13 @@ export function Library({
         />
       </div>
       {!data ? null : data.length === 0 ? (
-        <Panel><Empty>Nenhum jogo encontrado.</Empty></Panel>
+        <Panel>
+          <Empty>
+            {search || platform !== 'todas' || state !== 'todos'
+              ? 'Nenhum jogo com estes filtros.'
+              : 'Ainda não há jogos. Os instalados aparecem sozinhos; liga as tuas lojas em Definições › Contas das lojas para veres também os que não estão instalados, ou junta um com "Adicionar jogo".'}
+          </Empty>
+        </Panel>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 18 }}>
           {data.map((g) => (
