@@ -5,6 +5,7 @@ import { MAX_BIO } from '../../../shared/api'
 import { IconImage, IconLock } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
 import { Screen } from '../components/ui'
+import { PetSection } from '../components/PetSection'
 import type { ScreenName } from '../components/Sidebar'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
@@ -338,6 +339,8 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
             </Block>
       </section>
       )}
+
+      <PetSection />
 
       {page.data && (
         <>
