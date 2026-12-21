@@ -1,12 +1,6 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
-    version: '0.13.2',
-    items: [
-      'Companheiro no perfil: recebe um ovo aleatório, alimenta-o com o XP das conquistas, dá-lhe banho e põe-no a dormir, escolhe casinhas, cria ovos novos e luta com os pets dos amigos.'
-    ]
-  },
-  {
     version: '0.13.1',
     items: [
       'As Definições estão organizadas em separadores: Geral, Aparência, Lojas e contas, No jogo, Música e Discord, e Preços e imagens. Quando a Steam tem um problema, aparece um ponto de aviso em Lojas e contas.',

@@ -2,10 +2,6 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
-## 0.13.2
-
-- Companheiro no perfil: recebe um ovo aleatório, alimenta-o com o XP das conquistas, dá-lhe banho e põe-no a dormir, escolhe casinhas, cria ovos novos e luta com os pets dos amigos.
-
 ## 0.13.1
 
 - As Definições estão organizadas em separadores: Geral, Aparência, Lojas e contas, No jogo, Música e Discord, e Preços e imagens. Quando a Steam tem um problema, aparece um ponto de aviso em Lojas e contas.
