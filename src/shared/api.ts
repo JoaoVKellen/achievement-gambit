@@ -102,6 +102,9 @@ export interface NativeGameOptions {
 export type NativeExeError = 'cancelado' | 'nao-exe' | 'nao-encontrado' | 'proibido' | 'loja'
 export type ChooseExeResult = { ok: true; exePath: string } | { ok: false; error: NativeExeError }
 export type AddNativeGameResult = { ok: true; gameId: number } | { ok: false; error: NativeExeError }
+/** Mudar imagem de um jogo: escolher um ficheiro do PC, ou voltar à imagem automática. */
+export type SetCoverResult = { ok: true } | { ok: false; error: 'cancelado' | 'vazio' | 'grande' | 'formato' | 'steam' }
+
 export type RenameGameResult = { ok: true } | { ok: false; error: 'vazio' | 'existe' | 'loja' }
 
 export interface RequirementLine {
@@ -869,6 +872,8 @@ export interface GambitApi {
   /** argumentos de arranque de um jogo sem loja (null ou vazio = nenhum) */
   setGameLaunchArgs(gameId: number, args: string | null): Promise<void>
   renameGame(gameId: number, name: string): Promise<RenameGameResult>
+  /** escolher = abre a janela para escolher a imagem; automatica = apaga a escolhida e volta a procurar */
+  setGameCover(gameId: number, action: 'escolher' | 'automatica'): Promise<SetCoverResult>
   /** tira um jogo sem loja da biblioteca; a deteção não o volta a pôr */
   removeNativeGame(gameId: number): Promise<void>
   openGameFolder(gameId: number): Promise<void>
@@ -1091,6 +1096,7 @@ export const INVOKE_METHODS = [
   'addNativeGame',
   'setGameLaunchArgs',
   'renameGame',
+  'setGameCover',
   'removeNativeGame',
   'openGameFolder',
   'getDiscord',

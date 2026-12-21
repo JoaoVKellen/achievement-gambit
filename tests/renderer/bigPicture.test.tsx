@@ -79,6 +79,26 @@ describe('Big Picture', () => {
     expect(onExit).toHaveBeenCalled()
   })
 
+  it('o botão Sair está sempre à vista e sai do Big Picture', async () => {
+    const { press, onExit } = setup()
+    await screen.findByRole('heading', { level: 1 })
+    press('confirm') // entra na página de um jogo: o botão continua lá
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair do Big Picture' }))
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it('Esc sai do Big Picture; com o Centro de controlo aberto, fecha-o primeiro', async () => {
+    const { press, onExit } = setup()
+    await screen.findByRole('heading', { level: 1 })
+    press('menu')
+    expect(await screen.findByRole('complementary', { name: 'Centro de controlo' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Centro de controlo' })).toBeNull())
+    expect(onExit).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
   it('com o rato: clicar seleciona e o botão direito volta', async () => {
     const { api } = setup()
     const hades = await screen.findByRole('button', { name: 'Hades' })

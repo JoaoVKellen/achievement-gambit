@@ -2,7 +2,7 @@ import { win32 } from 'node:path'
 import type { Cipher, SecretStore } from '../secrets'
 import type { FileSystem } from '../platform/types'
 import type { FriendStatus } from '../../shared/api'
-import { fixVoidGetters, protoOnce, type KoffiLoader, type KoffiProtos } from './koffiTypes'
+import { coalesce, fixSdkLib, fixVoidGetters, protoOnce, watchFriends, withTimeout, type KoffiLoader, type KoffiProtos, type KoffiSpans, type SdkCallbacks, type SdkLib } from './koffiTypes'
 import { unavailableSocial, type DiscordSocial, type SocialFriend, type SocialMessage, type SocialUser } from './social'
 
 /** acesso do Discord guardado cifrado, como o das lojas */
@@ -71,12 +71,16 @@ export async function createNativeSocial(deps: NativeSocialDeps): Promise<Discor
   }
 
   const client = dk.createClient({ applicationId: deps.appId, libraryPath: deps.libraryPath, tokenStore, minLogSeverity: 'warning' })
+  fixSdkLib((client as unknown as { lib: SdkLib }).lib, (koffi.default ?? koffi) as unknown as KoffiSpans, deps.log)
   const opts = { client }
   const listeners = new Set<(kind: 'friends' | 'message', userId?: string) => void>()
   const emit = (kind: 'friends' | 'message', userId?: string): void => listeners.forEach((l) => l(kind, userId))
   dk.subscribe(client.status, (s) => {
     if (s === 'ready') emit('friends')
   })
+  // os estados dos amigos chegam depois da ligação: o Discord avisa e a lista volta a ler-se
+  const sdk = client as unknown as { lib: SdkCallbacks; handle: unknown; trackCallback?: (cb: unknown) => void }
+  watchFriends(sdk.lib, sdk.handle, (cb) => sdk.trackCallback?.(cb), coalesce(() => emit('friends'), 3_000), deps.log)
   msg.onMessageCreated((id) => {
     const m = msg.getMessage(id, opts)
     emit('message', m?.authorId ? String(m.authorId) : undefined)
@@ -113,11 +117,11 @@ export async function createNativeSocial(deps: NativeSocialDeps): Promise<Discor
       await presence.setActivity({ type: 'playing', details: a.details.slice(0, 120), state: a.state?.slice(0, 120), timestamps: { start: a.startedAt } }, opts)
     },
     async messages(userId, limit): Promise<SocialMessage[]> {
-      const list = await msg.getUserMessages(userId as never, limit, opts)
+      const list = await withTimeout(msg.getUserMessages(userId as never, limit, opts), 15_000, 'mensagens')
       return list.map((m) => ({ id: String(m.id), authorId: String(m.authorId), text: m.content, at: m.sentTimestamp }))
     },
     async send(userId, text) {
-      await msg.sendUserMessage(userId as never, text, opts)
+      await withTimeout(msg.sendUserMessage(userId as never, text, opts), 15_000, 'enviar')
     },
     onChange(cb) {
       listeners.add(cb)

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { fixVoidGetters, protoOnce, type KoffiLoader, type KoffiProtos } from '../../src/main/discord/koffiTypes'
+import { describe, it, expect, vi } from 'vitest'
+import { coalesce, fixSdkLib, fixVoidGetters, protoOnce, watchFriends, withTimeout, type KoffiLoader, type KoffiProtos, type KoffiSpans, type SdkCallbacks, type SdkLib } from '../../src/main/discord/koffiTypes'
 import { nameOf } from '../../src/main/discord/nativeSocial'
 import { readFileSync } from 'node:fs'
 
@@ -89,5 +89,154 @@ describe('tipos de callback do Discord (koffi)', () => {
     const html = readFileSync('src/renderer/index.html', 'utf8')
     const img = /img-src ([^;]+);/.exec(html)?.[1] ?? ''
     expect(img.split(' ')).toContain('https://cdn.discordapp.com')
+  })
+})
+
+// o koffi com as funções que a @discordkit/native usa para ler listas
+type RealKoffi = KoffiSpans & {
+  decode(ref: unknown, type: string, len?: number): unknown
+  address(ref: unknown): bigint
+}
+const loadSpans = async (): Promise<RealKoffi> => {
+  const koffi = await load()
+  protoOnce(koffi)
+  await import('@discordkit/native/messaging') // declara o Discord_Span
+  return koffi as unknown as RealKoffi
+}
+
+// as duas leituras como estão na @discordkit/native 0.4.0 (ffi/koffi-backend.mjs)
+const sdkLib = (koffi: RealKoffi): SdkLib & Required<Pick<SdkLib, 'readSpan' | 'readUInt64Span'>> => ({
+  readSpan: (span) => {
+    const { ptr, size } = koffi.decode(span, 'Discord_Span') as { ptr: bigint; size: number }
+    const count = Number(size)
+    if (!ptr || count === 0) return []
+    return Array.from({ length: count }, (_, i) => ptr + BigInt(i * 8))
+  },
+  readUInt64Span: (span) => {
+    const { ptr, size } = koffi.decode(span, 'Discord_Span') as { ptr: bigint; size: number }
+    const count = Number(size)
+    if (!ptr || count === 0) return []
+    return Array.from({ length: count }, (_, i) => BigInt(koffi.decode(ptr + BigInt(i * 8), 'uint64_t') as number))
+  }
+})
+
+describe('chat do Discord: listas de mensagens (koffi)', () => {
+  it('o erro da app: um span que chega por valor ao callback já vem lido', async () => {
+    const koffi = await loadSpans()
+    const lib = sdkLib(koffi)
+    const mem = koffi.alloc('uint64_t', 2)
+    // o que o koffi entrega a um callback "void GetMessagesCallback(void *result, Discord_MessageHandleSpan messages, …)"
+    const span = { ptr: koffi.address(mem), size: 2 }
+    expect(() => lib.readSpan(span)).toThrow(/expected pointer/)
+    fixSdkLib(lib, koffi, () => undefined)
+    expect(lib.readSpan(span)).toEqual([span.ptr, span.ptr + 8n])
+    koffi.free?.(mem)
+  })
+
+  it('ids em lista (uint64) leem-se da memória certa', async () => {
+    const koffi = await loadSpans()
+    const lib = sdkLib(koffi)
+    fixSdkLib(lib, koffi, () => undefined)
+    const mem = koffi.alloc('uint64_t', 2)
+    ;(koffi.encode as unknown as (...a: unknown[]) => void)(mem, 'uint64_t', [5n, 7n], 2)
+    expect(lib.readUInt64Span({ ptr: koffi.address(mem), size: 2 })).toEqual([5n, 7n])
+    expect(lib.readUInt64Span({ ptr: 0n, size: 0 })).toEqual([])
+    koffi.free?.(mem)
+  })
+
+  it('um ponteiro para o span continua a ler-se como antes', async () => {
+    const koffi = await loadSpans()
+    const lib = sdkLib(koffi)
+    fixSdkLib(lib, koffi, () => undefined)
+    fixSdkLib(lib, koffi, () => undefined) // duas vezes não embrulha duas vezes
+    const mem = koffi.alloc('uint64_t', 3)
+    const out = koffi.alloc('Discord_Span', 1)
+    koffi.encode(out, 'Discord_Span', { ptr: koffi.address(mem), size: 3 })
+    expect(lib.readSpan(out)).toHaveLength(3)
+    koffi.free?.(out)
+    koffi.free?.(mem)
+  })
+
+  it('um erro dentro de um callback do Discord fica registado e não rebenta a app', () => {
+    let registered: ((...a: unknown[]) => unknown) | null = null
+    const lib: SdkLib = { registerCallback: (_t, fn) => { registered = fn; return 1 } }
+    const log = vi.fn()
+    fixSdkLib(lib, { alloc: () => null, encode: () => undefined }, log)
+    lib.registerCallback?.('GetMessagesCallback', () => { throw new Error('Unexpected Object value') })
+    expect(() => registered?.('x')).not.toThrow()
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Unexpected Object value'))
+    lib.registerCallback?.('OutroCallback', (a) => `ok ${String(a)}`)
+    expect(registered!('y')).toBe('ok y')
+  })
+
+  it('um pedido sem resposta acaba em erro em vez de deixar o chat pendurado', async () => {
+    vi.useFakeTimers()
+    try {
+      const never = withTimeout(new Promise<string>(() => undefined), 15_000, 'mensagens')
+      const check = expect(never).rejects.toThrow('O Discord não respondeu (mensagens)')
+      await vi.advanceTimersByTimeAsync(15_000)
+      await check
+      await expect(withTimeout(Promise.resolve('ok'), 15_000, 'enviar')).resolves.toBe('ok')
+      await expect(withTimeout(Promise.reject(new Error('limite')), 15_000, 'enviar')).rejects.toThrow('limite')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('estados dos amigos do Discord', () => {
+  it('liga os avisos de mudança de amigos com as assinaturas do SDK', async () => {
+    const koffi = await load()
+    protoOnce(koffi)
+    const calls: unknown[][] = []
+    const callbacks: Array<(...a: unknown[]) => unknown> = []
+    const tracked: unknown[] = []
+    const lib: SdkCallbacks = {
+      func: (decl) => { expect(decl).toMatch(/^void Discord_Client_Set\w+Callback\(void \*self, void \*cb, void \*cbFree, void \*cbUserData\)$/); return (...a) => { calls.push([decl.split('(')[0], ...a]) } },
+      // as declarações têm de ser aceites pelo koffi verdadeiro
+      defineCallback: (decl) => (koffi.proto as unknown as (d: string) => unknown)(decl),
+      registerCallback: (_t, fn) => { callbacks.push(fn); return `cb${callbacks.length}` }
+    }
+    const onChange = vi.fn()
+    expect(watchFriends(lib, 'client', (cb) => tracked.push(cb), onChange, () => undefined)).toBe(4)
+    expect(calls.map((c) => c[0])).toEqual([
+      'void Discord_Client_SetUserUpdatedCallback',
+      'void Discord_Client_SetRelationshipGroupsUpdatedCallback',
+      'void Discord_Client_SetRelationshipCreatedCallback',
+      'void Discord_Client_SetRelationshipDeletedCallback'
+    ])
+    expect(calls[0].slice(1)).toEqual(['client', 'cb1', null, null])
+    expect(tracked).toEqual(['cb1', 'cb2', 'cb3', 'cb4'])
+    callbacks[0](123n, null)
+    callbacks[2](5n, true, null)
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+
+  it('um aviso que o SDK não tenha fica de fora sem parar os outros', () => {
+    const log = vi.fn()
+    const lib: SdkCallbacks = {
+      func: (decl) => { if (decl.includes('RelationshipGroups')) throw new Error('Cannot find function'); return () => undefined },
+      defineCallback: (d) => d,
+      registerCallback: () => 'cb'
+    }
+    expect(watchFriends(lib, 'client', () => undefined, () => undefined, log)).toBe(3)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Cannot find function'))
+  })
+
+  it('várias mudanças seguidas dão um só aviso', async () => {
+    vi.useFakeTimers()
+    try {
+      const fn = vi.fn()
+      const go = coalesce(fn, 3_000)
+      go(); go(); go()
+      expect(fn).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(fn).toHaveBeenCalledTimes(1)
+      go()
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(fn).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -4,7 +4,7 @@ import type { GambitApi, LaunchResult, NativeExeError } from '../../shared/api'
 export const api = (): GambitApi => (window as unknown as { gambit: GambitApi }).gambit
 
 /** Vai buscar dados ao núcleo e repete quando o núcleo avisa que mudaram. */
-export function useData<T>(load: (a: GambitApi) => Promise<T>, deps: unknown[]): { data: T | null; error: boolean } {
+export function useData<T>(load: (a: GambitApi) => Promise<T>, deps: unknown[]): { data: T | null; error: boolean; reload: () => void } {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState(false)
   const loadRef = useRef(load)
@@ -26,7 +26,7 @@ export function useData<T>(load: (a: GambitApi) => Promise<T>, deps: unknown[]):
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 
-  return { data, error }
+  return { data, error, reload: run }
 }
 
 const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {

@@ -3,8 +3,16 @@ import type { DetectedGame, Detector } from './types'
 const UNINSTALL = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
 
 /** Identificador interno (o --uid do desinstalador) → código da Battle.net usado em battlenet://, como no Playnite. */
-export const BNET_PRODUCTS: { uid: string; code: string; name: string }[] = [
+export const BNET_PRODUCTS: { uid: string; code: string; name: string; id?: string }[] = [
   { uid: 'wow', code: 'WoW', name: 'World of Warcraft' },
+  // as outras versões do WoW instalam-se ao lado do Retail, cada uma com o seu --uid: são jogos à parte.
+  // O Classic e o Classic Era abrem os dois pelo código WoWC (a Battle.net escolhe a versão), por isso o id leva a versão depois de '#'.
+  { uid: 'wow_classic', code: 'WoWC', name: 'World of Warcraft Classic' },
+  { uid: 'wow_classic_era', code: 'WoWC', name: 'World of Warcraft Classic Era', id: 'WoWC#era' },
+  { uid: 'wow_anniversary', code: 'WoWC', name: 'World of Warcraft Classic Anniversary', id: 'WoWC#anniversary' },
+  { uid: 'wow_classic_anniversary', code: 'WoWC', name: 'World of Warcraft Classic Anniversary', id: 'WoWC#anniversary' },
+  { uid: 'wow_forever', code: 'WoWF', name: 'World of Warcraft: Forever' },
+  { uid: 'wowf', code: 'WoWF', name: 'World of Warcraft: Forever' },
   { uid: 'diablo3', code: 'D3', name: 'Diablo III' },
   { uid: 's2', code: 'S2', name: 'StarCraft II' },
   { uid: 's1', code: 'S1', name: 'StarCraft' },
@@ -36,11 +44,17 @@ export const BNET_PRODUCTS: { uid: string; code: string; name: string }[] = [
 ]
 
 /** O uid pode trazer sufixos de região ou versão (por exemplo "wow_enus"): conta o prefixo mais comprido. */
-export function bnetProduct(uid: string): { code: string; name: string } | null {
+export function bnetProduct(uid: string): { code: string; name: string; id: string } | null {
   const u = uid.toLowerCase()
   const hit = BNET_PRODUCTS.filter((p) => u.startsWith(p.uid)).sort((a, b) => b.uid.length - a.uid.length)[0]
-  return hit ? { code: hit.code, name: hit.name } : null
+  return hit ? { code: hit.code, name: hit.name, id: hit.id ?? hit.code } : null
 }
+
+/** Código para battlenet://: o id sem a versão (WoWC#era → WoWC). */
+export const bnetLaunchCode = (platformGameId: string): string => platformGameId.split('#')[0]
+
+/** Versões do WoW: o nome do desinstalador pode ser só "World of Warcraft" e juntava-as ao Retail. */
+const VARIANT = (p: { code: string; id: string }): boolean => p.id !== 'WoW' && p.id.startsWith('WoW')
 
 /** Jogos instalados pela Battle.net: entradas de desinstalação que chamam o desinstalador da Blizzard com --uid. */
 export const detectBattleNet: Detector = async ({ reg, log }) => {
@@ -52,13 +66,13 @@ export const detectBattleNet: Detector = async ({ reg, log }) => {
       const m = /Battle\.net.*--uid=([^\s"]+)/i.exec(v.UninstallString ?? '')
       if (!m) continue
       const product = bnetProduct(m[1])
-      if (!product || seen.has(product.code)) continue
-      seen.add(product.code)
+      if (!product || seen.has(product.id)) continue
+      seen.add(product.id)
       const installDir = (v.InstallLocation ?? '').trim().replace(/^"+|"+$/g, '').replace(/[\\/]+$/, '') || null
       games.push({
         platform: 'battlenet',
-        platformGameId: product.code,
-        name: v.DisplayName?.trim() || product.name,
+        platformGameId: product.id,
+        name: VARIANT(product) ? product.name : v.DisplayName?.trim() || product.name,
         installDir,
         exePath: null,
         installed: true

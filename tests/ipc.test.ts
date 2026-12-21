@@ -8,6 +8,10 @@ import { loadSteamKey } from '../src/main/secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from '../src/main/steam/api'
 import { treeFs } from './platform/drivesFake'
 import { defaultOverlayLayout } from '../src/shared/overlayLayout'
+import { mkdtempSync, readdirSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { readCustomCover } from '../src/main/library/customCovers'
 
 const KEY = 'a'.repeat(32)
 
@@ -840,5 +844,39 @@ describe('Big Picture (ipc)', () => {
     await hh.setBigPicture(false)
     expect(got).toEqual([true, false])
     await expect(hh.setBigPicture('sim' as never)).rejects.toThrow()
+  })
+})
+
+describe('mudar a imagem de um jogo (ipc)', () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)])
+  let dir: string
+  let wow: number
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'capas-'))
+    deps.coversDir = dir
+    wow = repo.upsertGame(db, { name: 'World of Warcraft', coverUrl: null, preferredPlatform: 'battlenet', exePath: null, installed: true })
+    repo.addPlatformLink(db, wow, { platform: 'battlenet', platformGameId: 'WoW', installDir: null })
+  })
+  const cover = (id: number): string | null => (db.prepare('SELECT cover_url AS c FROM games WHERE id = ?').get(id) as { c: string | null }).c
+
+  it('escolher guarda a imagem e o jogo passa a mostrá-la; automática volta atrás', async () => {
+    deps.pickImage = async () => PNG
+    expect(await h.setGameCover(wow, 'escolher')).toEqual({ ok: true })
+    expect(cover(wow)).toMatch(new RegExp(`^gambit-capa://jogo/${wow}\\?v=\\d+$`))
+    expect(readCustomCover(dir, cover(wow) as string)?.mime).toBe('image/png')
+    expect(changed).toBeGreaterThan(0)
+    expect(await h.setGameCover(wow, 'automatica')).toEqual({ ok: true })
+    expect(cover(wow)).toBeNull()
+    expect(readdirSync(dir)).toEqual([])
+  })
+
+  it('recusa ficheiros que não são imagens, a janela cancelada e os jogos da Steam', async () => {
+    deps.pickImage = async () => Buffer.from('MZ isto é um exe')
+    expect(await h.setGameCover(wow, 'escolher')).toEqual({ ok: false, error: 'formato' })
+    deps.pickImage = async () => null
+    expect(await h.setGameCover(wow, 'escolher')).toEqual({ ok: false, error: 'cancelado' })
+    expect(await h.setGameCover(gameId, 'escolher')).toEqual({ ok: false, error: 'steam' })
+    expect(cover(wow)).toBeNull()
+    await expect(h.setGameCover(wow, 'apagar' as never)).rejects.toThrow()
   })
 })

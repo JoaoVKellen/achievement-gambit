@@ -71,6 +71,7 @@ import {
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
+import { customCoverUrl, removeCustomCover, saveCustomCover } from './library/customCovers'
 import { discoverDue, discoverRefreshing, discoverView, readPromos, searchForWishlist } from './discover/discover'
 import { addWishlistItem, getWishlistItem, removeWishlistItem, setWishlistAlert, setWishlistTarget, wishlistView, MAX_TITLE } from './discover/wishlist'
 import { steamAppUrl, steamImage } from './discover/steamStore'
@@ -118,6 +119,10 @@ export interface IpcDeps {
   pickFolder?(): Promise<string | null>
   /** janela do Windows para escolher o .exe de um jogo sem loja */
   pickExe?(): Promise<string | null>
+  /** janela do Windows para escolher uma imagem (capa de um jogo); devolve os bytes */
+  pickImage?(): Promise<Buffer | null>
+  /** pasta das capas escolhidas à mão */
+  coversDir?: string
   /** ficheiros do PC (verificar o executável escolhido) */
   fs?: FileSystem
   /** abre uma pasta no Explorador do Windows */
@@ -800,6 +805,32 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const other = repo.findGameIdByName(db, clean)
       if (other !== null && other !== g.id) return { ok: false, error: 'existe' }
       repo.renameGame(db, g.id, clean)
+      deps.onChanged?.()
+      return { ok: true }
+    },
+
+    async setGameCover(gameId, action) {
+      const id = requireId(gameId)
+      if (action !== 'escolher' && action !== 'automatica') throw new Error('Ação inválida')
+      const game = repo.listGames(db).find((g) => g.id === id)
+      if (!game) throw new Error('Jogo não encontrado')
+      // os jogos da Steam mostram sempre a arte da Steam
+      if (game.platforms.some((p) => p.platform === 'steam')) return { ok: false, error: 'steam' }
+      const dir = deps.coversDir
+      if (!dir) return { ok: false, error: 'cancelado' }
+      if (action === 'automatica') {
+        removeCustomCover(dir, id)
+        repo.setCover(db, id, null)
+        // volta a procurar a imagem automática no próximo ciclo
+        repo.setSyncState(db, `cover_checked_${id}`, '0')
+        deps.onChanged?.()
+        return { ok: true }
+      }
+      const bytes = deps.pickImage ? await deps.pickImage() : null
+      if (!bytes) return { ok: false, error: 'cancelado' }
+      const err = saveCustomCover(dir, id, bytes)
+      if (err) return { ok: false, error: err }
+      repo.setCover(db, id, customCoverUrl(id, Date.now()))
       deps.onChanged?.()
       return { ok: true }
     },

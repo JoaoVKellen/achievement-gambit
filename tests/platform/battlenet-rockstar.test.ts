@@ -31,6 +31,29 @@ describe('Battle.net', () => {
       { platform: 'battlenet', platformGameId: 'Fen', name: 'Diablo IV', installDir: null, exePath: null, installed: true }
     ])
   })
+  it('o WoW Retail e o WoW Forever (ou o Classic) são jogos à parte, cada um com o seu código', async () => {
+    const bnet = (uid: string, dir: string, name = 'World of Warcraft') => ({
+      DisplayName: name,
+      UninstallString: `"C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe" --lang=enUS --uid=${uid} --displayname="${name}"`,
+      InstallLocation: dir
+    })
+    const reg = fakeRegistry({
+      [U + '\\World of Warcraft']: bnet('wow', 'C:\\Games\\World of Warcraft\\_retail_'),
+      [U + '\\World of Warcraft Forever']: bnet('wow_forever', 'C:\\Games\\World of Warcraft\\_forever_'),
+      [U + '\\World of Warcraft Classic']: bnet('wow_classic_era', 'C:\\Games\\World of Warcraft\\_classic_era_', 'World of Warcraft Classic')
+    })
+    const games = await detectBattleNet({ fs: fakeFs({}), reg, log: () => undefined })
+    expect(games.map((g) => [g.platformGameId, g.name])).toEqual([
+      ['WoW', 'World of Warcraft'],
+      ['WoWF', 'World of Warcraft: Forever'],
+      ['WoWC#era', 'World of Warcraft Classic Era']
+    ])
+    expect(playTarget({ platform: 'battlenet', platformGameId: 'WoWF', installDir: null }, null)).toEqual({ kind: 'uri', value: 'battlenet://WoWF' })
+    expect(playTarget({ platform: 'battlenet', platformGameId: 'WoWC#era', installDir: null }, null)).toEqual({ kind: 'uri', value: 'battlenet://WoWC' })
+    expect(installTarget({ platform: 'battlenet', platformGameId: 'WoWC#era', installDir: null })).toBe('battlenet://WoWC')
+    expect(bnetProduct('wow_enus')?.id).toBe('WoW')
+    expect(bnetProduct('wow_classic_ptr')?.id).toBe('WoWC')
+  })
   it('jogar e instalar abrem a Battle.net no jogo', () => {
     const link = { platform: 'battlenet' as const, platformGameId: 'Pro', installDir: null }
     expect(playTarget(link, null)).toEqual({ kind: 'uri', value: 'battlenet://Pro' })

@@ -178,17 +178,17 @@ function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; 
 /** Amigos do Discord: quem está a jogar no Gambit, online e offline, com chat e perfil Gambit. */
 export function Friends(): JSX.Element {
   const t = useTheme()
-  const { data: view } = useData((a) => a.getDiscord(), [])
+  const { data: view, reload } = useData((a) => a.getDiscord(), [])
   const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string } | null>(null)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     // os estados dos amigos mudam sem aviso: volta a ler de 30 em 30 s
     const id = setInterval(() => {
       setNow(Date.now())
-      void api().getDiscord().catch(() => undefined)
+      reload()
     }, 30_000)
     return () => clearInterval(id)
-  }, [])
+  }, [reload])
   if (!view) return <Screen><PageTitle>Amigos</PageTitle></Screen>
   const friend = open ? view.friends.find((f) => f.id === open.id) : undefined
   const groups: [string, FriendView[]][] = [

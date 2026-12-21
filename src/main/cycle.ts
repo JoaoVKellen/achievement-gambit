@@ -7,6 +7,7 @@ import { recomputeProgress, syncSteam } from './steam/sync'
 import { syncAccount, type AccountDeps } from './accounts/sync'
 import type { AccountProvider, Fetch } from './accounts/types'
 import { runFallback } from './achievements/fallback'
+import { findCovers } from './library/covers'
 import { runSaveRules } from './saves/engine'
 import type { SaveEnv } from './saves/rules'
 import { SAVE_PACKS } from './saves/packs'
@@ -116,6 +117,10 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
     } catch (e) {
       deps.log(`Plano de recurso falhou: ${String(e)}`)
     }
+  }
+  if (deps.fallback) {
+    const n = await findCovers({ db, http: deps.fallback.http, nowSec, log: deps.log })
+    if (n > 0) step(deps)
   }
   await confirmBySaves(deps, nowSec)
   try {

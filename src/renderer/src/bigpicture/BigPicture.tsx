@@ -227,6 +227,18 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     return () => { actionRef.current = null }
   }, [actionRef, handle])
 
+  // Esc no teclado: sai do Big Picture (com o Centro de controlo aberto, fecha-o primeiro)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.repeat) return
+      e.preventDefault()
+      if (cc) setCc(false)
+      else exit()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [cc, exit])
+
   // o comando foi desligado a meio: pergunta se volta ao modo normal
   const wasConnected = useRef(padConnected)
   useEffect(() => {
@@ -281,6 +293,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
         <TopBar
           g={g} tab={tab} showTabs={gameId === null} tabsFocused={!cc && gameId === null && zone === 'tabs'}
           onPick={(t) => { setTab(t); setZone('tabs') }} media={media.media} avatar={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} name={profile?.name ?? null}
+          onExit={exit}
         />
 
         {gameId === null && tab === 0 && (
@@ -431,16 +444,26 @@ function Stat({ value, label }: { value: string; label: string }): JSX.Element {
   )
 }
 
-function TopBar({ g, tab, showTabs, tabsFocused, onPick, media, avatar, name }: {
+function TopBar({ g, tab, showTabs, tabsFocused, onPick, media, avatar, name, onExit }: {
   g: PadGlyphs; tab: number; showTabs: boolean; tabsFocused: boolean; onPick: (t: number) => void
-  media: ReturnType<typeof useMedia>['media']; avatar: string | null; name: string | null
+  media: ReturnType<typeof useMedia>['media']; avatar: string | null; name: string | null; onExit: () => void
 }): JSX.Element {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const h = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(h) }, [])
   const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 40, height: 64, padding: '0 64px', display: 'flex', alignItems: 'center', zIndex: 5 }}>
-      <div style={{ width: 460, fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em' }}>Gambit</div>
+      <div style={{ width: 460, display: 'flex', alignItems: 'center', gap: 22 }}>
+        <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em' }}>Gambit</span>
+        {/* saída sempre à vista, para quem está com o rato ou o teclado */}
+        <button
+          type="button" className="bp-btn bp-glass" onClick={onExit} aria-label="Sair do Big Picture" title="Sair do Big Picture (Esc)"
+          style={{ height: 52, padding: '0 10px 0 20px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 12, fontSize: 18, fontWeight: 600, color: '#F2F3F7' }}
+        >
+          Sair
+          <kbd aria-hidden="true" style={{ fontFamily: 'inherit', fontSize: 14, fontWeight: 700, padding: '6px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)' }}>Esc</kbd>
+        </button>
+      </div>
       <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
         {showTabs && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>

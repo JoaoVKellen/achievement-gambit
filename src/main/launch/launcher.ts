@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { win32 } from 'node:path'
 import type { PlatformLink } from '../db/repo'
+import { bnetLaunchCode } from '../platform/battlenet'
 
 export interface LaunchTarget {
   kind: 'uri' | 'exe'
@@ -45,7 +46,7 @@ export function playTarget(link: PlatformLink, exePath: string | null): LaunchTa
       // abre a página do jogo na Microsoft Store, onde está o botão Jogar
       return { kind: 'uri', value: `ms-windows-store://pdp/?PFN=${id}` }
     case 'battlenet':
-      return { kind: 'uri', value: `battlenet://${id}` }
+      return { kind: 'uri', value: `battlenet://${encodeURIComponent(bnetLaunchCode(link.platformGameId))}` }
     case 'rockstar':
       // o executável do jogo arranca-o pelo Rockstar Games Launcher
       if (!exePath) throw new Error('Jogo Rockstar sem executável')
@@ -85,7 +86,7 @@ export function installTarget(link: PlatformLink): string | null {
     case 'xbox':
       return `ms-windows-store://pdp/?PFN=${id}`
     case 'battlenet':
-      return `battlenet://${id}`
+      return `battlenet://${encodeURIComponent(bnetLaunchCode(link.platformGameId))}`
     case 'rockstar':
       return null
     case 'psn':

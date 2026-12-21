@@ -16,6 +16,24 @@ describe('Amigos', () => {
     expect(within(screen.getByRole('region', { name: 'Offline' })).getByText('Tiago')).toBeTruthy()
   })
 
+  it('os estados dos amigos atualizam-se sozinhos de 30 em 30 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const allOffline = discordView.friends.map((f) => ({ ...f, status: 'offline' as const, playing: null }))
+      const getDiscord = vi.fn(async (): Promise<typeof discordView> => ({ ...discordView, friends: allOffline }))
+      installFakeApi({ getDiscord })
+      render(<Friends />)
+      await screen.findByRole('region', { name: 'Offline' })
+      expect(screen.queryByRole('region', { name: 'Online' })).toBeNull()
+      getDiscord.mockImplementation(async () => discordView)
+      await vi.advanceTimersByTimeAsync(30_000)
+      const online = await screen.findByRole('region', { name: 'Online' })
+      expect(within(online).getByText('Rita')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('foto que não carrega mostra a inicial do nome, não o ícone partido', async () => {
     const friends = discordView.friends.map((f) => ({ ...f, avatarUrl: `https://cdn.discordapp.com/avatars/${f.id}/${'a'.repeat(32)}.png?size=128` }))
     installFakeApi({ getDiscord: vi.fn(async () => ({ ...discordView, friends })) })

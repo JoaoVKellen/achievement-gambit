@@ -28,7 +28,7 @@ export function bannerSources(g: Pick<GameView, 'steamAppId' | 'coverUrl'>): str
 function Banner({ game }: { game: GameView }): JSX.Element {
   const sources = bannerSources(game)
   const [stage, setStage] = useState(0)
-  useEffect(() => setStage(0), [game.id, game.steamAppId])
+  useEffect(() => setStage(0), [game.id, game.steamAppId, game.coverUrl])
   const src = sources[stage]
   return (
     <>
@@ -44,12 +44,21 @@ function Banner({ game }: { game: GameView }): JSX.Element {
   )
 }
 
+const COVER_ERRORS: Record<'cancelado' | 'vazio' | 'grande' | 'formato' | 'steam', string | null> = {
+  cancelado: null,
+  vazio: 'Esse ficheiro está vazio.',
+  grande: 'A imagem tem de ter menos de 8 MB.',
+  formato: 'Só dá para usar PNG, JPG, WebP ou GIF.',
+  steam: 'Os jogos da Steam usam sempre a imagem da Steam.'
+}
+
 export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: { id: number; onBack: () => void; backLabel?: string; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id])
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
   const [showOptions, setShowOptions] = useState(false)
+  const [coverNote, setCoverNote] = useState<string | null>(null)
   // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
   const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id])
   const details = store.data?.d ?? null
@@ -117,6 +126,23 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               Opções
             </button>
           )}
+          {game.steamAppId === null && (
+            <button type="button"
+              onClick={() => {
+                setCoverNote(null)
+                void api().setGameCover(game.id, 'escolher').then((r) => setCoverNote(r.ok ? null : COVER_ERRORS[r.error]), () => setCoverNote('Não foi possível mudar a imagem.'))
+              }}
+              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              Mudar imagem
+            </button>
+          )}
+          {game.steamAppId === null && game.coverUrl?.startsWith('gambit-capa:') && (
+            <button type="button"
+              onClick={() => { setCoverNote(null); void api().setGameCover(game.id, 'automatica').catch(() => undefined) }}
+              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              Imagem automática
+            </button>
+          )}
           {game.steamAppId !== null && (
             <a href={`https://steamdb.info/app/${game.steamAppId}/`} target="_blank" rel="noreferrer"
               style={{ display: 'inline-flex', alignItems: 'center', height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
@@ -124,6 +150,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
             </a>
           )}
         </div>
+        {coverNote && <p role="alert" style={{ position: 'relative', margin: 0, fontSize: 13, color: '#FFFFFF' }}>{coverNote}</p>}
         {game.chosenPlatform && choices.length > 1 && (
           <p style={{ position: 'relative', margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
             Loja lembrada: {PLATFORM_NAMES[game.chosenPlatform]} ·{' '}

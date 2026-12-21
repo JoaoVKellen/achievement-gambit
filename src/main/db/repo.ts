@@ -352,6 +352,11 @@ export function setPlaytimeMinutes(db: Db, platform: Platform, platformGameId: s
   )
 }
 
+/** Muda a capa de um jogo (null tira-a). */
+export function setCover(db: Db, gameId: number, coverUrl: string | null): void {
+  db.prepare('UPDATE games SET cover_url = ? WHERE id = ?').run(coverUrl, gameId)
+}
+
 export function setCoverIfMissing(db: Db, gameId: number, coverUrl: string): void {
   db.prepare('UPDATE games SET cover_url = ? WHERE id = ? AND cover_url IS NULL').run(coverUrl, gameId)
 }

@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.12.3
+
+- World of Warcraft: o Retail, o Forever e o Classic passam a ser jogos separados na Biblioteca, cada um com o seu botão Jogar.
+- Jogos sem imagem (Battle.net, jogos sem loja, alguns da Xbox) vão buscar a capa à Steam quando o jogo também lá está.
+- Na página de qualquer jogo sem imagem da Steam há "Mudar imagem" para escolheres uma imagem do PC, e "Imagem automática" para voltar atrás.
+
 ## 0.12.2
 
 - Overlay à medida: em Definições › Overlay escolhes o que aparece no overlay e o que fica fixo por cima do jogo, e em "Arrumar widgets" arrastas cada um para onde quiseres.

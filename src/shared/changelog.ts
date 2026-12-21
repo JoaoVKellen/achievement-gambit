@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.12.3',
+    items: [
+      'Amigos: abrir uma conversa ou enviar uma mensagem já não fecha a app com um erro. Se o Discord não responder, aparece um aviso em vez de ficar à espera.',
+      'Amigos: os estados (online, ausente, ocupado) atualizam-se quando o Discord avisa, e a lista volta a ler-se de 30 em 30 s. Antes ficava toda a gente "Offline".',
+      'Big Picture: botão "Sair" sempre à vista no canto de cima, e o Esc no teclado também sai.',
+      'World of Warcraft: o Retail, o Forever e o Classic passam a ser jogos separados na Biblioteca, cada um com o seu botão Jogar.',
+      'Jogos sem imagem (Battle.net, jogos sem loja, alguns da Xbox) vão buscar a capa à Steam quando o jogo também lá está.',
+      'Na página de qualquer jogo sem imagem da Steam há "Mudar imagem" para escolheres uma imagem do PC, e "Imagem automática" para voltar atrás.'
+    ]
+  },
+  {
     version: '0.12.2',
     items: [
       'Overlay à medida: em Definições › Overlay escolhes o que aparece no overlay e o que fica fixo por cima do jogo, e em "Arrumar widgets" arrastas cada um para onde quiseres.',

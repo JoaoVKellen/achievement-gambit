@@ -46,6 +46,31 @@ describe('Game SteamDB', () => {
     expect(link.getAttribute('rel')).toBe('noreferrer')
   })
 
+  it('jogo sem imagem da Steam: Mudar imagem escolhe um ficheiro, e Imagem automática aparece depois', async () => {
+    const wow = { ...game, steamAppId: null, coverUrl: null, platforms: ['battlenet' as const], preferredPlatform: 'battlenet' as const }
+    const api = installFakeApi({
+      getGame: vi.fn(async () => wow),
+      setGameCover: vi.fn(async () => ({ ok: false as const, error: 'formato' as const }))
+    })
+    const { unmount } = render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    fireEvent.click(await screen.findByRole('button', { name: 'Mudar imagem' }))
+    await waitFor(() => expect(api.setGameCover).toHaveBeenCalledWith(wow.id, 'escolher'))
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Só dá para usar PNG, JPG, WebP ou GIF.')
+    expect(screen.queryByRole('button', { name: 'Imagem automática' })).toBeNull()
+    unmount()
+    installFakeApi({ getGame: vi.fn(async () => ({ ...wow, coverUrl: `gambit-capa://jogo/${wow.id}?v=1` })) })
+    render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    expect(await screen.findByRole('button', { name: 'Imagem automática' })).toBeTruthy()
+    expect((screen.getByTestId('game-banner') as HTMLImageElement).getAttribute('src')).toBe(`gambit-capa://jogo/${wow.id}?v=1`)
+  })
+
+  it('jogo da Steam não mostra Mudar imagem', async () => {
+    installFakeApi()
+    render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    await screen.findByRole('link', { name: 'Ver no SteamDB' })
+    expect(screen.queryByRole('button', { name: 'Mudar imagem' })).toBeNull()
+  })
+
   it('jogo sem appid Steam não mostra a ligação', async () => {
     installFakeApi({ getGame: async () => ({ ...game, steamAppId: null, platforms: ['epic'], preferredPlatform: 'epic' }) })
     render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })

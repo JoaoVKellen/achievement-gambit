@@ -69,3 +69,128 @@ export function fixVoidGetters(koffi: KoffiLoader): void {
   }) as KoffiLoader['load']
   k[LOAD_PATCHED] = true
 }
+
+/** O que usamos da biblioteca carregada pela @discordkit/native (client.lib). */
+export interface SdkLib {
+  readSpan?: (span: unknown) => unknown[]
+  readUInt64Span?: (span: unknown) => unknown[]
+  registerCallback?: (type: unknown, fn: (...args: unknown[]) => unknown) => unknown
+}
+
+/** O que usamos do koffi para voltar a pôr um span em memória. */
+export interface KoffiSpans {
+  alloc: (type: string, n: number) => unknown
+  encode: (ref: unknown, type: string, value: unknown) => void
+  free?: (ref: unknown) => void
+}
+
+const SPANS_PATCHED = Symbol.for('gambit.discord.spans')
+
+/** Um span que o koffi já leu ({ ptr, size }), em vez de um ponteiro para ele. */
+const isDecodedSpan = (v: unknown): v is { ptr: unknown; size: unknown } =>
+  typeof v === 'object' && v !== null && !ArrayBuffer.isView(v) && 'ptr' in v && 'size' in v
+
+/**
+ * A @discordkit/native 0.4.0 recebe as listas de mensagens por valor nos callbacks (o koffi entrega-as já
+ * como { ptr, size }) e depois tenta lê-las como se fossem um ponteiro: "Unexpected Object value for
+ * reference, expected pointer", e a app rebentava ao abrir uma conversa. Aqui o span volta a ir para
+ * memória antes de ser lido, e um erro dentro de um callback do Discord fica registado em vez de
+ * rebentar a app.
+ */
+export function fixSdkLib(lib: SdkLib, koffi: KoffiSpans, log: (m: string) => void): void {
+  const l = lib as SdkLib & { [SPANS_PATCHED]?: true }
+  if (l[SPANS_PATCHED]) return
+  for (const k of ['readSpan', 'readUInt64Span'] as const) {
+    const read = l[k]
+    if (typeof read !== 'function') continue
+    l[k] = (span: unknown) => {
+      if (!isDecodedSpan(span)) return read.call(l, span)
+      const out = koffi.alloc('Discord_Span', 1)
+      try {
+        koffi.encode(out, 'Discord_Span', span)
+        return read.call(l, out)
+      } finally {
+        koffi.free?.(out)
+      }
+    }
+  }
+  const register = l.registerCallback
+  if (typeof register === 'function') {
+    l.registerCallback = (type, fn) =>
+      register.call(l, type, (...args: unknown[]) => {
+        try {
+          return fn(...args)
+        } catch (e) {
+          log(`Discord: erro num callback (${e instanceof Error ? e.message : String(e)})`)
+          return undefined
+        }
+      })
+  }
+  l[SPANS_PATCHED] = true
+}
+
+/** Um pedido ao Discord que não responde não pode deixar o chat pendurado. */
+export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`O Discord não respondeu (${what})`)), ms)
+    p.then(
+      (v) => { clearTimeout(t); resolve(v) },
+      (e: unknown) => { clearTimeout(t); reject(e) }
+    )
+  })
+}
+
+/** O que usamos da biblioteca do SDK para ligar avisos que a @discordkit/native não liga. */
+export interface SdkCallbacks {
+  func: (declaration: string) => (...args: unknown[]) => unknown
+  defineCallback: (declaration: string) => unknown
+  registerCallback: (type: unknown, fn: (...args: unknown[]) => unknown) => unknown
+}
+
+/** Avisos do Discord quando um amigo muda (estado, jogo, entrou ou saiu da lista). Assinaturas do cdiscord.h. */
+const FRIEND_WATCHERS: Array<[setter: string, callback: string]> = [
+  ['void Discord_Client_SetUserUpdatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitUserUpdatedCallback(uint64_t userId, void *userData)'],
+  ['void Discord_Client_SetRelationshipGroupsUpdatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitRelationshipGroupsUpdatedCallback(uint64_t userId, void *userData)'],
+  ['void Discord_Client_SetRelationshipCreatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitRelationshipCreatedCallback(uint64_t userId, bool isDiscordRelationshipUpdate, void *userData)'],
+  ['void Discord_Client_SetRelationshipDeletedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitRelationshipDeletedCallback(uint64_t userId, bool isDiscordRelationshipUpdate, void *userData)']
+]
+
+/**
+ * A @discordkit/native 0.4.0 só lê a lista de amigos quando pedimos, e o Discord manda os estados (online,
+ * ausente…) depois de a ligação ficar pronta. Sem estes avisos a lista ficava com toda a gente "Offline".
+ * Devolve quantos avisos ficaram ligados; um que a versão do SDK não tenha fica de fora e é registado.
+ */
+export function watchFriends(
+  lib: SdkCallbacks,
+  handle: unknown,
+  track: (cb: unknown) => void,
+  onChange: () => void,
+  log: (m: string) => void
+): number {
+  let n = 0
+  for (const [setter, callback] of FRIEND_WATCHERS) {
+    try {
+      const set = lib.func(setter)
+      const cb = lib.registerCallback(lib.defineCallback(callback), () => onChange())
+      track(cb)
+      set(handle, cb, null, null)
+      n++
+    } catch (e) {
+      log(`Discord: aviso de amigos indisponível (${e instanceof Error ? e.message : String(e)})`)
+    }
+  }
+  return n
+}
+
+/** Junta avisos seguidos num só, para não recarregar a app a cada mudança de estado de um amigo. */
+export function coalesce(fn: () => void, ms: number): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  return () => {
+    if (timer) return
+    timer = setTimeout(() => {
+      timer = null
+      fn()
+    }, ms)
+    ;(timer as { unref?: () => void }).unref?.()
+  }
+}

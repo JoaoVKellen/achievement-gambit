@@ -1,4 +1,6 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell } from 'electron'
+import { readFile } from 'fs/promises'
+import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { darkTone, lightTone } from '../shared/tones'
 import { join } from 'path'
 import { openDatabase, type Db } from './db/database'
@@ -500,6 +502,10 @@ function openMainWindow(): BrowserWindow {
   return w
 }
 
+// capas escolhidas à mão: <img src="gambit-capa://jogo/7"> (tem de ser registado antes de a app estar pronta)
+protocol.registerSchemesAsPrivileged([{ scheme: COVER_SCHEME, privileges: { standard: true, secure: true } }])
+const coversDir = (): string => join(app.getPath('userData'), 'capas')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -517,6 +523,15 @@ if (!app.requestSingleInstanceLock()) {
     .then(() => {
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
       repo.closeOrphanSessions(db)
+      protocol.handle(COVER_SCHEME, (req) => {
+        try {
+          const img = readCustomCover(coversDir(), req.url)
+          if (img) return new Response(new Uint8Array(img.bytes), { headers: { 'Content-Type': img.mime, 'Cache-Control': 'max-age=31536000' } })
+        } catch (e) {
+          console.warn('Capa escolhida ilegível', e)
+        }
+        return new Response(null, { status: 404 })
+      })
       Menu.setApplicationMenu(null)
       applyAppearance(readAppearance(db))
       startBackground()
@@ -557,6 +572,17 @@ if (!app.requestSingleInstanceLock()) {
             }
             const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
             return r.canceled ? null : (r.filePaths[0] ?? null)
+          },
+          coversDir: coversDir(),
+          pickImage: async () => {
+            const opts = {
+              title: 'Escolher a imagem do jogo',
+              properties: ['openFile' as const],
+              filters: [{ name: 'Imagem', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+            }
+            const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
+            const file = r.canceled ? null : r.filePaths[0]
+            return file ? readFile(file) : null
           },
           fs: nodeFileSystem,
           openPath: async (dir) => {
