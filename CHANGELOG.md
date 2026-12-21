@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.12.5
+
+- O chat do Discord no overlay mostra agora todos os teus amigos, e não só os que estão online. Os online aparecem primeiro, com um ponto verde, e a fila percorre-se com a roda do rato.
+
 ## 0.12.4
 
 - Imagens para os jogos que a Steam não tem (World of Warcraft, outros da Battle.net, jogos antigos ou sem loja): em Definições › Imagens dos jogos juntas a chave grátis da SteamGridDB e as capas aparecem sozinhas. A chave fica cifrada só neste PC.

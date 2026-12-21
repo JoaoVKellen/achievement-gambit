@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.12.5',
+    items: [
+      'O chat do Discord no overlay mostra agora todos os teus amigos, e não só os que estão online. Os online aparecem primeiro, com um ponto verde, e a fila percorre-se com a roda do rato.'
+    ]
+  },
+  {
     version: '0.12.4',
     items: [
       'Imagens para os jogos que a Steam não tem (World of Warcraft, outros da Battle.net, jogos antigos ou sem loja): em Definições › Imagens dos jogos juntas a chave grátis da SteamGridDB e as capas aparecem sozinhas. A chave fica cifrada só neste PC.',
