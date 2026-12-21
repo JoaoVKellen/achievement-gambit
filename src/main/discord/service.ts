@@ -1,6 +1,6 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
-import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult, SharedPet } from '../../shared/api'
+import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import type { ProfilePayload, ProfileServer } from './profileServer'
 
@@ -191,15 +191,6 @@ export class DiscordService {
   async tick(): Promise<void> {
     await this.pushProfile()
     await this.refreshFriendProfiles()
-  }
-
-  /** amigos com pet partilhado (dos perfis já guardados) */
-  friendPets(): { friendId: string; friendName: string; pet: SharedPet }[] {
-    if (this.status !== 'ligado') return []
-    return this.deps.social.friends().flatMap((f) => {
-      const pet = this.friendProfiles.get(f.id)?.pet
-      return pet ? [{ friendId: f.id, friendName: f.name, pet }] : []
-    })
   }
 
   async friendProfile(id: string): Promise<FriendProfile | null> {
