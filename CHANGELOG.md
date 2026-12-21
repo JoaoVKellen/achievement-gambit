@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.13.1
+
+- Em Definições › Aparência › Lojas escolhes como aparecem as lojas: só o nome, o ícone e o nome, ou só o ícone. Vale para os filtros, os cartões dos jogos e a página de cada jogo.
+
 ## 0.13.0
 
 - Overlay: os widgets fixos ficam encolhidos durante o jogo e abrem ao passar o rato, com os botões a funcionar. O traço no canto minimiza cada um para uma lingueta na borda do ecrã. O chat fixo mostra as últimas mensagens e tem um botão Responder. Em Definições › Overlay podes desligar o encolher e mostrar outra vez os minimizados.
