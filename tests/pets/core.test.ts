@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BREED_COST, FEED_COST, PetError, bathe, breed, canBreed, emptyState, feed, giveWater, homesUnlocked, levelOf, moodOf, parseState,
-  phaseOf, poolOf, receiveFirstEgg, setSleeping, tick, xpForLevel, type PetState
+  BREED_COST, EGG_CHOICES, FEED_COST, PetError, bathe, breed, canBreed, emptyState, feed, giveWater, homesUnlocked, levelOf, moodOf, parseState,
+  offerEggs, phaseOf, poolOf, receiveFirstEgg, setSleeping, tick, xpForLevel, type PetState
 } from '../../src/shared/pets/core'
 import { seededRng } from '../../src/shared/pets/rng'
 
@@ -54,6 +54,48 @@ describe('primeiro ovo e reserva', () => {
   it('ovos diferentes com sementes diferentes', () => {
     const species = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((n) => receiveFirstEgg(emptyState(), 0, T0, seededRng(n)).pets[0].speciesId))
     expect(species.size).toBeGreaterThan(3)
+  })
+})
+
+describe('escolha do ovo', () => {
+  it('há 3 ovos de espécies diferentes, sorteados uma vez', () => {
+    const s = offerEggs(emptyState(), seededRng(5))
+    expect(s.eggOffer).toHaveLength(EGG_CHOICES)
+    expect(new Set(s.eggOffer).size).toBe(EGG_CHOICES)
+    // voltar a pedir não muda a oferta
+    expect(offerEggs(s, seededRng(99)).eggOffer).toEqual(s.eggOffer)
+  })
+
+  it('o ovo escolhido traz a espécie desse ovo e a oferta desaparece', () => {
+    const s = offerEggs(emptyState(), seededRng(5))
+    for (let i = 0; i < EGG_CHOICES; i++) {
+      const next = receiveFirstEgg(s, 0, T0, seededRng(1), i)
+      expect(next.pets[0].speciesId).toBe(s.eggOffer![i])
+      expect(next.eggOffer).toBeNull()
+    }
+  })
+
+  it('um ovo que não existe dá erro', () => {
+    const s = offerEggs(emptyState(), seededRng(5))
+    expect(() => receiveFirstEgg(s, 0, T0, seededRng(1), EGG_CHOICES)).toThrow(/não existe/)
+    expect(() => receiveFirstEgg(s, 0, T0, seededRng(1), 1.5)).toThrow(/não existe/)
+    expect(() => receiveFirstEgg(s, 0, T0, seededRng(1), -1)).toThrow(/não existe/)
+  })
+
+  it('os pets da versão 1 recomeçam do zero para escolher o ovo', () => {
+    const v1 = { ...withEgg(), version: 1 }
+    const s = parseState(JSON.stringify(v1))
+    expect(s.pets).toEqual([])
+    expect(s.version).toBe(2)
+    expect(s.resetFromV1).toBe(true)
+    // e o recomeço fica guardado: não volta a apagar
+    const chosen = receiveFirstEgg(offerEggs(s, seededRng(2)), 0, T0, seededRng(1), 0)
+    expect(parseState(JSON.stringify(chosen)).pets).toHaveLength(1)
+  })
+
+  it('uma oferta guardada com espécies que não existem é ignorada', () => {
+    const raw = { ...emptyState(), eggOffer: ['brasa', 'nao-existe', 'kitsu'] }
+    expect(parseState(JSON.stringify(raw)).eggOffer).toBeNull()
   })
 })
 

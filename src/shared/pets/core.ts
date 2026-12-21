@@ -74,7 +74,12 @@ export interface Pet {
 }
 
 export interface PetState {
-  version: 1
+  /** 2: escolha do ovo (21 dez). Um estado da versão 1 recomeça do zero, para escolher o ovo. */
+  version: 2
+  /** as espécies dos ovos à escolha, antes do primeiro (o jogador não sabe qual é qual) */
+  eggOffer: string[] | null
+  /** veio de um estado antigo que recomeçou: o pet estava ligado no perfil */
+  resetFromV1?: boolean
   /** XP total do jogador quando recebeu o primeiro ovo */
   baseXp: number
   /** reserva inicial de boas-vindas */
@@ -148,7 +153,7 @@ export function moodOf(needs: Needs): Mood {
 // ---------- reserva de XP ----------
 
 export function emptyState(): PetState {
-  return { version: 1, baseXp: 0, bonus: 0, spent: 0, pets: [], activeId: null, battleDay: null, battleCount: 0, nextId: 1 }
+  return { version: 2, eggOffer: null, baseXp: 0, bonus: 0, spent: 0, pets: [], activeId: null, battleDay: null, battleCount: 0, nextId: 1 }
 }
 
 export function poolOf(state: PetState, playerXp: number): number {
@@ -245,13 +250,31 @@ function newPet(state: PetState, speciesId: string, genes: Stats, rare: boolean,
   }
 }
 
-/** O primeiro ovo: espécie aleatória entre todas, genes aleatórios, 1 em 64 raro. */
-export function receiveFirstEgg(state: PetState, playerXp: number, now: number, rng: Rng): PetState {
+/** Quantos ovos há à escolha para o primeiro pet. */
+export const EGG_CHOICES = 3
+
+/** Sorteia as espécies dos ovos à escolha (diferentes entre si), se ainda não houver. */
+export function offerEggs(state: PetState, rng: Rng): PetState {
+  if (state.pets.length > 0 || (state.eggOffer && state.eggOffer.length === EGG_CHOICES)) return state
+  const pool = [...SPECIES]
+  const offer: string[] = []
+  while (offer.length < EGG_CHOICES && pool.length) offer.push(pool.splice(randInt(rng, 0, pool.length - 1), 1)[0].id)
+  return { ...state, eggOffer: offer }
+}
+
+/**
+ * O primeiro ovo: o jogador escolhe um dos ovos à escolha sem saber a espécie de cada um
+ * (sem escolha, sai um ao acaso). Genes aleatórios, 1 em 64 raro.
+ */
+export function receiveFirstEgg(state: PetState, playerXp: number, now: number, rng: Rng, choice?: number): PetState {
   if (state.pets.length > 0) throw new PetError('Já recebeste o teu ovo.')
-  const sp = pick(rng, SPECIES)
+  if (choice !== undefined && (!Number.isInteger(choice) || choice < 0 || choice >= EGG_CHOICES)) throw new PetError('Esse ovo não existe.')
+  const offered = state.eggOffer && choice !== undefined ? speciesById(state.eggOffer[choice] ?? '') : null
+  const sp = offered ?? pick(rng, SPECIES)
   const pet = newPet(state, sp.id, randomGenes(rng), rng() < 1 / RARE_ODDS, now)
   return {
     ...state,
+    eggOffer: null,
     baseXp: Math.max(0, Math.floor(playerXp)),
     bonus: Math.min(WELCOME_MAX, Math.floor(Math.max(0, playerXp) * WELCOME_SHARE)),
     spent: 0,
@@ -329,15 +352,18 @@ export function cleanNickname(raw: unknown): string | null {
 export function parseState(raw: string | null): PetState {
   if (!raw) return emptyState()
   try {
-    const v = JSON.parse(raw) as PetState
-    if (!v || v.version !== 1 || !Array.isArray(v.pets)) return emptyState()
+    const v = JSON.parse(raw) as PetState | { version: 1 }
+    // os pets da 0.17.0/0.17.1 recomeçam para o jogador escolher o ovo
+    if (v && v.version === 1) return { ...emptyState(), resetFromV1: true }
+    if (!v || v.version !== 2 || !Array.isArray(v.pets)) return emptyState()
     const pets = v.pets
       .filter((p) => p && typeof p.id === 'string' && speciesById(p.speciesId))
       // guardados antes da água: começam com a sede cheia
       .map((p) => (typeof p.needs?.water === 'number' ? p : { ...p, needs: { ...p.needs, water: 100 } }))
       // guardados antes da escolha de golpes: levam os de omissão
       .map((p) => (Array.isArray(p.moves) ? p : { ...p, moves: null }))
-    return { ...emptyState(), ...v, pets }
+    const offer = Array.isArray(v.eggOffer) && v.eggOffer.every((id) => typeof id === 'string' && speciesById(id)) ? v.eggOffer : null
+    return { ...emptyState(), ...v, eggOffer: offer, pets }
   } catch {
     return emptyState()
   }

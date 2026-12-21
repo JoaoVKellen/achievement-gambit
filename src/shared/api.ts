@@ -917,7 +917,8 @@ export interface GambitApi {
   getChallenges(): Promise<ChallengesView>
   /** pet do perfil (ovo, cuidados, criação, lutas) */
   getPets(): Promise<PetsView>
-  receivePetEgg(): Promise<PetsView>
+  /** choice = qual dos ovos à escolha (0 a eggChoices − 1); sem escolha, sai um ao acaso */
+  receivePetEgg(choice?: number): Promise<PetsView>
   /** all = dar toda a reserva de uma vez */
   feedPet(petId: string, all?: boolean): Promise<PetsView>
   bathePet(petId: string): Promise<PetsView>
@@ -1442,6 +1443,8 @@ export interface FriendPetView {
 
 export interface PetsView {
   started: boolean
+  /** quantos ovos há à escolha antes do primeiro pet (0 depois de escolher) */
+  eggChoices: number
   /** XP disponível para dar aos pets */
   pool: number
   feedCost: number

@@ -61,16 +61,34 @@ const open = async (tab?: string): Promise<void> => {
 }
 
 describe('Pet no perfil', () => {
-  it('sem pet, oferece o ovo e mostra-o depois de o receber', async () => {
+  it('sem pet, deixa escolher um de 3 ovos e mostra-o depois de o receber', async () => {
     const egg = card({ hatched: false, phase: 'ovo', phaseName: 'Ovo', level: 1, xp: 0 })
-    installFakeApi({ receivePetEgg: async () => started(egg) })
+    const api = installFakeApi({ receivePetEgg: vi.fn(async () => started(egg)) })
     render(<PetSection />)
     expect(screen.queryByRole('button', { name: 'Abrir o painel do pet' })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Receber o ovo' }))
+    expect(await screen.findByText('Escolhe o teu ovo')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Escolher o ovo \d$/ })).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher o ovo 2' }))
+    await waitFor(() => expect(api.receivePetEgg).toHaveBeenCalledWith(1))
     expect(await screen.findByText('Ovo misterioso')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Chocar · 50 XP' })).toBeTruthy()
     // a espécie fica escondida até chocar
     expect(screen.queryByText(/Brasa/)).toBeNull()
+  })
+
+  it('dá nome ao pet no quadrado do perfil', async () => {
+    const pet = card()
+    const api = installFakeApi({
+      getPets: async () => started(pet),
+      renamePet: vi.fn(async () => started({ ...pet, nickname: 'Pipoca', name: 'Pipoca' }))
+    })
+    render(<PetSection />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dar nome' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome do pet' }), { target: { value: '  Pipoca ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(api.renamePet).toHaveBeenCalledWith('p1', 'Pipoca'))
+    expect(await screen.findByText('Pipoca')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Mudar nome' })).toBeTruthy()
   })
 
   it('o quadrado do perfil cuida dele: comida gasta da reserva, a água é de graça', async () => {

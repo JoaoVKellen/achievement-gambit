@@ -716,7 +716,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       return challengesView(db, nowSec())
     },
     getPets: async () => pets.view(),
-    receivePetEgg: async () => pets.receiveEgg(),
+    receivePetEgg: async (choice) => pets.receiveEgg(choice),
     feedPet: async (id, all) => pets.feed(id, all),
     bathePet: async (id) => pets.bathe(id),
     waterPet: async (id) => pets.water(id),

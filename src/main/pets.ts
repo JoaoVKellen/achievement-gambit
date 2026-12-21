@@ -1,9 +1,9 @@
 import type { Db } from './db/database'
 import * as repo from './db/repo'
 import {
-  BATTLE_XP_LOSS, BATTLE_XP_PER_DAY, BATTLE_XP_WIN, BREED_COOLDOWN_SEC, BREED_COST, BREED_MIN_LEVEL, FEED_COST, HOMES,
+  BATTLE_XP_LOSS, BATTLE_XP_PER_DAY, BATTLE_XP_WIN, BREED_COOLDOWN_SEC, BREED_COST, BREED_MIN_LEVEL, EGG_CHOICES, FEED_COST, HOMES,
   MAX_LEVEL, PHASE_NAMES, PetError, bathe, breed, giveWater, cleanNickname, feed, findPet, homesUnlocked, levelOf, moodFactor, moodOf,
-  nameOf, parseState, phaseOf, poolOf, randomGenes, receiveFirstEgg, replacePet, setSleeping, tick, xpForLevel,
+  nameOf, offerEggs, parseState, phaseOf, poolOf, randomGenes, receiveFirstEgg, replacePet, setSleeping, tick, xpForLevel,
   type HomeId, type Pet, type PetState
 } from '../shared/pets/core'
 import {
@@ -104,7 +104,8 @@ export function cardOf(p: Pet, now: number): PetCardView {
 /** O pet ativo para o perfil partilhado (só quando já chocou). */
 /** A personalização do perfil; quem já tinha começado o pet antes de ele ser opcional continua a vê-lo. */
 export function profileCustomOf(db: Db): ProfileCustom {
-  return parseProfileCustom(repo.getSyncState(db, 'profile_custom'), { pet: loadPets(db).pets.length > 0 })
+  const s = loadPets(db)
+  return parseProfileCustom(repo.getSyncState(db, 'profile_custom'), { pet: s.pets.length > 0 || s.resetFromV1 === true })
 }
 
 /** O pet só se partilha com os amigos se o jogador tiver o Companheiro ligado no perfil. */
@@ -158,7 +159,12 @@ export function createPets(deps: PetsDeps) {
   }
 
   function view(): PetsView {
-    const s = load()
+    let s = load()
+    if (s.pets.length === 0 && !s.eggOffer) {
+      // os ovos à escolha sorteiam-se uma vez e ficam guardados, para não mudarem ao reabrir
+      s = offerEggs(s, deps.rng)
+      savePets(db, s)
+    }
     const t = now()
     const pets = s.pets.map((p) => cardOf(p, t))
     const maxLevel = pets.reduce((m, p) => Math.max(m, p.hatched ? p.level : 0), 0)
@@ -167,6 +173,7 @@ export function createPets(deps: PetsDeps) {
     const used = s.battleDay === today ? s.battleCount : 0
     return {
       started: s.pets.length > 0,
+      eggChoices: s.pets.length > 0 ? 0 : EGG_CHOICES,
       pool: poolOf(s, deps.playerXp()),
       feedCost: FEED_COST,
       breedCost: BREED_COST,
@@ -201,8 +208,9 @@ export function createPets(deps: PetsDeps) {
   return {
     view,
 
-    receiveEgg(): PetsView {
-      return update((s) => receiveFirstEgg(s, deps.playerXp(), now(), deps.rng))
+    receiveEgg(choice: unknown = undefined): PetsView {
+      if (choice !== undefined && typeof choice !== 'number') throw new PetError('Esse ovo não existe.')
+      return update((s) => receiveFirstEgg(s, deps.playerXp(), now(), deps.rng, choice))
     },
 
     feed(id: unknown, all: unknown = false): PetsView {

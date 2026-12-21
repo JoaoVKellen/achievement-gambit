@@ -1,7 +1,7 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
-    version: '0.17.2',
+    version: '0.17.3',
     items: [
       'Ver perfil, em Amigos, abre o perfil inteiro do teu amigo, tal como ele o vê: banner, cor, fundo, moldura, título, vitrine e as secções pela ordem que ele escolheu. Só para ver, com o botão Conversar ao lado.',
       'O teu perfil passa a seguir para os amigos com a tua personalização e as imagens em tamanho reduzido (um GIF grande fica de fora). Continua a ser só para os teus amigos do Discord, e desliga-se em Definições › Discord.',
@@ -10,6 +10,15 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'Também em Definições › Geral: Iniciar o Gambit com o Windows. Ao ligar o PC, a app abre sozinha já em segundo plano.',
       'No perfil, "Horas por loja" passa a chamar-se "Horas por plataforma".',
       'Na Biblioteca, os filtros por loja só mostram as plataformas onde tens jogos.'
+    ]
+  },
+  {
+    version: '0.17.2',
+    items: [
+      'Pet: escolhe um de 3 ovos antes do primeiro pet. Só sabes o que tem cada um quando chocar.',
+      'Dá nome ao teu pet diretamente no quadrado do perfil.',
+      'Os menus do pet passam a ter a mesma letra do resto da app.',
+      'Os pets da 0.17.0 e da 0.17.1 recomeçam uma vez, para poderes escolher o ovo.'
     ]
   },
   {
