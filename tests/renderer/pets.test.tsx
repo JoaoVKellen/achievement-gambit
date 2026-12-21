@@ -84,11 +84,11 @@ describe('Pet no perfil', () => {
     })
     render(<PetSection />)
     fireEvent.click(await screen.findByRole('button', { name: 'Dar nome' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nome do pet' }), { target: { value: '  Pipoca ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Nome do pet' }), { target: { value: '  Pipoca ' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(api.renamePet).toHaveBeenCalledWith('p1', 'Pipoca'))
     expect(await screen.findByText('Pipoca')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Mudar nome' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Mudar nome' })).toBeTruthy()
   })
 
   it('o quadrado do perfil cuida dele: comida gasta da reserva, a água é de graça', async () => {
