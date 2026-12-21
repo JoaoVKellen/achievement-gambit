@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.11.2',
+    items: [
+      'Lista de desejos: os preços já não desaparecem. Quando a Allkeyshop pede para esperar, o resto da lista tenta outra vez ao fim de 15 minutos, e os 200 jogos mais recentes têm preços das keys.',
+      'Os jogos que ainda não saíram dizem "Ainda não saiu", com a data prevista da Steam.'
+    ]
+  },
+  {
     version: '0.11.1',
     items: [
       'Discord: corrigido o erro "Duplicate type name MessageCallback" que impedia o Discord de arrancar.',

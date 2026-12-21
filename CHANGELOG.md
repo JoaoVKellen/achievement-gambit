@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.11.2
+
+- Lista de desejos: os preços já não desaparecem. Quando a Allkeyshop pede para esperar, o resto da lista tenta outra vez ao fim de 15 minutos, e os 200 jogos mais recentes têm preços das keys.
+- Os jogos que ainda não saíram dizem "Ainda não saiu", com a data prevista da Steam.
+
 ## 0.11.1
 
 - Discord: corrigido o erro "Duplicate type name MessageCallback" que impedia o Discord de arrancar.
