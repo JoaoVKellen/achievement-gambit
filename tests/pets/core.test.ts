@@ -117,6 +117,8 @@ describe('cuidados', () => {
     const raw = JSON.parse(JSON.stringify(old))
     delete raw.pets[0].needs.water
     expect(parseState(JSON.stringify(raw)).pets[0].needs.water).toBe(100)
+    // e sem golpes escolhidos: levam os de omissão
+    expect(parseState(JSON.stringify(raw)).pets[0].moves).toBeNull()
   })
 })
 

@@ -1,5 +1,6 @@
 import { SPECIES, STAT_KEYS, speciesById, type Species, type Stats } from './species'
 import { pick, randInt, type Rng } from './rng'
+import type { MoveKind } from './battle'
 
 /**
  * Regras do pet: reserva de XP, nível e fases, cuidados (fome, sede, higiene, energia), ovos e criação.
@@ -68,6 +69,8 @@ export interface Pet {
   lastBredAt: number | null
   wins: number
   losses: number
+  /** golpes escolhidos para a luta (1 a 4); null = os de omissão da fase */
+  moves: MoveKind[] | null
 }
 
 export interface PetState {
@@ -237,7 +240,8 @@ function newPet(state: PetState, speciesId: string, genes: Stats, rare: boolean,
     home: 'ninho',
     lastBredAt: null,
     wins: 0,
-    losses: 0
+    losses: 0,
+    moves: null
   }
 }
 
@@ -331,6 +335,8 @@ export function parseState(raw: string | null): PetState {
       .filter((p) => p && typeof p.id === 'string' && speciesById(p.speciesId))
       // guardados antes da água: começam com a sede cheia
       .map((p) => (typeof p.needs?.water === 'number' ? p : { ...p, needs: { ...p.needs, water: 100 } }))
+      // guardados antes da escolha de golpes: levam os de omissão
+      .map((p) => (Array.isArray(p.moves) ? p : { ...p, moves: null }))
     return { ...emptyState(), ...v, pets }
   } catch {
     return emptyState()

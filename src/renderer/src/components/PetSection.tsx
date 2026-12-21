@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CSSProperties, ReactNode } from 'react'
-import type { PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetsView } from '../../../shared/api'
+import type { PetBattleView, PetCardView, PetFighterView, PetLearnView, PetMoveKind, PetMoveView, PetOpponent, PetsView } from '../../../shared/api'
 import { ELEMENT_COLORS, ELEMENT_NAMES, isElement } from '../../../shared/pets/elements'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
@@ -12,7 +12,8 @@ import { IconLock } from './Icons'
 
 type Tab = 'golpes' | 'casinhas' | 'colecao' | 'criacao' | 'lutas'
 
-const KIND_LABEL: Record<PetMoveView['kind'], string> = { basico: 'Básico', forte: 'Forte', defesa: 'Defesa', apoio: 'Apoio' }
+const MAX_MOVES = 4
+const STAGE_LABEL = { atk: 'Ataque', def: 'Defesa', spd: 'Velocidade' } as const
 const STAT_LABEL = { hp: 'Vida', atk: 'Ataque', def: 'Defesa', spd: 'Velocidade' } as const
 const STATUS_LABEL: Record<NonNullable<PetFighterView['status']>, string> = { queimado: 'Queimado', paralisado: 'Paralisado', congelado: 'Congelado', adormecido: 'A dormir' }
 const MOOD_LABEL: Record<PetCardView['mood'], string> = { feliz: 'Está feliz', normal: 'Está bem', triste: 'Está em baixo: precisa de cuidados' }
@@ -288,7 +289,7 @@ function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; on
             <Battle battle={battle} home={pet?.home ?? 'ninho'} busy={busy} onMove={(slot) => fight(api().petBattleMove(slot))} onLeave={() => act(api().leavePetBattle())} />
           ) : !pet ? null : tab === 'cuidar' ? (
             <PetMain pet={pet} ctx={ctx} />
-          ) : tab === 'golpes' ? <Moves pet={pet} />
+          ) : tab === 'golpes' ? <Moves pet={pet} busy={busy} onSet={(m) => act(api().setPetMoves(pet.id, m))} />
             : tab === 'casinhas' ? <Homes view={view} pet={pet} busy={busy} onPick={(h) => act(api().setPetHome(pet.id, h), 'feliz')} />
               : tab === 'colecao' ? <Collection view={view} busy={busy} onPick={(id) => act(api().setActivePet(id), 'feliz')} />
                 : tab === 'criacao' ? <Breeding view={view} busy={busy} onBreed={(a, b) => act(api().breedPets(a, b))} />
@@ -421,22 +422,58 @@ function PetMain({ pet, ctx }: { pet: PetCardView; ctx: PetCtx }): JSX.Element {
   )
 }
 
-function Moves({ pet }: { pet: PetCardView }): JSX.Element {
+/** linha pequena com o elemento do golpe */
+function MoveMeta({ m }: { m: PetMoveView }): JSX.Element {
   const t = useTheme()
+  return (
+    <span style={{ fontSize: 11, color: t.sub, fontVariantNumeric: 'tabular-nums', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+      <span style={{ color: elColor(m.element), fontWeight: 700 }}>● {m.elementName}</span>
+      {m.power > 0 && <span>Poder {m.power}</span>}
+      {m.power > 0 && m.accuracy < 100 && <span>Precisão {m.accuracy}%</span>}
+      <span>{m.maxPp} usos</span>
+    </span>
+  )
+}
+
+function Moves({ pet, busy, onSet }: { pet: PetCardView; busy: boolean; onSet: (moves: PetMoveKind[]) => void }): JSX.Element {
+  const t = useTheme()
+  const [hint, setHint] = useState<string | null>(null)
   if (!pet.hatched) return <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Os golpes aparecem quando o ovo chocar.</p>
+  const equipped = pet.learnset.filter((m) => m.equipped).map((m) => m.kind)
+  const toggle = (m: PetLearnView): void => {
+    if (m.equipped) {
+      if (equipped.length <= 1) return setHint('Leva pelo menos um golpe para a luta.')
+      setHint(null)
+      return onSet(equipped.filter((k) => k !== m.kind))
+    }
+    if (equipped.length >= MAX_MOVES) return setHint(`Já levas ${MAX_MOVES} golpes: tira um primeiro.`)
+    setHint(null)
+    onSet([...equipped, m.kind])
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+        Leva até {MAX_MOVES} golpes para a luta ({equipped.length} de {MAX_MOVES}). O golpe rápido aprende-se em Jovem e o de outro elemento em Adulto.
+      </p>
+      {hint && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{hint}</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
-        {pet.moves.map((m) => (
-          <div key={m.name} style={{ padding: '12px 14px', borderRadius: 14, border: `1px solid ${t.sep}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        {pet.learnset.map((m) => (
+          <div key={m.kind} style={{ padding: '12px 14px', borderRadius: 14, border: `1px solid ${m.equipped ? t.accentText : t.sep}`, display: 'flex', flexDirection: 'column', gap: 6, opacity: m.learned ? 1 : 0.55 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
               <strong style={{ fontSize: 14 }}>{m.name}</strong>
-              <span style={{ fontSize: 11, color: t.sub }}>{KIND_LABEL[m.kind]}</span>
+              <span style={{ fontSize: 11, color: t.sub }}>{m.kindName}</span>
             </div>
-            <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.4 }}>{m.description}</span>
-            <span style={{ fontSize: 11, color: t.sub, fontVariantNumeric: 'tabular-nums' }}>
-              {m.power > 0 ? `Poder ${m.power} · Precisão ${m.accuracy}% · ` : ''}{m.maxPp} usos por luta
-            </span>
+            <MoveMeta m={m} />
+            <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.4, flex: 1 }}>{m.description}</span>
+            {m.learned ? (
+              <div>
+                <Btn primary={m.equipped} disabled={busy} onClick={() => toggle(m)} title={m.equipped ? 'Deixar este golpe de fora' : 'Levar este golpe para a luta'}>
+                  {m.equipped ? 'Vai para a luta' : 'Levar para a luta'}
+                </Btn>
+              </div>
+            ) : (
+              <span style={{ fontSize: 12, color: t.sub, display: 'flex', alignItems: 'center', gap: 6 }}><IconLock size={13} /> Aprende em {m.learnPhaseName}</span>
+            )}
           </div>
         ))}
       </div>
@@ -546,7 +583,7 @@ function Fights({ view, pet, busy, onStart }: { view: PetsView; pet: PetCardView
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-        Lutas por turnos com os 4 golpes. Cada elemento ganha a dois e perde com outros dois. Um pet feliz luta um pouco melhor.
+        Lutas por turnos com os golpes que escolheste em Golpes. Cada elemento ganha a dois e perde com outros dois. Contra amigos a luta é justa: os dois lutam ao nível do mais alto, cada um com os golpes da sua fase. Um pet feliz luta um pouco melhor.
         {' '}{view.battlesWithXpLeft > 0 ? `Hoje ainda ganhas XP em ${view.battlesWithXpLeft} ${view.battlesWithXpLeft === 1 ? 'luta' : 'lutas'}.` : 'Hoje já não ganhas XP nas lutas, mas podes treinar à vontade.'}
       </p>
       {blocked && <p style={{ margin: 0, fontSize: 13, color: t.warn }}>{blocked}</p>}
@@ -589,7 +626,12 @@ function FighterCard({ f, align }: { f: PetFighterView; align: 'left' | 'right' 
         <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.85 }}>{f.hp}/{f.maxHp}</span>
         <span style={{ color: elColor(f.element), fontWeight: 700 }}>● {isElement(f.element) ? ELEMENT_NAMES[f.element] : f.element}</span>
         {f.status && <span style={{ padding: '1px 7px', borderRadius: 999, background: t.warnSoft, color: t.warn }}>{STATUS_LABEL[f.status]}</span>}
-        {f.shielded && <span style={{ padding: '1px 7px', borderRadius: 999, background: 'rgba(140,169,255,0.2)', color: '#A9BEFF' }}>Escudo</span>}
+        {f.counter && <span style={{ padding: '1px 7px', borderRadius: 999, background: 'rgba(140,169,255,0.2)', color: '#A9BEFF' }}>Contra-ataque</span>}
+        {(Object.keys(STAGE_LABEL) as (keyof typeof STAGE_LABEL)[]).filter((k) => f.stages[k] !== 0).map((k) => (
+          <span key={k} style={{ padding: '1px 7px', borderRadius: 999, background: 'rgba(255,255,255,0.12)', fontVariantNumeric: 'tabular-nums' }}>
+            {STAGE_LABEL[k]} {f.stages[k] > 0 ? '+' : '−'}{Math.abs(f.stages[k])}
+          </span>
+        ))}
       </div>
     </div>
   )
@@ -604,7 +646,7 @@ function Battle({ battle, home, busy, onMove, onLeave }: { battle: PetBattleView
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Luta: {battle.opponentLabel}</h3>
-        <span style={{ fontSize: 12, color: t.sub }}>Turno {battle.turn}</span>
+        <span style={{ fontSize: 12, color: t.sub }}>{battle.fairLevel !== null ? `Luta justa, os dois no nível ${battle.fairLevel} · ` : ''}Turno {battle.turn}</span>
       </div>
       <div style={{ position: 'relative', height: 300, borderRadius: 16, overflow: 'hidden', background: '#141821' }}>
         {homeSrc(home) && <img src={homeSrc(home)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(2px) brightness(0.6)', transform: 'scale(1.05)' }} />}
@@ -636,7 +678,11 @@ function Battle({ battle, home, busy, onMove, onLeave }: { battle: PetBattleView
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 12px', borderRadius: 12, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', textAlign: 'left', cursor: busy ? 'wait' : 'pointer', opacity: m.pp === 0 ? 0.55 : 1 }}
               >
                 <strong style={{ fontSize: 14 }}>{m.name}</strong>
-                <span style={{ fontSize: 11, color: t.sub }}>{KIND_LABEL[m.kind]}{m.power > 0 ? ` · Poder ${m.power}` : ''} · {m.pp}/{m.maxPp}</span>
+                <span style={{ fontSize: 11, color: t.sub, display: 'flex', gap: 6, flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ color: elColor(m.element), fontWeight: 700 }}>●</span>
+                  <span>{m.kindName}{m.power > 0 ? ` · Poder ${m.power}` : ''}</span>
+                  <span>{m.pp}/{m.maxPp}</span>
+                </span>
               </button>
             ))}
           </div>

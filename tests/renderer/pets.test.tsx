@@ -1,9 +1,28 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { PetBattleView, PetCardView, PetsView } from '../../src/shared/api'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { PetBattleView, PetCardView, PetLearnView, PetMoveView, PetsView } from '../../src/shared/api'
 import { PetSection } from '../../src/renderer/src/components/PetSection'
 import { installFakeApi, petsEmpty } from './fakeApi'
+
+const mv = (kind: PetMoveView['kind'], kindName: string, name: string, power: number, over: Partial<PetMoveView> = {}): PetMoveView => ({
+  kind, kindName, name, element: 'fogo', elementName: 'Fogo', power, accuracy: 100, priority: 0, pp: 10, maxPp: 10, description: `${kindName}.`, ...over
+})
+const MOVES: PetMoveView[] = [
+  mv('basico', 'Básico', 'Garra Ardente', 55, { pp: 20, maxPp: 20 }),
+  mv('forte', 'Forte', 'Labareda', 90, { accuracy: 90, pp: 5, maxPp: 5 }),
+  mv('rapido', 'Rápido', 'Chama Veloz', 35, { priority: 1 }),
+  mv('apoio', 'Apoio', 'Fervura', 0, { pp: 5, maxPp: 5 })
+]
+const learn = (m: PetMoveView, equipped: boolean, learned = true, learnPhaseName = 'Cria'): PetLearnView => ({ ...m, equipped, learned, learnPhaseName })
+const LEARNSET: PetLearnView[] = [
+  learn(MOVES[0], true),
+  learn(MOVES[1], true),
+  learn(MOVES[2], true, true, 'Jovem'),
+  learn(mv('cobertura', 'Cobertura', 'Faísca Rápida', 55, { element: 'trovao', elementName: 'Trovão' }), false, false, 'Adulto'),
+  learn(mv('defesa', 'Proteção', 'Escudo de Cinza', 0, { priority: 4, pp: 8, maxPp: 8 }), false),
+  learn(MOVES[3], true)
+]
 
 function card(over: Partial<PetCardView> = {}): PetCardView {
   return {
@@ -12,12 +31,8 @@ function card(over: Partial<PetCardView> = {}): PetCardView {
     xpLevelStart: 2880, xpNextLevel: 3380, rare: false, hatched: true,
     needs: { food: 70, water: 60, clean: 15, energy: 90 }, sleeping: false, mood: 'normal', home: 'ninho',
     stats: { hp: 40, atk: 25, def: 20, spd: 22 }, genes: { hp: 10, atk: 20, def: 5, spd: 31 },
-    moves: [
-      { name: 'Faísca', kind: 'basico', power: 55, accuracy: 100, pp: 25, maxPp: 25, description: 'Golpe de fogo.' },
-      { name: 'Labareda', kind: 'forte', power: 90, accuracy: 90, pp: 5, maxPp: 5, description: 'Pode queimar.' },
-      { name: 'Escudo de Brasas', kind: 'defesa', power: 0, accuracy: 100, pp: 5, maxPp: 5, description: 'Corta o dano a metade.' },
-      { name: 'Aquecer', kind: 'apoio', power: 0, accuracy: 100, pp: 8, maxPp: 8, description: 'Sobe o ataque.' }
-    ],
+    moves: MOVES,
+    learnset: LEARNSET,
     wins: 2, losses: 1, breedReadyAt: null,
     ...over
   }
@@ -28,14 +43,15 @@ function started(pet: PetCardView, over: Partial<PetsView> = {}): PetsView {
 }
 
 const battle: PetBattleView = {
-  you: { name: 'Brasa', speciesId: 'brasa', element: 'fogo', level: 12, phase: 'jovem', hp: 40, maxHp: 40, status: null, shielded: false, rare: false },
-  foe: { name: 'Musgo', speciesId: 'musgo', element: 'natureza', level: 11, phase: 'jovem', hp: 12, maxHp: 38, status: 'queimado', shielded: false, rare: false },
+  you: { name: 'Brasa', speciesId: 'brasa', element: 'fogo', level: 12, phase: 'jovem', hp: 40, maxHp: 40, status: null, counter: true, stages: { atk: 1, def: 0, spd: 0 }, rare: false },
+  foe: { name: 'Musgo', speciesId: 'musgo', element: 'natureza', level: 11, phase: 'jovem', hp: 12, maxHp: 38, status: 'queimado', counter: false, stages: { atk: 0, def: -2, spd: 0 }, rare: false },
   opponentLabel: 'Treino',
   moves: card().moves,
   log: ['Brasa usou Labareda. É muito eficaz!'],
   turn: 3,
   winner: null,
-  xpGained: null
+  xpGained: null,
+  fairLevel: null
 }
 
 const open = async (tab?: string): Promise<void> => {
@@ -110,6 +126,9 @@ describe('Pet no perfil', () => {
     expect(await screen.findByText('Luta: Treino')).toBeTruthy()
     expect(screen.getByText('Brasa usou Labareda. É muito eficaz!')).toBeTruthy()
     expect(screen.getByText('Queimado')).toBeTruthy()
+    expect(screen.getByText('Contra-ataque')).toBeTruthy()
+    expect(screen.getByText('Ataque +1')).toBeTruthy()
+    expect(screen.getByText('Defesa −2')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Labareda/ }))
     await waitFor(() => expect(api.petBattleMove).toHaveBeenCalledWith(1))
     expect(await screen.findByText('Ganhaste!')).toBeTruthy()
@@ -117,5 +136,30 @@ describe('Pet no perfil', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     await waitFor(() => expect(api.leavePetBattle).toHaveBeenCalled())
     expect(await screen.findByRole('tab', { name: 'Lutas' })).toBeTruthy()
+  })
+
+  it('em Golpes escolhe os golpes que leva: no máximo 4, e os por aprender ficam fechados', async () => {
+    const pet = card()
+    const api = installFakeApi({ getPets: async () => started(pet), setPetMoves: vi.fn(async () => started(pet)) })
+    render(<PetSection />)
+    await open('Golpes')
+    expect(screen.getByText(/\(4 de 4\)/)).toBeTruthy()
+    expect(screen.getByText('Aprende em Adulto')).toBeTruthy()
+    // com 4 levados, um quinto pede para tirar outro primeiro
+    fireEvent.click(screen.getByRole('button', { name: 'Levar para a luta' }))
+    expect(await screen.findByText('Já levas 4 golpes: tira um primeiro.')).toBeTruthy()
+    expect(api.setPetMoves).not.toHaveBeenCalled()
+    // tirar o golpe rápido
+    const quick = screen.getByText('Chama Veloz').closest('div')!.parentElement!
+    fireEvent.click(within(quick).getByRole('button', { name: 'Vai para a luta' }))
+    await waitFor(() => expect(api.setPetMoves).toHaveBeenCalledWith('p1', ['basico', 'forte', 'apoio']))
+  })
+
+  it('contra um amigo diz que a luta é justa', async () => {
+    const pet = card()
+    installFakeApi({ getPets: async () => started(pet, { battle: { ...battle, opponentLabel: 'Kitsu de Rui', fairLevel: 30 } }) })
+    render(<PetSection />)
+    await open()
+    expect(await screen.findByText(/Luta justa, os dois no nível 30/)).toBeTruthy()
   })
 })

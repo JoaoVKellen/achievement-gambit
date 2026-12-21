@@ -45,9 +45,12 @@ export interface SharedPetCard {
   phase: 'cria' | 'jovem' | 'adulto' | 'lenda'
   genes: { hp: number; atk: number; def: number; spd: number }
   rare: boolean
+  /** golpes que leva para a luta (1 a 4) */
+  moves?: string[]
 }
 
 const PET_PHASES = ['cria', 'jovem', 'adulto', 'lenda'] as const
+const PET_MOVES = ['basico', 'forte', 'rapido', 'cobertura', 'defesa', 'apoio'] as const
 
 /** Cartão do pet: só formatos conhecidos, números limitados. */
 export function cleanPet(raw: unknown): SharedPetCard | null {
@@ -59,7 +62,11 @@ export function cleanPet(raw: unknown): SharedPetCard | null {
   const g = (p.genes ?? {}) as Record<string, unknown>
   const gene = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(31, Math.floor(v))) : 0)
   const level = typeof p.level === 'number' && Number.isFinite(p.level) ? Math.max(1, Math.min(50, Math.floor(p.level))) : 1
-  return { speciesId: p.speciesId, nickname: str(p.nickname, 16), level, phase, genes: { hp: gene(g.hp), atk: gene(g.atk), def: gene(g.def), spd: gene(g.spd) }, rare: p.rare === true }
+  const moves = Array.isArray(p.moves) ? PET_MOVES.filter((k) => (p.moves as unknown[]).includes(k)).slice(0, 4) : []
+  return {
+    speciesId: p.speciesId, nickname: str(p.nickname, 16), level, phase, genes: { hp: gene(g.hp), atk: gene(g.atk), def: gene(g.def), spd: gene(g.spd) }, rare: p.rare === true,
+    ...(moves.length > 0 ? { moves: [...moves] } : {})
+  }
 }
 
 /**

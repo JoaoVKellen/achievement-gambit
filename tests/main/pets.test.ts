@@ -67,7 +67,11 @@ describe('serviço dos pets', () => {
     pets.feed(id)
     const b = pets.startBattle({ kind: 'amigo', friendId: '123456' })
     expect(b.opponentLabel).toBe('Kitsu de Lucas')
+    // luta justa: o meu pet (nível 1) luta também no nível 11, com os golpes da sua fase
     expect(b.foe.level).toBe(11)
+    expect(b.you.level).toBe(11)
+    expect(b.fairLevel).toBe(11)
+    expect(b.moves.map((m) => m.kind)).toEqual(['basico', 'forte', 'defesa', 'apoio'])
     expect(() => pets.startBattle({ kind: 'amigo', friendId: '999999' })).toThrow(/amigo/)
   })
 
@@ -96,5 +100,24 @@ describe('serviço dos pets', () => {
     expect(v.active!.needs.food).toBe(100)
     expect(v.active!.level).toBeGreaterThanOrEqual(10)
     expect(v.active!.phase).toBe('jovem')
+  })
+
+  it('escolher os golpes: só os aprendidos, de 1 a 4, e o amigo vê a escolha', () => {
+    const pets = service()
+    const id = pets.receiveEgg().active!.id
+    xp = 2000 + xpForLevel(10)
+    pets.feed(id, true)
+    expect(pets.view().active!.learnset.map((m) => [m.kind, m.learned])).toEqual([
+      ['basico', true], ['forte', true], ['rapido', true], ['cobertura', false], ['defesa', true], ['apoio', true]
+    ])
+    expect(() => pets.setMoves(id, ['basico', 'cobertura'])).toThrow(/aprendido/)
+    expect(() => pets.setMoves(id, [])).toThrow(/1 a 4/)
+    expect(() => pets.setMoves(id, ['basico', 'forte', 'rapido', 'defesa', 'apoio'])).toThrow(/1 a 4/)
+    const v = pets.setMoves(id, ['defesa', 'rapido', 'basico'])
+    expect(v.active!.moves.map((m) => m.kind)).toEqual(['basico', 'rapido', 'defesa'])
+    expect(v.active!.learnset.filter((m) => m.equipped)).toHaveLength(3)
+    expect(sharedPetOf(db)?.moves).toEqual(['basico', 'rapido', 'defesa'])
+    const b = pets.startBattle({ kind: 'treino' })
+    expect(b.moves.map((m) => m.kind)).toEqual(['basico', 'rapido', 'defesa'])
   })
 })

@@ -6,11 +6,14 @@ import {
   nameOf, parseState, phaseOf, poolOf, randomGenes, receiveFirstEgg, replacePet, setSleeping, tick, xpForLevel,
   type HomeId, type Pet, type PetState
 } from '../shared/pets/core'
-import { aiChoose, makeFighter, movesFor, playTurn, startBattle, type Battle, type Fighter, type Slot } from '../shared/pets/battle'
+import {
+  LEARN_PHASE, MAX_EQUIPPED, MOVE_KINDS, aiChoose, cleanMoves, knownMoves, makeFighter, moveInfo, moveKindName, movesFor, playTurn, startBattle,
+  type Battle, type Fighter, type MoveInfo, type MoveKind, type Slot
+} from '../shared/pets/battle'
 import { ELEMENT_NAMES } from '../shared/pets/elements'
 import { SPECIES, speciesById } from '../shared/pets/species'
 import { pick, randInt, type Rng } from '../shared/pets/rng'
-import type { FriendPetView, PetBattleView, PetCardView, PetFighterView, PetOpponent, PetsView, SharedPet } from '../shared/api'
+import type { FriendPetView, PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetsView, SharedPet } from '../shared/api'
 
 /** Estado dos pets no sync_state (um só JSON) e a luta em curso (só em memória). */
 export const PETS_KEY = 'pets'
@@ -28,6 +31,7 @@ interface Session {
   battle: Battle
   label: string
   rewarded: number | null
+  fairLevel: number | null
 }
 
 export function loadPets(db: Db): PetState {
@@ -43,12 +47,20 @@ function dayKey(sec: number): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 }
 
+function moveView(m: MoveInfo): PetMoveView {
+  return {
+    kind: m.kind, kindName: moveKindName(m.kind), name: m.name, element: m.element, elementName: ELEMENT_NAMES[m.element],
+    power: m.power, accuracy: m.accuracy, priority: m.priority, pp: m.pp, maxPp: m.maxPp, description: m.description
+  }
+}
+
 export function cardOf(p: Pet, now: number): PetCardView {
   const pet = tick(p, now)
   const sp = speciesById(pet.speciesId)!
   const phase = phaseOf(pet)
   const level = pet.hatched ? levelOf(pet.xp) : 1
-  const fighter = phase === 'ovo' ? null : makeFighter({ name: nameOf(pet), speciesId: pet.speciesId, level, phase, genes: pet.genes, rare: pet.rare })
+  const fighter = phase === 'ovo' ? null : makeFighter({ name: nameOf(pet), speciesId: pet.speciesId, level, phase, genes: pet.genes, rare: pet.rare, moves: pet.moves })
+  const known = fighter ? knownMoves(phase) : []
   const readyAt = pet.lastBredAt !== null ? pet.lastBredAt + BREED_COOLDOWN_SEC : null
   return {
     id: pet.id,
@@ -73,7 +85,15 @@ export function cardOf(p: Pet, now: number): PetCardView {
     home: pet.home,
     stats: fighter ? { ...fighter.stats } : { hp: 0, atk: 0, def: 0, spd: 0 },
     genes: { ...pet.genes },
-    moves: fighter ? movesFor(fighter).map(({ slot: _s, ...m }) => m) : [],
+    moves: fighter ? movesFor(fighter).map(moveView) : [],
+    learnset: fighter
+      ? MOVE_KINDS.map((k) => ({
+          ...moveView(moveInfo(fighter, k)),
+          learned: known.includes(k),
+          equipped: fighter.moves.includes(k),
+          learnPhaseName: PHASE_NAMES[LEARN_PHASE[k]]
+        }))
+      : [],
     wins: pet.wins,
     losses: pet.losses,
     breedReadyAt: readyAt !== null && readyAt > now ? readyAt : null
@@ -87,13 +107,13 @@ export function sharedPetOf(db: Db): SharedPet | null {
   if (!p || !p.hatched) return null
   const phase = phaseOf(p)
   if (phase === 'ovo') return null
-  return { speciesId: p.speciesId, nickname: p.nickname, level: levelOf(p.xp), phase, genes: { ...p.genes }, rare: p.rare }
+  return { speciesId: p.speciesId, nickname: p.nickname, level: levelOf(p.xp), phase, genes: { ...p.genes }, rare: p.rare, moves: cleanMoves(p.moves, phase) }
 }
 
 function fighterView(f: Fighter, phase: PetFighterView['phase']): PetFighterView {
   return {
     name: f.name, speciesId: f.speciesId, element: f.element, level: f.level, phase,
-    hp: f.hp, maxHp: f.stats.hp, status: f.status, shielded: f.shieldTurns > 0, rare: f.rare
+    hp: f.hp, maxHp: f.stats.hp, status: f.status, counter: f.counter > 0, stages: { ...f.stages }, rare: f.rare
   }
 }
 
@@ -113,11 +133,12 @@ export function createPets(deps: PetsDeps) {
       you: fighterView(b.a, RANK_PHASE[b.a.rank]),
       foe: fighterView(b.b, RANK_PHASE[b.b.rank]),
       opponentLabel: session.label,
-      moves: movesFor(b.a).map(({ slot: _s, ...m }) => m),
+      moves: movesFor(b.a).map(moveView),
       log: b.log,
       turn: b.turn,
       winner: b.winner === null ? null : b.winner === 'a' ? 'you' : 'foe',
-      xpGained: session.rewarded
+      xpGained: session.rewarded,
+      fairLevel: session.fairLevel
     }
   }
 
@@ -211,6 +232,18 @@ export function createPets(deps: PetsDeps) {
       return update((s) => replacePet(s, { ...requirePet(s, id), nickname: cleanNickname(name) }))
     },
 
+    setMoves(id: unknown, moves: unknown): PetsView {
+      return update((s) => {
+        const p = requirePet(s, id)
+        if (!p.hatched) throw new PetError('Os golpes aparecem quando o ovo chocar.')
+        const known = knownMoves(phaseOf(p))
+        if (!Array.isArray(moves) || moves.length < 1 || moves.length > MAX_EQUIPPED) throw new PetError(`Escolhe de 1 a ${MAX_EQUIPPED} golpes.`)
+        if (moves.some((k) => !known.includes(k as MoveKind)) || new Set(moves).size !== moves.length) throw new PetError('Esse golpe ainda não foi aprendido.')
+        const picked = MOVE_KINDS.filter((k) => moves.includes(k))
+        return replacePet(s, { ...p, moves: picked })
+      })
+    },
+
     breed(a: unknown, b: unknown): PetsView {
       return update((s) => breed(s, requirePet(s, a).id, requirePet(s, b).id, deps.playerXp(), now(), deps.rng))
     },
@@ -224,19 +257,29 @@ export function createPets(deps: PetsDeps) {
       const phase = phaseOf(p)
       if (phase === 'ovo') throw new PetError('Precisas de um pet já nascido para lutar.')
       const level = levelOf(p.xp)
-      const you = makeFighter({ name: nameOf(p), speciesId: p.speciesId, level, phase, genes: p.genes, rare: p.rare, mood: moodFactor(p.needs) })
+      const yours = (lv: number): Fighter =>
+        makeFighter({ name: nameOf(p), speciesId: p.speciesId, level: lv, phase, genes: p.genes, rare: p.rare, moves: p.moves, mood: moodFactor(p.needs) })
+      let you: Fighter
       let foe: Fighter
       let label: string
+      let fairLevel: number | null = null
       if (opponent && typeof opponent === 'object' && opponent.kind === 'amigo') {
         const f = friendList().find((x) => x.friendId === opponent.friendId)
         if (!f) throw new PetError('Esse amigo ainda não tem pet partilhado.')
-        foe = makeFighter({ name: f.pet.nickname || f.speciesName, speciesId: f.pet.speciesId, level: f.pet.level, phase: f.pet.phase, genes: f.pet.genes, rare: f.pet.rare })
+        // luta justa: os dois ao nível do mais alto; a fase (golpes e ranks) é a de cada um
+        fairLevel = Math.max(level, f.pet.level)
+        you = yours(fairLevel)
+        foe = makeFighter({
+          name: f.pet.nickname || f.speciesName, speciesId: f.pet.speciesId, level: fairLevel, phase: f.pet.phase, genes: f.pet.genes, rare: f.pet.rare,
+          moves: cleanMoves(f.pet.moves, f.pet.phase)
+        })
         label = `${foe.name} de ${f.friendName}`
       } else {
+        you = yours(level)
         foe = trainingFoe(level, deps.rng)
         label = 'Treino'
       }
-      session = { battle: startBattle(you, foe), label, rewarded: null }
+      session = { battle: startBattle(you, foe), label, rewarded: null, fairLevel }
       return battleView()!
     },
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { handle, cleanProfile, type Deps, type Env, type Kv } from '../../server/worker'
+import { handle, cleanPet, cleanProfile, type Deps, type Env, type Kv } from '../../server/worker'
 
 function memKv(): Kv & { data: Map<string, string> } {
   const data = new Map<string, string>()
@@ -121,5 +121,12 @@ describe('servidor de perfis', () => {
     expect(p).toMatchObject({ level: 0, stats: { hours: 0 }, playing: null, favorite: null })
     expect(p?.showcase).toHaveLength(6)
     expect(p?.showcase[0].iconUrl).toBeNull()
+  })
+
+  it('pet partilhado: golpes só dos conhecidos, sem repetir, no máximo 4', () => {
+    const base = { speciesId: 'kitsu', nickname: 'Ki', level: 30, phase: 'adulto', genes: { hp: 1, atk: 2, def: 3, spd: 4 }, rare: false }
+    expect(cleanPet({ ...base, moves: ['apoio', 'xpto', 'basico', 'basico', 'cobertura', 'rapido', 'forte'] })?.moves).toEqual(['basico', 'forte', 'rapido', 'cobertura'])
+    expect(cleanPet(base)).not.toHaveProperty('moves')
+    expect(cleanPet({ ...base, moves: 'basico' })).not.toHaveProperty('moves')
   })
 })

@@ -830,6 +830,8 @@ export interface GambitApi {
   setPetHome(petId: string, home: string): Promise<PetsView>
   renamePet(petId: string, name: string | null): Promise<PetsView>
   breedPets(aId: string, bId: string): Promise<PetsView>
+  /** golpes que o pet leva para a luta (1 a 4, dos que já sabe) */
+  setPetMoves(petId: string, moves: PetMoveKind[]): Promise<PetsView>
   startPetBattle(opponent: PetOpponent): Promise<PetBattleView>
   petBattleMove(slot: number): Promise<PetBattleView>
   leavePetBattle(): Promise<PetsView>
@@ -1101,6 +1103,7 @@ export const INVOKE_METHODS = [
   'feedPet',
   'bathePet',
   'waterPet',
+  'setPetMoves',
   'setPetSleeping',
   'setActivePet',
   'setPetHome',
@@ -1213,16 +1216,35 @@ export interface SharedPet {
   phase: 'cria' | 'jovem' | 'adulto' | 'lenda'
   genes: { hp: number; atk: number; def: number; spd: number }
   rare: boolean
+  /** golpes que leva para a luta (perfis antigos não têm: leva os de omissão) */
+  moves?: string[]
 }
 
+export type PetMoveKind = 'basico' | 'forte' | 'rapido' | 'cobertura' | 'defesa' | 'apoio'
+
 export interface PetMoveView {
+  kind: PetMoveKind
+  /** Básico, Forte, Rápido, Cobertura, Proteção, Apoio */
+  kindName: string
   name: string
-  kind: 'basico' | 'forte' | 'defesa' | 'apoio'
+  element: string
+  elementName: string
   power: number
   accuracy: number
+  /** joga antes: proteção 4, rápido 1 */
+  priority: number
   pp: number
   maxPp: number
   description: string
+}
+
+export interface PetLearnView extends PetMoveView {
+  /** já sabe (a fase chega) */
+  learned: boolean
+  /** vai para a luta */
+  equipped: boolean
+  /** fase em que aprende: Cria, Jovem, Adulto */
+  learnPhaseName: string
 }
 
 export interface PetCardView {
@@ -1249,7 +1271,10 @@ export interface PetCardView {
   home: string
   stats: { hp: number; atk: number; def: number; spd: number }
   genes: { hp: number; atk: number; def: number; spd: number }
+  /** os golpes que leva para a luta */
   moves: PetMoveView[]
+  /** todos os golpes da espécie, aprendidos ou não */
+  learnset: PetLearnView[]
   wins: number
   losses: number
   /** pode criar a partir de (segundos); null = pode já ou não tem nível */
@@ -1297,7 +1322,10 @@ export interface PetFighterView {
   hp: number
   maxHp: number
   status: 'queimado' | 'paralisado' | 'congelado' | 'adormecido' | null
-  shielded: boolean
+  /** bloqueou um ataque: o próximo ataque é mais forte */
+  counter: boolean
+  /** degraus de −6 a +6 */
+  stages: { atk: number; def: number; spd: number }
   rare: boolean
 }
 
@@ -1312,4 +1340,6 @@ export interface PetBattleView {
   winner: 'you' | 'foe' | null
   /** XP ganho pelo pet no fim (0 se já passou o limite do dia) */
   xpGained: number | null
+  /** luta justa com um amigo: os dois lutam a este nível (null no treino) */
+  fairLevel: number | null
 }
