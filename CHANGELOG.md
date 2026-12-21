@@ -4,6 +4,9 @@ As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra d
 
 ## 0.12.3
 
+- Amigos: abrir uma conversa ou enviar uma mensagem já não fecha a app com um erro. Se o Discord não responder, aparece um aviso em vez de ficar à espera.
+- Amigos: os estados (online, ausente, ocupado) atualizam-se quando o Discord avisa, e a lista volta a ler-se de 30 em 30 s. Antes ficava toda a gente "Offline".
+- Big Picture: botão "Sair" sempre à vista no canto de cima, e o Esc no teclado também sai.
 - World of Warcraft: o Retail, o Forever e o Classic passam a ser jogos separados na Biblioteca, cada um com o seu botão Jogar.
 - Jogos sem imagem (Battle.net, jogos sem loja, alguns da Xbox) vão buscar a capa à Steam quando o jogo também lá está.
 - Na página de qualquer jogo sem imagem da Steam há "Mudar imagem" para escolheres uma imagem do PC, e "Imagem automática" para voltar atrás.
