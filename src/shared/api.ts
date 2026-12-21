@@ -263,6 +263,8 @@ export interface MediaState {
   /** Spotify: a playlist (ou álbum) de onde vem a faixa, spotify:playlist:…, e a própria faixa */
   contextUri?: string | null
   itemUri?: string | null
+  /** Spotify: a app passou a quota de pedidos e o Spotify só volta a responder a esta hora (ms desde epoch) */
+  limitedUntil?: number
 }
 
 /** Uma playlist da conta do Spotify, para a ilha da música. */
@@ -292,10 +294,24 @@ export interface MusicTrack {
   cover?: string | null
 }
 
+/** O Spotify recusou um pedido: o código HTTP (0 = sem ligação) e a mensagem dele, para se ver o que falhou. */
+export interface SpotifyFailure {
+  /** código HTTP do Spotify (0 = sem ligação ou sem resposta a tempo) */
+  status: number
+  /** a mensagem de erro do próprio Spotify, curta */
+  detail?: string
+  /** 429: o Spotify só volta a aceitar pedidos a esta hora (ms desde epoch) */
+  until?: number
+}
+
 /** Pesquisa no Spotify inteiro: até 10 músicas e 10 playlists. */
 export type MusicSearch =
   | { state: 'ok'; tracks: MusicTrack[]; playlists: MusicPlaylist[] }
-  | { state: 'windows' | 'reconnect' | 'offline' }
+  | { state: 'windows' | 'reconnect' }
+  | ({ state: 'offline' } & Partial<SpotifyFailure>)
+
+/** As músicas de uma playlist, ou o erro do Spotify. */
+export type MusicTracks = { state: 'ok'; tracks: MusicTrack[] } | ({ state: 'error' } & SpotifyFailure)
 
 /**
  * As playlists para a ilha: ok; windows = a fonte é o Windows (ou o Spotify não está ligado);
@@ -303,10 +319,11 @@ export type MusicSearch =
  */
 export type MusicLibrary =
   | { state: 'ok'; playlists: MusicPlaylist[] }
-  | { state: 'windows' | 'reconnect' | 'offline' }
+  | { state: 'windows' | 'reconnect' }
+  | ({ state: 'offline' } & Partial<SpotifyFailure>)
 
 /** Resultado de pôr uma playlist a tocar. no-device = nenhum Spotify aberto; premium = a conta não é Premium. */
-export type PlayResult = 'ok' | 'no-device' | 'premium' | 'reconnect' | 'failed'
+export type PlayResult = 'ok' | 'no-device' | 'premium' | 'reconnect' | 'limited' | 'failed'
 
 /** Notícia oficial de um jogo (anúncio do criador na Steam). */
 export interface NewsItem {
@@ -767,7 +784,7 @@ export interface GambitApi {
   /** as playlists da conta do Spotify (guardadas 2 min) */
   getMusicLibrary(): Promise<MusicLibrary>
   /** as músicas de uma playlist (até 100) */
-  getPlaylistTracks(id: string): Promise<MusicTrack[]>
+  getPlaylistTracks(id: string): Promise<MusicTracks>
   /** procura músicas e playlists em todo o Spotify */
   searchMusic(query: string): Promise<MusicSearch>
   /**

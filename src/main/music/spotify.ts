@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import type { MediaCommand, MediaState, MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, PlayResult } from '../../shared/api'
+import type { MediaCommand, MediaState, MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, MusicTracks, PlayResult, SpotifyFailure } from '../../shared/api'
 import type { Cipher, SecretStore } from '../secrets'
 
 /**
@@ -23,7 +23,11 @@ export const isSpotifyClientId = (s: unknown): s is string => typeof s === 'stri
 
 export interface SpotifyTokens { access: string; refresh: string; expiresAt: number; clientId: string; /** permissões dadas (vazio nas contas ligadas antes das playlists) */ scope?: string }
 
-type Http = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text?(): Promise<string> }>
+type Http = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{
+  ok: boolean; status: number; json(): Promise<unknown>; text?(): Promise<string>; headers?: { get(name: string): string | null }
+}>
+type Resp = Awaited<ReturnType<Http>>
+const isResp = (x: unknown): x is Resp => !!x && typeof x === 'object' && typeof (x as { json?: unknown }).json === 'function'
 
 export interface SpotifyDeps {
   http: Http
@@ -88,7 +92,7 @@ export interface Spotify {
   /** as playlists da conta (guardadas 2 min) */
   playlists(): Promise<MusicLibrary>
   /** as músicas de uma playlist (até 100) */
-  playlistTracks(id: string): Promise<MusicTrack[]>
+  playlistTracks(id: string): Promise<MusicTracks>
   /** procura músicas e playlists em todo o Spotify (até 10 de cada, o máximo desde fev. 2026) */
   search(query: string): Promise<MusicSearch>
   /**
@@ -98,69 +102,182 @@ export interface Spotify {
   play(target: { playlistUri: string | null; trackUri?: string | null }, launch?: () => Promise<unknown>): Promise<PlayResult>
 }
 
-const LIBRARY_TTL_MS = 2 * 60_000
+/**
+ * As apps pessoais do Spotify (Personal tier) têm uma quota de pedidos por conta de programador: passada,
+ * o Spotify responde 429 "QUOTA_EXCEEDED" a tudo durante o tempo do Retry-After (pode ser mais de uma hora).
+ * Por isso o Gambit pede pouco: as playlists ficam guardadas 10 min e cada pesquisa 5 min.
+ */
+const LIBRARY_TTL_MS = 10 * 60_000
+const SEARCH_TTL_MS = 5 * 60_000
 const MAX_PLAYLISTS = 200
 const LAUNCH_TRIES = 10
 const LAUNCH_STEP_MS = 1500
+/** nenhum pedido ao Spotify fica pendurado: passado isto conta como sem ligação */
+const REQUEST_TIMEOUT_MS = 10_000
+/** 429 sem Retry-After: espera 30 s (limite curto) ou 1 h (quota esgotada) */
+const RATE_LIMIT_DEFAULT_S = 30
+const QUOTA_DEFAULT_S = 3600
 
 const LOGIN_TIMEOUT_MS = 5 * 60_000
-const POLL_MS = 1500
+/**
+ * De quanto em quanto tempo se pergunta ao Spotify o que está a tocar: 5 s a tocar, 15 s em pausa ou
+ * sem nada. Entre leituras a ilha faz andar o tempo sozinha; no fim da música e depois de um comando
+ * (pausa, seguinte) lê mais cedo.
+ */
+const POLL_PLAYING_MS = 5000
+const POLL_IDLE_MS = 15_000
+const POLL_SOON_MS = 1500
 
 export function createSpotify(deps: SpotifyDeps): Spotify {
   let tokens = loadSpotifyTokens(deps.store, deps.cipher)
+  /** o Spotify recusou a renovação do login (revogado ou caducado): só ligando outra vez */
+  let dead = false
+  let refreshing: Promise<string | null> | null = null
   let current: MediaState | null = null
-  let lastPoll = 0
+  let lastPoll = Number.NEGATIVE_INFINITY
   let polling = false
+  /** 429: até esta hora não se pede nada ao Spotify (ms desde epoch) */
+  let blockedUntil = 0
   let pending: Promise<{ ok: boolean; error?: string }> | null = null
 
   let library: { at: number; value: MusicLibrary & { state: 'ok' } } | null = null
+  const searches = new Map<string, { at: number; value: MusicSearch & { state: 'ok' } }>()
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const auth = (a: string): Record<string, string> => ({ Authorization: `Bearer ${a}` })
+  const blocked = (): boolean => deps.now() < blockedUntil
+  const limited = (): SpotifyFailure => ({ status: 429, until: blockedUntil })
 
   const save = (t: SpotifyTokens): void => {
     tokens = t
     if (deps.cipher.isAvailable() && deps.store.isAvailable()) deps.store.write(TOKEN_FILE, deps.cipher.encrypt(JSON.stringify(t)))
   }
 
-  async function tokenRequest(body: Record<string, string>): Promise<{ access_token: string; refresh_token?: string; expires_in: number; scope?: string } | null> {
-    const r = await deps.http(`${AUTH}/api/token`, {
+  /** Um pedido com limite de tempo: um pedido pendurado já não deixa a ilha parada. */
+  function call(url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<Resp> {
+    return new Promise<Resp>((resolve, reject) => {
+      const ctl = new AbortController()
+      const timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')) }, REQUEST_TIMEOUT_MS)
+      deps.http(url, { ...init, signal: ctl.signal }).then(
+        (r) => { clearTimeout(timer); resolve(r) },
+        (e: unknown) => { clearTimeout(timer); reject(e instanceof Error ? e : new Error(String(e))) }
+      )
+    })
+  }
+
+  /**
+   * O código e a mensagem de erro do Spotify ({ error: { status, message, reason } }), curta, para mostrar na ilha.
+   * 429: deixa de se pedir até ao Retry-After. 401: o token de acesso deixou de valer e o próximo pedido renova-o.
+   */
+  async function failure(r: Resp): Promise<SpotifyFailure> {
+    let detail: string | undefined
+    let reason: string | undefined
+    try {
+      const j = (await r.json()) as { error?: { message?: unknown; reason?: unknown } | string; error_description?: unknown; reason?: unknown }
+      const m = typeof j.error === 'object' ? j.error?.message : typeof j.error_description === 'string' ? j.error_description : j.error
+      if (typeof m === 'string' && m.trim()) detail = m.trim().slice(0, 120)
+      const why = typeof j.error === 'object' ? j.error?.reason ?? j.reason : j.reason
+      if (typeof why === 'string') reason = why
+    } catch {
+      // corpo vazio ou não JSON
+    }
+    const f: SpotifyFailure = { status: r.status }
+    if (r.status === 401 && tokens) tokens = { ...tokens, expiresAt: 0 }
+    if (r.status === 429) {
+      const ra = Number(r.headers?.get('retry-after') ?? NaN)
+      const secs = Number.isFinite(ra) && ra > 0 ? ra : reason === 'QUOTA_EXCEEDED' ? QUOTA_DEFAULT_S : RATE_LIMIT_DEFAULT_S
+      blockedUntil = Math.max(blockedUntil, deps.now() + secs * 1000)
+      f.until = blockedUntil
+      if (!detail && reason === 'QUOTA_EXCEEDED') detail = 'quota de pedidos esgotada'
+    }
+    if (detail) f.detail = detail
+    return f
+  }
+
+  async function tokenRequest(body: Record<string, string>): Promise<{ status: number; token: { access_token: string; refresh_token?: string; expires_in: number; scope?: string } | null }> {
+    const r = await call(`${AUTH}/api/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(body).toString()
     })
-    if (!r.ok) return null
+    if (!r.ok) return { status: r.status, token: null }
     const j = (await r.json()) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; scope?: unknown }
-    return typeof j.access_token === 'string' && typeof j.expires_in === 'number'
-      ? {
-          access_token: j.access_token, refresh_token: typeof j.refresh_token === 'string' ? j.refresh_token : undefined, expires_in: j.expires_in,
-          scope: typeof j.scope === 'string' ? j.scope : undefined
-        }
-      : null
+    return {
+      status: r.status,
+      token: typeof j.access_token === 'string' && typeof j.expires_in === 'number'
+        ? {
+            access_token: j.access_token, refresh_token: typeof j.refresh_token === 'string' ? j.refresh_token : undefined, expires_in: j.expires_in,
+            scope: typeof j.scope === 'string' ? j.scope : undefined
+          }
+        : null
+    }
   }
 
+  /**
+   * O token de acesso, renovado quando falta menos de 1 min. Uma renovação de cada vez: o Spotify troca o
+   * refresh token a cada renovação, e duas ao mesmo tempo com o mesmo deixavam o login inválido.
+   */
   async function access(): Promise<string | null> {
-    if (!tokens) return null
-    if (deps.now() < tokens.expiresAt - 30_000) return tokens.access
-    const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh, client_id: tokens.clientId }).catch(() => null)
-    if (!t) return null
-    save({ ...tokens, access: t.access_token, refresh: t.refresh_token ?? tokens.refresh, expiresAt: deps.now() + t.expires_in * 1000, scope: t.scope ?? tokens.scope })
-    return tokens.access
+    if (!tokens || dead) return null
+    if (deps.now() < tokens.expiresAt - 60_000) return tokens.access
+    if (!refreshing) refreshing = refresh().finally(() => { refreshing = null })
+    return refreshing
+  }
+
+  async function refresh(): Promise<string | null> {
+    const t0 = tokens
+    if (!t0) return null
+    const r = await tokenRequest({ grant_type: 'refresh_token', refresh_token: t0.refresh, client_id: t0.clientId }).catch(() => null)
+    if (!r) return null
+    // 400 invalid_grant: o login foi revogado ou caducou; não adianta repetir
+    if (r.status === 400 || r.status === 401) { dead = true; current = null; return null }
+    if (!r.token || tokens !== t0) return tokens && tokens !== t0 ? tokens.access : null
+    const t = r.token
+    save({ ...t0, access: t.access_token, refresh: t.refresh_token ?? t0.refresh, expiresAt: deps.now() + t.expires_in * 1000, scope: t.scope ?? t0.scope })
+    return t.access_token
+  }
+
+  /** GET à API; com 401 renova o login e repete uma vez. 'reconnect' = só ligando outra vez. */
+  async function apiGet(url: string): Promise<Resp | SpotifyFailure | 'reconnect'> {
+    if (blocked()) return limited()
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const a = await access()
+      if (!a) return dead || !tokens ? 'reconnect' : { status: 0 }
+      let r: Resp
+      try {
+        r = await call(url, { headers: auth(a) })
+      } catch {
+        return { status: 0 }
+      }
+      if (r.ok) return r
+      const f = await failure(r)
+      if (f.status === 401 && attempt === 0) continue
+      return f
+    }
+    return { status: 401 }
   }
 
   async function poll(): Promise<void> {
-    if (polling) return
+    if (polling || blocked()) return
     polling = true
     try {
-      const a = await access()
-      if (!a) { current = null; return }
-      const r = await deps.http(`${API}/me/player/currently-playing`, { headers: { Authorization: `Bearer ${a}` } })
-      if (r.status === 204 || !r.ok) { current = null; return }
-      current = parseCurrentlyPlaying(await r.json(), deps.now())
+      const got = await apiGet(`${API}/me/player/currently-playing`)
+      if (got === 'reconnect') { current = null; return }
+      // limite de pedidos (429), falha do Spotify ou sem rede: fica o último estado, em vez de a ilha piscar
+      if (!isResp(got)) { if (got.status === 403) current = null; return }
+      if (got.status === 204) { current = null; return }
+      current = parseCurrentlyPlaying(await got.json(), deps.now())
     } catch {
-      // sem rede: fica o último estado
+      // resposta estragada: fica o último estado
     } finally {
       polling = false
     }
+  }
+
+  /** Quando voltar a ler o que está a tocar: mais cedo se a música já devia ter acabado. */
+  function pollEvery(): number {
+    if (!current?.playing) return POLL_IDLE_MS
+    const ends = current.updatedAt + Math.max(0, current.duration - current.position) * 1000
+    return current.duration > 0 && deps.now() >= ends ? POLL_SOON_MS : POLL_PLAYING_MS
   }
 
   return {
@@ -193,9 +310,11 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
           }
           const redirect = `http://127.0.0.1:${server?.port ?? SPOTIFY_REDIRECT_PORT}${SPOTIFY_REDIRECT_PATH}`
           void tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirect, client_id: id, code_verifier: verifier })
-            .then((t) => {
+            .then(({ token: t }) => {
               if (!t || !t.refresh_token) return finish({ ok: false, error: 'O Spotify recusou a ligação. Confirma o Redirect URI e se a tua conta está na lista de utilizadores da app.' })
               library = null
+              searches.clear()
+              dead = false
               save({ access: t.access_token, refresh: t.refresh_token, expiresAt: deps.now() + t.expires_in * 1000, clientId: id, scope: t.scope ?? SCOPES })
               finish({ ok: true })
             })
@@ -216,38 +335,47 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
     },
     disconnect() {
       tokens = null
+      dead = false
       current = null
       library = null
+      searches.clear()
       deps.store.remove(TOKEN_FILE)
     },
     connected: () => tokens !== null,
     state() {
-      if (tokens && deps.now() - lastPoll >= POLL_MS) { lastPoll = deps.now(); void poll() }
+      if (!tokens || dead) return null
+      if (deps.now() - lastPoll >= pollEvery()) { lastPoll = deps.now(); void poll() }
+      if (blocked()) return current ? { ...current, limitedUntil: blockedUntil } : null
       return current
     },
     async control(cmd) {
+      if (blocked()) return
       const a = await access()
       if (!a) return
       const [method, path] = cmd === 'next' ? ['POST', 'next'] : cmd === 'previous' ? ['POST', 'previous'] : current?.playing ? ['PUT', 'pause'] : ['PUT', 'play']
-      if (cmd === 'toggle' && current) current = { ...current, playing: !current.playing }
-      await deps.http(`${API}/me/player/${path}`, { method, headers: { Authorization: `Bearer ${a}` } }).catch(() => undefined)
-      lastPoll = 0
+      if (cmd === 'toggle' && current) current = { ...current, playing: !current.playing, position: livePos(current, deps.now()), updatedAt: deps.now() }
+      try {
+        const r = await call(`${API}/me/player/${path}`, { method, headers: auth(a) })
+        if (!r.ok) await failure(r)
+      } catch {
+        // sem resposta: a próxima leitura mostra o estado certo
+      }
+      // o Spotify demora um pouco a aplicar o comando: lê daqui a ~1,5 s
+      lastPoll = deps.now() - pollEvery() + POLL_SOON_MS
     },
-    canBrowse: () => !!tokens && (tokens.scope ?? '').split(/\s+/).includes(PLAYLIST_SCOPE),
+    canBrowse: () => !!tokens && !dead && (tokens.scope ?? '').split(/\s+/).includes(PLAYLIST_SCOPE),
     async playlists() {
       if (!tokens) return { state: 'windows' }
-      if (!(tokens.scope ?? '').split(/\s+/).includes(PLAYLIST_SCOPE)) return { state: 'reconnect' }
+      if (dead || !(tokens.scope ?? '').split(/\s+/).includes(PLAYLIST_SCOPE)) return { state: 'reconnect' }
       if (library && deps.now() - library.at < LIBRARY_TTL_MS) return library.value
-      const a = await access()
-      if (!a) return { state: 'offline' }
       const out: MusicPlaylist[] = []
       let url: string | null = `${API}/me/playlists?limit=50`
       try {
         while (url && out.length < MAX_PLAYLISTS) {
-          const r = await deps.http(url, { headers: auth(a) })
-          if (r.status === 401 || r.status === 403) return { state: 'reconnect' }
-          if (!r.ok) return library?.value ?? { state: 'offline' }
-          const j = (await r.json()) as { items?: unknown[]; next?: unknown }
+          const got = await apiGet(url)
+          if (got === 'reconnect') return { state: 'reconnect' }
+          if (!isResp(got)) return got.status === 403 ? { state: 'reconnect' } : library?.value ?? { state: 'offline', ...got }
+          const j = (await got.json()) as { items?: unknown[]; next?: unknown }
           for (const it of Array.isArray(j.items) ? j.items : []) {
             const p = parsePlaylist(it)
             if (p && !out.some((x) => x.id === p.id)) out.push(p)
@@ -255,95 +383,129 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
           url = typeof j.next === 'string' && j.next.startsWith(`${API}/`) ? j.next : null
         }
       } catch {
-        return library?.value ?? { state: 'offline' }
+        return library?.value ?? { state: 'offline', status: 0 }
       }
       library = { at: deps.now(), value: { state: 'ok', playlists: out.slice(0, MAX_PLAYLISTS) } }
       return library.value
     },
     async playlistTracks(id) {
-      const a = await access()
-      if (!a || !isSpotifyId(id)) return []
+      if (!isSpotifyId(id)) return { state: 'error', status: 400 }
+      const out: MusicTrack[] = []
+      // de 50 em 50 (o máximo que todas as versões da API aceitam), até 100 músicas
+      let url: string | null = `${API}/playlists/${id}/items?limit=50`
       try {
-        const r = await deps.http(`${API}/playlists/${id}/items?limit=100&additional_types=track,episode`, { headers: auth(a) })
-        if (!r.ok) return []
-        const j = (await r.json()) as { items?: unknown[] }
-        return (Array.isArray(j.items) ? j.items : []).map(parsePlaylistItem).filter((x): x is MusicTrack => x !== null)
+        while (url && out.length < 100) {
+          const got = await apiGet(url)
+          if (got === 'reconnect') return { state: 'error', status: 401 }
+          if (!isResp(got)) return out.length ? { state: 'ok', tracks: out } : { state: 'error', ...got }
+          const j = (await got.json()) as { items?: unknown[]; next?: unknown }
+          for (const it of Array.isArray(j.items) ? j.items : []) {
+            const t = parsePlaylistItem(it)
+            if (t) out.push(t)
+          }
+          url = typeof j.next === 'string' && j.next.startsWith(`${API}/`) ? j.next : null
+        }
       } catch {
-        return []
+        return out.length ? { state: 'ok', tracks: out } : { state: 'error', status: 0 }
       }
+      return { state: 'ok', tracks: out.slice(0, 100) }
     },
     async search(query) {
       const q = query.trim().slice(0, 100)
       if (!tokens) return { state: 'windows' }
+      if (dead) return { state: 'reconnect' }
       if (!q) return { state: 'ok', tracks: [], playlists: [] }
-      const a = await access()
-      if (!a) return { state: 'offline' }
+      const key = q.toLocaleLowerCase('pt-PT')
+      const hit = searches.get(key)
+      if (hit && deps.now() - hit.at < SEARCH_TTL_MS) return hit.value
       try {
-        const r = await deps.http(`${API}/search?${new URLSearchParams({ q, type: 'track,playlist', limit: '10', market: 'from_token' }).toString()}`, { headers: auth(a) })
-        if (r.status === 401) return { state: 'reconnect' }
-        if (!r.ok) return { state: 'offline' }
-        const j = (await r.json()) as { tracks?: { items?: unknown[] }; playlists?: { items?: unknown[] } }
+        // sem market: com o token do utilizador, o Spotify usa o país da conta (o from_token já não vem na documentação)
+        const got = await apiGet(`${API}/search?q=${encodeURIComponent(q)}&type=track,playlist&limit=10`)
+        if (got === 'reconnect') return { state: 'reconnect' }
+        if (!isResp(got)) return { state: 'offline', ...got }
+        const j = (await got.json()) as { tracks?: { items?: unknown[] }; playlists?: { items?: unknown[] } }
         const tracks = (Array.isArray(j.tracks?.items) ? j.tracks!.items! : []).map((t) => parseTrack(t)).filter((x): x is MusicTrack => x !== null)
         const playlists: MusicPlaylist[] = []
         for (const it of Array.isArray(j.playlists?.items) ? j.playlists!.items! : []) {
           const p = parsePlaylist(it)
           if (p && !playlists.some((x) => x.id === p.id)) playlists.push(p)
         }
-        return { state: 'ok', tracks: tracks.slice(0, 10), playlists: playlists.slice(0, 10) }
+        const value = { state: 'ok' as const, tracks: tracks.slice(0, 10), playlists: playlists.slice(0, 10) }
+        if (searches.size >= 50) searches.delete(searches.keys().next().value as string)
+        searches.set(key, { at: deps.now(), value })
+        return value
       } catch {
-        return { state: 'offline' }
+        return { state: 'offline', status: 0 }
       }
     },
     async play(target, launch) {
       const ctx = target.playlistUri
       if (ctx === null ? !isItemUri(target.trackUri) : !isContextUri(ctx) || (target.trackUri != null && !isItemUri(target.trackUri))) return 'failed'
-      const a = await access()
-      if (!a) return 'reconnect'
-      const pickDevice = async (): Promise<string | null | undefined> => {
+      if (!tokens || dead) return 'reconnect'
+      if (blocked()) return 'limited'
+      const asResult = (f: SpotifyFailure | 'reconnect'): PlayResult =>
+        f === 'reconnect' || f.status === 401 ? 'reconnect' : f.status === 429 ? 'limited' : 'failed'
+      const pickDevice = async (): Promise<{ device: string | null } | { fail: PlayResult }> => {
+        const got = await apiGet(`${API}/me/player/devices`)
+        if (!isResp(got)) return { fail: asResult(got) }
         try {
-          const r = await deps.http(`${API}/me/player/devices`, { headers: auth(a) })
-          if (r.status === 401) return undefined
-          if (!r.ok) return null
-          return chooseDevice(await r.json())
+          return { device: chooseDevice(await got.json()) }
         } catch {
-          return undefined
+          return { device: null }
         }
       }
       const start = async (device: string): Promise<number> => {
         // com playlist: a playlist a partir da música; sem playlist: só a música
         const body: Record<string, unknown> = ctx ? { context_uri: ctx } : { uris: [target.trackUri] }
         if (ctx && target.trackUri) body.offset = { uri: target.trackUri }
-        try {
-          const r = await deps.http(`${API}/me/player/play?device_id=${encodeURIComponent(device)}`, {
-            method: 'PUT', headers: { ...auth(a), 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-          })
-          return r.status
-        } catch {
-          return 0
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const a = await access()
+          if (!a) return dead ? 401 : 0
+          try {
+            const r = await call(`${API}/me/player/play?device_id=${encodeURIComponent(device)}`, {
+              method: 'PUT', headers: { ...auth(a), 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+            })
+            if (r.ok) return r.status
+            const f = await failure(r)
+            if (f.status === 401 && attempt === 0) continue
+            return f.status
+          } catch {
+            return 0
+          }
         }
+        return 401
       }
-      let device = await pickDevice()
-      if (device === undefined) return 'failed'
+      const first = await pickDevice()
+      if ('fail' in first) return first.fail
+      let device = first.device
       let launched = false
       if (!device && launch) {
         launched = true
         await launch()
         for (let i = 0; i < LAUNCH_TRIES && !device; i++) {
           await wait(LAUNCH_STEP_MS)
-          device = (await pickDevice()) ?? null
+          const next = await pickDevice()
+          if ('fail' in next) { if (next.fail !== 'failed') return next.fail } else device = next.device
         }
       }
       if (!device) return 'no-device'
       let status = await start(device)
       // o Spotify acabado de abrir às vezes ainda não aceita o pedido: mais uma tentativa
       if (launched && status === 404) { await wait(LAUNCH_STEP_MS); status = await start(device) }
-      if (status >= 200 && status < 300) { lastPoll = 0; return 'ok' }
+      if (status >= 200 && status < 300) { lastPoll = deps.now() - pollEvery() + POLL_SOON_MS; return 'ok' }
       if (status === 403) return 'premium'
       if (status === 404) return 'no-device'
       if (status === 401) return 'reconnect'
+      if (status === 429) return 'limited'
       return 'failed'
     }
   }
+}
+
+/** Posição atual (segundos) de uma música a tocar, a andar desde a última leitura. */
+function livePos(m: MediaState, now: number): number {
+  const p = m.position + (m.playing ? Math.max(0, (now - m.updatedAt) / 1000) : 0)
+  return m.duration > 0 ? Math.min(m.duration, Math.floor(p)) : Math.floor(p)
 }
 
 const SPOTIFY_ID = /^[0-9A-Za-z]{22}$/

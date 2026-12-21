@@ -553,7 +553,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async getPlaylistTracks(id) {
       if (!isSpotifyId(id)) throw new Error('Playlist inválida')
-      if (!useSpotify() || !deps.spotify?.playlistTracks) return []
+      if (!useSpotify() || !deps.spotify?.playlistTracks) return { state: 'ok', tracks: [] }
       return deps.spotify.playlistTracks(id)
     },
     async searchMusic(query) {

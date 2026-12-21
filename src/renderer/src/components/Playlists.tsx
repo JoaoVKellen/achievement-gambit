@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import type { MediaState, MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, PlayResult } from '../../../shared/api'
+import type { MediaState, MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, MusicTracks, PlayResult, SpotifyFailure } from '../../../shared/api'
 import { api } from '../data'
 import { Cover, Eq, type IslandColors } from './MusicIsland'
 
@@ -55,7 +55,27 @@ const PLAY_ERRORS: Record<Exclude<PlayResult, 'ok'>, string> = {
   'no-device': 'Não encontrámos o Spotify aberto. Abre-o e tenta outra vez.',
   premium: 'Pôr a tocar a partir do Gambit pede Spotify Premium.',
   reconnect: 'Liga outra vez o Spotify em Definições › Música.',
+  limited: 'O Spotify está a limitar os pedidos desta app. Tenta daqui a pouco.',
   failed: 'O Spotify não respondeu. Tenta outra vez.'
+}
+
+const hhmm = (ms: number): string => new Date(ms).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
+
+/** O que correu mal com o Spotify, em palavras, com o código e a mensagem dele quando não é um caso conhecido. */
+export function spotifyProblem(f: Partial<SpotifyFailure>, what: 'search' | 'tracks' | 'library', now = Date.now()): string {
+  const s = f.status ?? 0
+  if (s === 429) {
+    return f.until && f.until - now > 90_000
+      ? `O Spotify pôs a tua app do Spotify em pausa por excesso de pedidos${f.detail ? ` (${f.detail})` : ''}. Volta a funcionar às ${hhmm(f.until)}.`
+      : 'O Spotify está a limitar os pedidos desta app. Tenta daqui a um minuto.'
+  }
+  if (s === 0) return 'Sem ligação ao Spotify. Confirma a internet e tenta outra vez.'
+  if (s === 401) return 'O login no Spotify caducou. Carrega em "Ligar outra vez" em Definições › Música.'
+  if (what === 'tracks' && (s === 403 || s === 404)) {
+    return 'O Spotify não deixa outras apps lerem as músicas desta playlist (as do próprio Spotify, como as Daily Mix, ficam de fora). O "Tocar tudo" funciona na mesma.'
+  }
+  if (s === 403) return `O Spotify recusou o pedido${f.detail ? ` (${f.detail})` : ''}. Confirma que a tua conta está na lista de utilizadores da tua app em developer.spotify.com.`
+  return `O Spotify recusou o pedido (erro ${s}${f.detail ? `: ${f.detail}` : ''}).`
 }
 
 const ROW_CSS = `
@@ -120,7 +140,8 @@ function TrackRow({ s, on, busy, colors, onPlay }: { s: MusicTrack; on: boolean;
   )
 }
 
-const SEARCH_DELAY_MS = 350
+/** espera depois da última tecla antes de procurar (cada pesquisa gasta quota do Spotify) */
+const SEARCH_DELAY_MS = 500
 
 /**
  * As tuas playlists (clicar abre as músicas, o ▶ toca) e uma pesquisa no Spotify inteiro: músicas
@@ -132,7 +153,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
   const [q, setQ] = useState('')
   const [found, setFound] = useState<{ q: string; r: MusicSearch } | null>(null)
   const [view, setView] = useState<MusicPlaylist | null>(null)
-  const [tracks, setTracks] = useState<MusicTrack[] | null>(null)
+  const [tracks, setTracks] = useState<MusicTracks | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   // passados 2 s ainda à espera: o Spotify estava fechado e o Gambit está a abri-lo
   const [slow, setSlow] = useState(false)
@@ -144,7 +165,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
     if (!view) return
     setTracks(null)
     let on = true
-    void api().getPlaylistTracks(view.id).then((t) => { if (on) setTracks(t) }).catch(() => { if (on) setTracks([]) })
+    void api().getPlaylistTracks(view.id).then((t) => { if (on) setTracks(t) }).catch(() => { if (on) setTracks({ state: 'error', status: 0 }) })
     return () => { on = false }
   }, [view])
 
@@ -155,7 +176,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
     const h = setTimeout(() => {
       void api().searchMusic(query)
         .then((r) => { if (on) setFound({ q: query, r }) })
-        .catch(() => { if (on) setFound({ q: query, r: { state: 'offline' } }) })
+        .catch(() => { if (on) setFound({ q: query, r: { state: 'offline', status: 0 } }) })
     }, SEARCH_DELAY_MS)
     return () => { on = false; clearTimeout(h) }
   }, [query])
@@ -198,7 +219,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
   let body: JSX.Element
   if (!lib) body = note('A carregar as tuas playlists…')
   else if (lib.state === 'reconnect') body = note('Para veres as tuas playlists, carrega em "Ligar outra vez" em Definições › Música e aceita a permissão nova no Spotify.')
-  else if (lib.state === 'offline') body = note('O Spotify não respondeu agora.', true)
+  else if (lib.state === 'offline') body = note(spotifyProblem(lib, 'library'), true)
   else if (lib.state === 'windows') body = note('Liga a tua conta Spotify em Definições › Música para escolheres playlists aqui.')
   else if (view) {
     const viewActive = media?.contextUri === view.uri
@@ -217,8 +238,9 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
         </div>
         <div className="ag-pl-list" role="list" aria-label={`Músicas de ${view.name}`} style={{ maxHeight: maxHeight - 50 }}>
           {tracks === null && note('A carregar as músicas…')}
-          {tracks?.length === 0 && note('Não conseguimos ler as músicas desta playlist. As do próprio Spotify (Descobertas da Semana, Daily Mix) o Spotify não as mostra a outras apps, mas o "Tocar tudo" funciona.')}
-          {tracks?.map((s, i) => {
+          {tracks?.state === 'error' && note(spotifyProblem(tracks, 'tracks'))}
+          {tracks?.state === 'ok' && tracks.tracks.length === 0 && note('Esta playlist ainda não tem músicas.')}
+          {tracks?.state === 'ok' && tracks.tracks.map((s, i) => {
             const on = viewActive && !!media?.itemUri && media.itemUri === s.uri
             const key = `pt:${view.id}:${i}`
             return (
@@ -270,7 +292,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
             )}
             {query.length < 2 && mine.length === 0 && note('Escreve mais uma letra para procurar no Spotify.')}
             {searching && note('A procurar no Spotify…')}
-            {res?.state === 'offline' && note('O Spotify não respondeu à pesquisa.', false)}
+            {res?.state === 'offline' && note(spotifyProblem(res, 'search'))}
             {res?.state === 'reconnect' && note('Liga outra vez o Spotify em Definições › Música para procurar.')}
             {res?.state === 'ok' && (
               <>

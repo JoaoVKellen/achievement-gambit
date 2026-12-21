@@ -132,7 +132,12 @@ export function IslandPanel({ media, onControl, colors = ON_DARK, playlistsOn, o
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
           <span style={{ fontSize: 15, fontWeight: 700, ...ellipsis }}>{media?.title ?? 'Nada a tocar'}</span>
-          <span style={{ fontSize: 12, color: colors.sub, ...ellipsis }}>{media ? media.artist || media.album : 'Põe música a tocar no Spotify ou noutra app'}</span>
+          <span style={{ fontSize: 12, color: colors.sub, ...ellipsis }}
+            title={media?.limitedUntil && media.limitedUntil > Date.now() ? 'O Spotify limitou os pedidos desta app: os botões voltam a funcionar a esta hora.' : undefined}>
+            {media?.limitedUntil && media.limitedUntil > Date.now()
+              ? `Spotify em pausa até às ${new Date(media.limitedUntil).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`
+              : media ? media.artist || media.album : 'Põe música a tocar no Spotify ou noutra app'}
+          </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10, color: colors.sub, fontVariantNumeric: 'tabular-nums' }}>
           <span>{media ? mmss(pos) : '0:00'}</span>

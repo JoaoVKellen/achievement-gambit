@@ -168,7 +168,7 @@ describe('playlists do Spotify na ilha', () => {
   it('procura nas playlists, mostra as músicas de uma e toca a partir da escolhida', async () => {
     const api = installFakeApi({
       getMusicLibrary: library,
-      getPlaylistTracks: async () => [TRACK(1, 'Midnight Drive'), TRACK(2, 'Overclocked')],
+      getPlaylistTracks: async () => ({ state: 'ok' as const, tracks: [TRACK(1, 'Midnight Drive'), TRACK(2, 'Overclocked')] }),
       getMedia: async () => ({ source: 'spotify' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: '', playing: true, position: 1, duration: 221, updatedAt: Date.now(), cover: null, contextUri: LISTS[0].uri, itemUri: TRACK(1, '').uri })
     })
     render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
@@ -242,7 +242,7 @@ describe('ilha: pesquisa no Spotify inteiro', () => {
     const api = installFakeApi({
       getMusicLibrary: library,
       searchMusic: vi.fn(async (q: string): Promise<MusicSearch> => ({ state: 'ok', tracks: [{ ...TRACK(5, `Vida Loka, Pt. 1`), artist: 'Racionais MCs', cover: null }, TRACK(6, 'Vida Loka, Pt. 2')], playlists: q.includes('vida') ? [found] : [] })),
-      getPlaylistTracks: async () => [TRACK(7, 'Negro Drama')]
+      getPlaylistTracks: async () => ({ state: 'ok' as const, tracks: [TRACK(7, 'Negro Drama')] })
     })
     render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
@@ -266,7 +266,7 @@ describe('ilha: pesquisa no Spotify inteiro', () => {
   })
 
   it('com uma letra só procura nas tuas playlists; sem resposta do Spotify avisa', async () => {
-    const api = installFakeApi({ getMusicLibrary: library, searchMusic: vi.fn(async (): Promise<MusicSearch> => ({ state: 'offline' })) })
+    const api = installFakeApi({ getMusicLibrary: library, searchMusic: vi.fn(async (): Promise<MusicSearch> => ({ state: 'offline', status: 400, detail: 'Invalid limit' })) })
     render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Playlists' }))
@@ -275,6 +275,39 @@ describe('ilha: pesquisa no Spotify inteiro', () => {
     expect(screen.getByText('Escreve mais uma letra para procurar no Spotify.')).toBeTruthy()
     expect(api.searchMusic).not.toHaveBeenCalled()
     fireEvent.change(search, { target: { value: 'xq' } })
-    expect(await screen.findByText('O Spotify não respondeu à pesquisa.')).toBeTruthy()
+    // o erro do Spotify, com o código e a mensagem dele
+    expect(await screen.findByText('O Spotify recusou o pedido (erro 400: Invalid limit).')).toBeTruthy()
+  })
+})
+
+describe('ilha: erros do Spotify em palavras', () => {
+  it('cada erro diz o que fazer, e a quota diz até quando', async () => {
+    const { spotifyProblem } = await import('../../src/renderer/src/components/Playlists')
+    const now = new Date(2026, 11, 21, 0, 20).getTime()
+    const until = new Date(2026, 11, 21, 1, 5).getTime()
+    expect(spotifyProblem({ status: 429, until, detail: 'quota de pedidos esgotada' }, 'search', now))
+      .toBe('O Spotify pôs a tua app do Spotify em pausa por excesso de pedidos (quota de pedidos esgotada). Volta a funcionar às 01:05.')
+    expect(spotifyProblem({ status: 429, until: now + 20_000 }, 'search', now)).toBe('O Spotify está a limitar os pedidos desta app. Tenta daqui a um minuto.')
+    expect(spotifyProblem({ status: 0 }, 'library', now)).toContain('Sem ligação ao Spotify')
+    expect(spotifyProblem({ status: 401 }, 'search', now)).toContain('Ligar outra vez')
+    expect(spotifyProblem({ status: 404, detail: 'Resource not found' }, 'tracks', now)).toContain('"Tocar tudo" funciona')
+    expect(spotifyProblem({ status: 403, detail: 'Forbidden' }, 'search', now)).toContain('lista de utilizadores')
+    expect(spotifyProblem({ status: 502 }, 'search', now)).toBe('O Spotify recusou o pedido (erro 502).')
+  })
+
+  it('abrir uma playlist que o Spotify não deixa ler mostra porquê, e a quota aparece na ilha', async () => {
+    const until = Date.now() + 40 * 60_000
+    installFakeApi({
+      getMusicLibrary: library,
+      getPlaylistTracks: async () => ({ state: 'error' as const, status: 404, detail: 'Resource not found' }),
+      getMedia: async () => ({ source: 'spotify' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: '', playing: true, position: 1, duration: 221, updatedAt: Date.now(), cover: null, limitedUntil: until })
+    })
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
+    const hhmm = new Date(until).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
+    expect(screen.getByRole('dialog', { name: 'Música' }).textContent).toContain(`Spotify em pausa até às ${hhmm}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'Playlists' }))
+    fireEvent.click(await screen.findByRole('button', { name: `Ver as músicas de ${LISTS[0].name}` }))
+    expect(await screen.findByText(/O Spotify não deixa outras apps lerem as músicas desta playlist/)).toBeTruthy()
   })
 })

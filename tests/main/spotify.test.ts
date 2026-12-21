@@ -165,7 +165,7 @@ describe('Spotify: estado e controlos', () => {
     expect(sp.connected()).toBe(true)
     expect(sp.state()).toBeNull()
     await flush()
-    expect(http).toHaveBeenCalledWith('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer A1' } })
+    expect(http).toHaveBeenCalledWith('https://api.spotify.com/v1/me/player/currently-playing', expect.objectContaining({ headers: { Authorization: 'Bearer A1' } }))
     expect(sp.state()).toMatchObject({ title: 'Bohemian Rhapsody', source: 'spotify' })
   })
 
@@ -186,7 +186,7 @@ describe('Spotify: estado e controlos', () => {
     const body = new URLSearchParams((http.mock.calls[0] as unknown as [string, { body: string }])[1].body)
     expect(body.get('grant_type')).toBe('refresh_token')
     expect(body.get('refresh_token')).toBe('R1')
-    expect(http.mock.calls[1]).toEqual(['https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer A2' } }])
+    expect(http.mock.calls[1]).toEqual(['https://api.spotify.com/v1/me/player/currently-playing', expect.objectContaining({ headers: { Authorization: 'Bearer A2' } })])
   })
 
   it('pausa, continua e muda de faixa nos endpoints certos', async () => {
@@ -274,7 +274,7 @@ describe('Spotify: playlists na ilha', () => {
     expect(createSpotify({ http, store, cipher, openExternal: vi.fn(), now: () => 0 }).canBrowse()).toBe(false)
   })
 
-  it('junta as páginas de /me/playlists e guarda a lista 2 minutos', async () => {
+  it('junta as páginas de /me/playlists e guarda a lista 10 minutos', async () => {
     const now = { v: 10_000 }
     const urls: string[] = []
     const http = vi.fn(async (url: string) => {
@@ -288,10 +288,13 @@ describe('Spotify: playlists na ilha', () => {
     const lib = await sp.playlists()
     expect(lib).toMatchObject({ state: 'ok', playlists: [{ id: PL1, name: 'Para jogar', tracks: 48 }, { id: PL2, name: 'Synthwave' }] })
     expect(urls).toHaveLength(2)
-    expect(http.mock.calls[0]).toEqual(['https://api.spotify.com/v1/me/playlists?limit=50', { headers: { Authorization: 'Bearer A1' } }])
+    expect(http.mock.calls[0]).toEqual(['https://api.spotify.com/v1/me/playlists?limit=50', expect.objectContaining({ headers: { Authorization: 'Bearer A1' } })])
     await sp.playlists()
     expect(urls).toHaveLength(2)
-    now.v += 2 * 60_000
+    now.v += 9 * 60_000
+    await sp.playlists()
+    expect(urls).toHaveLength(2)
+    now.v += 60_000
     await sp.playlists()
     expect(urls).toHaveLength(4)
   })
@@ -302,17 +305,20 @@ describe('Spotify: playlists na ilha', () => {
     await expect(sp.playlists()).resolves.toMatchObject({ state: 'ok', playlists: [{ id: PL1 }] })
     expect(urls).toHaveLength(1)
     await expect(linked(vi.fn(async () => res(403))).playlists()).resolves.toEqual({ state: 'reconnect' })
-    await expect(linked(vi.fn(async () => res(500))).playlists()).resolves.toEqual({ state: 'offline' })
-    await expect(linked(vi.fn(async () => { throw new Error('rede') })).playlists()).resolves.toEqual({ state: 'offline' })
+    await expect(linked(vi.fn(async () => res(500, { error: { status: 500, message: 'Server error' } }))).playlists()).resolves.toEqual({ state: 'offline', status: 500, detail: 'Server error' })
+    await expect(linked(vi.fn(async () => { throw new Error('rede') })).playlists()).resolves.toEqual({ state: 'offline', status: 0 })
   })
 
   it('lê as músicas de uma playlist pelo endpoint novo /items', async () => {
     const http = vi.fn(async (_url: string) => res(200, { items: [{ item: { uri: `spotify:track:${TR1}`, name: 'Midnight Drive', duration_ms: 221_000, artists: [{ name: 'Neon Coast' }] } }, { is_local: true, item: null }] }))
     const sp = linked(http)
-    await expect(sp.playlistTracks(PL1)).resolves.toEqual([{ uri: `spotify:track:${TR1}`, name: 'Midnight Drive', artist: 'Neon Coast', duration: 221 }])
-    expect(http.mock.calls[0][0]).toBe(`https://api.spotify.com/v1/playlists/${PL1}/items?limit=100&additional_types=track,episode`)
-    await expect(sp.playlistTracks('../me')).resolves.toEqual([])
+    await expect(sp.playlistTracks(PL1)).resolves.toEqual({ state: 'ok', tracks: [{ uri: `spotify:track:${TR1}`, name: 'Midnight Drive', artist: 'Neon Coast', duration: 221 }] })
+    expect(http.mock.calls[0][0]).toBe(`https://api.spotify.com/v1/playlists/${PL1}/items?limit=50`)
+    await expect(sp.playlistTracks('../me')).resolves.toEqual({ state: 'error', status: 400 })
     expect(http).toHaveBeenCalledTimes(1)
+    // playlist do próprio Spotify: o erro dele chega à ilha
+    const editorial = linked(vi.fn(async () => res(404, { error: { status: 404, message: 'Resource not found' } })))
+    await expect(editorial.playlistTracks(PL1)).resolves.toEqual({ state: 'error', status: 404, detail: 'Resource not found' })
   })
 
   it('põe a playlist a tocar no aparelho ativo, a partir da música escolhida', async () => {
@@ -388,10 +394,14 @@ describe('Spotify: playlists na ilha', () => {
     })
     const u = new URL(urls[0])
     expect(u.origin + u.pathname).toBe('https://api.spotify.com/v1/search')
-    expect(Object.fromEntries(u.searchParams)).toEqual({ q: 'vida loka', type: 'track,playlist', limit: '10', market: 'from_token' })
+    // sem market (o from_token saiu da documentação) e com o espaço como %20
+    expect(urls[0]).toBe('https://api.spotify.com/v1/search?q=vida%20loka&type=track,playlist&limit=10')
+    expect(Object.fromEntries(u.searchParams)).toEqual({ q: 'vida loka', type: 'track,playlist', limit: '10' })
     await expect(sp.search('   ')).resolves.toEqual({ state: 'ok', tracks: [], playlists: [] })
+    // a mesma pesquisa outra vez vem da memória (cada pedido gasta quota)
+    await expect(sp.search('Vida Loka')).resolves.toMatchObject({ state: 'ok' })
     expect(urls).toHaveLength(1)
-    await expect(linked(vi.fn(async () => res(500))).search('x')).resolves.toEqual({ state: 'offline' })
+    await expect(linked(vi.fn(async () => res(400, { error: { status: 400, message: 'Invalid market code' } }))).search('x')).resolves.toEqual({ state: 'offline', status: 400, detail: 'Invalid market code' })
     await expect(linked(vi.fn(async () => res(401))).search('x')).resolves.toEqual({ state: 'reconnect' })
     expect(parseTrack({ uri: 'spotify:artist:x', name: 'Não é música' })).toBeNull()
   })

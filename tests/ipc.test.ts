@@ -314,7 +314,7 @@ describe('quick overlay (ipc)', () => {
       connect: async () => ({ ok: true }), disconnect: () => undefined, connected: () => true, state: () => null, control: async () => undefined,
       canBrowse: () => browse,
       playlists: async () => ({ state: 'ok' as const, playlists: [{ id: PL, uri: `spotify:playlist:${PL}`, name: 'Para jogar', cover: null, tracks: 3, collaborative: false, owner: 'João' }] }),
-      playlistTracks: async (id: string) => [{ uri: `spotify:track:${TR}`, name: `de ${id}`, artist: 'X', duration: 60 }],
+      playlistTracks: async (id: string) => ({ state: 'ok' as const, tracks: [{ uri: `spotify:track:${TR}`, name: `de ${id}`, artist: 'X', duration: 60 }] }),
       search: async (q: string) => ({ state: 'ok' as const, tracks: [{ uri: `spotify:track:${TR}`, name: q, artist: 'X', duration: 60 }], playlists: [] }),
       play: async (t: { playlistUri: string | null; trackUri?: string | null }, launch?: () => Promise<unknown>) => { plays.push(`${t.playlistUri} ${t.trackUri ?? '-'}`); await launch?.(); return 'ok' as const }
     }
@@ -322,14 +322,14 @@ describe('quick overlay (ipc)', () => {
     // fonte Windows: a ilha não mostra as playlists
     expect(await hh.getMusicLibrary()).toEqual({ state: 'windows' })
     expect(await hh.searchMusic('vida loka')).toEqual({ state: 'windows' })
-    expect(await hh.getPlaylistTracks(PL)).toEqual([])
+    expect(await hh.getPlaylistTracks(PL)).toEqual({ state: 'ok', tracks: [] })
     expect(await hh.playMusic(`spotify:playlist:${PL}`)).toBe('reconnect')
     await hh.setMusicSource('spotify')
     expect((await hh.getSettings()).music.spotifyNeedsReconnect).toBe(true)
     browse = true
     expect((await hh.getSettings()).music.spotifyNeedsReconnect).toBe(false)
     expect(await hh.getMusicLibrary()).toMatchObject({ state: 'ok', playlists: [{ name: 'Para jogar' }] })
-    expect(await hh.getPlaylistTracks(PL)).toMatchObject([{ name: `de ${PL}` }])
+    expect(await hh.getPlaylistTracks(PL)).toMatchObject({ state: 'ok', tracks: [{ name: `de ${PL}` }] })
     expect(await hh.playMusic(`spotify:playlist:${PL}`, `spotify:track:${TR}`)).toBe('ok')
     expect(await hh.playMusic(`spotify:playlist:${PL}`, null)).toBe('ok')
     expect(await hh.playMusic(null, `spotify:track:${TR}`)).toBe('ok')

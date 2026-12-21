@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type {
-  AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MusicLibrary, MusicSearch, MusicTrack, PlayResult, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -128,7 +128,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     setMusicSource: vi.fn(async () => undefined),
     getMusicLibrary: vi.fn(async (): Promise<MusicLibrary> => ({ state: 'windows' })),
-    getPlaylistTracks: vi.fn(async (): Promise<MusicTrack[]> => []),
+    getPlaylistTracks: vi.fn(async (): Promise<MusicTracks> => ({ state: 'ok', tracks: [] })),
     playMusic: vi.fn(async (): Promise<PlayResult> => 'ok'),
     searchMusic: vi.fn(async (): Promise<MusicSearch> => ({ state: 'ok', tracks: [], playlists: [] })),
     connectSpotify: vi.fn(async () => ({ ok: true })),
