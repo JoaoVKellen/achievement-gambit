@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.17.1
+
+- O pet passa a ser opcional: o Companheiro só aparece no perfil se o ligares em Personalizar perfil › Secções. Quem já tinha recebido o ovo na 0.17.0 continua com ele.
+- Com o Companheiro desligado, o teu pet também deixa de aparecer aos amigos.
+
 ## 0.17.0
 
 - Pet virtual no perfil: recebe o teu primeiro ovo e cuida do pet num quadrado do perfil, com comida, água, banho e sono. O XP das tuas conquistas enche uma reserva para o alimentar, sem tirar nada ao teu nível.

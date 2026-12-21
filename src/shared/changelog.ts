@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.17.1',
+    items: [
+      'O pet passa a ser opcional: o Companheiro só aparece no perfil se o ligares em Personalizar perfil › Secções. Quem já tinha recebido o ovo na 0.17.0 continua com ele.',
+      'Com o Companheiro desligado, o teu pet também deixa de aparecer aos amigos.'
+    ]
+  },
+  {
     version: '0.17.0',
     items: [
       'Pet virtual no perfil: recebe o teu primeiro ovo e cuida do pet num quadrado do perfil, com comida, água, banho e sono. O XP das tuas conquistas enche uma reserva para o alimentar, sem tirar nada ao teu nível.',
