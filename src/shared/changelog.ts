@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.13.1',
+    items: [
+      'Em Definições › Aparência › Lojas escolhes como aparecem as lojas: só o nome, o ícone e o nome, ou só o ícone. Vale para os filtros, os cartões dos jogos e a página de cada jogo.'
+    ]
+  },
+  {
     version: '0.13.0',
     items: [
       'Overlay: os widgets fixos ficam encolhidos durante o jogo e abrem ao passar o rato, com os botões a funcionar. O traço no canto minimiza cada um para uma lingueta na borda do ecrã. O chat fixo mostra as últimas mensagens e tem um botão Responder. Em Definições › Overlay podes desligar o encolher e mostrar outra vez os minimizados.',
