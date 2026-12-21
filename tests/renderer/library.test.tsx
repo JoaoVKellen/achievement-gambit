@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Library } from '../../src/renderer/src/screens/Library'
 import { LaunchProvider } from '../../src/renderer/src/launch'
-import { installFakeApi } from './fakeApi'
+import { game, installFakeApi } from './fakeApi'
 
 describe('Library', () => {
   it('Atualizar chama refresh e fica desativado com texto de espera enquanto corre', async () => {
@@ -42,4 +42,14 @@ describe('Library', () => {
     await waitFor(() => expect(addNativeGame).toHaveBeenCalledTimes(3))
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
+
+  it('os filtros de loja só mostram as plataformas com jogos na biblioteca', async () => {
+    const card = (id: number, platforms: string[]) => ({ ...game, id, platforms }) as never
+    installFakeApi({ getLibrary: vi.fn(async () => [card(1, ['steam']), card(2, ['epic', 'steam'])]) })
+    render(<Library onOpenGame={() => undefined} />, { wrapper: LaunchProvider })
+    const group = await screen.findByRole('group', { name: 'Filtrar por loja' })
+    await waitFor(() => expect(group.querySelectorAll('button')).toHaveLength(3))
+    expect(group.textContent + [...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? '').join(',')).toMatch(/Steam/)
+  })
 })
+

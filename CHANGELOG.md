@@ -9,6 +9,7 @@ As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra d
 - Amigo que ainda não tem o Gambit: o botão Convidar abre a conversa com um convite já escrito, para enviares ou mudares.
 - Nova opção em Definições › Geral: fechar a janela deixa o Gambit em segundo plano, com um ícone junto ao relógio. As sessões, as conquistas e o atalho do overlay continuam. Para sair de vez, botão direito no ícone › Sair.
 - No perfil, "Horas por loja" passa a chamar-se "Horas por plataforma".
+- Na Biblioteca, os filtros por loja só mostram as plataformas onde tens jogos.
 
 ## 0.16.1
 
