@@ -41,10 +41,10 @@ import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamA
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
-import { createPets } from './pets'
+import { createPets, profileCustomOf } from './pets'
 import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected, syncSteamFamily } from './steam/family'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
-import { checkProfileCustom, parseProfileCustom } from '../shared/profileCustom'
+import { checkProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
@@ -387,7 +387,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const bannerFile = repo.getSyncState(db, 'profile_banner') === 'file' && dir ? loadMedia(dir, 'banner') : null
     const preset = repo.getSyncState(db, 'profile_banner')
     const presetKey = BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key
-    const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+    const custom = profileCustomOf(db)
     return {
       ...p,
       steamName: repo.getProfile(db).name,
@@ -1503,7 +1503,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       if (kind === 'fundo') {
         // carregar uma imagem passa o fundo para ela; apagá-la volta à arte do jogo
-        const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+        const custom = profileCustomOf(db)
         const background = file !== null ? 'imagem' : custom.background === 'imagem' ? 'jogo' : custom.background
         repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, background }))
       }

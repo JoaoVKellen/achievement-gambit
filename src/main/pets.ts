@@ -13,6 +13,7 @@ import {
 import { ELEMENT_NAMES } from '../shared/pets/elements'
 import { SPECIES, speciesById } from '../shared/pets/species'
 import { pick, randInt, type Rng } from '../shared/pets/rng'
+import { parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
 import type { FriendPetView, PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetsView, SharedPet } from '../shared/api'
 
 /** Estado dos pets no sync_state (um só JSON) e a luta em curso (só em memória). */
@@ -101,7 +102,14 @@ export function cardOf(p: Pet, now: number): PetCardView {
 }
 
 /** O pet ativo para o perfil partilhado (só quando já chocou). */
+/** A personalização do perfil; quem já tinha começado o pet antes de ele ser opcional continua a vê-lo. */
+export function profileCustomOf(db: Db): ProfileCustom {
+  return parseProfileCustom(repo.getSyncState(db, 'profile_custom'), { pet: loadPets(db).pets.length > 0 })
+}
+
+/** O pet só se partilha com os amigos se o jogador tiver o Companheiro ligado no perfil. */
 export function sharedPetOf(db: Db): SharedPet | null {
+  if (profileCustomOf(db).hidden.includes('pet')) return null
   const s = loadPets(db)
   const p = s.pets.find((x) => x.id === s.activeId)
   if (!p || !p.hatched) return null

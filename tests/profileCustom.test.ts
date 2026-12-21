@@ -15,7 +15,7 @@ describe('perfil à medida', () => {
     expect(c.frame).toBe('cor')
     expect(c.order[0]).toBe('mapa')
     expect(c.order).toHaveLength(9)
-    expect(c.hidden).toEqual(['rara'])
+    expect(c.hidden).toEqual(['rara', 'pet'])
   })
 
   it('recusa molduras acima do nível', () => {
@@ -51,5 +51,22 @@ describe('perfil à medida', () => {
   it('uma secção nova entra junto da vizinha da ordem original, não no fundo', () => {
     const before = ['numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos']
     expect(cleanOrder(before)).toEqual(['numeros', 'destaque', 'pet', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'])
+  })
+  it('o pet é opcional: só aparece se o ligares, e quem já o tinha começado continua a vê-lo', () => {
+    expect(DEFAULT_PROFILE_CUSTOM.hidden).toEqual(['pet'])
+    // guardado antes de haver optIn, sem pet começado: fica desligado
+    const old = JSON.stringify({ hidden: ['rara'] })
+    expect(parseProfileCustom(old).hidden).toEqual(['rara', 'pet'])
+    // com o pet já começado: continua ligado, a não ser que já o tivesse escondido
+    expect(parseProfileCustom(old, { pet: true }).hidden).toEqual(['rara'])
+    expect(parseProfileCustom(JSON.stringify({ hidden: ['pet'] }), { pet: true }).hidden).toEqual(['pet'])
+    expect(parseProfileCustom(null, { pet: true }).optIn).toEqual(['pet'])
+    // ligar no ecrã (tirar de hidden) fica guardado em optIn, e desligar também
+    const on = checkProfileCustom({ ...DEFAULT_PROFILE_CUSTOM, hidden: [] }, 1)
+    expect(on.optIn).toEqual(['pet'])
+    expect(parseProfileCustom(JSON.stringify(on)).hidden).toEqual([])
+    const off = checkProfileCustom({ ...on, hidden: ['pet'] }, 1)
+    expect(off.optIn).toEqual([])
+    expect(parseProfileCustom(JSON.stringify(off), { pet: true }).hidden).toEqual(['pet'])
   })
 })

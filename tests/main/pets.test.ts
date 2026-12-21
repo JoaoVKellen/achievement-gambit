@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
+import { setSyncState } from '../../src/main/db/repo'
 import { createPets, sharedPetOf, type PetsDeps } from '../../src/main/pets'
 import { seededRng } from '../../src/shared/pets/rng'
 import { xpForLevel } from '../../src/shared/pets/core'
@@ -41,6 +42,9 @@ describe('serviço dos pets', () => {
     expect(v.active?.phase).toBe('cria')
     expect(v.active?.moves).toHaveLength(4)
     expect(sharedPetOf(db)).toMatchObject({ phase: 'cria', level: 1 })
+    // com o Companheiro desligado no perfil, o pet deixa de ser partilhado
+    setSyncState(db, 'profile_custom', JSON.stringify({ hidden: ['pet'], optIn: [] }))
+    expect(sharedPetOf(db)).toBeNull()
   })
 
   it('luta de treino até ao fim dá XP ao pet, no máximo 3 vezes por dia', () => {
