@@ -204,11 +204,27 @@ export interface GameStatsBundle {
   totalSeconds: number
 }
 
-/** Estatísticas de um jogo para as conquistas da app (partilhado com as vistas da interface). */
-export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
-  const sessions = db
-    .prepare('SELECT started_at AS s, ended_at AS e FROM sessions WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY started_at')
-    .all(gameId) as { s: number; e: number }[]
+type AppAchievementRow = {
+  id: number
+  gameId: number
+  apiName: string
+  name: string
+  xp: number
+  platform: string | null
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  fallback: number
+  unlockId: number | null
+  progressCurrent: number | null
+  progressTotal: number | null
+}
+
+type SessionSpan = { s: number; e: number }
+type OfficialCount = { total: number; unlocked: number }
+
+/** Junta as sessões fechadas (por ordem de início), as horas e as conquistas oficiais de um jogo. */
+function statsFrom(sessions: SessionSpan[], total: number, off: OfficialCount): GameStatsBundle {
   const dayKeys = sessions.map((s) => localDayKey(s.s))
 
   let regressoGaps = 0
@@ -224,15 +240,6 @@ export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
     maxEnd = maxEnd === null ? s.e : Math.max(maxEnd, s.e)
   }
 
-  // horas oficiais da loja ou medidas pela app (o maior valor)
-  const total = repo.playTime(db, gameId).seconds
-  const off = db
-    .prepare(
-      `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
-       FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
-       WHERE a.game_id = ? AND a.origin = 'platform' AND a.fallback = 0`
-    )
-    .get(gameId) as { total: number; unlocked: number }
   return {
     stats: {
       firstSessionAt: sessions.length ? sessions[0].s : null,
@@ -247,6 +254,52 @@ export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
   }
 }
 
+/** Estatísticas de um jogo para as conquistas da app (partilhado com as vistas da interface). */
+export function buildGameStats(db: Db, gameId: number): GameStatsBundle {
+  const sessions = db
+    .prepare('SELECT started_at AS s, ended_at AS e FROM sessions WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY started_at')
+    .all(gameId) as SessionSpan[]
+  // horas oficiais da loja ou medidas pela app (o maior valor)
+  const total = repo.playTime(db, gameId).seconds
+  const off = db
+    .prepare(
+      `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
+       FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+       WHERE a.game_id = ? AND a.origin = 'platform' AND a.fallback = 0`
+    )
+    .get(gameId) as OfficialCount
+  return statsFrom(sessions, total, off)
+}
+
+/**
+ * O mesmo que buildGameStats, para todos os jogos com três leituras no total
+ * (antes eram três por jogo: com 600 jogos, 1800 leituras em cada recálculo).
+ */
+export function buildAllGameStats(db: Db): (gameId: number) => GameStatsBundle {
+  const sessions = new Map<number, SessionSpan[]>()
+  for (const r of db
+    .prepare('SELECT game_id AS id, started_at AS s, ended_at AS e FROM sessions WHERE ended_at IS NOT NULL ORDER BY game_id, started_at')
+    .all() as (SessionSpan & { id: number })[]) {
+    const list = sessions.get(r.id)
+    if (list) list.push({ s: r.s, e: r.e })
+    else sessions.set(r.id, [{ s: r.s, e: r.e }])
+  }
+  const times = repo.playTimes(db)
+  const official = new Map(
+    (
+      db
+        .prepare(
+          `SELECT a.game_id AS id, COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
+           FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
+           WHERE a.origin = 'platform' AND a.fallback = 0 GROUP BY a.game_id`
+        )
+        .all() as (OfficialCount & { id: number })[]
+    ).map((r) => [r.id, r])
+  )
+  return (gameId) =>
+    statsFrom(sessions.get(gameId) ?? [], times.get(gameId)?.seconds ?? 0, official.get(gameId) ?? { total: 0, unlocked: 0 })
+}
+
 /** Recalcula conquistas da app, distintivos, título e XP total. Idempotente. */
 export function recomputeProgress(db: Db, nowSec: number): void {
   db.transaction(() => {
@@ -254,26 +307,54 @@ export function recomputeProgress(db: Db, nowSec: number): void {
     const dayKeys: string[] = []
     let totalSecondsAll = 0
 
-    for (const game of repo.listGames(db)) {
-      const bundle = buildGameStats(db, game.id)
+    const statsOf = buildAllGameStats(db)
+    // conquistas da app já guardadas: só se escreve o que mudou (antes, cada recálculo reescrevia todas)
+    const saved = new Map<string, AppAchievementRow>()
+    for (const r of db
+      .prepare(
+        `SELECT a.id, a.game_id AS gameId, a.api_name AS apiName, a.name, a.xp, a.platform, a.description,
+                a.icon_url AS iconUrl, a.rarity_pct AS rarityPct, a.fallback, u.achievement_id AS unlockId,
+                u.progress_current AS progressCurrent, u.progress_total AS progressTotal
+         FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id WHERE a.origin = 'app'`
+      )
+      .all() as AppAchievementRow[])
+      saved.set(`${r.gameId}\u0000${r.apiName}`, r)
+
+    for (const { id: gameId } of db.prepare('SELECT id FROM games').all() as { id: number }[]) {
+      const bundle = statsOf(gameId)
       const stats = bundle.stats
       regressoGaps += bundle.regressoGaps
       dayKeys.push(...bundle.dayKeys)
       totalSecondsAll += bundle.totalSeconds
 
       for (const r of evaluateAppAchievements(stats)) {
-        const id = repo.upsertAchievement(db, {
-          gameId: game.id,
-          origin: 'app',
-          platform: null,
-          apiName: r.id,
-          name: r.name,
-          description: null,
-          iconUrl: null,
-          rarityPct: null,
-          xp: r.xp
-        })
-        if (r.unlocked) repo.unlock(db, id, nowSec, r.progress ?? undefined)
+        const old = saved.get(`${gameId}\u0000${r.id}`)
+        const same =
+          old !== undefined &&
+          old.name === r.name &&
+          old.xp === r.xp &&
+          old.platform === null &&
+          old.description === null &&
+          old.iconUrl === null &&
+          old.rarityPct === null &&
+          old.fallback === 0
+        const id = same
+          ? old.id
+          : repo.upsertAchievement(db, {
+              gameId,
+              origin: 'app',
+              platform: null,
+              apiName: r.id,
+              name: r.name,
+              description: null,
+              iconUrl: null,
+              rarityPct: null,
+              xp: r.xp
+            })
+        if (!r.unlocked) continue
+        const progressChanged =
+          r.progress !== null && (old?.progressCurrent !== r.progress.current || old?.progressTotal !== r.progress.total)
+        if (!old || old.unlockId === null || progressChanged) repo.unlock(db, id, nowSec, r.progress ?? undefined)
       }
     }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import type { AchievementView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
 import { Backlog } from '../components/Backlog'
@@ -27,13 +27,12 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
   const [search, setSearch] = useState('')
   const all = useData((a) => a.getAllAchievements({}), [])
   const profile = useData((a) => a.getProfile(), [])
-  const list = all.data ?? []
+  const list = useMemo(() => all.data ?? [], [all.data])
 
-  const official = list.filter((a) => a.origin !== 'app')
-  const unlocked = official.filter((a) => a.unlockedAt !== null)
-  const pending = official.filter((a) => a.pending).length
-  const rare = unlocked.filter((a) => RARE.has(a.rarityTier)).length
-  const complete = useMemo(() => {
+  // contas sobre a lista inteira (dezenas de milhares de conquistas): só quando a lista muda
+  const summary = useMemo(() => {
+    const official = list.filter((a) => a.origin !== 'app')
+    const unlocked = official.filter((a) => a.unlockedAt !== null)
     const byGame = new Map<number, { n: number; done: number }>()
     for (const a of official) {
       const g = byGame.get(a.gameId) ?? { n: 0, done: 0 }
@@ -41,21 +40,37 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
       if (a.unlockedAt !== null) g.done++
       byGame.set(a.gameId, g)
     }
-    return [...byGame.values()].filter((g) => g.n > 0 && g.done === g.n).length
-  }, [official])
-  const recent = [...unlocked].sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0)).slice(0, 4)
-  const perStore = STORES.map((p) => {
-    const xs = official.filter((a) => a.platform === p)
-    return { p, total: xs.length, done: xs.filter((a) => a.unlockedAt !== null).length }
-  }).filter((x) => x.total > 0)
+    return {
+      official,
+      unlocked,
+      pending: official.filter((a) => a.pending).length,
+      rare: unlocked.filter((a) => RARE.has(a.rarityTier)).length,
+      complete: [...byGame.values()].filter((g) => g.n > 0 && g.done === g.n).length,
+      recent: [...unlocked].sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0)).slice(0, 4),
+      perStore: STORES.map((p) => {
+        const xs = official.filter((a) => a.platform === p)
+        return { p, total: xs.length, done: xs.filter((a) => a.unlockedAt !== null).length }
+      }).filter((x) => x.total > 0)
+    }
+  }, [list])
+  const { official, unlocked, pending, rare, complete, recent, perStore } = summary
 
-  const q = search.trim().toLowerCase()
-  const rows = list.filter((a) =>
-    (status === 'todas' ||
-      (status === 'por-confirmar' ? a.pending : status === 'desbloqueadas' ? a.unlockedAt !== null : a.unlockedAt === null && !a.pending)) &&
-    (store === 'todas' || (store === 'app' ? a.origin === 'app' : a.origin !== 'app' && a.platform === store)) &&
-    (!q || a.name.toLowerCase().includes(q) || a.gameName.toLowerCase().includes(q))
-  ).sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0)).slice(0, 300)
+  // a pesquisa filtra a seguir à tecla (a caixa responde logo, a lista acompanha)
+  const q = useDeferredValue(search).trim().toLowerCase()
+  const rows = useMemo(
+    () =>
+      list
+        .filter(
+          (a) =>
+            (status === 'todas' ||
+              (status === 'por-confirmar' ? a.pending : status === 'desbloqueadas' ? a.unlockedAt !== null : a.unlockedAt === null && !a.pending)) &&
+            (store === 'todas' || (store === 'app' ? a.origin === 'app' : a.origin !== 'app' && a.platform === store)) &&
+            (!q || a.name.toLowerCase().includes(q) || a.gameName.toLowerCase().includes(q))
+        )
+        .sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0))
+        .slice(0, 300),
+    [list, status, store, q]
+  )
 
   const p = profile.data
   const pct = p && p.xpForNext > 0 ? p.xpIntoLevel / p.xpForNext : 0
