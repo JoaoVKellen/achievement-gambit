@@ -177,6 +177,12 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
   const exit = useCallback(() => { setCc(false); onExit() }, [onExit])
 
+  /** botão da página do jogo: 0 = Jogar/Instalar, 1 = Voltar (o rato manda o botão clicado, não o que estava marcado) */
+  const pressGameBtn = (b: number): void => {
+    if (b === 1) { setGameId(null); return }
+    const gm = allGames.find((x) => x.id === gameId) ?? recent.find((x) => x.id === gameId)
+    if (gm && launcher) void launcher.start(gm, gm.installed ? 'play' : 'install', mainPlatform(gm) ?? undefined)
+  }
   const handle = useCallback((a: PadEvent): void => {
     setPadGone(false)
     if (a === 'menu' || a === 'view+menu') { setCc((v) => !v); setCcIdx(0); return }
@@ -194,11 +200,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       if (a === 'left') setGameBtn(0)
       else if (a === 'right') setGameBtn(1)
       else if (a === 'back') setGameId(null)
-      else if (a === 'confirm') {
-        if (gameBtn === 1) { setGameId(null); return }
-        const gm = allGames.find((x) => x.id === gameId) ?? recent.find((x) => x.id === gameId)
-        if (gm && launcher) void launcher.start(gm, gm.installed ? 'play' : 'install', mainPlatform(gm) ?? undefined)
-      }
+      else if (a === 'confirm') pressGameBtn(gameBtn)
       return
     }
     if (a === 'prevTab' || a === 'nextTab') {
@@ -408,7 +410,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
           </div>
         )}
 
-        {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); handle('confirm') }} pointer={pointer} />}
+        {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
 
         {/* legenda do comando */}
         <div style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: 18, color: '#D5D8E0', zIndex: 4 }}>

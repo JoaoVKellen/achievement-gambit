@@ -41,6 +41,8 @@ export function App(): JSX.Element {
   const scroller = useRef<HTMLDivElement>(null)
   const [gameId, setGameId] = useState<number | null>(null)
   const [achTab, setAchTab] = useState<AchievementsTab>('todas')
+  /** separador das Conquistas à vista agora (muda sem voltar a montar o ecrã) */
+  const achTabNow = useRef<AchievementsTab>('todas')
   const [libFilters, setLibFilters] = useState<LibraryFilters>(DEFAULT_LIBRARY_FILTERS)
   // de onde se abriu a página do jogo, para "voltar" ir para lá, no mesmo sítio da lista
   const [gameFrom, setGameFrom] = useState<ScreenName>('library')
@@ -131,6 +133,8 @@ export function App(): JSX.Element {
     if (from !== 'game') {
       setGameFrom(from)
       scrollMemo.current[from] = scroller.current?.scrollTop ?? 0
+      // ao voltar, as Conquistas abrem no separador em que estavam (Backlog, por exemplo)
+      if (from === 'achievements') setAchTab(achTabNow.current)
     }
     setGameId(id)
     setScreen('game')
@@ -140,8 +144,8 @@ export function App(): JSX.Element {
     setScreen(gameFrom)
   }, [gameFrom])
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
-  const go = useCallback((s: ScreenName) => { if (s === 'achievements') setAchTab('todas'); setSettingsTab(undefined); setScreen(s) }, [])
-  const openBacklog = useCallback(() => { setAchTab('backlog'); setScreen('achievements') }, [])
+  const go = useCallback((s: ScreenName) => { if (s === 'achievements') { setAchTab('todas'); achTabNow.current = 'todas' } setSettingsTab(undefined); setScreen(s) }, [])
+  const openBacklog = useCallback(() => { setAchTab('backlog'); achTabNow.current = 'backlog'; setScreen('achievements') }, [])
   // do separador Comprar para Definições › Preços
   const openPriceSettings = useCallback(() => {
     setSettingsTab('precos')
@@ -218,7 +222,7 @@ export function App(): JSX.Element {
           {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenBacklog={openBacklog} />}
           {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
-          {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} />}
+          {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} onTabChange={(t) => { achTabNow.current = t }} />}
           {screen === 'discover' && <Discover />}
           {screen === 'friends' && <Friends />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}

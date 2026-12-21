@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type {
   AchievementView, GameCard, ProfilePageView, RecentActivity, ShowcaseEntry, ShowcaseRef
 } from '../../../shared/api'
@@ -629,22 +629,26 @@ export function RecentFeed({ items, onSeeAll }: { items: RecentActivity[]; onSee
 const TILE_MIN = 140
 const TILE_GAP = 12
 
-/** Colunas que cabem na grelha (para encher linhas inteiras); sem ResizeObserver, 6. */
-function useColumns(): [RefObject<HTMLDivElement>, number] {
-  const ref = useRef<HTMLDivElement>(null)
+/**
+ * Colunas que cabem na grelha (para encher linhas inteiras); sem ResizeObserver, 6. Ref de função:
+ * a grelha só aparece quando há jogos, e pode aparecer depois da primeira vez que o perfil se desenha.
+ */
+function useColumns(): [(el: HTMLDivElement | null) => void, number] {
   const [cols, setCols] = useState(6)
-  useEffect(() => {
-    const el = ref.current
+  const ro = useRef<ResizeObserver | null>(null)
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    ro.current?.disconnect()
+    ro.current = null
     if (!el || typeof ResizeObserver === 'undefined') return
     const measure = (): void => {
       const w = el.clientWidth
       if (w > 0) setCols(Math.max(1, Math.floor((w + TILE_GAP) / (TILE_MIN + TILE_GAP))))
     }
     measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
+    ro.current = new ResizeObserver(measure)
+    ro.current.observe(el)
   }, [])
+  useEffect(() => () => ro.current?.disconnect(), [])
   return [ref, cols]
 }
 

@@ -234,6 +234,18 @@ describe('Conquistas › Backlog', () => {
     expect(api.setBacklogHidden).toHaveBeenCalledWith(3, false)
   })
 
+  it('abrir um jogo do Backlog e voltar regressa ao Backlog', async () => {
+    const view: BacklogView = { items: [item({ gameId: 1, name: 'Alfa' })], hidden: [], totals: { games: 1, left: 5, hoursLeft: 5, xpLeft: 100 } }
+    installFakeApi({ getBacklog: async () => view })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Conquistas' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Backlog' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Alfa' }))
+    await screen.findByRole('button', { name: /Jogar|Instalar/ })
+    fireEvent.click(within(screen.getByTestId('content')).getAllByRole('button', { name: 'Conquistas' })[0])
+    expect(await screen.findByRole('button', { name: 'Abrir Alfa' })).toBeTruthy()
+  })
+
   it('a tab Backlog aparece nas Conquistas', async () => {
     installFakeApi()
     render(<Achievements />)
