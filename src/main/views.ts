@@ -1,3 +1,4 @@
+import { matchesSearch } from '../shared/search'
 import type { Db } from './db/database'
 import { parseProfileCustom } from '../shared/profileCustom'
 import * as repo from './db/repo'
@@ -211,10 +212,10 @@ export function cards(db: Db): GameCard[] {
 }
 
 export function libraryView(db: Db, filter: LibraryFilter): GameCard[] {
-  const q = filter.search?.trim().toLowerCase()
+  const q = filter.search?.trim() ?? ''
   return cards(db).filter(
     (g) =>
-      (!q || g.name.toLowerCase().includes(q)) &&
+      (!q || matchesSearch(q, g.name)) &&
       (!filter.platform || g.platforms.includes(filter.platform)) &&
       (!filter.installedOnly || g.installed) &&
       (!filter.notInstalledOnly || !g.installed)
@@ -251,7 +252,8 @@ export function profileView(db: Db): ProfileView {
     .prepare(
       `SELECT COUNT(*) AS achievements,
               COALESCE(SUM(CASE WHEN a.rarity_pct IS NOT NULL AND a.rarity_pct < 1 THEN 1 ELSE 0 END), 0) AS legendary
-       FROM unlocks u JOIN achievements a ON a.id = u.achievement_id`
+       FROM unlocks u JOIN achievements a ON a.id = u.achievement_id
+       WHERE a.origin <> 'app'`
     )
     .get() as { achievements: number; legendary: number }
   const games = repo.listGames(db)
