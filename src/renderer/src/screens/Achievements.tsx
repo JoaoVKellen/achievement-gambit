@@ -15,8 +15,8 @@ import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
 type Status = 'todas' | 'desbloqueadas' | 'por-fazer' | 'por-confirmar'
 type Store = Platform | 'todas' | 'app'
-/** lojas com conquistas próprias (os troféus da PlayStation e as da Rockstar incluídos), por esta ordem */
-const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'battlenet']
+/** lojas com conquistas próprias (os troféus da PlayStation, as da Rockstar e as do RetroAchievements nos jogos de emulação), por esta ordem */
+const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'battlenet', 'emulacao']
 const RARE = new Set(['rara', 'epica', 'lendaria'])
 
 export type AchievementsTab = 'todas' | 'backlog'
@@ -148,7 +148,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
             options={[
               { value: 'todas', label: 'Todas' },
               // só as lojas de onde já vieram conquistas (e a escolhida, para não desaparecer)
-              ...STORES.filter((s) => s === store || perStore.some((x) => x.p === s)).map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s], node: platformNode(s) })),
+              ...STORES.filter((s) => s === store || perStore.some((x) => x.p === s)).map((s) => ({ value: s as Store, label: s === 'emulacao' ? 'RetroAchievements' : PLATFORM_SHORT[s], node: platformNode(s) })),
               { value: 'app', label: 'App' }
             ]}
           />

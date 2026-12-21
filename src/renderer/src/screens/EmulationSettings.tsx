@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { AddEmulatorResult, AddRomFolderResult, EmulationView } from '../../../shared/api'
 import { EMULATORS, SYSTEMS, emulatorInfo, systemInfo, type EmulatorId, type SystemId } from '../../../shared/emulation'
+import type { ConnectRetroResult, RetroView } from '../../../shared/retro'
 import { Panel, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { pane } from '../glass'
@@ -38,7 +39,7 @@ export function EmulationSection(): JSX.Element {
   const mono = { fontSize: 12, color: t.sub, fontFamily: 'ui-monospace, Consolas, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
   const select = { height: 32, padding: '0 10px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 } as const
 
-  const view: EmulationView = data ?? { emulators: [], folders: [], choices: {}, games: {} }
+  const view: EmulationView = data ?? { emulators: [], folders: [], choices: {}, games: {}, retro: { status: 'desligado', user: null, games: null, withFile: null, lastSync: null } }
   const supported = (s: SystemId): EmulatorId[] => [...new Set(view.emulators.filter((e) => e.systems.includes(s)).map((e) => e.id))]
   const systemsWithFolders = SYSTEMS.filter((s) => view.folders.some((f) => f.system === s.id))
   // sugere primeiro um sistema que algum emulador lança e que ainda não tem pasta
@@ -173,6 +174,106 @@ export function EmulationSection(): JSX.Element {
         </Panel>
         {msg && <p role="status" style={{ margin: 0, fontSize: 13, color: msg.ok ? t.green : t.warn }}>{msg.text}</p>}
       </section>
+
+      <RetroSection view={view.retro} onChange={reload} />
     </>
+  )
+}
+
+const RETRO_ERRORS: Record<Exclude<ConnectRetroResult, { ok: true }>['error'], string> = {
+  formato: 'Confirma o nome de utilizador e a chave (só letras e números, sem espaços).',
+  recusada: 'O RetroAchievements recusou a chave. Copia-a outra vez de Settings › Keys › Web API Key.',
+  'sem-rede': 'Não foi possível falar com o RetroAchievements. Tenta daqui a pouco.',
+  cifra: 'A cifra do Windows não está disponível: a chave não foi guardada.'
+}
+
+/** Como entrar no RetroAchievements dentro de cada emulador (é o emulador que deteta o desbloqueio). */
+export const RETRO_GUIDE: { name: string; steps: string }[] = [
+  { name: 'RetroArch', steps: 'Definições › Conquistas: liga Conquistas e escreve o utilizador e a palavra-passe do RetroAchievements.' },
+  { name: 'DuckStation', steps: 'Settings › Achievements: liga Enable Achievements e carrega em Login.' },
+  { name: 'PCSX2', steps: 'Definições › Conquistas: liga Ativar conquistas e carrega em Iniciar sessão.' },
+  { name: 'PPSSPP', steps: 'Definições › Ferramentas › Conquistas: liga as conquistas e inicia sessão.' },
+  { name: 'Dolphin', steps: 'Ferramentas › Conquistas: inicia sessão e liga Ativar conquistas.' }
+]
+
+const retroStatusText = (r: RetroView): string => {
+  if (r.status === 'expirada') return 'A chave deixou de ser aceite. Volta a ligar a conta.'
+  if (r.status === 'erro') return 'A última leitura falhou; a app volta a tentar sozinha.'
+  if (r.games === null) return 'A ler a conta…'
+  return `${plural(r.games, 'jogo', 'jogos')} com conquistas${r.withFile !== null && r.games > 0 ? `, ${r.withFile} com o ficheiro na Biblioteca` : ''}.`
+}
+
+/** RetroAchievements: ligar a conta com a chave da Web API, e o guia para entrar em cada emulador. */
+export function RetroSection({ view, onChange }: { view: RetroView; onChange: () => void }): JSX.Element {
+  const t = useTheme()
+  const [user, setUser] = useState('')
+  const [key, setKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const input = { height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, minWidth: 0 } as const
+  const primary = { height: 34, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const linked = view.status === 'ligado' || view.status === 'erro'
+
+  async function connect(): Promise<void> {
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await api().connectRetro(user, key)
+      if (r.ok) {
+        setUser('')
+        setKey('')
+      } else setErr(RETRO_ERRORS[r.error])
+    } catch {
+      setErr(RETRO_ERRORS['sem-rede'])
+    } finally {
+      setBusy(false)
+      onChange()
+    }
+  }
+
+  return (
+    <section id="retroachievements" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>RetroAchievements</SectionTitle>
+      <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+        Conquistas para os jogos de consola antigos. O emulador deteta o desbloqueio enquanto jogas; a app lê a tua conta do
+        RetroAchievements e junta as conquistas aos jogos da Biblioteca, com raridade, XP e o pop-up. Os jogos que jogaste noutro PC
+        entram em Emulação, por instalar, e ligas o ficheiro em Opções do jogo.
+      </p>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+        {linked && view.user ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>Ligado como {view.user}</span>
+            <span style={{ fontSize: 13, color: view.status === 'erro' ? t.warn : t.sub }}>{retroStatusText(view)}</span>
+            <span style={{ flex: 1 }} />
+            <button type="button" onClick={() => void api().disconnectRetro().catch(() => undefined).finally(onChange)}
+              style={{ height: 32, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+              Desligar
+            </button>
+          </div>
+        ) : (
+          <>
+            {view.status === 'expirada' && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{retroStatusText(view)}</p>}
+            <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+              Precisas do teu nome de utilizador e da chave da Web API, em{' '}
+              <a href="https://retroachievements.org/settings" target="_blank" rel="noreferrer" style={{ color: t.accentText }}>retroachievements.org › Settings</a>{' '}
+              › Keys. Nunca a palavra-passe. A chave fica cifrada neste PC.
+            </p>
+            <form onSubmit={(e) => { e.preventDefault(); void connect() }} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input aria-label="Utilizador do RetroAchievements" placeholder="Utilizador" value={user} autoComplete="off" onChange={(e) => setUser(e.target.value)} style={{ ...input, flex: '1 1 160px' }} />
+              <input aria-label="Chave da Web API" placeholder="Chave da Web API" type="password" value={key} autoComplete="off" onChange={(e) => setKey(e.target.value)} style={{ ...input, flex: '2 1 240px' }} />
+              <button type="submit" className="ag-btn" disabled={busy || !user.trim() || !key.trim()} style={primary}>{busy ? 'A confirmar…' : 'Ligar'}</button>
+            </form>
+            {err && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{err}</p>}
+          </>
+        )}
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>Como entrar no RetroAchievements em cada emulador</summary>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: t.sub, lineHeight: 1.45 }}>
+            {RETRO_GUIDE.map((g) => <li key={g.name}><strong style={{ color: t.text }}>{g.name}:</strong> {g.steps}</li>)}
+            <li>No modo hardcore (sem estados guardados nem câmara lenta) as conquistas ficam com a etiqueta Hardcore.</li>
+          </ul>
+        </details>
+      </Panel>
+    </section>
   )
 }

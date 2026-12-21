@@ -28,6 +28,9 @@ import {
   clearPriceKey,
   loadImageKey,
   saveImageKey,
+  saveRetroCredentials,
+  loadRetroCredentials,
+  clearRetroCredentials,
   isValidPriceKeyFormat,
   isValidSteamKeyFormat,
   loadPriceKey,
@@ -103,7 +106,7 @@ import type { DiscordService } from './discord/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
-import { emulatorInfo, isEmulatorId, isSystemId, parseEmuLinkId, systemInfo, type EmulatorId, type SystemId } from '../shared/emulation'
+import { emuLinkId, emulatorInfo, isEmulatorId, isSystemId, parseEmuLinkId, systemInfo, type EmulatorId, type SystemId } from '../shared/emulation'
 import { emulatorArgs, emulatorOfExe, findEmulators, pickEmulator, supports, systemsOf, type FoundEmulator } from './emulation/emulators'
 import {
   isInside,
@@ -117,6 +120,10 @@ import {
   saveRomFolders
 } from './emulation/config'
 import { isBlockedFolder } from './emulation/roms'
+import { raProfile, validKey, validUser } from './retro/api'
+import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
+import { isRaPath } from '../shared/retro'
+import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
 
 export interface IpcDeps {
@@ -160,6 +167,8 @@ export interface IpcDeps {
   pickExe?(title?: string): Promise<string | null>
   /** arranque com o Windows (só na app instalada) */
   loginItem?: { get(): boolean; set(on: boolean): void }
+  /** janela do Windows para escolher um ficheiro com estas extensões (sem o ponto) */
+  pickFile?(title: string, filterName: string, extensions: string[]): Promise<string | null>
   /** janela do Windows para escolher uma imagem (capa de um jogo); devolve os bytes */
   pickImage?(): Promise<Buffer | null>
   /** pasta das capas escolhidas à mão */
@@ -1207,8 +1216,66 @@ export function createHandlers(deps: IpcDeps): Handlers {
         emulators: list.map((e) => ({ id: e.id, name: emulatorInfo(e.id).name, exePath: e.exePath, systems: systemsOf(e), manual: e.manual })),
         folders: readRomFolders(db),
         choices: readChoices(db),
-        games
+        games,
+        retro: retroView(db, loadRetroCredentials(deps.store, deps.cipher) !== null)
       }
+    },
+
+    async connectRetro(rawUser, rawKey) {
+      const user = typeof rawUser === 'string' ? rawUser.trim() : ''
+      const key = typeof rawKey === 'string' ? rawKey.trim() : ''
+      if (!validUser(user) || !validKey(key)) return { ok: false, error: 'formato' }
+      if (!deps.http) return { ok: false, error: 'sem-rede' }
+      let name: string
+      try {
+        name = (await raProfile(deps.http, { user, key })).user
+      } catch (e) {
+        return { ok: false, error: e instanceof AccountExpiredError ? 'recusada' : 'sem-rede' }
+      }
+      try {
+        saveRetroCredentials({ user, key }, deps.store, deps.cipher)
+      } catch {
+        return { ok: false, error: 'cifra' }
+      }
+      markRetroConnected(db, name)
+      deps.onChanged?.()
+      fireCycle()
+      return { ok: true, user: name }
+    },
+
+    async disconnectRetro() {
+      clearRetroCredentials(deps.store)
+      markRetroDisconnected(db)
+      deps.onChanged?.()
+    },
+
+    async chooseRomFile(gameId) {
+      const id = requireId(gameId)
+      const g = repo.listGames(db).find((x) => x.id === id)
+      if (!g) throw new Error(`Jogo ${id} não encontrado`)
+      const links = g.platforms.flatMap((l) => {
+        const at = l.platform === 'emulacao' ? parseEmuLinkId(l.platformGameId) : null
+        return at ? [{ ...at, pid: l.platformGameId }] : []
+      })
+      if (links.length === 0) return { ok: false, error: 'nao-emulacao' }
+      const system = links[0].system
+      const info = systemInfo(system)
+      const exts = info.exts.map((e) => e.replace(/^\./, ''))
+      const file = deps.pickFile ? await deps.pickFile(`Escolher o ficheiro de ${g.name} (${info.short})`, info.name, exts.length > 0 ? exts : ['*']) : null
+      if (!file) return { ok: false, error: 'cancelado' }
+      const path = win32.normalize(file)
+      if (exts.length > 0 && !exts.some((e) => path.toLowerCase().endsWith(`.${e}`))) return { ok: false, error: 'extensao' }
+      if (isBlockedFolder(path)) return { ok: false, error: 'bloqueada' }
+      db.transaction(() => {
+        // o ficheiro substitui a ligação sem ficheiro do RetroAchievements; as outras ficam
+        for (const l of links) if (isRaPath(l.path)) repo.removePlatformLink(db, 'emulacao', l.pid)
+        repo.addPlatformLink(db, id, { platform: 'emulacao', platformGameId: emuLinkId(system, path), installDir: win32.dirname(path) })
+        // o jogo fica instalado enquanto o ficheiro existir, mesmo fora das pastas de jogos
+        repo.setManualExe(db, id, path)
+        repo.setInstalled(db, id, true)
+      })()
+      deps.onChanged?.()
+      return { ok: true, path }
     },
 
     async addEmulator(): Promise<AddEmulatorResult> {

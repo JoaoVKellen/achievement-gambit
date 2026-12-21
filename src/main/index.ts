@@ -7,7 +7,7 @@ import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { openDatabase, type Db } from './db/database'
 import * as repo from './db/repo'
-import { runSyncCycle, syncAfterClose, type SavesConfig, type SteamAccess } from './cycle'
+import { runSyncCycle, syncAfterClose, type RetroAccess, type SavesConfig, type SteamAccess } from './cycle'
 import { isAllowedExternal, isOwnPage } from './externalLinks'
 import { createCoalescingRunner, needsWindow, shouldQuitOnAllClosed } from './lifecycle'
 import { createMediaBridge } from './overlay/media'
@@ -39,7 +39,7 @@ import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
 import { createEmulationDetector } from './emulation/detector'
 import { createSpotifyOpener } from './music/spotifyApp'
-import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadSteamKey, type SecretStore } from './secrets'
+import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadRetroCredentials, loadSteamKey, type SecretStore } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
 import { takeNewlyCompleted } from './challenges'
 import { detectSteamId } from './steam/account'
@@ -133,6 +133,11 @@ function linkedStores(store: SecretStore): string[] {
     if (accountView(db, id, loadCredentials(id, store, electronCipher) !== null).status === 'ligado') out.push(id)
   }
   return out
+}
+/** RetroAchievements: a conta guardada cifrada no PC */
+const retroAccess: RetroAccess = {
+  http: storeFetch,
+  creds: () => loadRetroCredentials(fileSecretStore(app.getPath('userData')), electronCipher)
 }
 let watcher: SessionWatcher
 let discord: DiscordService | null = null
@@ -313,7 +318,8 @@ async function cycle(): Promise<void> {
     },
     fallback: { http: storeFetch, sgdbKey: () => loadImageKey(fileSecretStore(app.getPath('userData')), electronCipher) },
     saves: savesConfig(),
-    steamFamily: { http: storeFetch, token: steamFamilyToken }
+    steamFamily: { http: storeFetch, token: steamFamilyToken },
+    retro: retroAccess
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
@@ -451,7 +457,7 @@ function startBackground(): void {
       void (async () => {
         try {
           await syncAfterClose(
-            { db, now: Date.now, steam: (await resolveSteam()).access, fs: nodeFileSystem, log: console.warn, saves: savesConfig() },
+            { db, now: Date.now, steam: (await resolveSteam()).access, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess },
             gameId
           )
         } catch (e) {
@@ -499,7 +505,7 @@ function startBackground(): void {
       try {
         const steam = (await resolveSteam()).access
         for (const gameId of running) {
-          await syncAfterClose({ db, now: Date.now, steam, fs: nodeFileSystem, log: console.warn, saves: savesConfig() }, gameId)
+          await syncAfterClose({ db, now: Date.now, steam, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess }, gameId)
         }
         flushNotifications()
       } catch (e) {
@@ -683,6 +689,11 @@ if (!app.requestSingleInstanceLock()) {
               properties: ['openFile' as const],
               filters: [{ name: 'Executável', extensions: ['exe'] }]
             }
+            const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
+            return r.canceled ? null : (r.filePaths[0] ?? null)
+          },
+          pickFile: async (title, filterName, extensions) => {
+            const opts = { title, properties: ['openFile' as const], filters: [{ name: filterName, extensions }] }
             const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
             return r.canceled ? null : (r.filePaths[0] ?? null)
           },

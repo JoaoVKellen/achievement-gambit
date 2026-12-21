@@ -2,6 +2,14 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.18.0
+
+- RetroAchievements: liga a tua conta em Definições › Emulação com o nome de utilizador e a chave da Web API (nunca a palavra-passe). A chave fica cifrada neste PC.
+- As conquistas do RetroAchievements juntam-se aos teus jogos de emulação, com raridade, XP, pop-up e o filtro RetroAchievements no ecrã Conquistas. As desbloqueadas em hardcore levam a etiqueta Hardcore.
+- Os jogos que jogaste noutro PC entram na Biblioteca em Emulação, por instalar, com a capa do RetroAchievements. Em Opções do jogo, Escolher ficheiro liga o teu ficheiro e o jogo fica pronto a jogar.
+- Enquanto jogas num emulador, a app volta a ler o RetroAchievements ao fechar o jogo, por isso as conquistas novas aparecem logo.
+- Em Definições › Emulação há um guia curto para entrares no RetroAchievements dentro do RetroArch, DuckStation, PCSX2, PPSSPP e Dolphin: é o emulador que deteta o desbloqueio.
+
 ## 0.17.4
 
 - Ver perfil, em Amigos, abre o perfil inteiro do teu amigo, tal como ele o vê: banner, cor, fundo, moldura, título, vitrine e as secções pela ordem que ele escolheu. Só para ver, com o botão Conversar ao lado.

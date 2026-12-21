@@ -76,12 +76,13 @@ interface AchRow {
   progressTotal: number | null
   fallback: number
   saveState: string | null
+  hardcore: number | null
 }
 
 const ACH_SELECT = `SELECT a.id, a.game_id AS gameId, g.name AS gameName, a.origin, a.platform,
     a.api_name AS apiName, a.name, a.description, a.icon_url AS iconUrl, a.rarity_pct AS rarityPct,
     a.xp, a.fallback, a.save_state AS saveState, u.unlocked_at AS unlockedAt, u.progress_current AS progressCurrent,
-    u.progress_total AS progressTotal
+    u.progress_total AS progressTotal, u.hardcore
   FROM achievements a JOIN games g ON g.id = a.game_id
   LEFT JOIN unlocks u ON u.achievement_id = a.id`
 
@@ -131,7 +132,8 @@ function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
       unlockedAt: r.unlockedAt,
       progress,
       pending: r.fallback === 1 && r.unlockedAt === null,
-      saveState: r.saveState === 'confirmed' || r.saveState === 'unverifiable' ? r.saveState : null
+      saveState: r.saveState === 'confirmed' || r.saveState === 'unverifiable' ? r.saveState : null,
+      ...(r.hardcore === 1 ? { hardcore: true } : {})
     }
   }
 }

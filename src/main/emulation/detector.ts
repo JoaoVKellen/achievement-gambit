@@ -25,10 +25,13 @@ export function pruneEmulationLinks(db: Db, found: Set<string>, unreachable: str
     .prepare("SELECT p.game_id AS id, p.platform_game_id AS pid, g.name FROM game_platforms p JOIN games g ON g.id = p.game_id WHERE p.platform = 'emulacao'")
     .all() as { id: number; pid: string; name: string }[]
   const count = db.prepare('SELECT COUNT(*) AS n FROM game_platforms WHERE game_id = ?')
+  // ficheiros escolhidos à mão (Opções do jogo › Escolher ficheiro) podem estar fora das pastas de jogos
+  const chosen = new Set(repo.manualExeGames(db).map((m) => m.exePath.toLowerCase()))
   let removed = 0
   for (const r of rows) {
     if (found.has(r.pid.toLowerCase())) continue
     const p = parseEmuLinkId(r.pid)
+    if (p && chosen.has(p.path.toLowerCase())) continue
     if (p && unreachable.some((root) => isInside(p.path, root))) continue
     if ((count.get(r.id) as { n: number }).n > 1 || foundNames.has(normalizeName(r.name))) {
       repo.removePlatformLink(db, 'emulacao', r.pid)

@@ -57,6 +57,11 @@ export function openDatabase(path: string): Db {
   if (!sessionCols.includes('last_seen')) {
     db.exec('ALTER TABLE sessions ADD COLUMN last_seen INTEGER')
   }
+  // migração: conquista do RetroAchievements feita em hardcore (0.18.0)
+  const unlockCols = (db.prepare('PRAGMA table_info(unlocks)').all() as { name: string }[]).map((c) => c.name)
+  if (!unlockCols.includes('hardcore')) {
+    db.exec('ALTER TABLE unlocks ADD COLUMN hardcore INTEGER NOT NULL DEFAULT 0')
+  }
   cacheStatements(db)
   return db
 }

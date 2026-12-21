@@ -4,6 +4,7 @@ import type { SoundChoice } from './sounds'
 import type { OverlayLayout } from './overlayLayout'
 import type { ProfileCustom } from './profileCustom'
 import type { FriendPage } from './friendPage'
+import type { ConnectRetroResult, RetroView } from './retro'
 export type { AvatarFrame, PageBackground, ProfileCustom, SectionKey } from './profileCustom'
 export type { AmbientPalette } from './ambient'
 export type { OverlayLayout, OverlayWidgetConfig, OverlayWidgetId } from './overlayLayout'
@@ -64,6 +65,8 @@ export interface AchievementView {
   pending: boolean
   /** regras de save: confirmada pelo save do jogo, ou o save não a regista (fica sempre por desbloquear) */
   saveState: 'confirmed' | 'unverifiable' | null
+  /** RetroAchievements: feita no modo hardcore */
+  hardcore?: boolean
 }
 
 export interface GameCard {
@@ -129,7 +132,11 @@ export interface EmulationView {
   choices: Partial<Record<SystemId, EmulatorId>>
   /** jogos na biblioteca de cada sistema */
   games: Partial<Record<SystemId, number>>
+  /** conta do RetroAchievements (0.18.0) */
+  retro: RetroView
 }
+
+export type ChooseRomResult = { ok: true; path: string } | { ok: false; error: 'cancelado' | 'nao-emulacao' | 'extensao' | 'bloqueada' }
 
 export type AddEmulatorResult = { ok: true; name: string } | { ok: false; error: 'cancelado' | 'desconhecido' | 'nao-encontrado' }
 export type AddRomFolderResult = { ok: true; path: string } | { ok: false; error: 'cancelado' | 'invalida' | 'bloqueada' }
@@ -1002,6 +1009,11 @@ export interface GambitApi {
   addStoreGame(ref: StoreGameRef): Promise<AddStoreGameResult>
   /** Emulação (0.16.0): emuladores que o jogador já tem e as pastas dos jogos dele */
   getEmulation(): Promise<EmulationView>
+  /** liga a conta do RetroAchievements (utilizador e chave da Web API) */
+  connectRetro(user: string, key: string): Promise<ConnectRetroResult>
+  disconnectRetro(): Promise<void>
+  /** jogo de emulação sem ficheiro (vindo do RetroAchievements, ou que mudou de sítio): escolhe o ficheiro do jogo */
+  chooseRomFile(gameId: number): Promise<ChooseRomResult>
   /** janela do Windows para escolher o .exe de um emulador portátil */
   addEmulator(): Promise<AddEmulatorResult>
   removeEmulator(exePath: string): Promise<void>
@@ -1277,6 +1289,9 @@ export const INVOKE_METHODS = [
   'getStoreAchievements',
   'addStoreGame',
   'getEmulation',
+  'connectRetro',
+  'disconnectRetro',
+  'chooseRomFile',
   'addEmulator',
   'removeEmulator',
   'addRomFolder',

@@ -106,6 +106,30 @@ export function clearImageKey(store: SecretStore): void {
   store.remove(IMAGE_KEY_FILE)
 }
 
+/** Conta do RetroAchievements (utilizador e chave da Web API): cifrada como as outras, nunca no código. */
+const RETRO_FILE = 'retroachievements.bin'
+
+export function saveRetroCredentials(c: { user: string; key: string }, store: SecretStore, cipher: Cipher): void {
+  if (!cipher.isAvailable() || !store.isAvailable()) throw new Error('A cifra do sistema não está disponível; a chave não foi guardada.')
+  store.write(RETRO_FILE, cipher.encrypt(JSON.stringify({ user: c.user, key: c.key })))
+}
+
+export function loadRetroCredentials(store: SecretStore, cipher: Cipher): { user: string; key: string } | null {
+  if (!cipher.isAvailable()) return null
+  const data = store.read(RETRO_FILE)
+  if (!data) return null
+  try {
+    const o = JSON.parse(cipher.decrypt(data)) as { user?: unknown; key?: unknown }
+    return typeof o.user === 'string' && typeof o.key === 'string' ? { user: o.user, key: o.key } : null
+  } catch {
+    return null
+  }
+}
+
+export function clearRetroCredentials(store: SecretStore): void {
+  store.remove(RETRO_FILE)
+}
+
 /** Cifra real via safeStorage. Electron é importado só quando é usado. */
 export const electronCipher: Cipher = {
   isAvailable() {

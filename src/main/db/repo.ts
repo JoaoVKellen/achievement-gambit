@@ -200,15 +200,17 @@ export function unlock(
   db: Db,
   achievementId: number,
   at: number,
-  progress?: { current: number; total: number }
+  progress?: { current: number; total: number },
+  hardcore = false
 ): void {
   db.prepare(
-    `INSERT INTO unlocks (achievement_id, unlocked_at, progress_current, progress_total)
-     VALUES (?, ?, ?, ?)
+    `INSERT INTO unlocks (achievement_id, unlocked_at, progress_current, progress_total, hardcore)
+     VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(achievement_id) DO UPDATE SET
        progress_current = COALESCE(excluded.progress_current, progress_current),
-       progress_total = COALESCE(excluded.progress_total, progress_total)`
-  ).run(achievementId, at, progress?.current ?? null, progress?.total ?? null)
+       progress_total = COALESCE(excluded.progress_total, progress_total),
+       hardcore = MAX(hardcore, excluded.hardcore)`
+  ).run(achievementId, at, progress?.current ?? null, progress?.total ?? null, hardcore ? 1 : 0)
 }
 
 export function listAchievements(db: Db, gameId: number): AchievementWithUnlock[] {
