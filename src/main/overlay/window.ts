@@ -1,9 +1,11 @@
 import { BrowserWindow, globalShortcut, screen } from 'electron'
 import { join } from 'path'
-import { DATA_CHANGED_CHANNEL } from '../../shared/api'
+import { DATA_CHANGED_CHANNEL, OVERLAY_EVENT_CHANNEL, type OverlayEvent } from '../../shared/api'
 
 export interface Overlay {
   toggle(): void
+  /** abre (se estiver fechado) e manda um aviso à página: arrumar os widgets, escrever no chat */
+  open(e?: OverlayEvent): void
   hide(): void
   isOpen(): boolean
   /** fecha de vez (a janela principal fechou) */
@@ -18,6 +20,8 @@ export interface Overlay {
 export function createOverlay(opts: {
   preload: string
   onShow?(): void
+  /** o overlay fechou (os widgets fixos voltam a aparecer) */
+  onHide?(): void
   /** false quando a janela principal já fechou: ao esconder, o overlay fecha de vez para não segurar a app aberta */
   keepWindow?(): boolean
 }): Overlay {
@@ -58,7 +62,7 @@ export function createOverlay(opts: {
     return w
   }
 
-  function show(): void {
+  function show(then?: () => void): void {
     if (!win || win.isDestroyed()) win = make()
     const w = win
     const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
@@ -73,6 +77,7 @@ export function createOverlay(opts: {
       w.setBounds(bounds)
       w.focus()
       opts.onShow?.()
+      then?.()
     }
     if (w.webContents.isLoading()) w.once('ready-to-show', reveal)
     else reveal()
@@ -80,14 +85,20 @@ export function createOverlay(opts: {
 
   function hide(): void {
     if (!win || win.isDestroyed()) return
-    if (opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; return }
-    if (win.isVisible()) win.hide()
+    if (opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; opts.onHide?.(); return }
+    if (win.isVisible()) { win.hide(); opts.onHide?.() }
   }
+
+  const send = (e: OverlayEvent): void => { if (win && !win.isDestroyed()) win.webContents.send(OVERLAY_EVENT_CHANNEL, e) }
 
   return {
     toggle() {
       if (win && !win.isDestroyed() && win.isVisible()) hide()
       else show()
+    },
+    open(e) {
+      if (win && !win.isDestroyed() && win.isVisible()) { win.focus(); if (e) send(e) }
+      else show(e ? () => send(e) : undefined)
     },
     hide,
     isOpen: () => !!win && !win.isDestroyed() && win.isVisible(),

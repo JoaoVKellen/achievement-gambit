@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import type {
   AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
@@ -93,6 +94,7 @@ export const settings: SettingsView = {
   notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null },
   gameFolders: { auto: ['D:\\Games'], custom: [] },
   overlayHotkey: 'CommandOrControl+Shift+G',
+  overlayLayout: defaultOverlayLayout(),
   music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false },
   priceKeys: { ggdeals: false },
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }
@@ -127,6 +129,11 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     openMusicApp: vi.fn(async () => undefined),
     closeOverlay: vi.fn(async () => undefined),
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
+    getOverlayLayout: vi.fn(async () => defaultOverlayLayout()),
+    setOverlayLayout: vi.fn(async (l: OverlayLayout) => l),
+    setChatHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
+    arrangeOverlay: vi.fn(async () => undefined),
+    endPinnedChat: vi.fn(async () => undefined),
     setMusicSource: vi.fn(async () => undefined),
     getMusicLibrary: vi.fn(async (): Promise<MusicLibrary> => ({ state: 'windows' })),
     getPlaylistTracks: vi.fn(async (): Promise<MusicTracks> => ({ state: 'ok', tracks: [] })),
@@ -190,6 +197,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setNotificationSoundFile: vi.fn(async () => ({ ok: true as const })),
     getNotificationSound: vi.fn(async () => ({ url: 'data:audio/wav;base64,UklGRg==', volume: 0.7 })),
     onDataChanged: vi.fn(() => () => undefined),
+    onOverlayEvent: vi.fn(() => () => undefined),
     ...over
   }
   ;(window as unknown as { gambit: GambitApi }).gambit = api

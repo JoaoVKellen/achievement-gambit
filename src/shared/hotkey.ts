@@ -6,7 +6,7 @@
 export const DEFAULT_OVERLAY_HOTKEY = 'CommandOrControl+Shift+G'
 
 const MODS = ['CommandOrControl', 'Alt', 'Shift'] as const
-const NAMED = ['Space', 'Tab', 'Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Up', 'Down', 'Left', 'Right'] as const
+const NAMED = ['Enter', 'Space', 'Tab', 'Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Up', 'Down', 'Left', 'Right'] as const
 
 function isKey(k: string): boolean {
   return /^[A-Z0-9]$/.test(k) || /^F([1-9]|1[0-9]|2[0-4])$/.test(k) || /^num[0-9]$/.test(k) || (NAMED as readonly string[]).includes(k)

@@ -10,7 +10,9 @@ import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
-import { createHandlers, readAppearance, readOverlayHotkey, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
+import { chatHotkey, createPinned } from './overlay/pinned'
+import { anyPinned } from '../shared/overlayLayout'
+import { createHandlers, readAppearance, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
@@ -108,7 +110,9 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now()),
     log: console.warn,
-    changed: () => notifyDataChanged()
+    changed: () => notifyDataChanged(),
+    // mensagem nova: os fixos mostram-na por cima do jogo durante uns segundos
+    onMessage: (friendId) => pinned.send({ kind: 'message', friendId })
   })
   discord = svc
   onReady(svc)
@@ -269,9 +273,21 @@ const overlay = createOverlay({
   preload: join(__dirname, '../preload/index.js'),
   keepWindow: () => !needsWindow(mainWindow),
   // o jogo pode ter sido aberto pela Steam há menos de 30 s: procura já
-  onShow: () => { if (watcher && watcher.runningGames().length === 0) void watchTick(true) }
+  onShow: () => {
+    pinned.update({ overlayOpen: true })
+    if (watcher && watcher.runningGames().length === 0) void watchTick(true)
+  },
+  onHide: () => pinned.update({ overlayOpen: false })
 })
+// widgets fixos por cima do jogo: aparecem com um jogo aberto e o overlay fechado
+const pinned = createPinned({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
+let chatKey: ReturnType<typeof chatHotkey> | null = null
+/** o atalho do chat escreve no overlay, se estiver aberto; senão, nos fixos por cima do jogo */
+function startChat(): void {
+  if (overlay.isOpen()) overlay.open({ kind: 'chat' })
+  else pinned.startChat()
+}
 const toaster = createToaster({ position: () => readNotificationSettings(db).position, preload: join(__dirname, '../preload/index.js') })
 
 /**
@@ -450,6 +466,7 @@ function watchTick(scan = false): Promise<void> {
   ticking = true
   return watcher.tick({ scan }).finally(() => {
     ticking = false
+    pinned.update({ game: watcher.runningGames().length > 0 })
     // vigia pendente que expirou sem janela aberta: nada mais a esperar
     quitIfIdle()
     if (scanAfter) { scanAfter = false; void watchTick(true) }
@@ -474,7 +491,12 @@ let ipcDeps: IpcDeps | null = null
 /** Janela principal. A página escondida do Social Club e o overlay escondido não podem manter a app viva sem ela. */
 function openMainWindow(): BrowserWindow {
   const w = createWindow()
-  w.on('closed', () => { rockstarPage.close(); releaseOverlay(overlay); mediaBridge.stop() })
+  w.on('closed', () => {
+    rockstarPage.close()
+    releaseOverlay(overlay)
+    if (!pinned.isVisible()) pinned.destroy()
+    mediaBridge.stop()
+  })
   return w
 }
 
@@ -553,7 +575,14 @@ if (!app.requestSingleInstanceLock()) {
             media: () => mediaBridge.state(),
             control: (cmd) => mediaBridge.control(cmd),
             close: () => overlay.hide(),
-            setHotkey: (accel) => hotkey?.set(accel) ?? false
+            setHotkey: (accel) => hotkey?.set(accel) ?? false,
+            setChatHotkey: (accel) => chatKey?.set(accel) ?? false,
+            layoutChanged: () => {
+              pinned.update({ wanted: anyPinned(readOverlayLayout(db)) })
+              notifyDataChanged()
+            },
+            arrange: () => overlay.open({ kind: 'arrange' }),
+            endChat: () => pinned.endChat()
           },
           discover: { refresh: refreshDiscoverNow },
           bigPicture: {
@@ -576,6 +605,9 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow = openMainWindow()
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
+      const layout = readOverlayLayout(db)
+      chatKey = chatHotkey(startChat, layout.chatHotkey)
+      pinned.update({ wanted: anyPinned(layout) })
       void startUpdates(app.isPackaged, () => notifyDataChanged())
     })
     .catch((e) => {

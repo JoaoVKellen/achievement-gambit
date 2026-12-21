@@ -1,7 +1,9 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
+import type { OverlayLayout } from './overlayLayout'
 export type { AmbientPalette } from './ambient'
+export type { OverlayLayout, OverlayWidgetConfig, OverlayWidgetId } from './overlayLayout'
 export type { SoundChoice } from './sounds'
 import type { SwitchConfirm } from './gamepad'
 export type { PadKind, SwitchConfirm } from './gamepad'
@@ -244,6 +246,13 @@ export interface OverlayView {
   hotkey: string
 }
 
+/**
+ * Avisos do processo principal às janelas do overlay: arrange = abrir já em "Arrumar widgets";
+ * chat = escrever no chat (atalho); chat-end = a janela dos fixos voltou a deixar passar os cliques;
+ * message = chegou uma mensagem do Discord.
+ */
+export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'chat-end' } | { kind: 'message'; friendId: string }
+
 export type MediaCommand = 'toggle' | 'next' | 'previous'
 /** O que está a tocar, lido da sessão de multimédia do Windows. */
 export type MusicSource = 'windows' | 'spotify'
@@ -408,6 +417,8 @@ export interface SettingsView {
   priceKeys: Record<PriceSourceId, boolean>
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
+  /** widgets do overlay e fixos no jogo */
+  overlayLayout: OverlayLayout
   /** música da ilha: sessão de multimédia do Windows ou a conta do Spotify */
   music: { source: MusicSource; spotifyConnected: boolean; spotifyClientId: string | null; redirectUri: string; /** ligado antes das playlists: falta dar a permissão nova */ spotifyNeedsReconnect: boolean }
   /** modo Big Picture (0.12.0) */
@@ -811,6 +822,16 @@ export interface GambitApi {
   playMusic(playlistUri: string | null, trackUri?: string | null): Promise<PlayResult>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
+  /** o que aparece no overlay, o que fica fixo no jogo e onde */
+  getOverlayLayout(): Promise<OverlayLayout>
+  /** guarda a disposição (o atalho do chat muda-se com setChatHotkey) */
+  setOverlayLayout(layout: OverlayLayout): Promise<OverlayLayout>
+  /** muda o atalho do chat; ok = false se outra app ou o overlay já o usam (fica o anterior) */
+  setChatHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
+  /** abre o quick overlay já em "Arrumar widgets" */
+  arrangeOverlay(): Promise<void>
+  /** a janela dos fixos acabou de escrever: volta a deixar passar os cliques para o jogo */
+  endPinnedChat(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
   setOverlayHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
   setMusicSource(source: MusicSource): Promise<void>
@@ -906,6 +927,8 @@ export interface GambitApi {
   getNotificationSound(choice?: SoundChoice): Promise<NotificationSoundData | null>
   /** Devolve a função que cancela a subscrição. */
   onDataChanged(cb: () => void): () => void
+  /** avisos às janelas do overlay (abrir a arrumar, escrever no chat, mensagem nova) */
+  onOverlayEvent(cb: (e: OverlayEvent) => void): () => void
 }
 
 /**
@@ -1037,6 +1060,11 @@ export const INVOKE_METHODS = [
   'playMusic',
   'closeOverlay',
   'setOverlayHotkey',
+  'getOverlayLayout',
+  'setOverlayLayout',
+  'setChatHotkey',
+  'arrangeOverlay',
+  'endPinnedChat',
   'setMusicSource',
   'connectSpotify',
   'disconnectSpotify',
@@ -1106,3 +1134,4 @@ export type InvokeMethod = (typeof INVOKE_METHODS)[number]
 
 export const channelOf = (m: InvokeMethod): string => `gambit:${m}`
 export const DATA_CHANGED_CHANNEL = 'gambit:data-changed'
+export const OVERLAY_EVENT_CHANNEL = 'gambit:overlay-event'

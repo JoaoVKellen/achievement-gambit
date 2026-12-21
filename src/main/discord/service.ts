@@ -27,6 +27,8 @@ export interface DiscordServiceDeps {
   log(m: string): void
   /** amigos, estado ou mensagens mudaram (o ecrã volta a ler) */
   changed?(): void
+  /** chegou uma mensagem de um amigo (ou uma minha, escrita noutro sítio) */
+  onMessage?(friendId: string): void
 }
 
 export class DiscordService {
@@ -43,7 +45,10 @@ export class DiscordService {
       this.status = 'indisponivel'
       this.detail = reason
     }
-    deps.social.onChange(() => deps.changed?.())
+    deps.social.onChange((kind, userId) => {
+      deps.changed?.()
+      if (kind === 'message' && userId && userId !== deps.social.me()?.id) deps.onMessage?.(userId)
+    })
   }
 
   settings(): DiscordSettings {

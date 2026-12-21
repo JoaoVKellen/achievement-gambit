@@ -35,6 +35,7 @@ import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
 import { SPOTIFY_REDIRECT, isContextUri, isItemUri, isSpotifyClientId, isSpotifyId, type Spotify } from './music/spotify'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
+import { OVERLAY_LAYOUT_KEY, defaultOverlayLayout, sanitizeOverlayLayout, type OverlayLayout } from '../shared/overlayLayout'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
 import {
@@ -128,7 +129,21 @@ export interface IpcDeps {
   spotify?: Pick<Spotify, 'connect' | 'disconnect' | 'connected' | 'state' | 'control'> & Partial<Pick<Spotify, 'canBrowse' | 'playlists' | 'playlistTracks' | 'search' | 'play'>>
   /** abre a app do Spotify (ou o leitor no navegador) */
   musicApp?: { open(): Promise<unknown> }
-  overlay?: { data(): OverlayView; media(): MediaState | null; control(cmd: MediaCommand): void; close(): void; setHotkey?(accel: string): boolean }
+  overlay?: {
+    data(): OverlayView
+    media(): MediaState | null
+    control(cmd: MediaCommand): void
+    close(): void
+    setHotkey?(accel: string): boolean
+    /** muda o atalho do chat; false se estiver ocupado */
+    setChatHotkey?(accel: string): boolean
+    /** a disposição mudou: a janela dos fixos volta a ler */
+    layoutChanged?(): void
+    /** abre o overlay já a arrumar os widgets */
+    arrange?(): void
+    /** a janela dos fixos acabou de escrever no chat */
+    endChat?(): void
+  }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
   /** Descobrir: atualiza a lista de desejos, promoções e preços em segundo plano (e mostra os alertas de preço) */
@@ -139,7 +154,7 @@ export interface IpcDeps {
   activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
 }
 
-export type Handlers = Omit<GambitApi, 'onDataChanged'>
+export type Handlers = Omit<GambitApi, 'onDataChanged' | 'onOverlayEvent'>
 
 const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
@@ -160,6 +175,17 @@ export function readBigPicture(db: Db): BigPictureSettings {
 
 export function readMusicSource(db: Db): MusicSource {
   return repo.getSyncState(db, 'music_source') === 'spotify' ? 'spotify' : 'windows'
+}
+
+/** O que aparece no overlay e o que fica fixo no jogo; o guardado estragado volta ao de origem. */
+export function readOverlayLayout(db: Db): OverlayLayout {
+  const raw = repo.getSyncState(db, OVERLAY_LAYOUT_KEY)
+  if (!raw) return defaultOverlayLayout()
+  try {
+    return sanitizeOverlayLayout(JSON.parse(raw))
+  } catch {
+    return defaultOverlayLayout()
+  }
 }
 
 /** Atalho do quick overlay guardado (o de origem, Ctrl+Shift+G, se não houver ou for estranho). */
@@ -545,10 +571,38 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setOverlayHotkey(raw) {
       const accel = normalizeHotkey(raw)
       if (!accel) throw new Error('Atalho inválido')
+      if (accel === readOverlayLayout(db).chatHotkey) return { ok: false, hotkey: readOverlayHotkey(db) }
       if (deps.overlay?.setHotkey && !deps.overlay.setHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
       repo.setSyncState(db, 'overlay_hotkey', accel)
       deps.onChanged?.()
       return { ok: true, hotkey: accel }
+    },
+    async getOverlayLayout() {
+      return readOverlayLayout(db)
+    },
+    async setOverlayLayout(raw) {
+      const cur = readOverlayLayout(db)
+      // o atalho do chat só muda em setChatHotkey (tem de ser registado primeiro)
+      const next = { ...sanitizeOverlayLayout(raw, cur), chatHotkey: cur.chatHotkey }
+      repo.setSyncState(db, OVERLAY_LAYOUT_KEY, JSON.stringify(next))
+      deps.overlay?.layoutChanged?.()
+      return next
+    },
+    async setChatHotkey(raw) {
+      const accel = normalizeHotkey(raw)
+      if (!accel) throw new Error('Atalho inválido')
+      const cur = readOverlayLayout(db)
+      if (accel === readOverlayHotkey(db)) return { ok: false, hotkey: cur.chatHotkey }
+      if (deps.overlay?.setChatHotkey && !deps.overlay.setChatHotkey(accel)) return { ok: false, hotkey: cur.chatHotkey }
+      repo.setSyncState(db, OVERLAY_LAYOUT_KEY, JSON.stringify({ ...cur, chatHotkey: accel }))
+      deps.onChanged?.()
+      return { ok: true, hotkey: accel }
+    },
+    async arrangeOverlay() {
+      deps.overlay?.arrange?.()
+    },
+    async endPinnedChat() {
+      deps.overlay?.endChat?.()
     },
     async getMedia() {
       if (useSpotify()) return deps.spotify!.state()
@@ -828,6 +882,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         notifications: { ...readNotificationSettings(db), customSound: customSoundName() },
         gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') },
         overlayHotkey: readOverlayHotkey(db),
+        overlayLayout: readOverlayLayout(db),
         music: {
           source: readMusicSource(db),
           spotifyConnected: deps.spotify?.connected() ?? false,
