@@ -4,7 +4,18 @@ import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } fro
 import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
 import { SOUND_CHOICES, type SoundChoice } from '../shared/sounds'
 import { gameDetails } from './store/details'
-import { checkPriceKey, gamePrices, offerUrls, resolveOfferUrl, steamStoreAppId, type PriceKeys } from './store/prices'
+import {
+  checkPriceKey,
+  gamePrices,
+  offerUrls,
+  resolveOfferUrl,
+  resolveSubjectOfferUrl,
+  steamStoreAppId,
+  subjectOfferUrls,
+  subjectPrices,
+  type PriceKeys
+} from './store/prices'
+import { addStoreGame, readStoreRef, storeAchievements, storeGameView } from './store/storeGame'
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
@@ -724,6 +735,35 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       await deps.opener.openExternal(await resolveOfferUrl(db, gameId, url, deps.http))
     },
+    async getStoreGame(ref) {
+      return storeGameView(db, readStoreRef(ref), { http: deps.http, nowSec: nowSec() })
+    },
+    async getStorePrices(ref, refresh) {
+      const subject = readStoreRef(ref)
+      if (!deps.http) return null
+      return subjectPrices(db, subject, { http: deps.http, keys: priceKeys(), nowSec: nowSec(), refresh: refresh === true })
+    },
+    async openStoreOffer(ref, url) {
+      const subject = readStoreRef(ref)
+      if (typeof url !== 'string' || !subjectOfferUrls(db, subject, keysOn()).has(url)) throw new Error('Endereço de compra desconhecido')
+      const steamApp = steamStoreAppId(url)
+      if (steamApp !== null) return openSteamApp(steamApp)
+      await deps.opener.openExternal(await resolveSubjectOfferUrl(db, subject, url, deps.http))
+    },
+    async getStoreAchievements(appId) {
+      if (typeof appId !== 'number' || !Number.isSafeInteger(appId) || appId <= 0) throw new Error('Jogo inválido')
+      const key = loadSteamKey(deps.store, deps.cipher)
+      return storeAchievements(appId, { api: deps.createApi(key ?? ''), hasKey: key !== null, nowSec: nowSec() })
+    },
+    async addStoreGame(ref) {
+      const r = readStoreRef(ref)
+      const res = addStoreGame(db, r)
+      if (res.ok) {
+        deps.onChanged?.()
+        fireCycle()
+      }
+      return res
+    },
     async setPriceKey(source, raw) {
       const s = requirePriceSource(source)
       const key = typeof raw === 'string' ? raw.trim() : ''
@@ -802,7 +842,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!g) return { ok: false, error: 'loja' }
       const picked = await pickCheckedExe()
       if (!picked.ok) return picked
-      if (!g.platforms.some((p) => p.platform === 'native')) {
+      if (!g.platforms.some((p) => p.platform === 'native' && p.installDir !== null)) {
+        // jogo juntado pela Loja: a ligação provisória ("loja:<appid>") dá lugar à pasta, como a deteção a vê
+        for (const p of g.platforms) if (p.platform === 'native' && p.installDir === null) repo.removePlatformLink(db, 'native', p.platformGameId)
         const folder = gameFolderOf(picked.exePath)
         repo.addPlatformLink(db, g.id, { platform: 'native', platformGameId: folder.toLowerCase(), installDir: folder })
       }
@@ -881,7 +923,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async removeNativeGame(gameId) {
       const g = nativeOnly(requireId(gameId))
       if (!g) throw new Error('Só se tiram da biblioteca jogos sem loja')
-      const ids = g.platforms.filter((p) => p.platform === 'native').map((p) => p.platformGameId.toLowerCase())
+      // só as pastas ficam na lista das ignoradas (a ligação da Loja não é uma pasta)
+      const ids = g.platforms.filter((p) => p.platform === 'native' && p.installDir !== null).map((p) => p.platformGameId.toLowerCase())
       const ignored = [...new Set([...readFolders(db, NATIVE_IGNORED_KEY), ...ids])].slice(-500)
       repo.setSyncState(db, NATIVE_IGNORED_KEY, JSON.stringify(ignored))
       repo.deleteGame(db, g.id)

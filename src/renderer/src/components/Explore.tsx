@@ -7,9 +7,10 @@ import { api } from '../data'
 import { fmtNum, fmtPrice } from '../format'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
+import type { StoreGameOpen } from '../screens/StoreGame'
 
 /**
- * Descobrir › Explorar: o catálogo das lojas com as predefinições da Allkeyshop, às páginas de 24.
+ * Loja › Catálogo: o catálogo das lojas com as predefinições da Allkeyshop, às páginas de 24.
  * Ao chegar ao fim carrega a página seguinte sozinho; o botão "Ver mais" faz o mesmo.
  */
 
@@ -107,7 +108,7 @@ export function priceLine(it: ExploreItem): { price: string; shop: string | null
   }
 }
 
-function Card({ it }: { it: ExploreItem }): JSX.Element {
+function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameOpen) => void }): JSX.Element {
   const t = useTheme()
   const [imgFailed, setImgFailed] = useState(false)
   const line = priceLine(it)
@@ -118,11 +119,15 @@ function Card({ it }: { it: ExploreItem }): JSX.Element {
     const call = it.wishlistId !== null ? api().removeFromWishlist(it.wishlistId) : api().addToWishlist({ appId: it.appId, title: it.name, imageUrl: it.imageUrl })
     void call.catch(() => undefined)
   }
+  // os jogos com página na Steam abrem a página da Loja dentro da app; os outros abrem a loja deles
+  const inApp = it.appId !== null && onOpenGame !== undefined
   const badge = { display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 7px', borderRadius: 999, background: 'rgba(8,10,16,0.72)', color: '#FFFFFF', fontSize: 10, fontWeight: 700 }
   return (
     <div data-testid="explore-card" className="ag-lift" style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
       <button
-        type="button" onClick={() => open(it.key)} aria-label={`Ver ${it.name} na ${STORE_NAMES[it.stores[0]]}`}
+        type="button"
+        onClick={() => (inApp && onOpenGame ? onOpenGame({ appId: it.appId as number, title: it.name, imageUrl: it.imageUrl }) : open(it.key))}
+        aria-label={inApp ? `Ver ${it.name}` : `Ver ${it.name} na ${STORE_NAMES[it.stores[0]]}`}
         style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}
       >
         {it.imageUrl && !imgFailed && (
@@ -244,7 +249,7 @@ const PROBLEM_NAMES = { steam: 'A Steam', epic: 'A Epic', gog: 'A GOG' } as cons
  * term: o que está na barra de pesquisa da Descobrir. Ao começar a procurar passa para Populares (tem todos os jogos);
  * ao limpar volta à predefinição que estava.
  */
-export function Explore({ term = '' }: { term?: string }): JSX.Element {
+export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?: (g: StoreGameOpen) => void }): JSX.Element {
   const t = useTheme()
   const platformNode = usePlatformNode()
   const storeOptions = STORES.map((o) => (o.value === 'all' ? o : { ...o, node: platformNode(o.value) }))
@@ -355,9 +360,9 @@ export function Explore({ term = '' }: { term?: string }): JSX.Element {
 
   const searching = !!(f.term ?? '')
   return (
-    <section aria-label={searching ? 'Resultados da pesquisa' : 'Explorar'} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section aria-label={searching ? 'Resultados da pesquisa' : 'Catálogo'} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
-        <SectionTitle>{searching ? 'Resultados' : 'Explorar'}</SectionTitle>
+        <SectionTitle>{searching ? 'Resultados' : 'Catálogo'}</SectionTitle>
         <span style={{ fontSize: 12, color: t.sub }}>
           {searching ? `«${f.term}» na Steam, Epic e GOG, com o preço mais baixo entre a loja e as keys` : 'Steam, Epic e GOG, com o preço mais baixo entre a loja e as keys'}
         </span>
@@ -414,7 +419,7 @@ export function Explore({ term = '' }: { term?: string }): JSX.Element {
         <div style={{ borderRadius: 20, ...glass(t) }}><Empty>{emptyText(f)}</Empty></div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>
-          {unique.map((it) => <Card key={it.key} it={it} />)}
+          {unique.map((it) => <Card key={it.key} it={it} onOpenGame={onOpenGame} />)}
           {loading && Array.from({ length: pages.length === 0 ? 8 : 4 }, (_, i) => (
             <div key={`s${i}`} aria-hidden="true" style={{ borderRadius: 18, overflow: 'hidden', ...glass(t) }}>
               <div className="ag-skel" style={{ aspectRatio: '460 / 215', background: t.fill }} />

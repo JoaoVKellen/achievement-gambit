@@ -114,6 +114,12 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   }
   if (deps.accounts?.providers.length) step(deps)
   if (deps.steamFamily && (await syncSteamFamily({ ...deps.steamFamily, db, log: deps.log }))) step(deps)
+  try {
+    // jogos juntados pela Loja que entretanto chegaram por uma loja
+    if (repo.dropStorePlaceholders(db) > 0) step(deps)
+  } catch (e) {
+    deps.log(`Limpeza dos jogos da Loja falhou: ${String(e)}`)
+  }
   if (deps.fallback && deps.steam) {
     try {
       const n = await runFallback({ db, http: deps.fallback.http, steam: deps.steam.api, nowSec, log: deps.log })

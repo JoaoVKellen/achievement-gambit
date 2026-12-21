@@ -33,7 +33,7 @@ const veil = (hex: string, a: number): string => {
 }
 
 const BACK_LABELS: Record<ScreenName, string> = {
-  home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Descobrir', friends: 'Amigos', profile: 'Perfil', settings: 'Definições'
+  home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Loja', friends: 'Amigos', profile: 'Perfil', settings: 'Definições'
 }
 
 export function App(): JSX.Element {
@@ -144,7 +144,14 @@ export function App(): JSX.Element {
     setScreen(gameFrom)
   }, [gameFrom])
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
-  const go = useCallback((s: ScreenName) => { if (s === 'achievements') { setAchTab('todas'); achTabNow.current = 'todas' } setSettingsTab(undefined); setScreen(s) }, [])
+  // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
+  const [lojaKey, setLojaKey] = useState(0)
+  const go = useCallback((s: ScreenName) => {
+    if (s === 'achievements') { setAchTab('todas'); achTabNow.current = 'todas' }
+    if (s === 'discover' && screenRef.current === 'discover') setLojaKey((k) => k + 1)
+    setSettingsTab(undefined)
+    setScreen(s)
+  }, [])
   const openBacklog = useCallback(() => { setAchTab('backlog'); achTabNow.current = 'backlog'; setScreen('achievements') }, [])
   // do separador Comprar para Definições › Preços
   const openPriceSettings = useCallback(() => {
@@ -223,7 +230,7 @@ export function App(): JSX.Element {
           {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} onTabChange={(t) => { achTabNow.current = t }} />}
-          {screen === 'discover' && <Discover />}
+          {screen === 'discover' && <Discover key={lojaKey} onOpenGame={openGame} onOpenSettings={openPriceSettings} />}
           {screen === 'friends' && <Friends />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} />}

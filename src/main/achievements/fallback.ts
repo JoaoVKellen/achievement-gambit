@@ -73,9 +73,16 @@ export async function runFallback(deps: FallbackDeps): Promise<number> {
     deps.log(`Plano de recurso: limpeza falhou (${String(e)})`)
   }
   let added = 0
-  for (const g of fallbackCandidates(db, deps.nowSec).slice(0, deps.limit ?? 15)) {
+  // os jogos juntados pela Loja já trazem o appid da Steam: passam à frente e não se procuram pelo nome
+  const knownOf = (id: number): number | null => {
+    const n = Number(repo.getSyncState(db, appIdKey(id)))
+    return Number.isSafeInteger(n) && n > 0 ? n : null
+  }
+  const due = fallbackCandidates(db, deps.nowSec)
+  const ordered = [...due.filter((g) => knownOf(g.id) !== null), ...due.filter((g) => knownOf(g.id) === null)]
+  for (const g of ordered.slice(0, deps.limit ?? 15)) {
     try {
-      const appId = await findSteamApp(deps.http, g.name)
+      const appId = knownOf(g.id) ?? (await findSteamApp(deps.http, g.name))
       if (appId !== null) {
         const schema = await deps.steam.schema(appId)
         const pct = schema.length ? await deps.steam.globalPercentages(appId) : {}

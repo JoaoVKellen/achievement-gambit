@@ -953,3 +953,90 @@ describe('mudar a imagem de um jogo (ipc)', () => {
     await expect(h.setGameCover(wow, 'apagar' as never)).rejects.toThrow()
   })
 })
+
+describe('Loja (ipc)', () => {
+  const HADES = { appId: 1145360, title: 'Hades' }
+  const storeHttp: NonNullable<IpcDeps['http']> = async (url) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.includes('filters=price_overview')
+        ? { '1145360': { success: true, data: { price_overview: { currency: 'EUR', initial: 2450, final: 980, discount_percent: 60 } } } }
+        : url.includes('/api/appdetails')
+          ? { '1145360': { success: true, data: { name: 'Hades', short_description: 'Foge do submundo.', genres: [{ description: 'Ação' }], pc_requirements: {} } } }
+          : { found: false }
+  })
+
+  it('página do jogo: detalhes da Steam, se já está na biblioteca e na lista de desejos', async () => {
+    h = createHandlers({ ...deps, http: storeHttp })
+    const v = await h.getStoreGame(HADES)
+    expect(v).toMatchObject({ appId: 1145360, name: 'Hades', libraryGameId: null, wishlistId: null })
+    expect(v.details?.shortDescription).toBe('Foge do submundo.')
+    await h.addToWishlist({ appId: 1145360, title: 'Hades', imageUrl: null })
+    expect((await h.getStoreGame(HADES)).wishlistId).not.toBeNull()
+    // o DS3 da biblioteca (ligação Steam 374320) é reconhecido
+    expect((await h.getStoreGame({ appId: 374320, title: 'Dark Souls III' })).libraryGameId).toBe(gameId)
+    await expect(h.getStoreGame({ appId: -1, title: 'x' })).rejects.toThrow('Jogo inválido')
+    await expect(h.getStoreGame({ appId: 5, title: '   ' })).rejects.toThrow('Jogo sem nome')
+  })
+
+  it('preços e Comprar: só endereços dos preços lidos; a Steam abre na app', async () => {
+    h = createHandlers({ ...deps, http: storeHttp })
+    const v = await h.getStorePrices(HADES)
+    expect(v?.official.map((o) => [o.shop, o.price])).toEqual([['Steam', 9.8]])
+    await expect(h.openStoreOffer(HADES, 'https://evil.example.com/')).rejects.toThrow('Endereço de compra desconhecido')
+    await h.openStoreOffer(HADES, 'https://store.steampowered.com/app/1145360/')
+    expect(opened).toEqual(['steam://store/1145360'])
+    expect(await createHandlers({ ...deps, http: undefined }).getStorePrices(HADES)).toBeNull()
+  })
+
+  it('Adicionar à biblioteca: Nativo, por instalar, com a capa e o appid; depois Escolher executável troca a ligação pela pasta', async () => {
+    const before = triggered
+    const r = await h.addStoreGame(HADES)
+    if (!r.ok) throw new Error('falhou')
+    expect(triggered).toBe(before + 1)
+    const g = repo.listGames(db).find((x) => x.id === r.gameId)!
+    expect(g).toMatchObject({ name: 'Hades', installed: false, preferredPlatform: 'native', coverUrl: 'https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg' })
+    expect(g.platforms).toEqual([{ platform: 'native', platformGameId: 'loja:1145360', installDir: null }])
+    expect(repo.getSyncState(db, `fallback_appid_${r.gameId}`)).toBe('1145360')
+    expect(await h.addStoreGame(HADES)).toEqual({ ok: false, error: 'existe', gameId: r.gameId })
+    expect((await h.getStoreGame(HADES)).libraryGameId).toBe(r.gameId)
+    // na página do jogo, o botão principal é Escolher executável
+    expect((await h.getGame(r.gameId)).native).toMatchObject({ exePath: null, folder: null })
+
+    deps.pickExe = async () => 'E:\\Jogos\\Hades\\x64\\Hades.exe'
+    deps.fs = treeFs({ 'E:\\Jogos\\Hades\\x64\\Hades.exe': '' })
+    expect(await h.chooseGameExe(r.gameId)).toEqual({ ok: true, exePath: 'E:\\Jogos\\Hades\\x64\\Hades.exe' })
+    const after = repo.listGames(db).find((x) => x.id === r.gameId)!
+    expect(after.installed).toBe(true)
+    expect(after.platforms).toEqual([{ platform: 'native', platformGameId: 'e:\\jogos\\hades', installDir: 'E:\\Jogos\\Hades' }])
+    // continua a ser reconhecido na Loja pelo appid
+    expect((await h.getStoreGame(HADES)).libraryGameId).toBe(r.gameId)
+  })
+
+  it('tirar da biblioteca um jogo juntado pela Loja não põe a ligação na lista das pastas ignoradas', async () => {
+    const r = await h.addStoreGame(HADES)
+    if (!r.ok) throw new Error('falhou')
+    await h.removeNativeGame(r.gameId)
+    expect(JSON.parse(repo.getSyncState(db, 'native_ignored') ?? '[]')).toEqual([])
+    expect(repo.listGames(db).some((x) => x.id === r.gameId)).toBe(false)
+  })
+
+  it('conquistas da Loja: com a chave, a lista; sem ela, só quantas são', async () => {
+    const api = {
+      globalPercentages: async () => ({ A: 80, B: 2 }),
+      schema: async () => [
+        { apiName: 'B', name: 'Rara', description: 'Difícil', icon: 'https://i/b.jpg' },
+        { apiName: 'A', name: 'Comum', description: '', icon: '' }
+      ]
+    } as unknown as SteamApi
+    h = createHandlers({ ...deps, createApi: () => api })
+    const none = await h.getStoreAchievements(111)
+    expect(none).toEqual({ status: 'sem-chave', total: 2, list: [] })
+    store.write('steam-key.bin', Buffer.from('enc:' + KEY))
+    const withKey = await h.getStoreAchievements(222)
+    expect(withKey.status).toBe('ok')
+    expect(withKey.list.map((a) => [a.name, a.rarityPct])).toEqual([['Comum', 80], ['Rara', 2]])
+    await expect(h.getStoreAchievements(0)).rejects.toThrow('Jogo inválido')
+  })
+})

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BestPrice, DiscoverLink, DiscoverView, PriceOffer, PromoView, WishlistItemView } from '../../../shared/api'
 import { useAmbientArt } from '../ambient'
 import { IconBell, IconHeart } from '../components/Icons'
-import { Empty, PageTitle, Screen, SectionTitle } from '../components/ui'
+import { Empty, PageTitle, Screen, SectionTitle, Segmented } from '../components/ui'
 import { Explore } from '../components/Explore'
+import { StoreGame, type StoreGameOpen, type StoreTab } from './StoreGame'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum, fmtPrice } from '../format'
 import { glass, pane } from '../glass'
@@ -107,7 +108,9 @@ export function useSearchTerm(value: string): string {
   return term
 }
 
-function Featured({ f }: { f: NonNullable<DiscoverView['featured']> }): JSX.Element {
+type OpenStore = (g: StoreGameOpen, tab?: StoreTab) => void
+
+function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onOpen: OpenStore }): JSX.Element {
   const t = useTheme()
   const p = f.promo
   const [imgFailed, setImgFailed] = useState(false)
@@ -139,11 +142,11 @@ function Featured({ f }: { f: NonNullable<DiscoverView['featured']> }): JSX.Elem
             {elsewhere ? (best.kind === 'keys' ? ' Nas lojas de keys está ainda mais barato.' : ` Na ${best.shop} está ainda mais barato.`) : ''}
           </span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            <button type="button" onClick={() => open({ to: 'steam', appId: p.appId })} style={{ height: 38, padding: '0 18px', border: 0, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-              Ver na Steam
+            <button type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })} style={{ height: 38, padding: '0 18px', border: 0, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              Ver jogo
             </button>
             <button
-              type="button" onClick={() => open(f.inWishlist && p.wishlistId !== null ? { to: 'ofertas', wishlistId: p.wishlistId } : { to: 'allkeyshop' })}
+              type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl }, 'comprar')}
               style={{ height: 38, padding: '0 18px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.10)', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
             >
               Comparar preços
@@ -195,7 +198,7 @@ function TargetInput({ w }: { w: WishlistItemView }): JSX.Element {
   )
 }
 
-function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Element {
+function WishRow({ w, last, onOpen }: { w: WishlistItemView; last: boolean; onOpen: OpenStore }): JSX.Element {
   const t = useTheme()
   const [imgFailed, setImgFailed] = useState(false)
   const off = w.official
@@ -205,9 +208,13 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
   return (
     <div data-testid="wish-row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '12px 18px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
       <div style={{ flex: '2 1 260px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ flex: '0 0 auto', width: 108, height: 50, borderRadius: 10, overflow: 'hidden', background: t.fill }}>
+        <button
+          type="button" disabled={w.appId === null} aria-label={`Ver ${w.title}`}
+          onClick={() => w.appId !== null && onOpen({ appId: w.appId, title: w.title, imageUrl: w.imageUrl })}
+          style={{ flex: '0 0 auto', width: 108, height: 50, padding: 0, border: 0, borderRadius: 10, overflow: 'hidden', background: t.fill, cursor: w.appId !== null ? 'pointer' : 'default' }}
+        >
           {w.imageUrl && !imgFailed && <img src={w.imageUrl} alt="" width={108} height={50} onError={() => setImgFailed(true)} style={{ display: 'block', width: 108, height: 50, objectFit: 'cover' }} />}
-        </div>
+        </button>
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.title}</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -248,7 +255,8 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
           <IconBell off={!w.alert} />
         </button>
         <button
-          type="button" aria-label={`Ver ofertas de ${w.title}`} onClick={() => open({ to: 'ofertas', wishlistId: w.id })}
+          type="button" aria-label={`Ver ofertas de ${w.title}`}
+          onClick={() => (w.appId !== null ? onOpen({ appId: w.appId, title: w.title, imageUrl: w.imageUrl }, 'comprar') : open({ to: 'ofertas', wishlistId: w.id }))}
           style={{ height: 32, padding: '0 10px', borderRadius: 10, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
         >
           Ofertas
@@ -264,77 +272,231 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
   )
 }
 
-/** Descobrir: destaque, a lista de desejos com alertas de preço e o Explorar (catálogo das lojas com filtros). */
-export function Discover(): JSX.Element {
+/** Promoções da Steam no separador Destaques: a imagem e o preço mais baixo; abrir leva à página do jogo. */
+function PromoCard({ p, onOpen }: { p: PromoView; onOpen: OpenStore }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getDiscover(), [])
+  const [imgFailed, setImgFailed] = useState(false)
+  const best = p.best
+  const toggle = (): void => {
+    const call = p.wishlistId !== null ? api().removeFromWishlist(p.wishlistId) : api().addToWishlist({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })
+    void call.catch(() => undefined)
+  }
+  return (
+    <div data-testid="promo-card" className="ag-lift" style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
+      <button
+        type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })} aria-label={`Ver ${p.name}`}
+        style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}
+      >
+        {p.imageUrl && !imgFailed && <img src={p.imageUrl} alt="" loading="lazy" onError={() => setImgFailed(true)} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', opacity: p.owned ? 0.55 : 1 }} />}
+      </button>
+      {p.owned ? (
+        <span style={{ position: 'absolute', top: 8, right: 8, height: 20, padding: '0 7px', display: 'inline-flex', alignItems: 'center', borderRadius: 999, background: 'rgba(8,10,16,0.72)', color: '#D6DAE3', fontSize: 10, fontWeight: 700 }}>Já tens</span>
+      ) : (
+        <button
+          type="button" onClick={toggle} aria-pressed={p.wishlistId !== null}
+          aria-label={p.wishlistId !== null ? `Tirar ${p.name} da lista de desejos` : `Juntar ${p.name} à lista de desejos`}
+          style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, border: 0, background: 'rgba(8,10,16,0.55)', color: p.wishlistId !== null ? '#FF7A93' : '#FFFFFF', cursor: 'pointer' }}
+        >
+          <IconHeart filled={p.wishlistId !== null} />
+        </button>
+      )}
+      <div style={{ padding: '10px 12px 12px', display: 'flex', flexDirection: 'column', gap: 5, flex: 1 }}>
+        <span title={p.name} style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+        <span style={{ fontSize: 12, color: t.sub }}>{p.endsAt !== null ? `Termina a ${dayMonth(p.endsAt)}` : 'Promoção da Steam'}</span>
+        <div style={{ flex: 1, minHeight: 2 }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ padding: '2px 6px', borderRadius: 6, background: t.green, color: '#0B1A10', fontSize: 11, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
+          <s style={{ fontSize: 12, color: t.sub }}>{eur(p.regular, p.currency)}</s>
+          <span style={{ marginLeft: 'auto', fontSize: 16, fontWeight: 800 }}>{eur(best.price, best.currency)}</span>
+        </div>
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, fontSize: 12, color: t.sub, minWidth: 0 }}>
+          <Where shop={best.shop} keys={best.kind === 'keys'} color={best.kind === 'keys' ? t.accentText : undefined} />
+          {p.atHistoryLow && isSteam(best) && <span style={{ flex: '0 0 auto', color: t.green, fontWeight: 700 }}>▼ Mínimo</span>}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+const PROMO_FILTERS: { value: PromoFilter; label: string }[] = [
+  { value: 'todas', label: 'Todas' },
+  { value: 'nao-tens', label: 'Que não tens' },
+  { value: 'minimo', label: 'Mínimo histórico' },
+  { value: 'ate15', label: 'Até 15 €' }
+]
+/** promoções antes de "Ver mais" */
+const PROMO_PAGE = 12
+
+function Highlights({ data, onOpen, onCatalog }: { data: DiscoverView | null; onOpen: OpenStore; onCatalog: () => void }): JSX.Element {
+  const t = useTheme()
+  const [f, setF] = useState<PromoFilter>('todas')
+  const [count, setCount] = useState(PROMO_PAGE)
+  useEffect(() => setCount(PROMO_PAGE), [f])
+  const promos = filterPromos(data?.promos ?? [], f)
+  const shown = promos.slice(0, count)
+  return (
+    <>
+      {data?.featured && <Featured f={data.featured} onOpen={onOpen} />}
+      <section aria-label="Promoções da Steam" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
+          <SectionTitle>Promoções da Steam</SectionTitle>
+          <span style={{ fontSize: 12, color: t.sub }}>
+            {data?.promosAt ? `Vistas ${fmtAgo(data.promosAt)} · ` : ''}com o preço mais baixo entre a Steam e as lojas de keys
+          </span>
+        </div>
+        <Segmented label="Filtrar promoções" value={f} onChange={setF} options={PROMO_FILTERS} />
+        {!data ? null : promos.length === 0 ? (
+          <div style={{ borderRadius: 20, ...glass(t) }}>
+            <Empty>{(data.promos.length === 0 ? 'Ainda não há promoções guardadas. Aparecem quando a app as ler da Steam.' : 'Nenhuma promoção neste filtro.')}</Empty>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>
+            {shown.map((p) => <PromoCard key={p.appId} p={p} onOpen={onOpen} />)}
+          </div>
+        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          {promos.length > count && (
+            <button type="button" onClick={() => setCount((c) => c + PROMO_PAGE)} style={{ height: 36, padding: '0 18px', borderRadius: 999, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              Ver mais promoções
+            </button>
+          )}
+          <button type="button" onClick={onCatalog} style={{ border: 0, padding: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            Ver o catálogo todo (Steam, Epic e GOG)
+          </button>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function Wishlist({ data, onOpen }: { data: DiscoverView | null; onOpen: OpenStore }): JSX.Element {
+  const t = useTheme()
   const [all, setAll] = useState(false)
-  const [q, setQ] = useState('')
-  const term = useSearchTerm(q)
-  const searching = term !== ''
-  useAmbientArt(data?.featured ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${data.featured.promo.appId}/header.jpg` : null)
   const wish = data?.wishlist ?? []
   const shown = all ? wish : wish.slice(0, WISH_PREVIEW)
   const atTarget = wish.filter((w) => w.atTarget && !w.owned).length
   const status = data ? WISH_STATUS[data.wishlistStatus] : null
   return (
-    <Screen gap={24}>
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <PageTitle>Descobrir</PageTitle>
-          <p style={{ margin: 0, fontSize: 15, color: t.sub }}>Promoções e preços dos jogos que queres. Preços em euros, região Europa.</p>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          {(['allkeyshop', 'ggdeals'] as const).map((s) => (
-            <button
-              key={s} type="button" onClick={() => open({ to: s })} className="ag-chip"
-              style={{ height: 40, padding: '0 14px', borderRadius: 999, color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', ...glass(t) }}
-            >
-              {s === 'allkeyshop' ? 'Allkeyshop' : 'GG.deals'} ↗
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <SearchBar value={q} onChange={setQ} />
-
-      {data?.featured && <Featured f={data.featured} />}
-
-      {!searching && <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
-          <SectionTitle>A tua lista de desejos</SectionTitle>
-          <span style={{ fontSize: 12, color: t.sub }}>
-            {data?.refreshing ? 'A atualizar preços… · ' : ''}
-            {fmtNum(wish.length)} {wish.length === 1 ? 'jogo' : 'jogos'}{atTarget > 0 ? ` · ${fmtNum(atTarget)} no teu alvo` : ''}
-            {data?.wishlistStatus === 'ok' && data.wishlistSyncedAt !== null ? ` · importada da Steam ${fmtAgo(data.wishlistSyncedAt)}` : ''}
-          </span>
-        </div>
-        {status && <div role="note" style={{ padding: '10px 14px', borderRadius: 14, fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
-        <div style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
-          {!data ? null : wish.length === 0 ? (
-            <Empty>A tua lista está vazia. Procura um jogo na barra de cima e toca no coração para o juntar.</Empty>
-          ) : (
-            <>
-              <div aria-hidden="true" style={{ display: 'flex', gap: 16, padding: '10px 18px', fontSize: 11, fontWeight: 700, letterSpacing: '.04em', color: t.sub, borderBottom: `1px solid ${t.sep}`, textTransform: 'uppercase' }}>
-                <span style={{ flex: '2 1 260px' }}>Jogo</span>
-                <span style={{ flex: '1 1 120px' }}>Melhor preço</span>
-                <span style={{ flex: '1 1 120px' }}>Preço oficial</span>
-                <span style={{ flex: '1 1 120px' }}>Mínimo histórico</span>
-                <span style={{ flex: '0 0 220px' }}>O teu alvo</span>
-              </div>
-              {shown.map((w, i) => <WishRow key={w.id} w={w} last={i === shown.length - 1} />)}
-            </>
-          )}
-        </div>
-        {wish.length > WISH_PREVIEW && (
-          <button type="button" onClick={() => setAll((a) => !a)} style={{ alignSelf: 'flex-start', border: 0, padding: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-            {all ? 'Mostrar menos' : `Ver todos (${fmtNum(wish.length)})`}
-          </button>
+    <section aria-label="Lista de desejos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 12px' }}>
+        <SectionTitle>A tua lista de desejos</SectionTitle>
+        <span style={{ fontSize: 12, color: t.sub }}>
+          {data?.refreshing ? 'A atualizar preços… · ' : ''}
+          {fmtNum(wish.length)} {wish.length === 1 ? 'jogo' : 'jogos'}{atTarget > 0 ? ` · ${fmtNum(atTarget)} no teu alvo` : ''}
+          {data?.wishlistStatus === 'ok' && data.wishlistSyncedAt !== null ? ` · importada da Steam ${fmtAgo(data.wishlistSyncedAt)}` : ''}
+        </span>
+      </div>
+      {status && <div role="note" style={{ padding: '10px 14px', borderRadius: 14, fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
+      <div style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
+        {!data ? null : wish.length === 0 ? (
+          <Empty>A tua lista está vazia. Procura um jogo na barra de cima e toca no coração para o juntar.</Empty>
+        ) : (
+          <>
+            <div aria-hidden="true" style={{ display: 'flex', gap: 16, padding: '10px 18px', fontSize: 11, fontWeight: 700, letterSpacing: '.04em', color: t.sub, borderBottom: `1px solid ${t.sep}`, textTransform: 'uppercase' }}>
+              <span style={{ flex: '2 1 260px' }}>Jogo</span>
+              <span style={{ flex: '1 1 120px' }}>Melhor preço</span>
+              <span style={{ flex: '1 1 120px' }}>Preço oficial</span>
+              <span style={{ flex: '1 1 120px' }}>Mínimo histórico</span>
+              <span style={{ flex: '0 0 220px' }}>O teu alvo</span>
+            </div>
+            {shown.map((w, i) => <WishRow key={w.id} w={w} last={i === shown.length - 1} onOpen={onOpen} />)}
+          </>
         )}
-        <span style={{ fontSize: 12, color: t.sub }}>Com o sino ligado e um preço alvo, avisamos com um pop-up quando o melhor preço chegar lá. Os preços são vistos de 6 em 6 horas.</span>
-      </section>}
+      </div>
+      {wish.length > WISH_PREVIEW && (
+        <button type="button" onClick={() => setAll((a) => !a)} style={{ alignSelf: 'flex-start', border: 0, padding: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+          {all ? 'Mostrar menos' : `Ver todos (${fmtNum(wish.length)})`}
+        </button>
+      )}
+      <span style={{ fontSize: 12, color: t.sub }}>Com o sino ligado e um preço alvo, avisamos com um pop-up quando o melhor preço chegar lá. Os preços são vistos de 6 em 6 horas.</span>
+    </section>
+  )
+}
 
-      <Explore term={term} />
-    </Screen>
+export type LojaTab = 'destaques' | 'catalogo' | 'desejos'
+
+/** a zona que desliza (a da App): para voltar da página de um jogo ao mesmo sítio da Loja */
+const contentEl = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="content"]')
+
+/**
+ * Loja (antes Descobrir): Destaques (promoção em destaque e promoções da Steam), Catálogo (Steam, Epic e GOG com
+ * filtros) e Lista de desejos. Os jogos abrem numa página dentro da app, com o comparador de preços e
+ * "Adicionar à biblioteca". A Loja fica montada por baixo, para voltar ao mesmo separador, filtros e sítio.
+ */
+export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: number) => void; onOpenSettings?: () => void } = {}): JSX.Element {
+  const t = useTheme()
+  const { data } = useData((a) => a.getDiscover(), [])
+  const [tab, setTab] = useState<LojaTab>('destaques')
+  const [q, setQ] = useState('')
+  const [opened, setOpened] = useState<{ game: StoreGameOpen; tab: StoreTab } | null>(null)
+  const [catalogSeen, setCatalogSeen] = useState(false)
+  const scrollAt = useRef(0)
+  const term = useSearchTerm(q)
+  const searching = term !== ''
+  const view: LojaTab = searching ? 'catalogo' : tab
+  useEffect(() => { if (view === 'catalogo') setCatalogSeen(true) }, [view])
+  useAmbientArt(data?.featured ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${data.featured.promo.appId}/header.jpg` : null)
+  const wishCount = data?.wishlist.length ?? 0
+
+  const openStore: OpenStore = (game, storeTab = 'acerca') => {
+    const el = contentEl()
+    scrollAt.current = el?.scrollTop ?? 0
+    setOpened({ game, tab: storeTab })
+    el?.scrollTo?.({ top: 0 })
+  }
+  const closeStore = (): void => {
+    setOpened(null)
+    const top = scrollAt.current
+    window.setTimeout(() => contentEl()?.scrollTo?.({ top }), 0)
+  }
+
+  return (
+    <>
+      {opened && (
+        <StoreGame game={opened.game} initialTab={opened.tab} onBack={closeStore} onOpenGame={onOpenGame} onOpenSettings={onOpenSettings} />
+      )}
+      <div data-testid="loja" style={{ display: opened ? 'none' : 'contents' }}>
+        <Screen gap={24}>
+          <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <PageTitle>Loja</PageTitle>
+              <p style={{ margin: 0, fontSize: 15, color: t.sub }}>Os jogos da Steam, Epic e GOG com o preço mais baixo entre as lojas oficiais e as de keys. Preços em euros, região Europa.</p>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              {(['allkeyshop', 'ggdeals'] as const).map((s) => (
+                <button
+                  key={s} type="button" onClick={() => open({ to: s })} className="ag-chip"
+                  style={{ height: 40, padding: '0 14px', borderRadius: 999, color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', ...glass(t) }}
+                >
+                  {s === 'allkeyshop' ? 'Allkeyshop' : 'GG.deals'} ↗
+                </button>
+              ))}
+            </div>
+          </header>
+
+          <SearchBar value={q} onChange={setQ} />
+
+          {!searching && (
+            <Segmented
+              label="Separadores da Loja" value={tab} onChange={setTab}
+              options={[
+                { value: 'destaques', label: 'Destaques' },
+                { value: 'catalogo', label: 'Catálogo' },
+                { value: 'desejos', label: wishCount > 0 ? `Lista de desejos (${fmtNum(wishCount)})` : 'Lista de desejos' }
+              ]}
+            />
+          )}
+
+          {view === 'destaques' && <Highlights data={data} onOpen={openStore} onCatalog={() => setTab('catalogo')} />}
+          {view === 'desejos' && <Wishlist data={data} onOpen={openStore} />}
+          {/* o catálogo fica montado depois de aberto: os filtros e as páginas lidas não se perdem ao trocar de separador */}
+          {catalogSeen && (
+            <div style={{ display: view === 'catalogo' ? 'contents' : 'none' }}>
+              <Explore term={term} onOpenGame={openStore} />
+            </div>
+          )}
+        </Screen>
+      </div>
+    </>
   )
 }

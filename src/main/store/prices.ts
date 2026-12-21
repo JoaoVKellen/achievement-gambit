@@ -429,10 +429,8 @@ export function cachedSubjectPrices(db: Db, subject: PriceSubject, keys: Record<
   return buildPricesView(readCachedParts(db, subjectKey(subject)), { appId: subject.appId, keys, owned: [], problems: [] })
 }
 
-/** Endereços que a última leitura de preços deu para este jogo (só esses se abrem). */
-export function offerUrls(db: Db, gameId: number, keys: Record<PriceSourceId, boolean>): Set<string> {
-  const appId = detailsAppId(db, gameId)
-  const v = buildPricesView(readPriceParts(db, gameId), { appId, keys, owned: [], problems: [] })
+function urlsOf(parts: PriceParts, appId: number | null, keys: Record<PriceSourceId, boolean>): Set<string> {
+  const v = buildPricesView(parts, { appId, keys, owned: [], problems: [] })
   const urls = new Set<string>([...v.official, ...v.keyshops].map((o) => o.url))
   if (v.allkeyshopUrl) urls.add(v.allkeyshopUrl)
   if (v.ggdealsUrl) urls.add(v.ggdealsUrl)
@@ -440,12 +438,30 @@ export function offerUrls(db: Db, gameId: number, keys: Record<PriceSourceId, bo
   return urls
 }
 
+/** Endereços que a última leitura de preços deu para este jogo (só esses se abrem). */
+export function offerUrls(db: Db, gameId: number, keys: Record<PriceSourceId, boolean>): Set<string> {
+  return urlsOf(readPriceParts(db, gameId), detailsAppId(db, gameId), keys)
+}
+
+/** O mesmo para um jogo da Loja (fora da biblioteca): a página da Steam e o que a última leitura deu. */
+export function subjectOfferUrls(db: Db, subject: PriceSubject, keys: Record<PriceSourceId, boolean>): Set<string> {
+  return urlsOf(readCachedParts(db, subjectKey(subject)), subject.appId, keys)
+}
+
 /**
  * A página da Allkeyshop é feita a partir do nome; se o site disser que não existe (404), abre a pesquisa.
  * Outros endereços passam como estão.
  */
 export async function resolveOfferUrl(db: Db, gameId: number, url: string, http: Fetch | undefined): Promise<string> {
-  const aks = readPriceParts(db, gameId).allkeyshop
+  return resolveAksUrl(readPriceParts(db, gameId), url, http)
+}
+
+export async function resolveSubjectOfferUrl(db: Db, subject: PriceSubject, url: string, http: Fetch | undefined): Promise<string> {
+  return resolveAksUrl(readCachedParts(db, subjectKey(subject)), url, http)
+}
+
+async function resolveAksUrl(parts: PriceParts, url: string, http: Fetch | undefined): Promise<string> {
+  const aks = parts.allkeyshop
   if (!http || !aks?.name || url !== aksPageUrl(aks.name)) return url
   try {
     const res = await http(url, { method: 'HEAD' })
