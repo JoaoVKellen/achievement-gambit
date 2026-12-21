@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { OverlayView, isOverlay } from '../../src/renderer/src/Overlay'
-import { installFakeApi } from './fakeApi'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { OverlayView, isOverlay, overlayMode } from '../../src/renderer/src/Overlay'
+import { discordView, installFakeApi } from './fakeApi'
+import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
+import type { OverlayEvent } from '../../src/shared/api'
+import { PinnedView } from '../../src/renderer/src/Pinned'
 
 describe('quick overlay', () => {
   it('só abre com ?overlay=1', () => {
     expect(isOverlay('?overlay=1')).toBe(true)
     expect(isOverlay('?toast=x')).toBe(false)
+    expect(isOverlay('?overlay=pinned')).toBe(false)
+    expect(overlayMode('?overlay=pinned')).toBe('pinned')
+    expect(overlayMode('?overlay=1')).toBe('quick')
+    expect(overlayMode('')).toBeNull()
   })
 
   it('mostra a hora, a sessão, a próxima conquista e a música', async () => {
@@ -22,18 +29,29 @@ describe('quick overlay', () => {
     expect((await screen.findByRole('region', { name: 'Próxima conquista' })).textContent).toContain('Lenda nórdica')
     expect((await screen.findByRole('region', { name: 'Próxima conquista' })).textContent).toContain('12 de 40 feitas')
     expect(await screen.findByRole('group', { name: 'Música: Midnight Drive, Neon Coast' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Discord' }).textContent).toContain('Discord')
+    // chat do Discord: amigos online para escolher e a caixa de escrever
+    const chat = await screen.findByRole('region', { name: 'Chat do Discord' })
+    expect(await screen.findByRole('radio', { name: 'Diogo' })).toBeTruthy()
+    expect(chat.querySelector('input[aria-label="Mensagem"]')).toBeTruthy()
+    // amigos online vem desligado no overlay
+    expect(screen.queryByRole('region', { name: 'Amigos online' })).toBeNull()
   })
 
-  it('as três caixas têm a mesma largura e a mesma altura', async () => {
-    installFakeApi()
+  it('cada widget fica no sítio guardado; os desligados no overlay não aparecem', async () => {
+    const layout = defaultOverlayLayout()
+    layout.widgets.sessao = { ...layout.widgets.sessao, x: 12, y: 30 }
+    layout.widgets.conquista = { ...layout.widgets.conquista, overlay: false }
+    layout.widgets.amigos = { ...layout.widgets.amigos, overlay: true }
+    installFakeApi({ getOverlayLayout: async () => layout })
     render(<OverlayView />)
-    const grid = await screen.findByTestId('overlay-widgets')
-    expect(grid.style.gridTemplateColumns).toMatch(/^repeat\(3, minmax\(0(px)?, 1fr\)\)$/)
-    expect(grid.style.alignItems).toBe('stretch')
-    const boxes = [...grid.querySelectorAll('section')]
-    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Esta sessão', 'Próxima conquista', 'Discord'])
-    expect(new Set(boxes.map((b) => `${b.style.padding}|${b.style.minHeight}`)).size).toBe(1)
+    const friends = await screen.findByRole('region', { name: 'Amigos online' })
+    expect(friends.textContent).toContain('Diogo')
+    expect(friends.textContent).toContain('A jogar Peggle')
+    expect(friends.textContent).not.toContain('Tiago')
+    const slot = (await screen.findByRole('region', { name: 'Esta sessão' })).closest('[data-widget]') as HTMLElement
+    expect(slot.style.left).toContain('12%')
+    expect(slot.style.top).toContain('30%')
+    expect(screen.queryByRole('region', { name: 'Próxima conquista' })).toBeNull()
   })
 
   it('a ilha abre ao passar o rato, fecha quando o rato sai e controla a música', async () => {
@@ -166,5 +184,203 @@ describe('quick overlay: playlists do Spotify', () => {
     expect((await screen.findByRole('dialog', { name: 'Playlists do Spotify' })).textContent).toContain('Ainda não tens playlists no Spotify.')
     expect(api.openMusicApp).not.toHaveBeenCalled()
     expect(api.closeOverlay).not.toHaveBeenCalled()
+  })
+})
+
+/** guarda o ouvinte dos avisos do processo principal, para os testes os mandarem */
+function withEvents(): { emit(e: OverlayEvent): void; over: { onOverlayEvent(cb: (e: OverlayEvent) => void): () => void } } {
+  let cb: ((e: OverlayEvent) => void) | null = null
+  return {
+    emit: (e) => act(() => cb?.(e)),
+    over: { onOverlayEvent: (f) => { cb = f; return () => { cb = null } } }
+  }
+}
+
+describe('quick overlay: arrumar widgets', () => {
+  it('arrasta um widget, guarda a posição, repõe e acaba', async () => {
+    const saved: OverlayLayout[] = []
+    const api = installFakeApi({ setOverlayLayout: async (l) => { saved.push(l); return l } })
+    render(<OverlayView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Arrumar widgets' }))
+    expect(screen.getByRole('toolbar', { name: 'Arrumar widgets' })).toBeTruthy()
+    // os fixos no jogo também aparecem para arrumar, com a etiqueta
+    const chat = screen.getByRole('button', { name: 'Mover Chat do Discord' })
+    expect(chat.textContent).toContain('Chat do Discord · fixo no jogo')
+    // a arrumar, clicar fora não fecha o overlay
+    fireEvent.click(screen.getByTestId('overlay'))
+    expect(api.closeOverlay).not.toHaveBeenCalled()
+    // jsdom: 1024 × 768; 102,4 px = 10 % da largura, 76,8 px = 10 % da altura
+    fireEvent.pointerDown(chat, { clientX: 500, clientY: 400, pointerId: 1 })
+    fireEvent.pointerMove(chat, { clientX: 397.6, clientY: 323.2, pointerId: 1 })
+    fireEvent.pointerUp(chat, { clientX: 397.6, clientY: 323.2, pointerId: 1 })
+    await waitFor(() => expect(saved.length).toBe(1))
+    expect(saved[0].widgets.chat).toMatchObject({ x: 60, y: 33 })
+    // setas: 1 %, com Shift 5 %
+    const time = screen.getByRole('button', { name: 'Mover Hora' })
+    fireEvent.keyDown(time, { key: 'ArrowRight' })
+    fireEvent.keyDown(time, { key: 'ArrowDown', shiftKey: true })
+    await waitFor(() => expect(saved.length).toBe(3))
+    expect(saved[2].widgets.hora).toMatchObject({ x: 4, y: 10 })
+    fireEvent.click(screen.getByRole('button', { name: 'Repor posições' }))
+    await waitFor(() => expect(saved.length).toBe(4))
+    expect(saved[3].widgets.chat).toMatchObject({ x: 70, y: 43 })
+    expect(saved[3].widgets.hora).toMatchObject({ x: 3, y: 5 })
+    fireEvent.click(screen.getByRole('button', { name: 'Feito' }))
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Mover / })).toBeNull()
+  })
+
+  it('abre já a arrumar quando vem das Definições, e o atalho do chat escreve no chat', async () => {
+    const ev = withEvents()
+    const layout = defaultOverlayLayout()
+    layout.widgets.chat = { ...layout.widgets.chat, overlay: false }
+    installFakeApi({ ...ev.over, getOverlayLayout: async () => layout })
+    render(<OverlayView />)
+    await screen.findByRole('region', { name: 'Esta sessão' })
+    expect(screen.queryByRole('region', { name: 'Chat do Discord' })).toBeNull()
+    ev.emit({ kind: 'arrange' })
+    expect(screen.getByRole('toolbar', { name: 'Arrumar widgets' })).toBeTruthy()
+    // o chat desligado no overlay aparece com o atalho, pronto a escrever
+    ev.emit({ kind: 'chat' })
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    const input = await screen.findByRole('textbox', { name: 'Mensagem' })
+    await waitFor(() => expect(document.activeElement).toBe(input))
+  })
+})
+
+describe('quick overlay: chat do Discord', () => {
+  it('escolhe o amigo e envia só o que escreves', async () => {
+    const api = installFakeApi({ getDiscordChat: async () => [{ id: 'm1', mine: false, text: 'Bora uma partida?', at: 1 }] })
+    render(<OverlayView />)
+    expect(await screen.findByText('Bora uma partida?')).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'Rita' }))
+    expect(screen.getByRole('radio', { name: 'Rita' }).getAttribute('aria-checked')).toBe('true')
+    const input = screen.getByRole('textbox', { name: 'Mensagem' })
+    expect(input.getAttribute('placeholder')).toBe('Mensagem para Rita')
+    fireEvent.change(input, { target: { value: 'Já vou' } })
+    fireEvent.submit(input.closest('form')!)
+    await waitFor(() => expect(api.sendDiscordMessage).toHaveBeenCalledWith('333333333333', 'Já vou'))
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe(''))
+  })
+
+  it('sem Discord ligado diz onde ligar', async () => {
+    installFakeApi({ getDiscord: async () => ({ ...discordView, status: 'desligado', me: null, friends: [] }) })
+    render(<OverlayView />)
+    expect((await screen.findByRole('region', { name: 'Chat do Discord' })).textContent).toContain('Liga o Discord em Definições › Discord')
+  })
+
+  it('erros ao enviar aparecem por baixo', async () => {
+    installFakeApi({ sendDiscordMessage: async () => ({ ok: false, error: 'limite' }) })
+    render(<OverlayView />)
+    const input = await screen.findByRole('textbox', { name: 'Mensagem' })
+    fireEvent.change(input, { target: { value: 'olá' } })
+    fireEvent.submit(input.closest('form')!)
+    expect((await screen.findByRole('status')).textContent).toContain('O Discord limita as mensagens')
+  })
+})
+
+describe('widgets fixos por cima do jogo', () => {
+  it('mostra só os fixos, pequenos e com a opacidade escolhida', async () => {
+    const layout = defaultOverlayLayout()
+    layout.opacity = 55
+    installFakeApi({ getOverlayLayout: async () => layout })
+    render(<PinnedView />)
+    const music = await screen.findByRole('group', { name: 'Música: Midnight Drive' })
+    expect((music.closest('[data-widget]') as HTMLElement).style.opacity).toBe('0.55')
+    expect((await screen.findByRole('group', { name: 'Chat do Discord' })).textContent).toContain('Diogo')
+    // a hora e a sessão não são fixas por defeito
+    expect(screen.queryByRole('group', { name: 'Hora' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Esta sessão' })).toBeNull()
+    // não apanham os cliques
+    expect(screen.getByTestId('pinned').style.pointerEvents).toBe('none')
+  })
+
+  it('mensagem nova aparece 6 s no sítio do chat; o atalho abre a caixa de escrever', async () => {
+    const ev = withEvents()
+    const api = installFakeApi({ ...ev.over, getDiscordChat: async () => [{ id: 'm1', mine: false, text: 'Estás aí?', at: 1 }] })
+    render(<PinnedView />)
+    await screen.findByRole('group', { name: 'Chat do Discord' })
+    ev.emit({ kind: 'message', friendId: '333333333333' })
+    const toast = await screen.findByRole('status', { name: 'Mensagem nova' })
+    expect(toast.textContent).toContain('Rita')
+    expect(toast.textContent).toContain('Estás aí?')
+    expect(toast.textContent).toContain('Ctrl+Shift+Enter para responder')
+    expect(screen.getByRole('group', { name: 'Chat do Discord' }).textContent).toContain('1 mensagem nova')
+    ev.emit({ kind: 'chat' })
+    expect(screen.queryByRole('status', { name: 'Mensagem nova' })).toBeNull()
+    const input = await screen.findByRole('textbox', { name: 'Mensagem' })
+    // responde a quem escreveu
+    expect(input.getAttribute('placeholder')).toBe('Mensagem para Rita')
+    fireEvent.change(input, { target: { value: 'Sim!' } })
+    fireEvent.submit(input.closest('form')!)
+    await waitFor(() => expect(api.sendDiscordMessage).toHaveBeenCalledWith('333333333333', 'Sim!'))
+    await waitFor(() => expect(api.endPinnedChat).toHaveBeenCalledTimes(1))
+    ev.emit({ kind: 'chat-end' })
+    expect(screen.queryByRole('textbox', { name: 'Mensagem' })).toBeNull()
+  })
+
+  it('com "só com novidades" ficam escondidos até haver uma', async () => {
+    const ev = withEvents()
+    const layout = { ...defaultOverlayLayout(), onlyNews: true }
+    installFakeApi({ ...ev.over, getOverlayLayout: async () => layout, getMedia: async () => null })
+    render(<PinnedView />)
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Chat do Discord' })).toBeNull())
+    ev.emit({ kind: 'message', friendId: '222222222222' })
+    expect(await screen.findByRole('group', { name: 'Chat do Discord' })).toBeTruthy()
+  })
+
+  it('com as mensagens por cima do jogo desligadas, não aparece a mensagem', async () => {
+    const ev = withEvents()
+    const layout = { ...defaultOverlayLayout(), chatToasts: false, opacity: 40 }
+    installFakeApi({ ...ev.over, getOverlayLayout: async () => layout })
+    render(<PinnedView />)
+    const pill = await screen.findByRole('group', { name: 'Chat do Discord' })
+    // a disposição guardada já chegou
+    await waitFor(() => expect((pill.closest('[data-widget]') as HTMLElement).style.opacity).toBe('0.4'))
+    ev.emit({ kind: 'message', friendId: '222222222222' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('status', { name: 'Mensagem nova' })).toBeNull()
+  })
+})
+
+describe('Definições › Overlay', () => {
+  it('escolhe o que aparece, o que fica fixo, a opacidade e as mensagens', async () => {
+    const { Settings } = await import('../../src/renderer/src/screens/Settings')
+    const saved: OverlayLayout[] = []
+    const api = installFakeApi({ setOverlayLayout: async (l) => { saved.push(l); return l } })
+    render(<Settings />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Amigos online no overlay' }))
+    await waitFor(() => expect(saved.length).toBe(1))
+    expect(saved[0].widgets.amigos.overlay).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hora fixo no jogo' }))
+    await waitFor(() => expect(saved.length).toBe(2))
+    expect(saved[1].widgets.hora.pinned).toBe(true)
+    expect(saved[1].widgets.amigos.overlay).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Só aparecem quando há novidades/ }))
+    await waitFor(() => expect(saved.length).toBe(3))
+    expect(saved[2].onlyNews).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mostrar mensagens novas por cima do jogo/ }))
+    await waitFor(() => expect(saved.length).toBe(4))
+    expect(saved[3].chatToasts).toBe(false)
+    const range = screen.getByRole('slider', { name: 'Opacidade dos widgets fixos' })
+    fireEvent.change(range, { target: { value: '45' } })
+    fireEvent.pointerUp(range)
+    await waitFor(() => expect(saved.length).toBe(5))
+    expect(saved[4].opacity).toBe(45)
+    fireEvent.click(screen.getByRole('button', { name: 'Arrumar widgets' }))
+    expect(api.arrangeOverlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('muda o atalho do chat', async () => {
+    const { Settings } = await import('../../src/renderer/src/screens/Settings')
+    const api = installFakeApi()
+    render(<Settings />)
+    expect((await screen.findByTestId('chat-hotkey')).textContent).toBe('Ctrl+Shift+Enter')
+    const btn = screen.getByRole('button', { name: 'Mudar atalho do chat' })
+    fireEvent.click(btn)
+    fireEvent.keyDown(btn, { key: 'Enter', code: 'Enter', ctrlKey: true, altKey: true })
+    expect(api.setChatHotkey).toHaveBeenCalledWith('CommandOrControl+Alt+Enter')
+    expect(await screen.findByText('Guardado: Ctrl+Alt+Enter.')).toBeTruthy()
+    expect(screen.getByTestId('chat-hotkey').textContent).toBe('Ctrl+Alt+Enter')
   })
 })

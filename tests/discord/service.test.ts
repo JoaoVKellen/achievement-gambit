@@ -184,3 +184,24 @@ describe('cliente do servidor de perfis', () => {
     ])
   })
 })
+
+describe('Discord: mensagens novas para o overlay', () => {
+  it('avisa quando um amigo escreve, mas não com as minhas mensagens', async () => {
+    const s = fakeSocial()
+    let emit: (kind: 'friends' | 'message', userId?: string) => void = () => undefined
+    s.onChange = (cb) => { emit = cb; return () => undefined }
+    const got: string[] = []
+    let changed = 0
+    new DiscordService({
+      db, social: s, server, now: () => now, log: () => undefined, buildProfile: () => ({}) as ProfilePayload,
+      changed: () => { changed++ }, onMessage: (id) => void got.push(id)
+    })
+    await s.connect()
+    emit('message', '222222222222')
+    emit('message', ME.id)
+    emit('friends')
+    emit('message')
+    expect(got).toEqual(['222222222222'])
+    expect(changed).toBe(4)
+  })
+})

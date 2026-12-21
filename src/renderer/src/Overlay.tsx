@@ -134,7 +134,10 @@ export function OverlayView(): JSX.Element {
   const close = (): void => { void api().closeOverlay() }
   const stop = (e: MouseEvent): void => e.stopPropagation()
   const move = (id: OverlayWidgetId, x: number, y: number): void => {
-    setLayout({ ...layoutRef.current, widgets: { ...layoutRef.current.widgets, [id]: { ...layoutRef.current.widgets[id], x, y } } })
+    const cur = layoutRef.current
+    // já à frente do próximo desenho: guardar logo a seguir (setas) leva a posição nova
+    layoutRef.current = { ...cur, widgets: { ...cur.widgets, [id]: { ...cur.widgets[id], x, y } } }
+    setLayout(layoutRef.current)
   }
   const save = (l: OverlayLayout = layoutRef.current): void => { void api().setOverlayLayout(l).then(setLayout).catch(() => undefined) }
   const reset = (): void => {

@@ -12,6 +12,7 @@ import { DiscordConnect } from './Friends'
 import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
+import { DEFAULT_CHAT_HOTKEY, MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, defaultOverlayLayout, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
 import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
 import { playSound } from '../sound'
 
@@ -90,7 +91,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture }
       </section>
 
       <NotificationsSection value={data.notifications} />
-      <OverlaySection hotkey={data.overlayHotkey} />
+      <OverlaySection hotkey={data.overlayHotkey} layout={data.overlayLayout} />
       {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
       <MusicSection value={data.music} />
       <DiscordSection />
@@ -431,19 +432,22 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
   )
 }
 
-/** Quick overlay: escolher o atalho que o abre por cima do jogo. */
-export function OverlaySection({ hotkey }: { hotkey: string }): JSX.Element {
+/** Carregar nas teclas para escolher um atalho global (overlay, chat). */
+function HotkeyField({ label, value, fallback, buttonLabel, testId, onSave }: {
+  label: string; value: string; fallback: string; buttonLabel?: string; testId?: string
+  onSave(accel: string): Promise<{ ok: boolean; hotkey: string }>
+}): JSX.Element {
   const t = useTheme()
-  const [current, setCurrent] = useState(hotkey)
+  const [current, setCurrent] = useState(value)
   const [listening, setListening] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'erro' | 'dica'; text: string } | null>(null)
-  useEffect(() => setCurrent(hotkey), [hotkey])
+  useEffect(() => setCurrent(value), [value])
 
   const save = (accel: string): void => {
     setListening(false)
-    void api().setOverlayHotkey(accel).then((r) => {
+    void onSave(accel).then((r) => {
       setCurrent(r.hotkey)
-      setMsg(r.ok ? { kind: 'ok', text: `Guardado: ${hotkeyLabel(r.hotkey)}.` } : { kind: 'erro', text: `${hotkeyLabel(accel)} já está a ser usado por outra app. Fica ${hotkeyLabel(r.hotkey)}.` })
+      setMsg(r.ok ? { kind: 'ok', text: `Guardado: ${hotkeyLabel(r.hotkey)}.` } : { kind: 'erro', text: `${hotkeyLabel(accel)} já está a ser usado por outra app ou por outro atalho do Gambit. Fica ${hotkeyLabel(r.hotkey)}.` })
     }).catch(() => setMsg({ kind: 'erro', text: 'Não foi possível guardar este atalho.' }))
   }
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -454,34 +458,119 @@ export function OverlaySection({ hotkey }: { hotkey: string }): JSX.Element {
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
     const accel = hotkeyFromEvent(e)
     if (accel) save(accel)
-    else setMsg({ kind: 'dica', text: 'Usa Ctrl, Alt ou Ctrl+Shift com uma letra, um número ou uma tecla F (ou uma tecla F sozinha).' })
+    else setMsg({ kind: 'dica', text: 'Usa Ctrl, Alt ou Ctrl+Shift com uma letra, um número, Enter ou uma tecla F (ou uma tecla F sozinha).' })
   }
   const keyCap = { display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: 8, background: t.fill, border: `1px solid ${t.edge}`, fontWeight: 700, fontSize: 14 } as const
   return (
-    <section id="overlay" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <SectionTitle>Quick overlay</SectionTitle>
-      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
-        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-          Abre por cima do jogo a hora, a música, a sessão e a próxima conquista. Funciona em jogos em janela ou em ecrã inteiro sem bordas.
-        </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>Atalho</span>
-          <span data-testid="overlay-hotkey" style={keyCap}>{hotkeyLabel(current)}</span>
-          <button
-            type="button" className="ag-btn" aria-pressed={listening}
-            onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
-            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
-          >
-            {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
+        <span data-testid={testId} style={keyCap}>{hotkeyLabel(current)}</span>
+        <button
+          type="button" className="ag-btn" aria-pressed={listening} aria-label={buttonLabel}
+          onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
+          style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
+        >
+          {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
+        </button>
+        {current !== fallback && (
+          <button type="button" className="ag-btn" onClick={() => save(fallback)}
+            style={{ height: 34, padding: '0 12px', borderRadius: 10, border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
+            Repor {hotkeyLabel(fallback)}
           </button>
-          {current !== DEFAULT_OVERLAY_HOTKEY && (
-            <button type="button" className="ag-btn" onClick={() => save(DEFAULT_OVERLAY_HOTKEY)}
-              style={{ height: 34, padding: '0 12px', borderRadius: 10, border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
-              Repor {hotkeyLabel(DEFAULT_OVERLAY_HOTKEY)}
-            </button>
-          )}
+        )}
+      </div>
+      {msg && <span role={msg.kind === 'erro' ? 'alert' : 'status'} style={{ fontSize: 13, color: msg.kind === 'erro' ? t.warn : msg.kind === 'ok' ? t.green : t.sub }}>{msg.text}</span>}
+    </div>
+  )
+}
+
+/**
+ * Overlay (proposta v13): o atalho do quick overlay, o que aparece nele, o que fica fixo por cima do
+ * jogo, a opacidade dos fixos e o chat do Discord.
+ */
+export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: OverlayLayout }): JSX.Element {
+  const t = useTheme()
+  const [l, setL] = useState<OverlayLayout>(layout ?? defaultOverlayLayout())
+  useEffect(() => { if (layout) setL(layout) }, [layout])
+  const save = (next: OverlayLayout): void => {
+    setL(next)
+    void api().setOverlayLayout(next).then(setL).catch(() => setL(l))
+  }
+  const setWidget = (id: OverlayWidgetId, p: Partial<OverlayLayout['widgets'][OverlayWidgetId]>): void =>
+    save({ ...l, widgets: { ...l.widgets, [id]: { ...l.widgets[id], ...p } } })
+  const sub = { margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 } as const
+  const check = { display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: 'pointer' } as const
+  const cell = { padding: '8px 10px', fontSize: 14, textAlign: 'left' } as const
+  return (
+    <section id="overlay" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Overlay</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16, ...pane(t) }}>
+        <p style={sub}>
+          Escolhe o que aparece no quick overlay e o que fica sempre por cima do jogo. Os widgets fixos não apanham os cliques, por isso não atrapalham o jogo.
+          Funciona em jogos em janela ou em ecrã inteiro sem bordas.
+        </p>
+        <HotkeyField label="Abrir o overlay" value={hotkey} fallback={DEFAULT_OVERLAY_HOTKEY} testId="overlay-hotkey" onSave={(a) => api().setOverlayHotkey(a)} />
+
+        <table style={{ borderCollapse: 'collapse', width: '100%', maxWidth: 560 }}>
+          <thead>
+            <tr style={{ color: t.sub, fontSize: 12 }}>
+              <th scope="col" style={{ ...cell, fontSize: 12, fontWeight: 600 }}>Widget</th>
+              <th scope="col" style={{ ...cell, fontSize: 12, fontWeight: 600 }}>No overlay</th>
+              <th scope="col" style={{ ...cell, fontSize: 12, fontWeight: 600 }}>Fixo no jogo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {OVERLAY_WIDGETS.map((id) => (
+              <tr key={id} style={{ borderTop: `1px solid ${t.sep}` }}>
+                <th scope="row" style={{ ...cell, fontWeight: 600 }}>{WIDGET_LABELS[id]}</th>
+                <td style={cell}>
+                  <input type="checkbox" aria-label={`${WIDGET_LABELS[id]} no overlay`} checked={l.widgets[id].overlay} onChange={(e) => setWidget(id, { overlay: e.target.checked })} />
+                </td>
+                <td style={cell}>
+                  <input type="checkbox" aria-label={`${WIDGET_LABELS[id]} fixo no jogo`} checked={l.widgets[id].pinned} onChange={(e) => setWidget(id, { pinned: e.target.checked })} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button type="button" className="ag-btn" onClick={() => void api().arrangeOverlay()}
+            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+            Arrumar widgets
+          </button>
+          <span style={{ fontSize: 13, color: t.sub }}>Abre o overlay para arrastares cada widget para onde quiseres.</span>
         </div>
-        {msg && <span role={msg.kind === 'erro' ? 'alert' : 'status'} style={{ fontSize: 13, color: msg.kind === 'erro' ? t.warn : msg.kind === 'ok' ? t.green : t.sub }}>{msg.text}</span>}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Widgets fixos no jogo</span>
+          <label style={{ ...check, cursor: 'default' }}>
+            <span style={{ minWidth: 80 }}>Opacidade</span>
+            <input type="range" min={MIN_OPACITY} max={100} step={5} value={l.opacity} aria-label="Opacidade dos widgets fixos"
+              onChange={(e) => setL({ ...l, opacity: Number(e.target.value) })}
+              onPointerUp={() => save(l)} onKeyUp={() => save(l)} onBlur={() => save(l)} />
+            <span style={{ fontSize: 13, color: t.sub, minWidth: 40 }}>{l.opacity}%</span>
+          </label>
+          <label style={check}>
+            <input type="checkbox" checked={l.onlyNews} onChange={(e) => save({ ...l, onlyNews: e.target.checked })} />
+            Só aparecem quando há novidades (mensagem nova ou música nova)
+          </label>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Chat do Discord</span>
+          <label style={check}>
+            <input type="checkbox" checked={l.chatToasts} onChange={(e) => save({ ...l, chatToasts: e.target.checked })} />
+            Mostrar mensagens novas por cima do jogo durante 6 s
+          </label>
+          <HotkeyField label="Escrever no chat" value={l.chatHotkey} fallback={DEFAULT_CHAT_HOTKEY} buttonLabel="Mudar atalho do chat" testId="chat-hotkey"
+            onSave={async (a) => {
+              const r = await api().setChatHotkey(a)
+              setL((cur) => ({ ...cur, chatHotkey: r.hotkey }))
+              return r
+            }} />
+          <p style={sub}>Abre só a caixa do chat por cima do jogo. Enter envia e Esc volta ao jogo. O Gambit só envia o que escreveres.</p>
+        </div>
       </Panel>
     </section>
   )

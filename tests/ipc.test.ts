@@ -7,6 +7,7 @@ import type { Cipher, SecretStore } from '../src/main/secrets'
 import { loadSteamKey } from '../src/main/secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from '../src/main/steam/api'
 import { treeFs } from './platform/drivesFake'
+import { defaultOverlayLayout } from '../src/shared/overlayLayout'
 
 const KEY = 'a'.repeat(32)
 
@@ -237,6 +238,44 @@ describe('perfil v2', () => {
   })
 })
 
+describe('overlay à medida (ipc)', () => {
+  it('guarda a disposição, mas o atalho do chat só muda depois de registado', async () => {
+    let changed = 0
+    const taken = new Set(['CommandOrControl+Alt+Enter'])
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => null, control: () => undefined, close: () => undefined, setHotkey: () => true, setChatHotkey: (a) => !taken.has(a), layoutChanged: () => { changed++ } } })
+    expect(await hh.getOverlayLayout()).toEqual(defaultOverlayLayout())
+    const l = defaultOverlayLayout()
+    l.widgets.hora = { overlay: false, pinned: true, x: 20, y: 9 }
+    l.opacity = 50
+    const saved = await hh.setOverlayLayout({ ...l, chatHotkey: 'CommandOrControl+Alt+K' })
+    expect(saved.widgets.hora).toEqual({ overlay: false, pinned: true, x: 20, y: 9 })
+    expect(saved.chatHotkey).toBe('CommandOrControl+Shift+Enter')
+    expect(changed).toBe(1)
+    expect((await hh.getSettings()).overlayLayout.opacity).toBe(50)
+    expect(await hh.setChatHotkey('Ctrl+Alt+Enter')).toEqual({ ok: false, hotkey: 'CommandOrControl+Shift+Enter' })
+    expect(await hh.setChatHotkey('Ctrl+Alt+M')).toEqual({ ok: true, hotkey: 'CommandOrControl+Alt+M' })
+    expect((await hh.getOverlayLayout()).chatHotkey).toBe('CommandOrControl+Alt+M')
+    // os dois atalhos não podem ser o mesmo
+    expect(await hh.setChatHotkey('Ctrl+Shift+G')).toEqual({ ok: false, hotkey: 'CommandOrControl+Alt+M' })
+    expect(await hh.setOverlayHotkey('Ctrl+Alt+M')).toEqual({ ok: false, hotkey: 'CommandOrControl+Shift+G' })
+    await expect(hh.setChatHotkey('M')).rejects.toThrow('Atalho inválido')
+    // guardado estragado volta ao de origem
+    repo.setSyncState(db, 'overlay_layout', '{oops')
+    expect(await hh.getOverlayLayout()).toEqual(defaultOverlayLayout())
+  })
+
+  it('arrumar e acabar de escrever passam ao processo principal', async () => {
+    const got: string[] = []
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => null, control: () => undefined, close: () => undefined, arrange: () => void got.push('arrumar'), endChat: () => void got.push('fim do chat') } })
+    await hh.arrangeOverlay()
+    await hh.endPinnedChat()
+    expect(got).toEqual(['arrumar', 'fim do chat'])
+    // sem overlay ligado não rebenta
+    await h.arrangeOverlay()
+    await h.endPinnedChat()
+  })
+})
+
 describe('quick overlay (ipc)', () => {
   it('sem overlay ligado devolve vazio e recusa comandos estranhos', async () => {
     expect((await h.getOverlay()).game).toBeNull()
@@ -386,7 +425,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' } })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' } })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
