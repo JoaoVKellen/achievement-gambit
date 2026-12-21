@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { CSSProperties, ReactNode } from 'react'
 import type { PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetsView } from '../../../shared/api'
 import { ELEMENT_COLORS, ELEMENT_NAMES, isElement } from '../../../shared/pets/elements'
@@ -7,7 +8,6 @@ import { fmtNum } from '../format'
 import { pane } from '../glass'
 import { PETS_CSS, PetSprite, homeSrc, type PetAction, type PetPhase } from '../pets'
 import { useTheme } from '../theme'
-import { Segmented } from './ui'
 import { IconLock } from './Icons'
 
 type Tab = 'golpes' | 'casinhas' | 'colecao' | 'criacao' | 'lutas'
@@ -24,16 +24,29 @@ function errorText(e: unknown): string {
   return m.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || 'Não foi possível fazer isso agora.'
 }
 
-/** Secção do perfil com o pet: ovo, cuidados, casinhas, coleção, criação e lutas. */
+type PanelTab = 'cuidar' | Tab
+
+const PANEL_TABS: { key: PanelTab; name: string }[] = [
+  { key: 'cuidar', name: 'Cuidar' },
+  { key: 'lutas', name: 'Lutas' },
+  { key: 'golpes', name: 'Golpes' },
+  { key: 'casinhas', name: 'Casinhas' },
+  { key: 'colecao', name: 'Coleção' },
+  { key: 'criacao', name: 'Criação' }
+]
+
+/**
+ * O pet no perfil: um quadrado pequeno para cuidar dele (comida, água, banho, sono) e, no canto,
+ * um botão que abre o painel completo (cuidar, lutas, golpes, casinhas, coleção, criação).
+ */
 export function PetSection(): JSX.Element | null {
-  const t = useTheme()
   const { data, reload } = useData((a) => a.getPets(), [])
   const [view, setView] = useState<PetsView | null>(null)
   const [battle, setBattle] = useState<PetBattleView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [anim, setAnim] = useState<PetAction | null>(null)
-  const [tab, setTab] = useState<Tab>('golpes')
+  const [panel, setPanel] = useState<PanelTab | null>(null)
   const animTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -67,53 +80,222 @@ export function PetSection(): JSX.Element | null {
     setError(null)
     p.then(setBattle).catch((e) => setError(errorText(e))).finally(() => setBusy(false))
   }
+  const ctx: PetCtx = { view, battle, busy, error, anim, act, fight }
 
-  const pet = view.active
   return (
-    <section aria-labelledby="pet-h" style={{ borderRadius: 20, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 18, ...pane(t) }}>
-      <style>{PETS_CSS}</style>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <h2 id="pet-h" style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em' }}>Companheiro</h2>
-          <span style={{ fontSize: 13, color: t.sub }}>Alimenta-se do XP das tuas conquistas e dos desafios.</span>
-        </div>
-        {view.started && (
-          <span title="XP ganho desde que recebeste o ovo e ainda não dado aos pets" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, background: t.accentSoft, color: t.accentText, fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-            Reserva: {fmtNum(view.pool)} XP
-          </span>
+    <>
+      <style>{PETS_CSS + PET_UI_CSS}</style>
+      <PetCard ctx={ctx} onOpen={(tab) => setPanel(tab)} />
+      {panel && createPortal(<PetPanel ctx={ctx} tab={battle ? 'lutas' : panel} onTab={setPanel} onClose={() => setPanel(null)} />, document.body)}
+    </>
+  )
+}
+
+interface PetCtx {
+  view: PetsView
+  battle: PetBattleView | null
+  busy: boolean
+  error: string | null
+  anim: PetAction | null
+  act: (p: Promise<PetsView>, a?: PetAction) => void
+  fight: (p: Promise<PetBattleView>) => void
+}
+
+const PET_UI_CSS = `
+.ag-need{transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .2s ease}
+.ag-need:hover:not(:disabled){transform:scale(1.08)}
+.ag-need circle.ag-need-val{transition:stroke-dasharray .6s ease}
+.ag-petpanel{animation:agPetPanel .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes agPetPanel{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.ag-need{transition:none}.ag-petpanel{animation:none}}
+`
+
+const svgProps = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const IconFood = (): JSX.Element => <svg {...svgProps}><path d="M4 11h16a8 8 0 0 1-16 0z" /><path d="M9 7.5c0-1.5 1-2.5 2.5-2.5M13 7c.3-1.6 1.6-2.6 3-2.6" /></svg>
+const IconWater = (): JSX.Element => <svg {...svgProps}><path d="M12 3.5c3.4 4 6 7.2 6 10.2a6 6 0 0 1-12 0c0-3 2.6-6.2 6-10.2z" /></svg>
+const IconBath = (): JSX.Element => <svg {...svgProps}><circle cx="8.5" cy="14.5" r="4.5" /><circle cx="16.5" cy="8.5" r="3" /><circle cx="17.5" cy="17" r="2" /></svg>
+const IconSleep = (): JSX.Element => <svg {...svgProps}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>
+const IconExpand = (): JSX.Element => <svg {...svgProps} width={16} height={16}><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>
+const IconClose = (): JSX.Element => <svg {...svgProps} width={16} height={16}><path d="M6 6l12 12M18 6 6 18" /></svg>
+
+const NEED_COLORS = { food: '#F0A45A', water: '#6FB8F2', clean: '#8FD3E8', energy: '#B6E07E' } as const
+
+/** Anel com o valor da barra à volta do ícone; carregar faz a ação. */
+function NeedRing({ label, value, color, icon, onClick, disabled, hint }: {
+  label: string; value: number; color: string; icon: ReactNode; onClick: () => void; disabled?: boolean; hint: string
+}): JSX.Element {
+  const t = useTheme()
+  const r = 20
+  const c = 2 * Math.PI * r
+  const low = value < 20
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0 }}>
+      <button
+        type="button" className="ag-need" onClick={onClick} disabled={disabled} aria-label={`${hint}. ${label} a ${Math.round(value)}%`} title={hint}
+        style={{ position: 'relative', width: 46, height: 46, padding: 0, borderRadius: '50%', border: 0, background: t.fill, color: low ? t.warn : t.text, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <svg width={46} height={46} viewBox="0 0 46 46" aria-hidden="true" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}>
+          <circle cx={23} cy={23} r={r} fill="none" stroke={t.sep} strokeWidth={3} />
+          <circle className="ag-need-val" cx={23} cy={23} r={r} fill="none" stroke={low ? t.warn : color} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${(c * Math.max(0, Math.min(100, value))) / 100} ${c}`} />
+        </svg>
+        {icon}
+      </button>
+      <span style={{ fontSize: 11, color: low ? t.warn : t.sub, whiteSpace: 'nowrap' }}>{label}</span>
+    </div>
+  )
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }): JSX.Element {
+  const t = useTheme()
+  return (
+    <button
+      type="button" className="ag-chip" aria-label={label} title={label} onClick={onClick}
+      style={{ width: 30, height: 30, flex: '0 0 30px', padding: 0, borderRadius: 9, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** As quatro ações de cuidar, como anéis. */
+function CareRings({ pet, ctx }: { pet: PetCardView; ctx: PetCtx }): JSX.Element {
+  const { view, busy, act } = ctx
+  const asleep = pet.sleeping
+  const canFeed = view.pool >= view.feedCost
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+      <NeedRing
+        label="Comida" value={pet.needs.food} color={NEED_COLORS.food} icon={<IconFood />} disabled={busy || asleep || !canFeed}
+        hint={asleep ? 'Está a dormir' : canFeed ? `Dar comida (${view.feedCost} XP)` : `Precisas de ${view.feedCost} XP na reserva`}
+        onClick={() => act(api().feedPet(pet.id), 'comer')}
+      />
+      <NeedRing label="Água" value={pet.needs.water} color={NEED_COLORS.water} icon={<IconWater />} disabled={busy || asleep} hint={asleep ? 'Está a dormir' : 'Dar água'} onClick={() => act(api().waterPet(pet.id), 'comer')} />
+      <NeedRing label="Banho" value={pet.needs.clean} color={NEED_COLORS.clean} icon={<IconBath />} disabled={busy || asleep} hint={asleep ? 'Está a dormir' : 'Dar banho'} onClick={() => act(api().bathePet(pet.id), 'banho')} />
+      <NeedRing
+        label={asleep ? 'Acordar' : 'Sono'} value={pet.needs.energy} color={NEED_COLORS.energy} icon={<IconSleep />} disabled={busy}
+        hint={asleep ? 'Acordar' : 'Pôr a dormir'} onClick={() => act(api().setPetSleeping(pet.id, !asleep), asleep ? 'feliz' : 'dormir')}
+      />
+    </div>
+  )
+}
+
+/** O quadrado do perfil. */
+function PetCard({ ctx, onOpen }: { ctx: PetCtx; onOpen: (tab: PanelTab) => void }): JSX.Element {
+  const t = useTheme()
+  const { view, battle, busy, error, anim, act } = ctx
+  const pet = view.active
+  const egg = !!pet && !pet.hatched
+  const glow = pet && !egg ? elColor(pet.element) : t.accentText
+  const action: PetAction = anim ?? (pet?.sleeping ? 'dormir' : pet?.mood === 'feliz' ? 'feliz' : 'parado')
+  return (
+    <section aria-labelledby="pet-h" style={{ height: '100%', minHeight: 300, boxSizing: 'border-box', borderRadius: 20, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, ...pane(t) }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <h2 id="pet-h" style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Companheiro</h2>
+        {view.started && <IconButton label="Abrir o painel do pet" onClick={() => onOpen('cuidar')}><IconExpand /></IconButton>}
+      </div>
+      <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 140, borderRadius: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', background: `radial-gradient(70% 60% at 50% 78%, ${glow}2E 0%, ${glow}00 70%)` }}>
+        <PetSprite
+          speciesId={pet?.speciesId ?? 'ouro'} phase={pet ? (pet.phase as PetPhase) : 'ovo'} action={!pet || egg ? 'parado' : action} rare={pet?.rare ?? false} size={150}
+          label={!pet ? 'Ovo por receber' : egg ? 'Ovo por chocar' : `${pet.name}, ${pet.speciesName}`}
+        />
+        {battle && (
+          <button type="button" onClick={() => onOpen('lutas')} style={{ position: 'absolute', top: 8, left: 8, padding: '3px 9px', borderRadius: 999, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>Luta a decorrer</button>
         )}
       </div>
-      {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{error}</p>}
-
+      {error && <p role="alert" style={{ margin: 0, fontSize: 12, color: t.warn }}>{error}</p>}
       {!view.started ? (
-        <EggOffer busy={busy} onReceive={() => act(api().receivePetEgg(), 'feliz')} />
-      ) : battle ? (
-        <Battle
-          battle={battle} home={pet?.home ?? 'ninho'} busy={busy}
-          onMove={(slot) => fight(api().petBattleMove(slot))}
-          onLeave={() => act(api().leavePetBattle())}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Tens um ovo à tua espera</span>
+          <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.45 }}>Um de 25 companheiros, ao acaso. Cresce com o XP que ganhas a jogar.</span>
+          <Btn primary onClick={() => act(api().receivePetEgg(), 'feliz')} disabled={busy}>Receber o ovo</Btn>
+        </div>
+      ) : pet && egg ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Ovo misterioso</span>
+          <Btn primary onClick={() => act(api().feedPet(pet.id), 'feliz')} disabled={busy || view.pool < view.feedCost}>Chocar · {view.feedCost} XP</Btn>
+          <span style={{ fontSize: 11, color: t.sub }}>{fmtNum(view.pool)} XP na reserva</span>
+        </div>
       ) : pet ? (
         <>
-          <PetMain pet={pet} pool={view.pool} feedCost={view.feedCost} busy={busy} anim={anim} act={act} />
-          <Segmented<Tab>
-            label="Mais sobre o pet" value={tab} onChange={setTab}
-            options={[
-              { value: 'golpes', label: 'Golpes' },
-              { value: 'casinhas', label: 'Casinhas' },
-              { value: 'colecao', label: `Coleção (${view.pets.length})` },
-              { value: 'criacao', label: 'Criação' },
-              { value: 'lutas', label: 'Lutas' }
-            ]}
-          />
-          {tab === 'golpes' && <Moves pet={pet} />}
-          {tab === 'casinhas' && <Homes view={view} pet={pet} busy={busy} onPick={(h) => act(api().setPetHome(pet.id, h), 'feliz')} />}
-          {tab === 'colecao' && <Collection view={view} busy={busy} onPick={(id) => act(api().setActivePet(id), 'feliz')} />}
-          {tab === 'criacao' && <Breeding view={view} busy={busy} onBreed={(a, b) => act(api().breedPets(a, b))} />}
-          {tab === 'lutas' && <Fights view={view} pet={pet} busy={busy} onStart={(o) => fight(api().startPetBattle(o))} />}
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pet.name}</span>
+            <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap' }}>{pet.phaseName} · Nv. {pet.level}</span>
+          </div>
+          <CareRings pet={pet} ctx={ctx} />
+          <span style={{ fontSize: 11, color: t.sub, textAlign: 'center' }}>{fmtNum(view.pool)} XP na reserva</span>
         </>
       ) : null}
     </section>
+  )
+}
+
+/** O painel completo, por cima da app. Fecha com Esc, no X ou ao carregar fora. */
+function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; onTab: (t: PanelTab) => void; onClose: () => void }): JSX.Element {
+  const t = useTheme()
+  const { view, battle, busy, error, anim, act, fight } = ctx
+  const pet = view.active
+  const closeRef = useRef<HTMLButtonElement | null>(null)
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([])
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const onTabKey = (e: React.KeyboardEvent, i: number): void => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!d) return
+    e.preventDefault()
+    const n = (i + d + PANEL_TABS.length) % PANEL_TABS.length
+    onTab(PANEL_TABS[n].key)
+    tabsRef.current[n]?.focus()
+  }
+  return (
+    <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
+      style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(6,8,14,0.5)', WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32, boxSizing: 'border-box' }}>
+      <style>{PETS_CSS + PET_UI_CSS}</style>
+      <div role="dialog" aria-modal="true" aria-labelledby="petpanel-h" className="ag-petpanel"
+        style={{ width: 'min(980px, 100%)', maxHeight: '100%', display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', background: t.solid ? t.surface : t.glassStrong, ...(!t.solid ? { WebkitBackdropFilter: 'blur(30px) saturate(175%)', backdropFilter: 'blur(30px) saturate(175%)' } : {}), border: `1px solid ${t.edge}`, boxShadow: '0 30px 80px rgba(0,0,0,0.45)', color: t.text }}>
+        <div style={{ padding: '16px 18px 12px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginRight: 'auto' }}>
+            <h2 id="petpanel-h" style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>{pet && pet.hatched ? pet.name : 'Companheiro'}</h2>
+            <span style={{ fontSize: 12, color: t.sub }}>{fmtNum(view.pool)} XP na reserva</span>
+          </div>
+          {!battle && (
+            <div role="tablist" aria-label="Partes do pet" style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 12, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
+              {PANEL_TABS.map((x, i) => {
+                const on = tab === x.key
+                return (
+                  <button
+                    key={x.key} ref={(el) => { tabsRef.current[i] = el }} type="button" role="tab" id={`pet-tab-${x.key}`} aria-selected={on} aria-controls="pet-tabpanel"
+                    tabIndex={on ? 0 : -1} onClick={() => onTab(x.key)} onKeyDown={(e) => onTabKey(e, i)}
+                    style={{ height: 30, padding: '0 12px', border: 0, borderRadius: 9, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.sub }}
+                  >
+                    {x.name === 'Coleção' ? `Coleção (${view.pets.length})` : x.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <button ref={closeRef} type="button" aria-label="Fechar o painel do pet" onClick={onClose}
+            style={{ width: 32, height: 32, borderRadius: 10, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <IconClose />
+          </button>
+        </div>
+        <div id="pet-tabpanel" role="tabpanel" aria-labelledby={battle ? 'petpanel-h' : `pet-tab-${tab}`} className="ag-scroll" style={{ overflowY: 'auto', padding: '6px 18px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{error}</p>}
+          {battle ? (
+            <Battle battle={battle} home={pet?.home ?? 'ninho'} busy={busy} onMove={(slot) => fight(api().petBattleMove(slot))} onLeave={() => act(api().leavePetBattle())} />
+          ) : !pet ? null : tab === 'cuidar' ? (
+            <PetMain pet={pet} ctx={ctx} />
+          ) : tab === 'golpes' ? <Moves pet={pet} />
+            : tab === 'casinhas' ? <Homes view={view} pet={pet} busy={busy} onPick={(h) => act(api().setPetHome(pet.id, h), 'feliz')} />
+              : tab === 'colecao' ? <Collection view={view} busy={busy} onPick={(id) => act(api().setActivePet(id), 'feliz')} />
+                : tab === 'criacao' ? <Breeding view={view} busy={busy} onBreed={(a, b) => act(api().breedPets(a, b))} />
+                  : <Fights view={view} pet={pet} busy={busy} onStart={(o) => fight(api().startPetBattle(o))} />}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -126,25 +308,6 @@ function Btn({ children, onClick, disabled, primary, title, style }: { children:
     >
       {children}
     </button>
-  )
-}
-
-function EggOffer({ busy, onReceive }: { busy: boolean; onReceive: () => void }): JSX.Element {
-  const t = useTheme()
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
-      <Room home="ninho" height={190} width={260}>
-        <PetSprite speciesId="ouro" phase="ovo" size={170} />
-      </Room>
-      <div style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Tens um ovo à tua espera</h3>
-        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-          Sai um de 25 companheiros, ao acaso, e muito raramente um com cores raras. Alimenta-o com o XP que ganhas a jogar: cresce, muda de fase, aprende golpes mais fortes e pode lutar com os pets dos teus amigos.
-        </p>
-        <p style={{ margin: 0, fontSize: 12, color: t.sub }}>Começas com uma reserva de 10% do teu XP (até 5 000 XP).</p>
-        <div><Btn primary onClick={onReceive} disabled={busy}>Receber o ovo</Btn></div>
-      </div>
-    </div>
   )
 }
 
@@ -185,11 +348,11 @@ function ElementChip({ element, name }: { element: string; name?: string }): JSX
   )
 }
 
-function PetMain({ pet, pool, feedCost, busy, anim, act }: {
-  pet: PetCardView; pool: number; feedCost: number; busy: boolean; anim: PetAction | null
-  act: (p: Promise<PetsView>, a?: PetAction) => void
-}): JSX.Element {
+function PetMain({ pet, ctx }: { pet: PetCardView; ctx: PetCtx }): JSX.Element {
   const t = useTheme()
+  const { view, busy, anim, act } = ctx
+  const pool = view.pool
+  const feedCost = view.feedCost
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(pet.nickname ?? '')
   useEffect(() => { setName(pet.nickname ?? ''); setRenaming(false) }, [pet.id, pet.nickname])
@@ -242,23 +405,16 @@ function PetMain({ pet, pool, feedCost, busy, anim, act }: {
               value={pet.xpNextLevel !== null ? into : 1} max={span}
               right={pet.xpNextLevel !== null ? `${fmtNum(into)} / ${fmtNum(span)}` : `${fmtNum(pet.xp)} XP`}
             />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-              <Bar label="Fome" value={pet.needs.food} color="#F0A45A" />
-              <Bar label="Higiene" value={pet.needs.clean} color="#7CC8F0" />
-              <Bar label="Energia" value={pet.needs.energy} color="#B6E07E" />
-            </div>
+            <div style={{ maxWidth: 360 }}><CareRings pet={pet} ctx={ctx} /></div>
             <span style={{ fontSize: 12, color: pet.mood === 'triste' ? t.warn : t.sub }}>{pet.sleeping ? 'A dormir: a energia sobe sozinha.' : MOOD_LABEL[pet.mood]}</span>
           </>
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
-          <Btn primary disabled={busy || meals < 1 || pet.sleeping} onClick={() => act(api().feedPet(pet.id), 'comer')} title={meals < 1 ? `Precisas de ${feedCost} XP na reserva` : undefined}>
-            {egg ? `Chocar · ${feedCost} XP` : `Alimentar · ${feedCost} XP`}
-          </Btn>
-          {!egg && meals > 1 && (
+          {egg ? (
+            <Btn primary disabled={busy || meals < 1} onClick={() => act(api().feedPet(pet.id), 'feliz')} title={meals < 1 ? `Precisas de ${feedCost} XP na reserva` : undefined}>Chocar · {feedCost} XP</Btn>
+          ) : meals > 1 && (
             <Btn disabled={busy || pet.sleeping} onClick={() => act(api().feedPet(pet.id, true), 'comer')}>Dar a reserva toda ({fmtNum(meals * feedCost)} XP)</Btn>
           )}
-          {!egg && <Btn disabled={busy || pet.sleeping} onClick={() => act(api().bathePet(pet.id), 'banho')}>Dar banho</Btn>}
-          {!egg && <Btn disabled={busy} onClick={() => act(api().setPetSleeping(pet.id, !pet.sleeping), pet.sleeping ? 'feliz' : 'dormir')}>{pet.sleeping ? 'Acordar' : 'Pôr a dormir'}</Btn>}
         </div>
       </div>
     </div>

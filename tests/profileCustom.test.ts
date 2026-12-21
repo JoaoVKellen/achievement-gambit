@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, accentPalette, checkProfileCustom, parseProfileCustom, sectionLayout
+  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, accentPalette, checkProfileCustom, cleanOrder, parseProfileCustom, sectionLayout
 } from '../src/shared/profileCustom'
 
 describe('perfil à medida', () => {
@@ -37,14 +37,19 @@ describe('perfil à medida', () => {
   it('duas metades seguidas ficam lado a lado; uma sozinha ocupa a linha', () => {
     const all = DEFAULT_PROFILE_CUSTOM.order
     expect(sectionLayout(all, [])).toEqual([
-      { key: 'numeros', span: 6 }, { key: 'pet', span: 6 }, { key: 'destaque', span: 4 }, { key: 'rara', span: 2 }, { key: 'vitrine', span: 6 },
-      { key: 'mapa', span: 6 }, { key: 'lojas', span: 3 }, { key: 'atividade', span: 3 }, { key: 'completos', span: 6 }
+      { key: 'numeros', span: 6 }, { key: 'destaque', span: 4 }, { key: 'pet', span: 2 }, { key: 'vitrine', span: 6 },
+      { key: 'mapa', span: 6 }, { key: 'rara', span: 2 }, { key: 'lojas', span: 4 }, { key: 'atividade', span: 6 }, { key: 'completos', span: 6 }
     ])
-    expect(sectionLayout(all, ['rara', 'atividade'])).toEqual([
-      { key: 'numeros', span: 6 }, { key: 'pet', span: 6 }, { key: 'destaque', span: 6 }, { key: 'vitrine', span: 6 },
+    expect(sectionLayout(all, ['pet', 'rara', 'atividade'])).toEqual([
+      { key: 'numeros', span: 6 }, { key: 'destaque', span: 6 }, { key: 'vitrine', span: 6 },
       { key: 'mapa', span: 6 }, { key: 'lojas', span: 6 }, { key: 'completos', span: 6 }
     ])
-    expect(sectionLayout(['rara', 'lojas', 'destaque', 'numeros', 'vitrine', 'mapa', 'atividade', 'completos'], []).slice(0, 3))
+    expect(sectionLayout(['rara', 'lojas', 'destaque', 'numeros', 'pet', 'vitrine', 'mapa', 'atividade', 'completos'], []).slice(0, 3))
       .toEqual([{ key: 'rara', span: 2 }, { key: 'lojas', span: 4 }, { key: 'destaque', span: 6 }])
+  })
+
+  it('uma secção nova entra junto da vizinha da ordem original, não no fundo', () => {
+    const before = ['numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos']
+    expect(cleanOrder(before)).toEqual(['numeros', 'destaque', 'pet', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'])
   })
 })

@@ -258,7 +258,7 @@ describe('perfil v2', () => {
     expect(p.name).toBe('Kellen')
     expect(p.steamName).toBe(repo.getProfile(db).name)
     expect(p.custom.accent).toBe('#12AB34')
-    expect(p.custom.order.slice(0, 3)).toEqual(['vitrine', 'numeros', 'pet'])
+    expect(p.custom.order.slice(0, 2)).toEqual(['vitrine', 'mapa'])
     expect(p.custom.order).toHaveLength(9)
     expect(p.custom.hidden).toEqual(['mapa'])
     await expect(h.setProfileCustom({ ...base, frame: 'aura' })).rejects.toThrow('abre no nível 50')

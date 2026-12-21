@@ -38,48 +38,65 @@ const battle: PetBattleView = {
   xpGained: null
 }
 
+const open = async (tab?: string): Promise<void> => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Abrir o painel do pet' }))
+  await screen.findByRole('dialog')
+  if (tab) fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${tab}`) }))
+}
+
 describe('Pet no perfil', () => {
   it('sem pet, oferece o ovo e mostra-o depois de o receber', async () => {
     const egg = card({ hatched: false, phase: 'ovo', phaseName: 'Ovo', level: 1, xp: 0 })
-    const api = installFakeApi({ receivePetEgg: async () => started(egg) })
+    installFakeApi({ receivePetEgg: async () => started(egg) })
     render(<PetSection />)
+    expect(screen.queryByRole('button', { name: 'Abrir o painel do pet' })).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'Receber o ovo' }))
     expect(await screen.findByText('Ovo misterioso')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Chocar · 50 XP' })).toBeTruthy()
     // a espécie fica escondida até chocar
-    expect(screen.queryByText(/Brasa ·/)).toBeNull()
-    expect(api.getPets).toHaveBeenCalled()
+    expect(screen.queryByText(/Brasa/)).toBeNull()
   })
 
-  it('alimentar gasta da reserva e as barras avisam quando estão baixas', async () => {
+  it('o quadrado do perfil cuida dele: comida gasta da reserva, a água é de graça', async () => {
     const pet = card()
-    const api = installFakeApi({ getPets: async () => started(pet), feedPet: vi.fn(async () => started({ ...pet, needs: { ...pet.needs, food: 100 } }, { pool: 70 })) })
+    const api = installFakeApi({
+      getPets: async () => started(pet),
+      feedPet: vi.fn(async () => started({ ...pet, needs: { ...pet.needs, food: 100 } }, { pool: 70 })),
+      waterPet: vi.fn(async () => started({ ...pet, needs: { ...pet.needs, water: 100 } }, { pool: 70 }))
+    })
     render(<PetSection />)
-    expect(await screen.findByText('Reserva: 120 XP')).toBeTruthy()
-    expect(screen.getByText('Brasa · Jovem · Nível 12')).toBeTruthy()
-    expect(screen.getByRole('progressbar', { name: 'Higiene' }).getAttribute('aria-valuenow')).toBe('15')
-    fireEvent.click(screen.getByRole('button', { name: 'Alimentar · 50 XP' }))
+    expect(await screen.findByText('120 XP na reserva')).toBeTruthy()
+    expect(screen.getByText('Jovem · Nv. 12')).toBeTruthy()
+    // a higiene está baixa: o anel avisa no nome
+    expect(screen.getByRole('button', { name: 'Dar banho. Banho a 15%' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Dar comida \(50 XP\)/ }))
     await waitFor(() => expect(api.feedPet).toHaveBeenCalledWith('p1'))
-    expect(await screen.findByText('Reserva: 70 XP')).toBeTruthy()
+    expect(await screen.findByText('70 XP na reserva')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Dar água/ }))
+    await waitFor(() => expect(api.waterPet).toHaveBeenCalledWith('p1'))
   })
 
-  it('sem XP suficiente, não deixa alimentar', async () => {
-    installFakeApi({ getPets: async () => started(card(), { pool: 20 }) })
+  it('sem XP suficiente, não deixa dar comida; a dormir, só deixa acordar', async () => {
+    installFakeApi({ getPets: async () => started(card({ sleeping: true }), { pool: 20 }) })
     render(<PetSection />)
-    const btn = await screen.findByRole('button', { name: 'Alimentar · 50 XP' })
-    expect((btn as HTMLButtonElement).disabled).toBe(true)
+    const food = await screen.findByRole('button', { name: /Comida a/ })
+    expect((food as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /Água a/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /^Acordar/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('casinhas fechadas mostram o nível', async () => {
+  it('o botão do canto abre o painel completo, que fecha com Esc', async () => {
     const homes = [{ id: 'ninho', name: 'Ninho', level: 1, unlocked: true }, { id: 'vulcao', name: 'Vulcão', level: 25, unlocked: false }]
     installFakeApi({ getPets: async () => started(card(), { homes }) })
     render(<PetSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Casinhas' }))
+    await open('Casinhas')
     const locked = screen.getByRole('button', { name: 'Vulcão: abre quando um pet chegar ao nível 25' })
     expect((locked as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('uma luta de treino: golpes, registo e fim', async () => {
+  it('uma luta de treino no painel: golpes, registo e fim', async () => {
     const pet = card()
     const api = installFakeApi({
       getPets: async () => started(pet),
@@ -88,7 +105,7 @@ describe('Pet no perfil', () => {
       leavePetBattle: vi.fn(async () => started(pet))
     })
     render(<PetSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Lutas' }))
+    await open('Lutas')
     fireEvent.click(screen.getByRole('button', { name: 'Treinar com um pet selvagem' }))
     expect(await screen.findByText('Luta: Treino')).toBeTruthy()
     expect(screen.getByText('Brasa usou Labareda. É muito eficaz!')).toBeTruthy()
@@ -99,6 +116,6 @@ describe('Pet no perfil', () => {
     expect(screen.getByText('O teu pet ganhou 40 XP.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     await waitFor(() => expect(api.leavePetBattle).toHaveBeenCalled())
-    expect(await screen.findByText('Brasa · Jovem · Nível 12')).toBeTruthy()
+    expect(await screen.findByRole('tab', { name: 'Lutas' })).toBeTruthy()
   })
 })
