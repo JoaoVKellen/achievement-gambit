@@ -1,3 +1,4 @@
+import { matchesSearch } from '../../../shared/search'
 import { useDeferredValue, useMemo, useState } from 'react'
 import type { AchievementView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
@@ -56,7 +57,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
   const { official, unlocked, pending, rare, complete, recent, perStore } = summary
 
   // a pesquisa filtra a seguir à tecla (a caixa responde logo, a lista acompanha)
-  const q = useDeferredValue(search).trim().toLowerCase()
+  const q = useDeferredValue(search).trim()
   const rows = useMemo(
     () =>
       list
@@ -65,7 +66,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
             (status === 'todas' ||
               (status === 'por-confirmar' ? a.pending : status === 'desbloqueadas' ? a.unlockedAt !== null : a.unlockedAt === null && !a.pending)) &&
             (store === 'todas' || (store === 'app' ? a.origin === 'app' : a.origin !== 'app' && a.platform === store)) &&
-            (!q || a.name.toLowerCase().includes(q) || a.gameName.toLowerCase().includes(q))
+            (!q || matchesSearch(q, a.name, a.gameName))
         )
         .sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0))
         .slice(0, 300),

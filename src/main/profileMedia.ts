@@ -23,9 +23,9 @@ function existing(dir: string, kind: MediaKind): string[] {
   return readdirSync(dir).filter((f) => TYPES.some((t) => f === `${kind}.${t.ext}`))
 }
 
-/** Guarda a imagem/GIF do banner ou do avatar na pasta da app (substitui a anterior). null apaga. */
+/** Guarda a imagem/GIF do banner, do avatar ou do fundo do perfil na pasta da app (substitui a anterior). null apaga. */
 export function saveMedia(dir: string, kind: MediaKind, base64: string | null): void {
-  if (kind !== 'banner' && kind !== 'avatar') throw new MediaError('Tipo inválido')
+  if (kind !== 'banner' && kind !== 'avatar' && kind !== 'fundo') throw new MediaError('Tipo inválido')
   let bytes: Buffer | null = null
   let ext = ''
   if (base64 !== null) {

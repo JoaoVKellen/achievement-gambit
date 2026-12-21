@@ -111,7 +111,8 @@ describe('profileView', () => {
     expect(p).toMatchObject({ name: 'João', avatarUrl: 'http://a', level: 2, xpIntoLevel: 150, xpForNext: 200 })
     expect(p.featuredBadges.map((b) => b.id)).toEqual(['completista'])
     expect(p.availableTitles).toEqual(['Completista'])
-    expect(p.stats).toEqual({ games: 2, hoursPlayed: 2, achievements: 2, legendary: 1 })
+    // conta só as conquistas oficiais, como o ecrã Conquistas (a primeira-sessao da app fica de fora)
+    expect(p.stats).toEqual({ games: 2, hoursPlayed: 2, achievements: 1, legendary: 1 })
   })
 
   it('perfil vazio não falha', () => {

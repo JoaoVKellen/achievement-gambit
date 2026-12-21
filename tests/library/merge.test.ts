@@ -17,8 +17,17 @@ describe('normalizeName', () => {
     expect(normalizeName('Elden Ring')).toBe('elden ring')
     expect(normalizeName('Foo:  Bar® ©')).toBe('foo bar')
   })
-  it('mantém acentos', () => {
-    expect(normalizeName('Pokémon')).toBe('pokémon')
+  it('o mesmo jogo com nomes escritos de maneira diferente em cada loja', () => {
+    expect(normalizeName('Pokémon')).toBe(normalizeName('Pokemon'))
+    expect(normalizeName('Assassin’s Creed Valhalla')).toBe(normalizeName("Assassin's Creed® Valhalla"))
+    expect(normalizeName('Disco Elysium – The Final Cut')).toBe(normalizeName('Disco Elysium - The Final Cut'))
+    expect(normalizeName('Ratchet & Clank')).toBe('ratchet and clank')
+    expect(normalizeName('Hades')).not.toBe(normalizeName('Hades II'))
+  })
+  it('nomes noutros alfabetos não se juntam todos num só', () => {
+    expect(normalizeName('ペルソナ5')).toBe('ペルソナ5')
+    expect(normalizeName('ペルソナ5')).not.toBe(normalizeName('ドラゴンクエスト'))
+    expect(normalizeName('???')).toBe('???')
   })
 })
 
