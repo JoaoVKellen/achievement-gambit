@@ -40,7 +40,39 @@ export interface SharedProfile {
   favorite: { name: string; steamAppId: number | null; hours: number; pct: number } | null
   showcase: { name: string; gameName: string; iconUrl: string | null; rarityPct: number | null }[]
   playing: { name: string; since: number } | null
+  pet: SharedPetCard | null
   updatedAt: number
+}
+
+export interface SharedPetCard {
+  speciesId: string
+  nickname: string | null
+  level: number
+  phase: 'cria' | 'jovem' | 'adulto' | 'lenda'
+  genes: { hp: number; atk: number; def: number; spd: number }
+  rare: boolean
+  /** golpes que leva para a luta (1 a 4) */
+  moves?: string[]
+}
+
+const PET_PHASES = ['cria', 'jovem', 'adulto', 'lenda'] as const
+const PET_MOVES = ['basico', 'forte', 'rapido', 'cobertura', 'defesa', 'apoio'] as const
+
+/** Cartão do pet: só formatos conhecidos, números limitados. */
+export function cleanPet(raw: unknown): SharedPetCard | null {
+  if (!raw || typeof raw !== 'object') return null
+  const p = raw as Record<string, unknown>
+  if (typeof p.speciesId !== 'string' || !/^[a-z]{2,20}$/.test(p.speciesId)) return null
+  const phase = PET_PHASES.find((x) => x === p.phase)
+  if (!phase) return null
+  const g = (p.genes ?? {}) as Record<string, unknown>
+  const gene = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(31, Math.floor(v))) : 0)
+  const level = typeof p.level === 'number' && Number.isFinite(p.level) ? Math.max(1, Math.min(50, Math.floor(p.level))) : 1
+  const moves = Array.isArray(p.moves) ? PET_MOVES.filter((k) => (p.moves as unknown[]).includes(k)).slice(0, 4) : []
+  return {
+    speciesId: p.speciesId, nickname: str(p.nickname, 16), level, phase, genes: { hp: gene(g.hp), atk: gene(g.atk), def: gene(g.def), spd: gene(g.spd) }, rare: p.rare === true,
+    ...(moves.length > 0 ? { moves: [...moves] } : {})
+  }
 }
 
 /**
@@ -152,6 +184,7 @@ export function cleanProfile(body: unknown, user: DiscordUser, now: number): Sha
       .filter((a) => str(a.name, 120))
       .map((a) => ({ name: str(a.name, 120) as string, gameName: str(a.gameName, 120) ?? '', iconUrl: httpsUrl(a.iconUrl), rarityPct: typeof a.rarityPct === 'number' ? num(a.rarityPct, 100) : null })),
     playing: play && str(play.name, 120) ? { name: str(play.name, 120) as string, since: num(play.since, 1e13) } : null,
+    pet: cleanPet(b.pet),
     updatedAt: now
   }
 }

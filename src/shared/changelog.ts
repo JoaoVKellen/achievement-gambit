@@ -1,7 +1,7 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
-    version: '0.16.2',
+    version: '0.17.1',
     items: [
       'Ver perfil, em Amigos, abre o perfil inteiro do teu amigo, tal como ele o vê: banner, cor, fundo, moldura, título, vitrine e as secções pela ordem que ele escolheu. Só para ver, com o botão Conversar ao lado.',
       'O teu perfil passa a seguir para os amigos com a tua personalização e as imagens em tamanho reduzido (um GIF grande fica de fora). Continua a ser só para os teus amigos do Discord, e desliga-se em Definições › Discord.',
@@ -9,6 +9,16 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'Nova opção em Definições › Geral: fechar a janela deixa o Gambit em segundo plano, com um ícone junto ao relógio. As sessões, as conquistas e o atalho do overlay continuam. Para sair de vez, botão direito no ícone › Sair.',
       'No perfil, "Horas por loja" passa a chamar-se "Horas por plataforma".',
       'Na Biblioteca, os filtros por loja só mostram as plataformas onde tens jogos.'
+    ]
+  },
+  {
+    version: '0.17.0',
+    items: [
+      'Pet virtual no perfil: recebe o teu primeiro ovo e cuida do pet num quadrado do perfil, com comida, água, banho e sono. O XP das tuas conquistas enche uma reserva para o alimentar, sem tirar nada ao teu nível.',
+      'O botão do canto abre o painel do pet, com Cuidar, Lutas, Golpes, Casinhas, Coleção e Criação. A Coleção mostra as 25 espécies: as que tens a cores, as que viste num amigo esbatidas e as outras como silhuetas por descobrir.',
+      'Lutas com os pets dos teus amigos do Discord: levas 4 de 6 golpes e os elementos contam (muito eficaz ×1,5, pouco eficaz ×0,75). A luta é justa, ao nível do pet mais alto, e as 3 primeiras do dia dão XP ao pet.',
+      'As casinhas abrem à medida que o pet sobe de nível, e a partir do nível 25 dois pets podem ter um ovo.',
+      '23 pets já se mexem na fase adulta. O Uivo e a Nébula ainda têm imagens paradas e ganham animação numa próxima versão.'
     ]
   },
   {

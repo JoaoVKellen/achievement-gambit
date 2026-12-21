@@ -913,6 +913,24 @@ export interface GambitApi {
   setBacklogHidden(gameId: number, hidden: boolean): Promise<void>
   /** Início › Desafios da semana e do mês (cria os que faltam) */
   getChallenges(): Promise<ChallengesView>
+  /** pet do perfil (ovo, cuidados, criação, lutas) */
+  getPets(): Promise<PetsView>
+  receivePetEgg(): Promise<PetsView>
+  /** all = dar toda a reserva de uma vez */
+  feedPet(petId: string, all?: boolean): Promise<PetsView>
+  bathePet(petId: string): Promise<PetsView>
+  /** água é de graça */
+  waterPet(petId: string): Promise<PetsView>
+  setPetSleeping(petId: string, sleeping: boolean): Promise<PetsView>
+  setActivePet(petId: string): Promise<PetsView>
+  setPetHome(petId: string, home: string): Promise<PetsView>
+  renamePet(petId: string, name: string | null): Promise<PetsView>
+  breedPets(aId: string, bId: string): Promise<PetsView>
+  /** golpes que o pet leva para a luta (1 a 4, dos que já sabe) */
+  setPetMoves(petId: string, moves: PetMoveKind[]): Promise<PetsView>
+  startPetBattle(opponent: PetOpponent): Promise<PetBattleView>
+  petBattleMove(slot: number): Promise<PetBattleView>
+  leavePetBattle(): Promise<PetsView>
   /** troca um desafio da semana por outro (um por semana) */
   swapChallenge(id: number): Promise<ChallengesView>
   /** notícias da Steam dos jogos jogados há menos tempo (vazio sem internet) */
@@ -1155,6 +1173,8 @@ export interface FriendProfile {
   favorite: { name: string; steamAppId: number | null; hours: number; pct: number } | null
   showcase: { name: string; gameName: string; iconUrl: string | null; rarityPct: number | null }[]
   playing: { name: string; since: number } | null
+  /** cartão do pet ativo (perfis antigos não o têm) */
+  pet?: SharedPet | null
   /** milissegundos */
   updatedAt: number
 }
@@ -1202,6 +1222,20 @@ export const INVOKE_METHODS = [
   'getBacklog',
   'setBacklogHidden',
   'getChallenges',
+  'getPets',
+  'receivePetEgg',
+  'feedPet',
+  'bathePet',
+  'waterPet',
+  'setPetMoves',
+  'setPetSleeping',
+  'setActivePet',
+  'setPetHome',
+  'renamePet',
+  'breedPets',
+  'startPetBattle',
+  'petBattleMove',
+  'leavePetBattle',
   'swapChallenge',
   'getNews',
   'getOverlay',
@@ -1311,3 +1345,141 @@ export type InvokeMethod = (typeof INVOKE_METHODS)[number]
 export const channelOf = (m: InvokeMethod): string => `gambit:${m}`
 export const DATA_CHANGED_CHANNEL = 'gambit:data-changed'
 export const OVERLAY_EVENT_CHANNEL = 'gambit:overlay-event'
+
+// ---------- pets ----------
+
+/** O pet ativo tal como se partilha com os amigos (o suficiente para lutar contra uma cópia dele). */
+export interface SharedPet {
+  speciesId: string
+  nickname: string | null
+  level: number
+  phase: 'cria' | 'jovem' | 'adulto' | 'lenda'
+  genes: { hp: number; atk: number; def: number; spd: number }
+  rare: boolean
+  /** golpes que leva para a luta (perfis antigos não têm: leva os de omissão) */
+  moves?: string[]
+}
+
+export type PetMoveKind = 'basico' | 'forte' | 'rapido' | 'cobertura' | 'defesa' | 'apoio'
+
+export interface PetMoveView {
+  kind: PetMoveKind
+  /** Básico, Forte, Rápido, Cobertura, Proteção, Apoio */
+  kindName: string
+  name: string
+  element: string
+  elementName: string
+  power: number
+  accuracy: number
+  /** joga antes: proteção 4, rápido 1 */
+  priority: number
+  pp: number
+  maxPp: number
+  description: string
+}
+
+export interface PetLearnView extends PetMoveView {
+  /** já sabe (a fase chega) */
+  learned: boolean
+  /** vai para a luta */
+  equipped: boolean
+  /** fase em que aprende: Cria, Jovem, Adulto */
+  learnPhaseName: string
+}
+
+export interface PetCardView {
+  id: string
+  speciesId: string
+  speciesName: string
+  blurb: string
+  name: string
+  nickname: string | null
+  element: string
+  elementName: string
+  level: number
+  phase: 'ovo' | 'cria' | 'jovem' | 'adulto' | 'lenda'
+  phaseName: string
+  xp: number
+  /** XP do pet no início deste nível e no próximo */
+  xpLevelStart: number
+  xpNextLevel: number | null
+  rare: boolean
+  hatched: boolean
+  needs: { food: number; water: number; clean: number; energy: number }
+  sleeping: boolean
+  mood: 'feliz' | 'normal' | 'triste'
+  home: string
+  stats: { hp: number; atk: number; def: number; spd: number }
+  genes: { hp: number; atk: number; def: number; spd: number }
+  /** os golpes que leva para a luta */
+  moves: PetMoveView[]
+  /** todos os golpes da espécie, aprendidos ou não */
+  learnset: PetLearnView[]
+  wins: number
+  losses: number
+  /** pode criar a partir de (segundos); null = pode já ou não tem nível */
+  breedReadyAt: number | null
+}
+
+export interface PetHomeView {
+  id: string
+  name: string
+  level: number
+  unlocked: boolean
+}
+
+export interface FriendPetView {
+  friendId: string
+  friendName: string
+  pet: SharedPet
+  speciesName: string
+  element: string
+}
+
+export interface PetsView {
+  started: boolean
+  /** XP disponível para dar aos pets */
+  pool: number
+  feedCost: number
+  breedCost: number
+  breedMinLevel: number
+  active: PetCardView | null
+  pets: PetCardView[]
+  homes: PetHomeView[]
+  battlesWithXpLeft: number
+  friends: FriendPetView[]
+  battle: PetBattleView | null
+}
+
+export type PetOpponent = { kind: 'treino' } | { kind: 'amigo'; friendId: string }
+
+export interface PetFighterView {
+  name: string
+  speciesId: string
+  element: string
+  level: number
+  phase: 'cria' | 'jovem' | 'adulto' | 'lenda'
+  hp: number
+  maxHp: number
+  status: 'queimado' | 'paralisado' | 'congelado' | 'adormecido' | null
+  /** bloqueou um ataque: o próximo ataque é mais forte */
+  counter: boolean
+  /** degraus de −6 a +6 */
+  stages: { atk: number; def: number; spd: number }
+  rare: boolean
+}
+
+export interface PetBattleView {
+  you: PetFighterView
+  foe: PetFighterView
+  opponentLabel: string
+  moves: PetMoveView[]
+  /** o que aconteceu no último turno */
+  log: string[]
+  turn: number
+  winner: 'you' | 'foe' | null
+  /** XP ganho pelo pet no fim (0 se já passou o limite do dia) */
+  xpGained: number | null
+  /** luta justa com um amigo: os dois lutam a este nível (null no treino) */
+  fairLevel: number | null
+}

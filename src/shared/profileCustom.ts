@@ -35,14 +35,15 @@ export const AVATAR_FRAMES: (LookItem & { key: AvatarFrame })[] = [
   { key: 'aura', name: 'Aura animada', level: 50 }
 ]
 
-export type SectionKey = 'numeros' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
+export type SectionKey = 'numeros' | 'pet' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
 /** full: linha inteira; half: metade; small: ao lado de outra, fica com um terço */
 export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | 'half' | 'small' }[] = [
   { key: 'numeros', name: 'Números', size: 'full' },
   { key: 'destaque', name: 'Jogo favorito', size: 'half' },
-  { key: 'rara', name: 'Conquista mais rara', size: 'small' },
+  { key: 'pet', name: 'Companheiro', size: 'small' },
   { key: 'vitrine', name: 'Vitrine', size: 'full' },
   { key: 'mapa', name: 'Mapa de atividade', size: 'full' },
+  { key: 'rara', name: 'Conquista mais rara', size: 'small' },
   { key: 'lojas', name: 'Horas por plataforma', size: 'half' },
   { key: 'atividade', name: 'Atividade recente', size: 'half' },
   { key: 'completos', name: 'Jogos a 100%', size: 'full' }
@@ -83,11 +84,20 @@ export function cleanDisplayName(s: unknown): string {
   return typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_DISPLAY_NAME) : ''
 }
 
-/** A ordem guardada, sem repetidos nem chaves desconhecidas, com as secções novas no fim. */
+/**
+ * A ordem guardada, sem repetidos nem chaves desconhecidas. Uma secção que falta entra logo a seguir
+ * à que a antecede na ordem original, para uma secção nova não ir parar ao fundo do perfil;
+ * sem essa vizinha, vai para o fim.
+ */
 export function cleanOrder(order: unknown): SectionKey[] {
   const known = Array.isArray(order) ? order.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey)) : []
-  const unique = [...new Set(known)]
-  return [...unique, ...SECTION_KEYS.filter((k) => !unique.includes(k))]
+  const out = [...new Set(known)]
+  SECTION_KEYS.forEach((k, i) => {
+    if (out.includes(k)) return
+    const prev = SECTION_KEYS.slice(0, i).reverse().find((p) => out.includes(p))
+    out.splice(prev ? out.indexOf(prev) + 1 : out.length, 0, k)
+  })
+  return out
 }
 
 /** Lê o que está guardado sem nunca falhar: o que não se perceber volta ao de origem. */

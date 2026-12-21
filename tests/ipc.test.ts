@@ -270,8 +270,8 @@ describe('perfil v2', () => {
     // o Início e o Big Picture também mostram o nome escolhido
     expect((await h.getHome()).profile.name).toBe('Kellen')
     expect(p.custom.accent).toBe('#12AB34')
-    expect(p.custom.order.slice(0, 3)).toEqual(['vitrine', 'numeros', 'destaque'])
-    expect(p.custom.order).toHaveLength(8)
+    expect(p.custom.order.slice(0, 2)).toEqual(['vitrine', 'mapa'])
+    expect(p.custom.order).toHaveLength(9)
     expect(p.custom.hidden).toEqual(['mapa'])
     await expect(h.setProfileCustom({ ...base, frame: 'aura' })).rejects.toThrow('abre no nível 50')
     await expect(h.setProfileCustom({ ...base, accent: 'roxo' })).rejects.toThrow('Cor inválida')
