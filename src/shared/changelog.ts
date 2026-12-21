@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.17.0',
+    items: [
+      'Pet virtual no perfil: recebe o teu primeiro ovo e cuida do pet num quadrado do perfil, com comida, água, banho e sono. O XP das tuas conquistas enche uma reserva para o alimentar, sem tirar nada ao teu nível.',
+      'O botão do canto abre o painel do pet, com Cuidar, Lutas, Golpes, Casinhas, Coleção e Criação. A Coleção mostra as 25 espécies: as que tens a cores, as que viste num amigo esbatidas e as outras como silhuetas por descobrir.',
+      'Lutas com os pets dos teus amigos do Discord: levas 4 de 6 golpes e os elementos contam (muito eficaz ×1,5, pouco eficaz ×0,75). A luta é justa, ao nível do pet mais alto, e as 3 primeiras do dia dão XP ao pet.',
+      'As casinhas abrem à medida que o pet sobe de nível, e a partir do nível 25 dois pets podem ter um ovo.',
+      '23 pets já se mexem na fase adulta. O Uivo e a Nébula ainda têm imagens paradas e ganham animação numa próxima versão.'
+    ]
+  },
+  {
     version: '0.16.1',
     items: [
       'O teu perfil do Gambit partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.'
