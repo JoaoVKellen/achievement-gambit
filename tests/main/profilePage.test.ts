@@ -53,13 +53,14 @@ describe('perfil (v6)', () => {
 
   it('conta jogos, lojas, horas, conquistas e a conclusão média', () => {
     const p = profilePageView(db, { now: NOW, running: null })
-    expect(p.numbers).toMatchObject({ games: 3, stores: 2, achievements: 4, complete: 1 })
+    // só as oficiais, como no ecrã Conquistas: a primeira-sessao da app não conta
+    expect(p.numbers).toMatchObject({ games: 3, stores: 2, achievements: 3, complete: 1 })
     expect(p.numbers.hours).toBe(105) // 100 h oficiais + 4h30 medidas no Hades
     // Dark Souls 50% e Hades 100%: o Celeste não tem conquistas
     expect(p.numbers.completionPct).toBe(75)
     // este mês: as sessões de dezembro (todas) e os desbloqueios de dezembro
     expect(p.numbers.hoursThisMonth).toBe(5)
-    expect(p.numbers.achievementsThisMonth).toBe(3)
+    expect(p.numbers.achievementsThisMonth).toBe(2)
   })
 
   it('a conquista mais rara é oficial e desbloqueada; os jogos a 100% trazem a data', () => {

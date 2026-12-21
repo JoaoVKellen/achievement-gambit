@@ -290,8 +290,19 @@ export function deleteGame(db: Db, gameId: number): void {
 }
 
 /** Fecha sessões abertas (app terminou a meio): ended_at = started_at. Devolve quantas. */
+/**
+ * Fecha as sessões que ficaram abertas (a app ou o PC foram abaixo a meio do jogo). Contam até à
+ * última vez que o vigia viu o jogo aberto; sem isso, a sessão fica com zero.
+ */
 export function closeOrphanSessions(db: Db): number {
-  return db.prepare('UPDATE sessions SET ended_at = started_at WHERE ended_at IS NULL').run().changes
+  return db
+    .prepare('UPDATE sessions SET ended_at = MAX(started_at, COALESCE(last_seen, started_at)) WHERE ended_at IS NULL')
+    .run().changes
+}
+
+/** O vigia viu o jogo da sessão aberto agora (segundos). */
+export function touchSession(db: Db, sessionId: number, at: number): void {
+  db.prepare('UPDATE sessions SET last_seen = ? WHERE id = ? AND ended_at IS NULL').run(at, sessionId)
 }
 
 /** Fecha as sessões ainda abertas no instante dado (segundos), nunca antes do início. */

@@ -99,8 +99,10 @@ export function profilePageView(db: Db, { now, running }: ProfilePageInput): Pro
   // números
   const withAch = all.filter((g) => g.achievementsTotal > 0 && g.achievementsUnlocked > 0)
   const completedGames = all.filter((g) => g.achievementsTotal > 0 && g.achievementsUnlocked === g.achievementsTotal)
-  const unlockCount = (db.prepare('SELECT COUNT(*) AS n FROM unlocks WHERE unlocked_at IS NOT NULL').get() as { n: number }).n
-  const unlocksMonth = (db.prepare('SELECT COUNT(*) AS n FROM unlocks WHERE unlocked_at >= ?').get(monthStart) as { n: number }).n
+  // as conquistas contadas são as oficiais das lojas, como no ecrã Conquistas (as da app só dão XP)
+  const OFFICIAL = `FROM unlocks u JOIN achievements a ON a.id = u.achievement_id WHERE a.origin <> 'app'`
+  const unlockCount = (db.prepare(`SELECT COUNT(*) AS n ${OFFICIAL} AND u.unlocked_at IS NOT NULL`).get() as { n: number }).n
+  const unlocksMonth = (db.prepare(`SELECT COUNT(*) AS n ${OFFICIAL} AND u.unlocked_at >= ?`).get(monthStart) as { n: number }).n
   const sessionRows = db.prepare(
     `SELECT game_id AS gameId, started_at AS startedAt, ended_at AS endedAt FROM sessions WHERE COALESCE(ended_at, started_at) >= ?`
   ).all(Math.min(since, monthStart)) as { gameId: number; startedAt: number; endedAt: number | null }[]
@@ -117,7 +119,7 @@ export function profilePageView(db: Db, { now, running }: ProfilePageInput): Pro
     return e
   }
   for (const s of sessionRows) if (s.startedAt >= since) at(dayKey(s.startedAt)).seconds += length(s)
-  const unlockTimes = db.prepare('SELECT unlocked_at AS t FROM unlocks WHERE unlocked_at >= ?').all(since) as { t: number }[]
+  const unlockTimes = db.prepare(`SELECT u.unlocked_at AS t ${OFFICIAL} AND u.unlocked_at >= ?`).all(since) as { t: number }[]
   for (const u of unlockTimes) at(dayKey(u.t)).unlocks++
 
   // horas e conquistas por loja

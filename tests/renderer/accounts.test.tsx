@@ -57,6 +57,21 @@ describe('Conquistas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Steam' }))
     expect(screen.queryByText('Lenda nórdica')).toBeNull()
   })
+
+  it('os troféus da PlayStation têm filtro e linha no progresso por loja; lojas sem conquistas não aparecem', async () => {
+    installFakeApi({
+      getAllAchievements: async () => [
+        ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
+        ach({ id: 2, name: 'Platina', platform: 'psn', unlockedAt: 1_766_000_000 })
+      ]
+    })
+    render(<Achievements />)
+    expect(await screen.findByText('2 de 2')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ubisoft' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'PlayStation' }))
+    expect(screen.queryAllByText('Fim da saga').length).toBeLessThan(2)
+    expect(screen.getAllByText('Platina').length).toBeGreaterThan(0)
+  })
 })
 
 describe('Contas: Epic e Xbox', () => {

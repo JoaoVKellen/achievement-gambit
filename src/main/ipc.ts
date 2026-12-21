@@ -33,6 +33,7 @@ import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
 import { createPets } from './pets'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
+import { checkProfileCustom, parseProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
@@ -154,6 +155,10 @@ export interface IpcDeps {
     arrange?(): void
     /** a janela dos fixos acabou de escrever no chat */
     endChat?(): void
+    /** a janela dos fixos apanha os cliques (rato por cima de um widget) ou deixa-os passar */
+    setPinnedInteractive?(on: boolean): void
+    /** abre a caixa de escrever nos fixos */
+    startChat?(): void
   }
   /** descarrega e descodifica uma imagem (arte do jogo) em píxeis pequenos, ou null */
   artPixels?(url: string): Promise<{ data: Uint8Array; order: 'rgba' | 'bgra' } | null>
@@ -171,6 +176,7 @@ const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
 const LAYOUTS = ['blocos', 'continuo'] as const
 const COLORS = ['jogo', 'app'] as const
+const PLATFORM_LABELS = ['nome', 'ambos', 'icone'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
@@ -218,7 +224,8 @@ export function readAppearance(db: Db): Appearance {
     look: pick('appearance_look', LOOKS, 'vidro'),
     layout: pick('appearance_layout', LAYOUTS, 'blocos'),
     darkTone: pick('appearance_dark_tone', DARK_TONES.map((t) => t.key), DEFAULT_DARK_TONE),
-    lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE)
+    lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE),
+    platformLabels: pick('appearance_platform_labels', PLATFORM_LABELS, 'nome')
   }
 }
 
@@ -344,8 +351,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const bannerFile = repo.getSyncState(db, 'profile_banner') === 'file' && dir ? loadMedia(dir, 'banner') : null
     const preset = repo.getSyncState(db, 'profile_banner')
     const presetKey = BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key
+    const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
     return {
       ...p,
+      name: custom.displayName || p.name,
+      steamName: p.name,
+      custom,
+      backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
       title: p.title && !p.titleCustom && !titlesNow().includes(p.title) ? null : p.title,
       availableTitles: [...new Set(titlesNow())],
@@ -633,6 +645,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async endPinnedChat() {
       deps.overlay?.endChat?.()
+    },
+    async setPinnedInteractive(on) {
+      deps.overlay?.setPinnedInteractive?.(on === true)
+    },
+    async startPinnedChat() {
+      deps.overlay?.startChat?.()
     },
     async getMedia() {
       if (useSpotify()) return deps.spotify!.state()
@@ -1160,16 +1178,24 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
     },
 
+    async setProfileCustom(c) {
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level())))
+      deps.onChanged?.()
+    },
+
     async setAppearance(a) {
       if (!a || !MODES.includes(a.mode) || !COLORS.includes(a.colors) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout) ||
-        !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone)) throw new Error('Aparência inválida')
+        !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone) ||
+        !PLATFORM_LABELS.includes(a.platformLabels ?? 'nome')) throw new Error('Aparência inválida')
+      const platformLabels = a.platformLabels ?? 'nome'
       repo.setSyncState(db, 'appearance_mode', a.mode)
       repo.setSyncState(db, 'appearance_colors', a.colors)
       repo.setSyncState(db, 'appearance_look', a.look)
       repo.setSyncState(db, 'appearance_layout', a.layout)
       repo.setSyncState(db, 'appearance_dark_tone', a.darkTone)
       repo.setSyncState(db, 'appearance_light_tone', a.lightTone)
-      deps.applyAppearance({ mode: a.mode, colors: a.colors, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone })
+      repo.setSyncState(db, 'appearance_platform_labels', platformLabels)
+      deps.applyAppearance({ mode: a.mode, colors: a.colors, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone, platformLabels })
       deps.onChanged?.()
     },
 
@@ -1197,6 +1223,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (kind === 'banner') {
         if (file !== null) repo.setSyncState(db, 'profile_banner', 'file')
         else if (repo.getSyncState(db, 'profile_banner') === 'file') repo.setSyncState(db, 'profile_banner', BANNER_PRESETS[0].key)
+      }
+      if (kind === 'fundo') {
+        // carregar uma imagem passa o fundo para ela; apagá-la volta à arte do jogo
+        const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+        const background = file !== null ? 'imagem' : custom.background === 'imagem' ? 'jogo' : custom.background
+        repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, background }))
       }
       deps.onChanged?.()
     },

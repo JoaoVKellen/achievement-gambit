@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
+import { usePlatformNode } from '../components/PlatformLabel'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
 import { api, nativeExeMessage, useData } from '../data'
 import { useLauncher } from '../launch'
@@ -22,6 +23,7 @@ export function Library({
   onOpenGame, initial = DEFAULT_LIBRARY_FILTERS, onFiltersChange
 }: { onOpenGame: (id: number) => void; initial?: LibraryFilters; onFiltersChange?: (f: LibraryFilters) => void }): JSX.Element {
   const t = useTheme()
+  const platformNode = usePlatformNode()
   const [search, setSearch] = useState(initial.search)
   const [platform, setPlatform] = useState<Platform | 'todas'>(initial.platform)
   const [state, setState] = useState<State>(initial.state)
@@ -69,11 +71,17 @@ export function Library({
         />
         <Chips
           label="Filtrar por loja" value={platform} onChange={setPlatform}
-          options={[{ value: 'todas', label: 'Todas' }, ...PLATFORMS.map((p) => ({ value: p, label: PLATFORM_SHORT[p] }))]}
+          options={[{ value: 'todas', label: 'Todas' }, ...PLATFORMS.map((p) => ({ value: p, label: PLATFORM_SHORT[p], node: platformNode(p) }))]}
         />
       </div>
       {!data ? null : data.length === 0 ? (
-        <Panel><Empty>Nenhum jogo encontrado.</Empty></Panel>
+        <Panel>
+          <Empty>
+            {search || platform !== 'todas' || state !== 'todos'
+              ? 'Nenhum jogo com estes filtros.'
+              : 'Ainda não há jogos. Os instalados aparecem sozinhos; liga as tuas lojas em Definições › Contas das lojas para veres também os que não estão instalados, ou junta um com "Adicionar jogo".'}
+          </Empty>
+        </Panel>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 18 }}>
           {data.map((g) => (

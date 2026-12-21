@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import type { BacklogItem, GameCard } from '../../../shared/api'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum } from '../format'
 import { glass } from '../glass'
 import { useLauncherOptional } from '../launch'
-import { PLATFORM_SHORT, useTheme } from '../theme'
+import { useTheme } from '../theme'
 import { IconPlay } from './Icons'
 import { ProgressBar } from './ProgressBar'
+import { PlatformLabel } from './PlatformLabel'
 import { Chips, Empty, Panel, StatTile } from './ui'
 
 type Sort = 'quase' | 'rapidos' | 'esquecidos'
@@ -49,8 +50,10 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
       <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
           <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</span>
-          <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap' }}>
-            {it.platforms.filter((p) => p !== 'native').map((p) => PLATFORM_SHORT[p] ?? p).join(' · ')}
+          <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            {it.platforms.filter((p) => p !== 'native').map((p, i) => (
+              <Fragment key={p}>{i > 0 && ' · '}<PlatformLabel p={p} short size={12} /></Fragment>
+            ))}
           </span>
         </div>
         <ProgressBar value={it.unlocked} max={it.total} />

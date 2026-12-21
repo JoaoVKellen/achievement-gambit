@@ -1,9 +1,11 @@
+import { matchesSearch } from '../../../shared/search'
 import { useDeferredValue, useMemo, useState } from 'react'
 import type { AchievementView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
 import { Backlog } from '../components/Backlog'
 import { IconTrophy } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
+import { PlatformLabel, usePlatformNode } from '../components/PlatformLabel'
 import { RarityPill } from '../components/RarityPill'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, SectionTitle, Segmented, StatTile } from '../components/ui'
 import { useData } from '../data'
@@ -13,7 +15,8 @@ import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
 type Status = 'todas' | 'desbloqueadas' | 'por-fazer' | 'por-confirmar'
 type Store = Platform | 'todas' | 'app'
-const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea']
+/** lojas com conquistas próprias (os troféus da PlayStation e as da Rockstar incluídos), por esta ordem */
+const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'battlenet']
 const RARE = new Set(['rara', 'epica', 'lendaria'])
 
 export type AchievementsTab = 'todas' | 'backlog'
@@ -21,6 +24,7 @@ export type AchievementsTab = 'todas' | 'backlog'
 /** Ecrã Conquistas: todas as lojas num só sítio, e o Backlog (jogos por acabar). */
 export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?: AchievementsTab; onOpenGame?: (id: number) => void }): JSX.Element {
   const t = useTheme()
+  const platformNode = usePlatformNode()
   const [tab, setTab] = useState<AchievementsTab>(initialTab)
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
@@ -56,7 +60,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
   const { official, unlocked, pending, rare, complete, recent, perStore } = summary
 
   // a pesquisa filtra a seguir à tecla (a caixa responde logo, a lista acompanha)
-  const q = useDeferredValue(search).trim().toLowerCase()
+  const q = useDeferredValue(search).trim()
   const rows = useMemo(
     () =>
       list
@@ -65,7 +69,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
             (status === 'todas' ||
               (status === 'por-confirmar' ? a.pending : status === 'desbloqueadas' ? a.unlockedAt !== null : a.unlockedAt === null && !a.pending)) &&
             (store === 'todas' || (store === 'app' ? a.origin === 'app' : a.origin !== 'app' && a.platform === store)) &&
-            (!q || a.name.toLowerCase().includes(q) || a.gameName.toLowerCase().includes(q))
+            (!q || matchesSearch(q, a.name, a.gameName))
         )
         .sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0))
         .slice(0, 300),
@@ -138,7 +142,12 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
           />
           <Chips
             label="Filtrar por loja" value={store} onChange={setStore}
-            options={[{ value: 'todas', label: 'Todas' }, ...STORES.map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s] })), { value: 'app', label: 'App' }]}
+            options={[
+              { value: 'todas', label: 'Todas' },
+              // só as lojas de onde já vieram conquistas (e a escolhida, para não desaparecer)
+              ...STORES.filter((s) => s === store || perStore.some((x) => x.p === s)).map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s], node: platformNode(s) })),
+              { value: 'app', label: 'App' }
+            ]}
           />
           <Panel>
             {!all.data ? null : rows.length === 0 ? <Empty>Nenhuma conquista com estes filtros.</Empty>
@@ -152,7 +161,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
             {perStore.length === 0 ? <span style={{ fontSize: 13, color: t.sub }}>Ainda sem conquistas das lojas.</span> : perStore.map((x) => (
               <div key={x.p} className="ag-row" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '2px 4px', borderRadius: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                  <span style={{ fontWeight: 600 }}>{PLATFORM_SHORT[x.p]}</span>
+                  <span style={{ fontWeight: 600 }}><PlatformLabel p={x.p} short /></span>
                   <span style={{ color: t.sub }}>{fmtNum(x.done)} / {fmtNum(x.total)}</span>
                 </div>
                 <ProgressBar value={x.done} max={x.total} />

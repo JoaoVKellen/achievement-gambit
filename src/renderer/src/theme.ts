@@ -112,6 +112,9 @@ function withAmbient(th: Theme, amb: AmbientPalette | null | undefined): Theme {
 
 export const WALL_GLASS = glow('#1A1C22', 0.3, 0.24, 0.16)
 
+/** Cor escolhida no perfil: vale só no ecrã do perfil, mesmo com Aparência › Cores: Da app. */
+export const withAccent = (th: Theme, amb: AmbientPalette): Theme => withAmbient(th, amb)
+
 /** `amb`: cores tiradas da arte do jogo em destaque; só contam com Aparência › Cores: Do jogo. */
 export function makeTheme(a: Appearance, amb?: AmbientPalette | null): Theme {
   const th = baseTheme(a)
@@ -149,7 +152,7 @@ function baseTheme(a: Appearance): Theme {
       }
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE }
+export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE, platformLabels: 'nome' }
 export const themes = { escuro: makeTheme(DEFAULT_APPEARANCE), claro: makeTheme({ ...DEFAULT_APPEARANCE, mode: 'claro' }) }
 
 export const ThemeContext = createContext<Theme>(themes.escuro)

@@ -4,7 +4,7 @@ import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
-import { AmbientArtContext } from './ambient'
+import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
 import { Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
@@ -17,7 +17,8 @@ import { Profile } from './screens/Profile'
 import { Settings } from './screens/Settings'
 import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
-import { DEFAULT_APPEARANCE, ThemeContext, makeTheme } from './theme'
+import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
+import { PlatformLabelContext } from './components/PlatformLabel'
 import { TitleBar } from './components/TitleBar'
 import { api } from './data'
 import { LaunchProvider } from './launch'
@@ -64,7 +65,13 @@ export function App(): JSX.Element {
     void api().getArtPalette(art).then((p) => { if (live) setPalette(p) }).catch(() => undefined)
     return () => { live = false }
   }, [art, ambientOn])
-  const theme = makeTheme(appearance, ambientOn ? palette : null)
+  // o perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto)
+  const [sceneRaw, setScene] = useState<ProfileScene | null>(null)
+  const scene = screen === 'profile' ? sceneRaw : null
+  const baseTheme = makeTheme(appearance, ambientOn ? palette : null)
+  const theme = scene?.accent ? withAccent(baseTheme, scene.accent) : baseTheme
+  const shownArt = scene && scene.art !== undefined ? scene.art : ambientOn ? art : null
+  const artBlur = scene?.blur ?? 64
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
   const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const }
@@ -174,22 +181,24 @@ export function App(): JSX.Element {
 
   return (
     <ThemeContext.Provider value={theme}>
+      <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div
         data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout}
         style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
       >
         <style>{GLASS_CSS}</style>
-        {ambientOn && art && (
+        {shownArt && (
           <>
             {/* a arte do jogo, muito desfocada, por trás de toda a janela; um véu do tom escolhido por cima */}
             <div
-              key={art} aria-hidden="true" data-testid="ambient-art" className="ag-ambient"
-              style={{ position: 'absolute', inset: -80, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${JSON.stringify(art)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'blur(64px) saturate(140%)', opacity: theme.dark ? 0.8 : 0.5 }}
+              key={shownArt} aria-hidden="true" data-testid="ambient-art" className="ag-ambient"
+              style={{ position: 'absolute', inset: -80, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${JSON.stringify(shownArt)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: `blur(${artBlur}px) saturate(140%)`, opacity: theme.dark ? 0.8 : 0.5 }}
             />
             <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
           </>
         )}
         <AmbientArtContext.Provider value={setArt}>
+        <ProfileSceneContext.Provider value={setScene}>
         <LaunchProvider>
         {bigPicture ? (
           <BigPicture actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} />
@@ -200,8 +209,8 @@ export function App(): JSX.Element {
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: '0 0 248px', display: 'flex', overflowY: 'auto', overflowX: 'hidden' }}>
-            <Sidebar profile={profile.data} active={screen} onNavigate={go} />
+          <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${scene?.rail ? 76 : 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
+            <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={!!scene?.rail} />
           </div>
           <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
           {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenBacklog={openBacklog} />}
@@ -224,8 +233,10 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
+        </ProfileSceneContext.Provider>
         </AmbientArtContext.Provider>
       </div>
+      </PlatformLabelContext.Provider>
     </ThemeContext.Provider>
   )
 }

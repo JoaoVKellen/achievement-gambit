@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AccountId, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
 import { MAX_BIO } from '../../../shared/api'
-import { IconImage, IconLock } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
 import { Screen } from '../components/ui'
 import { PetSection } from '../components/PetSection'
@@ -10,22 +8,15 @@ import type { ScreenName } from '../components/Sidebar'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
 } from '../components/ProfileSections'
-import { useAmbientArt } from '../ambient'
-import {
-  BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_MEDIA_BYTES, MAX_TAGS, TAGS, TITLE_EFFECTS, recentMedals
-} from '../../../shared/profileLook'
+import { BANNER_GRADIENTS, EDITOR_CSS, ProfileEditor, frameLook, readAsBase64 } from '../components/ProfileEditor'
+import { useAmbientArt, useProfileScene } from '../ambient'
+import { MAX_MEDIA_BYTES, recentMedals } from '../../../shared/profileLook'
+import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
 import { pane } from '../glass'
-import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc } from '../look'
+import { Avatar, Tag, TitleText, bannerSrc, medalSrc } from '../look'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
-import { useTheme, type Theme } from '../theme'
-
-/** Gradientes dos banners pré-definidos (o "montanhas" é uma imagem). */
-const BANNER_GRADIENTS: Record<string, string> = {
-  ardosia: 'linear-gradient(135deg, #2B3242 0%, #1E222B 100%)',
-  aurora: 'linear-gradient(120deg, #24304A 0%, #2E2747 50%, #1F3A3A 100%)',
-  brasa: 'linear-gradient(120deg, #3A241E 0%, #2B2026 55%, #1E1D24 100%)'
-}
+import { useTheme } from '../theme'
 
 /** Plataformas ligadas à conta, por ordem. Siglas até haver os ícones oficiais. */
 const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; color: string }[] = [
@@ -39,50 +30,18 @@ const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; co
   { id: 'nintendo', name: 'Nintendo', short: 'NS', color: '#FF5A5A' }
 ]
 
-function readAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => {
-      const s = String(r.result ?? '')
-      resolve(s.slice(s.indexOf(',') + 1))
-    }
-    r.onerror = () => reject(r.error)
-    r.readAsDataURL(file)
-  })
-}
+/** Grelha de 6 colunas das secções; numa janela estreita cada secção ocupa a linha toda. */
+const GRID_CSS = `
+.pf-wrap{container-type:inline-size;container-name:pfgrid}
+.pf-cell{min-width:0;display:flex;flex-direction:column}
+.pf-cell>*{flex:1 1 auto}
+@container pfgrid (max-width: 720px){.pf-cell{grid-column:span 6 !important}}
+`
 
-function selected(t: Theme, on: boolean): CSSProperties {
-  return { border: `1px solid ${on ? t.ring : t.sep}`, background: on ? t.accentSoft : 'transparent' }
-}
-
-function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): JSX.Element {
-  const t = useTheme()
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{title}</h3>
-        {hint && <span style={{ fontSize: 12, color: t.sub }}>{hint}</span>}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function FileButton({ label, onFile, onImage = false }: { label: string; onFile: (f: File) => void; onImage?: boolean }): JSX.Element {
-  const t = useTheme()
-  const look: CSSProperties = onImage
-    ? { height: 30, padding: '0 12px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(8,9,12,0.55)', color: '#FFFFFF', fontSize: 12 }
-    : { height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${t.sep}`, color: t.text, fontSize: 13 }
-  return (
-    <label style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', ...look }}>
-      <IconImage size={15} />{label}
-      <input
-        type="file" accept="image/png,image/jpeg,image/webp,image/gif"
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f) }}
-        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }}
-      />
-    </label>
-  )
+/** Imagem do banner (ficheiro do jogador ou o pré-definido com imagem), ou null nos gradientes. */
+function bannerImage(data: ProfileView): string | null {
+  if (data.banner.kind === 'file') return data.banner.url
+  return bannerSrc(data.banner.key) ?? null
 }
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
@@ -94,18 +53,32 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)
   const [tags, setTags] = useState<string[]>([])
-  const [custom, setCustom] = useState('')
+  // personalização (v14): mostra-se logo e guarda-se um instante depois (os deslizadores mandam muitas mudanças)
+  const [custom, setCustom] = useState<ProfileCustom | null>(null)
+  const pending = useRef<{ timer: number; next: ProfileCustom } | null>(null)
   useEffect(() => {
     if (!data) return
     setEmblem(data.emblem)
     setTags(data.tags)
-    if (data.titleCustom && data.title) setCustom(data.title)
+    if (!pending.current) setCustom(data.custom)
   }, [data])
-  // ao abrir a edição, leva a vista até ao painel
-  useEffect(() => { if (editing) document.getElementById('personalizar')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }) }, [editing])
+  useEffect(() => () => {
+    // ao sair do perfil com uma mudança por guardar, guarda já
+    const p = pending.current
+    if (p) { window.clearTimeout(p.timer); void api().setProfileCustom(p.next).catch(() => undefined) }
+  }, [])
   const featured = page.data ? page.data.playing?.game ?? page.data.favorite : null
-  useAmbientArt(featured ? artOf(featured) : null)
-  if (!data) return <Screen>{null}</Screen>
+  const gameArt = featured ? artOf(featured) : null
+  useAmbientArt(gameArt)
+  const c = custom ?? data?.custom ?? null
+  const bg = c?.background ?? 'jogo'
+  useProfileScene({
+    art: !data || bg === 'jogo' ? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(data) : data.backgroundUrl,
+    blur: c?.blur,
+    accent: c && c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
+    rail: editing
+  })
+  if (!data || !c) return <Screen>{null}</Screen>
 
   const fail = (what: string) => (e: unknown): void => {
     const detail = e instanceof Error && e.message ? ` ${e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}` : ''
@@ -113,6 +86,16 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   }
   const run = (p: Promise<void>, what: string): void => { setMessage(null); p.catch(fail(what)) }
 
+  const saveCustom = (next: ProfileCustom): void => {
+    setCustom(next)
+    setMessage(null)
+    if (pending.current) window.clearTimeout(pending.current.timer)
+    const timer = window.setTimeout(() => {
+      pending.current = null
+      api().setProfileCustom(next).catch((e: unknown) => { fail('a personalização')(e); setCustom(data.custom) })
+    }, 350)
+    pending.current = { timer, next }
+  }
   const saveLook = (nextEmblem: string | null, nextTags: string[]): void => {
     const prev = { emblem, tags }
     setEmblem(nextEmblem)
@@ -124,28 +107,43 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       setMessage('Não foi possível guardar a personalização.')
     })
   }
-  const toggleTag = (k: string): void => {
-    if (tags.includes(k)) saveLook(emblem, tags.filter((x) => x !== k))
-    else if (tags.length < MAX_TAGS) saveLook(emblem, [...tags, k])
-  }
   const upload = (kind: MediaKind, f: File): void => {
     if (f.size > MAX_MEDIA_BYTES) { setMessage('O ficheiro tem mais de 8 MB.'); return }
     setMessage(null)
-    readAsBase64(f).then((base64) => api().setProfileMedia(kind, { base64 })).catch(fail(kind === 'banner' ? 'o banner' : 'o avatar'))
+    const what = kind === 'banner' ? 'o banner' : kind === 'fundo' ? 'o fundo' : 'o avatar'
+    readAsBase64(f).then((base64) => api().setProfileMedia(kind, { base64 })).catch(fail(what))
   }
 
   const name = data.name ?? 'Jogador'
   const medals = recentMedals(data.level)
   const shownTitle = data.title ?? ''
   const gap = t.flow ? 0 : 18
+  const frame = frameLook(c.frame, t, data.level)
+
+  const section = (k: SectionKey): JSX.Element | null => {
+    const pd = page.data
+    if (!pd) return null
+    switch (k) {
+      case 'numeros': return <NumbersRow n={pd.numbers} />
+      case 'pet': return <PetSection />
+      case 'destaque': return <Featured page={pd} editing={editing} onOpenGame={onOpenGame} />
+      case 'rara': return <Rarest a={pd.rarest} />
+      case 'vitrine': return <Showcase page={pd} editing={editing} onOpenGame={onOpenGame} />
+      case 'mapa': return <ActivityMap activity={pd.activity} />
+      case 'lojas': return <StoreHours stores={pd.stores} />
+      case 'atividade': return <RecentFeed items={pd.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
+      case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} onOpenGame={onOpenGame} />
+    }
+  }
 
   return (
+    <>
     <Screen gap={gap} top={24}>
-      <style>{PROFILE_CSS}</style>
+      <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
       <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 22, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
-          <Banner data={data} />
+          <Banner data={data} y={c.bannerY} dark={c.bannerDark} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
           {medals.length > 0 && (
             <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
@@ -153,15 +151,13 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
               ))}
             </div>
           )}
-          {editing && (
-            <div style={{ position: 'absolute', left: 16, top: 14 }}>
-              <FileButton label="Mudar banner (imagem ou GIF)" onFile={(f) => upload('banner', f)} onImage />
-            </div>
-          )}
         </div>
         <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-          <div style={{ marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', background: `linear-gradient(140deg, ${t.accentText}, rgba(255,255,255,0.15))` }}>
-            <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={96} />
+          <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', boxShadow: frame.glow }}>
+            <div aria-hidden="true" className={frame.spin ? 'pf-spin' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: frame.background }} />
+            <div style={{ position: 'relative' }}>
+              <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={96} />
+            </div>
           </div>
           <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* nome, título e nível na mesma linha de texto */}
@@ -190,178 +186,24 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
         </div>
       </section>
 
-      {editing && (
-      <section id="personalizar" aria-labelledby="pers-h" style={{ borderRadius: 20, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 22, ...pane(t) }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <h2 id="pers-h" style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
-              <span style={{ fontSize: 13, color: t.sub }}>O que estiver bloqueado abre com o nível.</span>
-            </div>
-
-            <Block title="Título" hint="Um título novo a cada 10 níveis, ou escreve o teu.">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-                <button type="button" aria-pressed={shownTitle === ''} onClick={() => run(api().setTitle(null), 'o título')}
-                  style={{ display: 'flex', alignItems: 'center', height: 44, padding: '0 12px', borderRadius: 10, ...selected(t, shownTitle === ''), color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }}>
-                  Sem título
-                </button>
-                {LEVEL_MILESTONES.map((m) => {
-                  const locked = m.level > data.level
-                  const on = !data.titleCustom && shownTitle === m.title
-                  return (
-                    <button
-                      key={m.level} type="button" disabled={locked} aria-pressed={on}
-                      aria-label={locked ? `${m.title}: abre no nível ${m.level}` : `Usar o título ${m.title}`}
-                      onClick={() => run(api().setTitle(m.title), 'o título')}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, height: 44, padding: '0 12px', borderRadius: 10, ...selected(t, on), color: locked ? t.sub : t.text, font: 'inherit', fontSize: 13, fontWeight: 500, textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.55 : 1 }}
-                    >
-                      {m.medal
-                        ? <img src={medalSrc(m.medal)} alt="" width={28} height={28} style={{ display: 'block', filter: locked ? 'grayscale(1)' : undefined, opacity: locked ? 0.6 : 1 }} />
-                        : <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', border: `1px dashed ${t.sep}`, boxSizing: 'border-box' }} />}
-                      <span style={{ flex: 1 }}>{m.title}</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>{locked && <IconLock size={11} />}Nível {m.level}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <form
-                onSubmit={(e) => { e.preventDefault(); if (custom.trim()) run(api().setTitle(custom.trim(), true), 'o título') }}
-                style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
-              >
-                <label htmlFor="titulo-livre" style={{ fontSize: 13, fontWeight: 600 }}>O meu título</label>
-                <input
-                  id="titulo-livre" type="text" maxLength={MAX_CUSTOM_TITLE} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Ex.: Rei dos Souls"
-                  style={{ flex: '1 1 200px', height: 40, boxSizing: 'border-box', padding: '0 12px', borderRadius: 10, border: `1px solid ${data.titleCustom ? t.ring : t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }}
-                />
-                <button type="submit" className="ag-btn" disabled={!custom.trim()}
-                  style={{ height: 40, padding: '0 16px', borderRadius: 10, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: custom.trim() ? 'pointer' : 'not-allowed', opacity: custom.trim() ? 1 : 0.6 }}>
-                  Usar este
-                </button>
-              </form>
-            </Block>
-
-            <Block title="Efeito do título">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
-                {TITLE_EFFECTS.map((e) => {
-                  const locked = e.level > data.level
-                  const on = data.titleEffect === e.key
-                  return (
-                    <button
-                      key={e.key} type="button" disabled={locked} aria-pressed={on}
-                      aria-label={locked ? `Efeito ${e.name}: abre no nível ${e.level}` : `Usar o efeito ${e.name}`}
-                      onClick={() => run(api().setTitleEffect(e.key), 'o efeito')}
-                      style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: '12px 14px', borderRadius: 12, ...selected(t, on), color: t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.6 : 1 }}
-                    >
-                      <TitleText text={e.name} effect={e.key} size={16} />
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>
-                        {locked && <IconLock size={11} />}{e.level > 1 ? `Nível ${e.level}` : 'Sempre disponível'}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </Block>
-
-            <Block title="Banner" hint="PNG, JPG, WebP ou GIF animado, até 8 MB.">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
-                {BANNER_PRESETS.map((b) => {
-                  const on = data.banner.kind === 'preset' && data.banner.key === b.key
-                  const src = bannerSrc(b.key)
-                  return (
-                    <button key={b.key} type="button" aria-pressed={on} onClick={() => run(api().setBannerPreset(b.key), 'o banner')}
-                      style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6, borderRadius: 12, ...selected(t, on), color: t.text, font: 'inherit', cursor: 'pointer' }}>
-                      <span aria-hidden="true" style={{ display: 'block', width: '100%', height: 52, borderRadius: 8, background: src ? `center / cover no-repeat url(${src})` : BANNER_GRADIENTS[b.key] }} />
-                      <span style={{ fontSize: 12, padding: '0 2px 2px' }}>{b.name}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <FileButton label="Carregar imagem ou GIF" onFile={(f) => upload('banner', f)} />
-                {data.banner.kind === 'file' && (
-                  <button type="button" onClick={() => run(api().setProfileMedia('banner', null), 'o banner')}
-                    style={{ height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
-                    Remover o meu banner
-                  </button>
-                )}
-              </div>
-            </Block>
-
-            <Block title="Avatar" hint="O emblema fica sempre no canto.">
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <button type="button" aria-pressed={!data.customAvatarUrl} onClick={() => run(api().setProfileMedia('avatar', null), 'o avatar')}
-                  style={{ height: 36, padding: '0 14px', borderRadius: 10, ...selected(t, !data.customAvatarUrl), color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
-                  Foto da Steam
-                </button>
-                <FileButton label="Carregar imagem ou GIF" onFile={(f) => upload('avatar', f)} />
-              </div>
-            </Block>
-
-            <Block title="Emblema">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 12 }}>
-                {EMBLEMS.map((e) => {
-                  const locked = e.level > data.level
-                  const on = emblem === e.key
-                  return (
-                    <div key={e.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                      <button
-                        type="button" className={locked ? undefined : 'ag-pop'} disabled={locked} aria-pressed={on}
-                        aria-label={locked ? `${e.name}: abre no nível ${e.level}` : `Usar ${e.name} como emblema`}
-                        onClick={() => saveLook(on ? null : e.key, tags)}
-                        style={{ position: 'relative', width: 56, height: 56, padding: 0, border: 0, borderRadius: 16, background: 'none', cursor: locked ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}` : 'none' }}
-                      >
-                        <img src={emblemSrc(e.key)} alt="" width={56} height={56} style={{ borderRadius: 16, display: 'block', opacity: locked ? 0.4 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
-                        {locked && <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconLock size={12} /></span>}
-                      </button>
-                      <span style={{ fontSize: 11, color: t.sub, textAlign: 'center' }}>{locked ? `Nível ${e.level}` : e.name}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            </Block>
-
-            <Block title="Etiquetas" hint={`${tags.length} de ${MAX_TAGS} escolhidas`}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {TAGS.map((g) => {
-                  const locked = g.level > data.level
-                  const on = tags.includes(g.key)
-                  const full = !on && tags.length >= MAX_TAGS
-                  return (
-                    <button
-                      key={g.key} type="button" role="checkbox" aria-checked={on} disabled={locked || full}
-                      aria-label={locked ? `${g.name}: abre no nível ${g.level}` : g.name}
-                      onClick={() => toggleTag(g.key)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 4, borderRadius: 999, border: 0, background: on ? t.accentSoft : 'transparent', boxShadow: on ? `inset 0 0 0 1px ${t.ring}` : 'none', cursor: locked || full ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : full ? 0.6 : 1, filter: locked ? 'grayscale(0.8)' : undefined, font: 'inherit', color: t.sub, fontSize: 11 }}
-                    >
-                      <Tag k={g.key} />{locked && <span style={{ paddingRight: 6 }}>Nv. {g.level}</span>}
-                    </button>
-                  )
-                })}
-              </div>
-            </Block>
-      </section>
-      )}
-
-      <PetSection />
-
       {page.data && (
-        <>
-          <NumbersRow n={page.data.numbers} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap }}>
-            <div style={{ gridColumn: 'span 2', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <Featured page={page.data} editing={editing} onOpenGame={onOpenGame} />
-            </div>
-            <Rarest a={page.data.rarest} />
+        <div className="pf-wrap">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
+            {sectionLayout(c.order, c.hidden).map(({ key, span }) => (
+              <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}` }}>{section(key)}</div>
+            ))}
           </div>
-          <Showcase page={page.data} editing={editing} onOpenGame={onOpenGame} />
-          <ActivityMap activity={page.data.activity} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap }}>
-            <StoreHours stores={page.data.stores} />
-            <RecentFeed items={page.data.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
-          </div>
-          <CompletedGames items={page.data.completed} near={page.data.nearComplete} onOpenGame={onOpenGame} />
-        </>
+        </div>
       )}
       {page.error && !page.data && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Não foi possível carregar as estatísticas do perfil.</p>}
     </Screen>
+    {editing && (
+      <ProfileEditor
+        data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
+        run={run} upload={upload} gameArt={gameArt} onDone={() => { setEditing(false); setMessage(null) }}
+      />
+    )}
+    </>
   )
 }
 
@@ -413,15 +255,37 @@ function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boole
   )
 }
 
-function Banner({ data }: { data: ProfileView }): JSX.Element {
+/** Banner com enquadramento e escurecer; a editar, arrasta-se para cima e para baixo para enquadrar. */
+function Banner({ data, y, dark, editing, onFrame }: { data: ProfileView; y: number; dark: number; editing: boolean; onFrame: (y: number) => void }): JSX.Element {
   const t = useTheme()
   const key = data.banner.kind === 'preset' ? data.banner.key : null
-  const img = data.banner.kind === 'file' ? data.banner.url : key ? bannerSrc(key) : undefined
+  const img = bannerImage(data)
   const fade = t.dark ? 'rgba(14,15,20,0.85)' : 'rgba(228,231,237,0.85)'
+  const grab = useRef<{ startY: number; from: number; h: number } | null>(null)
+  const [live, setLive] = useState<number | null>(null)
+  const shownY = live ?? y
   return (
-    <div data-testid="profile-banner" style={{ position: 'relative', height: 170, background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A' }}>
-      {img && <img src={img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 35%', display: 'block' }} />}
+    <div
+      data-testid="profile-banner"
+      onPointerDown={editing && img ? (e) => { grab.current = { startY: e.clientY, from: y, h: e.currentTarget.clientHeight || 170 }; e.currentTarget.setPointerCapture?.(e.pointerId) } : undefined}
+      onPointerMove={(e) => {
+        const g = grab.current
+        if (!g) return
+        // arrastar a imagem para baixo mostra mais do topo
+        setLive(Math.round(Math.min(100, Math.max(0, g.from - ((e.clientY - g.startY) / g.h) * 100))))
+      }}
+      onPointerUp={() => { if (grab.current && live !== null && live !== y) onFrame(live); grab.current = null; setLive(null) }}
+      onPointerCancel={() => { grab.current = null; setLive(null) }}
+      style={{ position: 'relative', height: 170, background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A', cursor: editing && img ? (live !== null ? 'grabbing' : 'grab') : undefined, touchAction: editing ? 'none' : undefined }}
+    >
+      {img && <img src={img} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${shownY}%`, display: 'block', userSelect: 'none' }} />}
+      {dark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${dark / 100})` }} />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
+      {editing && img && (
+        <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 14, height: 28, padding: '0 12px', display: 'inline-flex', alignItems: 'center', borderRadius: 999, background: 'rgba(8,9,12,0.55)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', fontSize: 12, fontWeight: 600, pointerEvents: 'none' }}>
+          Arrasta para enquadrar
+        </span>
+      )}
     </div>
   )
 }

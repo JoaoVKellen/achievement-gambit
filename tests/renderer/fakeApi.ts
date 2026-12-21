@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
+import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
 import type {
   PetsView,
   AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
@@ -9,6 +10,7 @@ export const profile: ProfileView = {
   name: 'João', avatarUrl: null, title: 'Completista', level: 12, xpTotal: 6000, xpIntoLevel: 840, xpForNext: 1200,
   featuredBadges: [], badges: [], availableTitles: ['Completista'], emblem: 'coroa', tags: ['ouro-coroa'],
   titleCustom: false, titleEffect: 'liso', banner: { kind: 'preset', key: 'montanhas' }, customAvatarUrl: null,
+  steamName: 'João', custom: DEFAULT_PROFILE_CUSTOM, backgroundUrl: null,
   stats: { games: 3, hoursPlayed: 120, achievements: 10, legendary: 1 }
 }
 
@@ -90,7 +92,7 @@ export const profilePage: ProfilePageView = {
 }
 
 export const settings: SettingsView = {
-  appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
+  appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'ok', steamErrors: [], hasKey: true, steamName: 'joao',
   accounts: [{ id: 'gog', status: 'desligado', userName: null, gameCount: null }], autoDetected: [], appVersion: '0.4.0',
   notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null },
   gameFolders: { auto: ['D:\\Games'], custom: [] },
@@ -153,6 +155,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setChatHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     arrangeOverlay: vi.fn(async () => undefined),
     endPinnedChat: vi.fn(async () => undefined),
+    setPinnedInteractive: vi.fn(async () => undefined),
+    startPinnedChat: vi.fn(async () => undefined),
     setMusicSource: vi.fn(async () => undefined),
     getMusicLibrary: vi.fn(async (): Promise<MusicLibrary> => ({ state: 'windows' })),
     getPlaylistTracks: vi.fn(async (): Promise<MusicTracks> => ({ state: 'ok', tracks: [] })),
@@ -207,6 +211,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     connectAccount: vi.fn(async () => ({ ok: true, name: 'joao_gog' })),
     disconnectAccount: vi.fn(async () => undefined),
     setProfileLook: vi.fn(async () => undefined),
+    setProfileCustom: vi.fn(async () => undefined),
     getUpdateState: vi.fn(async () => null),
     getWhatsNew: vi.fn(async () => null),
     dismissWhatsNew: vi.fn(async () => undefined),

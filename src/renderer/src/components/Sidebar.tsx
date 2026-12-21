@@ -18,11 +18,15 @@ const ITEMS: { key: ScreenName; label: string; icon: ReactNode; also?: ScreenNam
   { key: 'settings', label: 'Definições', icon: <IconGear /> }
 ]
 
-/** Barra lateral em vidro a flutuar: lista única e cartão de perfil no fundo (o nome da app está na barra de título). */
+/**
+ * Barra lateral em vidro a flutuar: lista única e cartão de perfil no fundo (o nome da app está na barra de título).
+ * compact: só os ícones (enquanto se edita o perfil, para o perfil e o editor caberem lado a lado).
+ */
 export function Sidebar({
-  profile, active, onNavigate
-}: { profile: ProfileView | null; active: ScreenName; onNavigate: (s: ScreenName) => void }): JSX.Element {
+  profile, active, onNavigate, compact = false
+}: { profile: ProfileView | null; active: ScreenName; onNavigate: (s: ScreenName) => void; compact?: boolean }): JSX.Element {
   const t = useTheme()
+  if (compact) return <SidebarRail profile={profile} active={active} onNavigate={onNavigate} />
   const name = profile?.name ?? 'Jogador'
   const into = profile?.xpIntoLevel ?? 0
   const next = profile?.xpForNext ?? 100
@@ -66,6 +70,35 @@ export function Sidebar({
             <span>{fmtNum(into)} / {fmtNum(next)} XP</span>
             <span>{next > 0 ? Math.floor((into / next) * 100) : 0}%</span>
           </span>
+        </button>
+      </nav>
+    </div>
+  )
+}
+
+function SidebarRail({ profile, active, onNavigate }: { profile: ProfileView | null; active: ScreenName; onNavigate: (s: ScreenName) => void }): JSX.Element {
+  const t = useTheme()
+  const name = profile?.name ?? 'Jogador'
+  return (
+    <div style={{ width: '100%', boxSizing: 'border-box', padding: '16px 6px 16px 16px', display: 'flex', minHeight: '100%' }}>
+      <nav aria-label="Navegação principal" style={{ flex: 1, padding: '6px 0 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, color: t.text }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {ITEMS.map((i) => {
+            const on = active === i.key || active === i.also
+            return (
+              <button
+                key={i.key} type="button" onClick={() => onNavigate(i.key)} aria-current={on ? 'page' : undefined} aria-label={i.label} title={i.label} className="ag-nav"
+                style={{ width: 44, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 12, cursor: 'pointer', color: on ? t.accentText : t.text, background: on ? t.accentSoft : 'transparent', boxShadow: on ? `inset 0 0 0 1px ${t.edge}` : 'none' }}
+              >
+                {i.icon}
+              </button>
+            )
+          })}
+        </div>
+        <div style={{ flexGrow: 1 }} />
+        <button type="button" onClick={() => onNavigate('profile')} aria-label="Abrir perfil" title={name} className="ag-lift"
+          style={{ padding: 4, borderRadius: '50%', border: `1px solid ${t.edge}`, background: t.glassStrong, cursor: 'pointer' }}>
+          <Avatar url={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} name={name} emblem={profile?.emblem ?? null} size={36} />
         </button>
       </nav>
     </div>

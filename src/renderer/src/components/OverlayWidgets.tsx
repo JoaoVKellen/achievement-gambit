@@ -358,7 +358,7 @@ export function NextAchievementWidget({ view }: { view: OverlayView | null }): J
           </div>
           {next.progress ? (
             <div style={{ marginTop: 14, height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
-              <div style={{ width: `${Math.round((next.progress.current / next.progress.total) * 100)}%`, height: '100%', borderRadius: 6, background: 'var(--acc)' }} />
+              <div style={{ width: `${Math.min(100, Math.round((next.progress.current / next.progress.total) * 100))}%`, height: '100%', borderRadius: 6, background: 'var(--acc)' }} />
             </div>
           ) : next.description && (
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 12, lineHeight: 1.45 }}>{next.description}</div>

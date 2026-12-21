@@ -24,6 +24,8 @@ export interface Pinned {
   /** acabou de escrever: os cliques voltam a passar para o jogo */
   endChat(): void
   send(e: OverlayEvent): void
+  /** rato por cima de um widget: apanha os cliques; fora dele, os cliques voltam ao jogo */
+  setInteractive(on: boolean): void
   isVisible(): boolean
   destroy(): void
 }
@@ -36,6 +38,9 @@ export interface Pinned {
 export function createPinned(opts: { preload: string; /** false sem janela principal: escondida, a janela fecha de vez */ keepWindow?(): boolean }): Pinned {
   let win: BrowserWindow | null = null
   let chatting = false
+  let interactive = false
+  /** a janela deixa passar os cliques (com os movimentos do rato, para saber quando entra num widget) */
+  const passThrough = (w: BrowserWindow): void => { interactive = false; w.setIgnoreMouseEvents(true, { forward: true }) }
   const state: PinnedState = { game: false, wanted: false, overlayOpen: false }
 
   function make(): BrowserWindow {
@@ -83,6 +88,7 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
     const show = pinnedShouldShow(state, chatting)
     if (!show) {
       if (!win || win.isDestroyed()) return
+      if (interactive) passThrough(win)
       if (opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; return }
       if (win.isVisible()) win.hide()
       return
@@ -123,7 +129,7 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
     if (!chatting) return
     chatting = false
     if (win && !win.isDestroyed()) {
-      win.setIgnoreMouseEvents(true, { forward: true })
+      passThrough(win)
       win.setFocusable(false)
       win.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'chat-end' } satisfies OverlayEvent)
     }
@@ -140,6 +146,11 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
     endChat,
     send(e) {
       if (win && !win.isDestroyed()) win.webContents.send(OVERLAY_EVENT_CHANNEL, e)
+    },
+    setInteractive(on) {
+      // a escrever, a janela já apanha tudo; escondida, nada
+      if (chatting || !win || win.isDestroyed() || !win.isVisible() || on === interactive) return
+      if (on) { interactive = true; win.setIgnoreMouseEvents(false) } else passThrough(win)
     },
     isVisible: () => !!win && !win.isDestroyed() && win.isVisible(),
     destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type MusicSource, type SettingsView, type NotificationSettings, type NotificationsView, type SteamStatus, type ToastPosition } from '../../../shared/api'
+import { TOAST_POSITIONS, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ManualCheck, type ModeChoice, type PlatformLabelChoice, type MusicSource, type SettingsView, type NotificationSettings, type NotificationsView, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
+import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel'
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
@@ -49,6 +50,11 @@ const LAYOUT_OPTIONS: { value: LayoutChoice; label: string }[] = [
   { value: 'blocos', label: 'Blocos' },
   { value: 'continuo', label: 'Contínuo' }
 ]
+const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = [
+  { value: 'nome', label: 'Nome' },
+  { value: 'ambos', label: 'Ícone e nome' },
+  { value: 'icone', label: 'Só ícone' }
+]
 
 export function Settings({ appearance: shown, onAppearanceChange, onBigPicture }: { appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void; onBigPicture?: () => void }): JSX.Element {
   const t = useTheme()
@@ -83,6 +89,18 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture }
             <span style={{ fontSize: 13, fontWeight: 600 }}>Disposição</span>
             <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
             <span style={{ fontSize: 12, color: t.sub }}>Painéis separados, ou tudo num só painel com linhas.</span>
+          </div>
+          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Lojas</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <Segmented label="Lojas" value={appearance.platformLabels ?? 'nome'} onChange={(platformLabels) => change({ ...appearance, platformLabels })} options={PLATFORM_LABEL_OPTIONS} />
+              <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
+                <span data-testid="platform-label-preview" aria-label="Exemplo" style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 13, color: t.sub, flexWrap: 'wrap' }}>
+                  <PlatformLabel p="steam" short /><PlatformLabel p="epic" short /><PlatformLabel p="xbox" short /><PlatformLabel p="psn" short />
+                </span>
+              </PlatformLabelContext.Provider>
+            </div>
+            <span style={{ fontSize: 12, color: t.sub }}>Como aparecem as lojas nos filtros, nos cartões dos jogos e na página de cada jogo.</span>
           </div>
         </div>
         <div style={{ height: 4 }} />
@@ -556,6 +574,23 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
             <input type="checkbox" checked={l.onlyNews} onChange={(e) => save({ ...l, onlyNews: e.target.checked })} />
             Só aparecem quando há novidades (mensagem nova ou música nova)
           </label>
+          <label style={check}>
+            <input type="checkbox" checked={l.collapse} onChange={(e) => save({ ...l, collapse: e.target.checked })} />
+            Encolher os fixos e abrir ao passar o rato
+          </label>
+          <p style={sub}>
+            Encolhidos ficam só com o essencial. Passa o rato por cima para abrir e usar os botões; o traço no canto minimiza para uma lingueta na borda do ecrã.
+            Nos jogos que escondem o rato (como os de tiros), usa o atalho do overlay.
+          </p>
+          {l.minimized.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13 }}>Minimizados: {l.minimized.map((id) => WIDGET_LABELS[id]).join(', ')}</span>
+              <button type="button" className="ag-btn" onClick={() => save({ ...l, minimized: [] })}
+                style={{ ...glass(t, true), height: 30, padding: '0 12px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+                Mostrar todos
+              </button>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

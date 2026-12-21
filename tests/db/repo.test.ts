@@ -95,6 +95,18 @@ describe('Tarefa 11: helpers', () => {
     expect(repo.getProfile(db).xpTotal).toBe(350)
   })
 
+  it('closeOrphanSessions conta até à última vez que o jogo foi visto aberto', () => {
+    const id = repo.upsertGame(db, game())
+    const seen = repo.startSession(db, id, 1000)
+    repo.touchSession(db, seen, 1600)
+    repo.touchSession(db, seen, 2800)
+    const done = repo.startSession(db, id, 100)
+    repo.endSession(db, done, 160)
+    repo.touchSession(db, done, 9999) // sessão já fechada não muda
+    expect(repo.closeOrphanSessions(db)).toBe(1)
+    expect(repo.totalSeconds(db, id)).toBe(60 + 1800)
+  })
+
   it('closeOrphanSessions fecha sessões abertas com ended_at = started_at', () => {
     const id = repo.upsertGame(db, game())
     const open = repo.startSession(db, id, 500)

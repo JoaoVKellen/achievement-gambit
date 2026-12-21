@@ -2,6 +2,8 @@
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
 import type { OverlayLayout } from './overlayLayout'
+import type { ProfileCustom } from './profileCustom'
+export type { AvatarFrame, PageBackground, ProfileCustom, SectionKey } from './profileCustom'
 export type { AmbientPalette } from './ambient'
 export type { OverlayLayout, OverlayWidgetConfig, OverlayWidgetId } from './overlayLayout'
 export type { SoundChoice } from './sounds'
@@ -19,6 +21,9 @@ export type LayoutChoice = 'blocos' | 'continuo'
 export type ModeChoice = 'escuro' | 'claro'
 /** Cores: tiradas da arte do jogo em destaque (por defeito) ou as cores fixas da app. */
 export type ColorsChoice = 'jogo' | 'app'
+/** Botões e etiquetas das lojas: só o nome, o ícone e o nome, ou só o ícone. */
+export type PlatformLabelChoice = 'nome' | 'ambos' | 'icone'
+export const PLATFORM_LABEL_CHOICES: readonly PlatformLabelChoice[] = ['nome', 'ambos', 'icone']
 export interface Appearance {
   mode: ModeChoice
   /** cores do jogo ou da app (Definições › Aparência) */
@@ -29,10 +34,13 @@ export interface Appearance {
   darkTone: string
   /** tom do tema claro (chave de LIGHT_TONES) */
   lightTone: string
+  /** como aparecem os botões e etiquetas das lojas (por defeito só o nome) */
+  platformLabels: PlatformLabelChoice
 }
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
-export type MediaKind = 'banner' | 'avatar'
+/** fundo: imagem ou GIF por trás da página do perfil */
+export type MediaKind = 'banner' | 'avatar' | 'fundo'
 export type SteamStatus = 'ok' | 'offline' | 'perfil-privado' | 'chave' | 'erro' | 'sem-chave' | 'sem-conta'
 
 export interface AchievementView {
@@ -174,6 +182,12 @@ export interface ProfileView {
   banner: BannerView
   /** avatar carregado pelo jogador (imagem ou GIF); se null usa-se a foto da Steam */
   customAvatarUrl: string | null
+  /** nome da Steam (name é o nome a mostrar, se o jogador escreveu um) */
+  steamName: string | null
+  /** cor, fundo, moldura, banner e secções do perfil (v14) */
+  custom: ProfileCustom
+  /** imagem ou GIF do fundo da página do perfil */
+  backgroundUrl: string | null
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
@@ -851,6 +865,10 @@ export interface GambitApi {
   arrangeOverlay(): Promise<void>
   /** a janela dos fixos acabou de escrever: volta a deixar passar os cliques para o jogo */
   endPinnedChat(): Promise<void>
+  /** o rato está por cima de um widget fixo: a janela dos fixos apanha os cliques (false: voltam ao jogo) */
+  setPinnedInteractive(on: boolean): Promise<void>
+  /** "Responder" no chat fixo: abre a caixa de escrever, como o atalho */
+  startPinnedChat(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
   setOverlayHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
   setMusicSource(source: MusicSource): Promise<void>
@@ -927,6 +945,8 @@ export interface GambitApi {
   connectAccount(id: AccountId): Promise<ConnectAccountResult>
   disconnectAccount(id: AccountId): Promise<void>
   setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
+  /** cor, fundo, moldura, banner, nome a mostrar e secções do perfil */
+  setProfileCustom(c: ProfileCustom): Promise<void>
   /** atualização encontrada (a descarregar ou pronta), ou null */
   getUpdateState(): Promise<UpdateState | null>
   /** novidades da versão instalada, se ainda não foram vistas */
@@ -1103,6 +1123,8 @@ export const INVOKE_METHODS = [
   'setChatHotkey',
   'arrangeOverlay',
   'endPinnedChat',
+  'setPinnedInteractive',
+  'startPinnedChat',
   'setMusicSource',
   'connectSpotify',
   'disconnectSpotify',
@@ -1156,6 +1178,7 @@ export const INVOKE_METHODS = [
   'connectAccount',
   'disconnectAccount',
   'setProfileLook',
+  'setProfileCustom',
   'getUpdateState',
   'getWhatsNew',
   'dismissWhatsNew',

@@ -14,7 +14,7 @@ import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
 import { chatHotkey, createPinned } from './overlay/pinned'
-import { pinnedWanted } from '../shared/overlayLayout'
+import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
 import { createHandlers, readAppearance, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
@@ -278,6 +278,12 @@ const overlay = createOverlay({
   // o jogo pode ter sido aberto pela Steam há menos de 30 s: procura já
   onShow: () => {
     pinned.update({ overlayOpen: true })
+    // abrir o overlay volta a mostrar os fixos minimizados
+    const l = readOverlayLayout(db)
+    if (l.minimized.length > 0) {
+      repo.setSyncState(db, OVERLAY_LAYOUT_KEY, JSON.stringify({ ...l, minimized: [] }))
+      notifyDataChanged()
+    }
     if (watcher && watcher.runningGames().length === 0) void watchTick(true)
   },
   onHide: () => pinned.update({ overlayOpen: false })
@@ -619,7 +625,9 @@ if (!app.requestSingleInstanceLock()) {
               notifyDataChanged()
             },
             arrange: () => overlay.open({ kind: 'arrange' }),
-            endChat: () => pinned.endChat()
+            endChat: () => pinned.endChat(),
+            setPinnedInteractive: (on) => pinned.setInteractive(on),
+            startChat: () => pinned.startChat()
           },
           discover: { refresh: refreshDiscoverNow },
           bigPicture: {
