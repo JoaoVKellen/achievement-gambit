@@ -95,7 +95,8 @@ function memStore(): SecretStore {
   return { isAvailable: () => true, write: (n, d) => { files.set(n, d) }, read: (n) => files.get(n) ?? null, remove: (n) => { files.delete(n) } }
 }
 const cipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from(s, 'utf8'), decrypt: (b) => Buffer.from(b).toString('utf8') }
-const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)) }
+// setImmediate e não setTimeout(0): no Windows cada setTimeout leva até 15 ms e o teste passava dos 5 s
+const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)) }
 
 function app() {
   const clock = { v: 1_800_000_000_000 }

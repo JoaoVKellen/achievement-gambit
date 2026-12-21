@@ -33,6 +33,7 @@
     "@node-steam/vdf": "^2.2.0",
     "better-sqlite3": "^13.2.0",
     "electron-updater": "^6.8.11",
+    "koffi": "^3.5.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   }
