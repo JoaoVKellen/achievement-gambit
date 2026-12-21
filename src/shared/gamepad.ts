@@ -47,14 +47,15 @@ export interface PadGlyphs {
 export const PAD_GLYPHS: Record<PadKind, PadGlyphs> = {
   xbox: { name: 'Comando Xbox', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', menu: 'Menu', view: 'View', lb: 'LB', rb: 'RB' },
   playstation: { name: 'Comando PlayStation', confirm: '✕', back: '○', confirmShape: 'cross', backShape: 'circle', option: '△', menu: 'Options', view: 'Share', lb: 'L1', rb: 'R1' },
-  switch: { name: 'Comando da Switch', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'X', menu: '+', view: '−', lb: 'L', rb: 'R' },
+  // o botão de opções é o 2 (o Y da Switch, à esquerda); com o confirmar em baixo passa ao 3 (o X, em cima)
+  switch: { name: 'Comando da Switch', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', menu: '+', view: '−', lb: 'L', rb: 'R' },
   generic: { name: 'Comando', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', menu: 'Menu', view: 'View', lb: 'LB', rb: 'RB' }
 }
 
 /** Glifos da Switch com o confirmar em baixo: as letras trocam (o de baixo é o B). */
 export function glyphsFor(kind: PadKind, switchConfirm: SwitchConfirm = 'direita'): PadGlyphs {
   const g = PAD_GLYPHS[kind]
-  if (kind === 'switch' && switchConfirm === 'baixo') return { ...g, confirm: 'B', back: 'A', option: 'Y' }
+  if (kind === 'switch' && switchConfirm === 'baixo') return { ...g, confirm: 'B', back: 'A', option: 'X' }
   return g
 }
 

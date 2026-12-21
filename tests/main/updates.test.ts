@@ -58,6 +58,12 @@ describe('startUpdates', () => {
     await startUpdates(false, () => undefined, () => undefined, async () => { loaded = true; return {} as never })
     expect(loaded).toBe(false)
   })
+  it('a versão Portátil não descarrega nem instala nada sozinha', async () => {
+    const { startUpdates } = await import('../../src/main/updates')
+    let loaded = false
+    await startUpdates(true, () => undefined, () => undefined, async () => { loaded = true; return {} as never }, () => undefined, true)
+    expect(loaded).toBe(false)
+  })
 })
 
 describe('estado da atualização', () => {

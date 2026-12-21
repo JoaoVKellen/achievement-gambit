@@ -267,6 +267,8 @@ describe('perfil v2', () => {
     const p = await h.getProfile()
     expect(p.name).toBe('Kellen')
     expect(p.steamName).toBe(repo.getProfile(db).name)
+    // o Início e o Big Picture também mostram o nome escolhido
+    expect((await h.getHome()).profile.name).toBe('Kellen')
     expect(p.custom.accent).toBe('#12AB34')
     expect(p.custom.order.slice(0, 3)).toEqual(['vitrine', 'numeros', 'destaque'])
     expect(p.custom.order).toHaveLength(8)

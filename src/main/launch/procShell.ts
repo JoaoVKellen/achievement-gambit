@@ -43,9 +43,13 @@ export class PersistentShell {
     const c = this.start()
     this.buf = ''
     c.stdout?.setEncoding?.('utf8')
-    c.stdout?.on('data', (d) => this.onData(typeof d === 'string' ? d : d.toString('utf8')))
+    // uma concha antiga (fechada por não responder) já não mexe no pedido da concha nova
+    c.stdout?.on('data', (d) => {
+      if (this.child === c) this.onData(typeof d === 'string' ? d : d.toString('utf8'))
+    })
     const dead = (): void => {
-      if (this.child === c) this.child = null
+      if (this.child !== c) return
+      this.child = null
       this.fail(new Error('A PowerShell fechou'))
     }
     c.on('exit', dead)

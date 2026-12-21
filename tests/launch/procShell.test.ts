@@ -56,6 +56,33 @@ describe('PowerShell aberta', () => {
     expect(sh.broken).toBe(true)
   })
 
+  it('a concha antiga a fechar depois não estraga o pedido da concha nova', async () => {
+    let started = 0
+    const start = (): ShellChild => {
+      const me = ++started
+      let onData: (d: string) => void = () => undefined
+      let onExit: () => void = () => undefined
+      return {
+        stdin: {
+          write(s: string) {
+            const m = /^(.*); Write-Output '(<<FIM-GAMBIT>>)'\n$/.exec(s)
+            // a primeira concha nunca responde; a segunda responde devagar (depois de a primeira fechar)
+            if (!m || me === 1) return
+            setTimeout(() => onData(`ok\r\n${m[2]}\r\n`), 12)
+          }
+        },
+        stdout: { on: (_e: 'data', cb: (b: Buffer | string) => void) => void (onData = (d) => cb(d)) },
+        on: (ev: 'exit' | 'error', cb: () => void) => void (ev === 'exit' && (onExit = cb)),
+        // como na vida real, o "exit" chega um pouco depois de matar o processo
+        kill: () => void setTimeout(() => onExit(), 5)
+      }
+    }
+    const sh = new PersistentShell(start, 20)
+    await expect(sh.run('X')).rejects.toThrow('não respondeu')
+    expect((await sh.run('Y')).trim()).toBe('ok')
+    expect(started).toBe(2)
+  })
+
   it('recusa pedidos com mudanças de linha', async () => {
     const sh = new PersistentShell(fakeShell(() => 'x').start)
     await expect(sh.run('a\nb')).rejects.toThrow()

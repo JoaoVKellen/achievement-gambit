@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { completedLayout } from '../../src/renderer/src/components/ProfileSections'
@@ -109,7 +109,7 @@ describe('Profile v2', () => {
     expect(api.setBannerPreset).toHaveBeenCalledWith('ardosia')
     expect(screen.getByTestId('profile-banner').querySelector('img')?.getAttribute('src')).toBe('data:image/gif;base64,R0lGODlh')
     fireEvent.click(screen.getByRole('button', { name: 'Remover o meu banner' }))
-    expect(api.setProfileMedia).toHaveBeenCalledWith('banner', null)
+    await waitFor(() => expect(api.setProfileMedia).toHaveBeenCalledWith('banner', null))
   })
   it('etiquetas pequenas com o nome escrito', async () => {
     installFakeApi()
@@ -239,6 +239,24 @@ describe('Perfil à medida (v14)', () => {
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ accent: 'violeta', background: 'liso' })))
     // as duas mudanças seguidas vão juntas num só pedido
     expect(api.setProfileCustom).toHaveBeenCalledTimes(1)
+  })
+
+  it('mexer no desfoque e logo a seguir tirar a imagem de fundo: o desfoque segue primeiro', async () => {
+    const order: string[] = []
+    const api = installFakeApi({
+      getProfile: async () => ({ ...profile, backgroundUrl: 'data:image/png;base64,AAAA', custom: { ...profile.custom, background: 'imagem' } }),
+      setProfileCustom: vi.fn(async () => void order.push('custom')),
+      setProfileMedia: vi.fn(async () => void order.push('media'))
+    })
+    render(<Profile />)
+    await openEditor()
+    fireEvent.change(screen.getByRole('slider', { name: /Desfoque/ }), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remover a minha imagem' }))
+    await waitFor(() => expect(order).toEqual(['custom', 'media']))
+    expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ blur: 20 }))
+    // o desfoque já foi: não volta a ser mandado depois (e não repõe o fundo antigo)
+    await new Promise((r) => setTimeout(r, 400))
+    expect(order).toEqual(['custom', 'media'])
   })
 
   it('outra cor: o seletor de cor manda a cor escrita em maiúsculas', async () => {

@@ -31,5 +31,7 @@ export function searchKey(s: string): string {
 export function matchesSearch(query: string, ...texts: string[]): boolean {
   const q = searchKey(query)
   if (!q) return true
-  return texts.some((t) => searchKey(t).includes(q))
+  // também sem converter: quem escreve "v" ou "vi" a meio de "Valheim" ou "Vikings" não quer "5" nem "6"
+  const plain = foldName(query)
+  return texts.some((t) => searchKey(t).includes(q) || foldName(t).includes(plain))
 }

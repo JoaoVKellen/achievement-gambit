@@ -13,6 +13,8 @@ const PLAYING_GAP_MS = 30_000
 export const FRIENDS_EVERY_MS = 5 * 60_000
 /** um "a jogar" com mais de 15 min sem o perfil ser atualizado já não conta */
 const PLAYING_STALE_MS = 15 * 60_000
+/** enquanto se joga, o perfil volta a seguir de 10 em 10 min para não passar a "velho" nos amigos */
+const PLAYING_REFRESH_MS = 10 * 60_000
 export const MAX_MESSAGE = 2000
 
 export interface DiscordServiceDeps {
@@ -38,6 +40,8 @@ export class DiscordService {
   private friendsAt = 0
   private lastPush = { at: 0, hash: '' }
   private playing: { name: string; since: number; state?: string } | null = null
+  /** o jogo aberto mudou mas o envio ficou para depois (intervalo de 30 s): o tick seguinte envia */
+  private playingPending = false
 
   constructor(private deps: DiscordServiceDeps) {
     const reason = deps.social.unavailableReason()
@@ -47,7 +51,8 @@ export class DiscordService {
     }
     deps.social.onChange((kind, userId) => {
       deps.changed?.()
-      if (kind === 'message' && userId && userId !== deps.social.me()?.id) deps.onMessage?.(userId)
+      // "Avisar quando chega uma mensagem" desligado: a conversa atualiza-se, mas nada aparece por cima do jogo
+      if (kind === 'message' && userId && userId !== deps.social.me()?.id && this.settings().notifyMessages) deps.onMessage?.(userId)
     })
   }
 
@@ -168,12 +173,23 @@ export class DiscordService {
     const payload = { ...this.deps.buildProfile(), playing: this.playing ? { name: this.playing.name, since: this.playing.since } : null }
     const hash = JSON.stringify(payload)
     const now = this.deps.now()
-    if (!force && hash === this.lastPush.hash) return
     const gap = now - this.lastPush.at
-    if (!force && gap < (playingChanged ? PLAYING_GAP_MS : PUSH_EVERY_MS)) return
+    const urgent = playingChanged || this.playingPending
+    // a jogar: o perfil volta a seguir antes de os amigos o darem como velho (15 min), mesmo sem mudanças
+    const keepAlive = this.playing !== null && gap >= PLAYING_REFRESH_MS
+    if (!force && hash === this.lastPush.hash && !keepAlive) {
+      this.playingPending = false
+      return
+    }
+    if (!force && !keepAlive && gap < (urgent ? PLAYING_GAP_MS : PUSH_EVERY_MS)) {
+      if (playingChanged) this.playingPending = true
+      return
+    }
     const r = await this.deps.server.put(token, payload)
-    if (r === 'ok') this.lastPush = { at: now, hash }
-    else this.deps.log(`Discord: perfil não enviado (${r})`)
+    if (r === 'ok') {
+      this.lastPush = { at: now, hash }
+      this.playingPending = false
+    } else this.deps.log(`Discord: perfil não enviado (${r})`)
   }
 
   private async refreshFriendProfiles(force = false): Promise<void> {

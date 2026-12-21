@@ -124,9 +124,12 @@ export async function startUpdates(
   onReady: (version: string) => void,
   log: (...a: unknown[]) => void = console.warn,
   load: () => Promise<Updater> = loadElectronUpdater,
-  every: (fn: () => void, ms: number) => unknown = (fn, ms) => setInterval(fn, ms)
+  every: (fn: () => void, ms: number) => unknown = (fn, ms) => setInterval(fn, ms),
+  portable = isPortable()
 ): Promise<void> {
   if (!shouldCheckForUpdates({ isPackaged, owner: UPDATE_OWNER, repo: UPDATE_REPO })) return
+  // a Portátil atualiza-se à mão: descarregar o instalador e instalá-lo ao fechar trocava-a pela versão instalada
+  if (portable) return
   enabled = true
   try {
     const u = await load()

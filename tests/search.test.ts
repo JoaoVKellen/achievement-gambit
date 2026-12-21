@@ -17,4 +17,12 @@ describe('pesquisa por nome', () => {
     expect(searchKey('Vivid')).toBe('vivid')
     expect(foldName('Half-Life: Alyx')).toBe('half life alyx')
   })
+  it('as primeiras letras de um nome encontram o jogo, mesmo que pareçam números romanos', () => {
+    expect(matchesSearch('v', 'Valheim')).toBe(true)
+    expect(matchesSearch('vi', 'Vikings: Wolves of Midgard')).toBe(true)
+    expect(matchesSearch('x', 'XCOM 2')).toBe(true)
+    expect(matchesSearch('dark souls i', 'DARK SOULS™ III')).toBe(true)
+    expect(matchesSearch('civilization 6', 'Sid Meier’s Civilization VI')).toBe(true)
+    expect(matchesSearch('v', 'Hades')).toBe(false)
+  })
 })

@@ -144,6 +144,24 @@ describe('desafios', () => {
     expect(repo.getProfile(db).xpTotal).toBe(unlockedXp() + WEEK_XP)
   })
 
+  it('acabar um jogo do backlog depois de a semana acabar não cumpre o desafio antigo', () => {
+    const end = weekBounds(NOW).end
+    db.prepare(
+      `INSERT INTO challenges (period, period_key, slot, kind, target, baseline, created_at, xp, reward_title, ends_at)
+       VALUES ('semana', ?, 9, 'acabar-backlog', 1, ?, ?, ?, NULL, ?)`
+    ).run(weekKey(NOW), JSON.stringify({ games: [alfa] }), NOW, WEEK_XP, end)
+    for (const id of [...locked, ...lockedRare]) repo.unlock(db, id, end + 3600)
+    evaluateChallenges(db, end + 7200)
+    const late = db.prepare("SELECT progress, completed_at AS c FROM challenges WHERE kind = 'acabar-backlog'").get()
+    expect(late).toEqual({ progress: 0, c: null })
+    // acabado dentro da semana conta
+    db.prepare('DELETE FROM unlocks WHERE unlocked_at = ?').run(end + 3600)
+    for (const id of [...locked, ...lockedRare]) repo.unlock(db, id, end - 3600)
+    evaluateChallenges(db, end + 7200)
+    const inTime = db.prepare("SELECT progress, completed_at AS c FROM challenges WHERE kind = 'acabar-backlog'").get()
+    expect(inTime).toEqual({ progress: 1, c: end })
+  })
+
   it('sem backlog nem conquistas por fazer, os desafios que dependem deles não aparecem', () => {
     db = openDatabase(':memory:')
     refreshChallenges(db, NOW)

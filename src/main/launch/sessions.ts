@@ -67,6 +67,10 @@ const NOT_THE_GAME = new Set([
   'wallpaper32.exe', 'wallpaper64.exe', 'webwallpaper32.exe'
 ])
 
+function notTheGame(p: ProcInfo): boolean {
+  return NOT_THE_GAME.has(p.name.toLowerCase()) || (!!p.path && NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))
+}
+
 function norm(p: string): string {
   let n = path.win32.normalize(p).toLowerCase()
   while (n.length > 3 && (n.endsWith('\\') || n.endsWith('/'))) n = n.slice(0, -1)
@@ -208,7 +212,8 @@ export class SessionWatcher {
         this.detect(procs, nowSec, installed, owner)
       }
       for (const [gameId, w] of [...this.watched]) {
-        const running = procs.some((p) => (p.path && isInside(p.path, w.dir)) || (!NOT_THE_GAME.has(p.name.toLowerCase()) && owner(p) === gameId))
+        // relatórios de erro, launchers e serviços na pasta do jogo não o mantêm "aberto"
+        const running = procs.some((p) => !notTheGame(p) && ((p.path && isInside(p.path, w.dir)) || owner(p) === gameId))
         if (w.sessionId === null) {
           if (running) {
             w.sessionId = startSession(this.deps.db, gameId, nowSec)
@@ -240,7 +245,7 @@ export class SessionWatcher {
     if (dirs.length === 0) return
     const found = new Set<number>()
     for (const p of procs) {
-      if (NOT_THE_GAME.has(p.name.toLowerCase()) || (p.path && NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))) continue
+      if (notTheGame(p)) continue
       const id = owner(p)
       if (id !== null) found.add(id)
     }

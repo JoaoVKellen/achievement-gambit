@@ -100,6 +100,21 @@ describe('SessionWatcher', () => {
     expect(closed).toEqual([gameId])
   })
 
+  it('o relatório de erro que fica na pasta depois de o jogo sair não mantém a sessão aberta', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [
+      { pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' },
+      { pid: 2, name: 'UnityCrashHandler64.exe', path: 'C:\\Games\\DS\\UnityCrashHandler64.exe' }
+    ]
+    await w.tick()
+    expect(rows()).toHaveLength(1)
+    nowMs += 60_000
+    procs = [{ pid: 2, name: 'UnityCrashHandler64.exe', path: 'C:\\Games\\DS\\UnityCrashHandler64.exe' }]
+    await w.tick()
+    expect(rows()[0].ended_at).not.toBeNull()
+    expect(closed).toEqual([gameId])
+  })
+
   it('regista que o jogo continua aberto: se a app for abaixo, o tempo jogado não se perde', async () => {
     w.watch(gameId, 'C:\\Games\\DS')
     procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]

@@ -25,7 +25,7 @@ describe('perfil à medida', () => {
   })
 
   it('todas as cores dão botões com texto branco legível e texto legível no escuro', () => {
-    for (const s of [...ACCENT_SWATCHES.map((x) => x.key), '#000000', '#FFFFFF', '#FFFF00', '#12AB34']) {
+    for (const s of [...ACCENT_SWATCHES.map((x) => x.key), '#000000', '#FFFFFF', '#FFFF00', '#12AB34', '#0000FF', '#6000C0', '#FF0000', '#800080', '#0A0A40']) {
       const p = accentPalette(s)!
       expect(contrast(p.button, '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
       expect(contrast(p.accentDark, '#1A1C22')).toBeGreaterThanOrEqual(4.5)

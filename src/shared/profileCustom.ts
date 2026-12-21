@@ -135,8 +135,14 @@ function paletteFrom(text: string, button: string | null): AmbientPalette {
   const { h, s } = hexToHsv(text)
   let accentDark = text
   let v = hexToHsv(text).v
-  // sobre o fundo escuro o texto tem de se ler: clareia se a cor escolhida for escura
-  while (contrast(accentDark, '#1A1C22') < 4.5 && v < 1) { v = Math.min(1, v + 0.05); accentDark = hsvToHex(h, Math.max(0, s - 0.03), v) }
+  let ds = s
+  // sobre o fundo escuro o texto tem de se ler: clareia se a cor escolhida for escura e, já no máximo
+  // de brilho (um azul puro, um roxo forte), tira-lhe saturação até se ler
+  while (contrast(accentDark, '#1A1C22') < 4.5 && (v < 1 || ds > 0)) {
+    if (v < 1) v = Math.min(1, v + 0.05)
+    else ds = Math.max(0, ds - 0.05)
+    accentDark = hsvToHex(h, ds, v)
+  }
   let btn = button ?? hsvToHex(h, Math.min(0.82, Math.max(s, s > 0.1 ? 0.55 : 0)), 0.78)
   let bv = hexToHsv(btn).v
   while (contrast(btn, '#FFFFFF') < 4.5 && bv > 0.15) { bv -= 0.03; btn = hsvToHex(h, hexToHsv(btn).s, bv) }

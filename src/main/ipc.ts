@@ -349,8 +349,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
     return {
       ...p,
-      name: custom.displayName || p.name,
-      steamName: p.name,
+      steamName: repo.getProfile(db).name,
       custom,
       backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)

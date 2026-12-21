@@ -122,6 +122,9 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
   discord = svc
   onReady(svc)
   await svc.start()
+  // um jogo que já estava aberto antes de o Discord arrancar também aparece
+  const open = watcher?.runningGames()[0]
+  if (open !== undefined) discordPlaying(open)
   setInterval(() => void svc.tick().catch((e) => console.warn('Discord: atualização falhou', e)), 60_000)
 }
 function discordPlaying(gameId: number | null): void {
