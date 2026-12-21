@@ -1,3 +1,4 @@
+import { LIBRARY_VIEWS, isLibraryView, type LibraryViewKind } from '../../../shared/libraryView'
 import { useEffect, useState } from 'react'
 import type { Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
@@ -18,6 +19,9 @@ export interface LibraryFilters {
   state: State
 }
 export const DEFAULT_LIBRARY_FILTERS: LibraryFilters = { search: '', platform: 'todas', state: 'todos' }
+
+/** vista escolhida, guardada neste PC */
+const VIEW_KEY = 'gambit-biblioteca-vista'
 
 export function Library({
   onOpenGame, initial = DEFAULT_LIBRARY_FILTERS, onFiltersChange
@@ -50,6 +54,14 @@ export function Library({
   )
   // só as plataformas com jogos na biblioteca (a escolhida fica sempre, para se poder voltar a Todas)
   const all = useData((a) => a.getLibrary({}), [])
+  const [view, setViewState] = useState<LibraryViewKind>(() => {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(VIEW_KEY) : null
+    return isLibraryView(v) ? v : 'banner'
+  })
+  const setView = (v: LibraryViewKind): void => {
+    setViewState(v)
+    try { localStorage.setItem(VIEW_KEY, v) } catch { /* sem armazenamento: fica só nesta sessão */ }
+  }
   const shown = all.data ? PLATFORMS.filter((p) => p === platform || all.data?.some((g) => g.platforms.includes(p))) : PLATFORMS
   return (
     <Screen>
@@ -72,6 +84,7 @@ export function Library({
           label="Filtrar por estado" value={state} onChange={setState}
           options={[{ value: 'todos', label: 'Todos' }, { value: 'instalados', label: 'Instalados' }, { value: 'nao-instalados', label: 'Não instalados' }]}
         />
+        <Segmented label="Vista" value={view} onChange={setView} options={LIBRARY_VIEWS} />
         <Chips
           label="Filtrar por loja" value={platform} onChange={setPlatform}
           options={[{ value: 'todas', label: 'Todas' }, ...shown.map((p) => ({ value: p, label: PLATFORM_SHORT[p], node: platformNode(p) }))]}
@@ -86,10 +99,10 @@ export function Library({
           </Empty>
         </Panel>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${view === 'banner' || view === 'logo' ? 240 : 190}px, 1fr))`, gap: 18 }}>
           {data.map((g) => (
             <GameCard
-              key={g.id} game={g} onOpen={onOpenGame} focusPlatform={platform === 'todas' ? undefined : platform}
+              key={g.id} game={g} onOpen={onOpenGame} view={view} focusPlatform={platform === 'todas' ? undefined : platform}
               onPlay={(game) => void launch.start(game)}
             />
           ))}

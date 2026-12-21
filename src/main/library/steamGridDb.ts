@@ -60,6 +60,21 @@ export async function sgdbCover(http: Fetch, key: string, gameId: number): Promi
   return img?.url ?? null
 }
 
+/** Capa ao alto (600x900, como a da biblioteca da Steam), para as vistas Capa, Caixa 3D e Disco. */
+export async function sgdbTall(http: Fetch, key: string, gameId: number): Promise<string | null> {
+  const q = `dimensions=${encodeURIComponent('600x900,342x482,660x930')}&types=static&nsfw=false&humor=false`
+  const { data } = await get<SgdbImage[]>(http, key, `/grids/game/${gameId}?${q}`)
+  const img = (data ?? []).find((i) => typeof i?.url === 'string' && /^https:\/\//.test(i.url) && !i.nsfw && !i.humor)
+  return img?.url ?? null
+}
+
+/** Logótipo do jogo (fundo transparente), para a vista Logótipo. */
+export async function sgdbLogo(http: Fetch, key: string, gameId: number): Promise<string | null> {
+  const { data } = await get<SgdbImage[]>(http, key, `/logos/game/${gameId}?types=static&nsfw=false&humor=false`)
+  const img = (data ?? []).find((i) => typeof i?.url === 'string' && /^https:\/\//.test(i.url) && !i.nsfw && !i.humor)
+  return img?.url ?? null
+}
+
 /** Confirma a chave com um pedido pequeno. */
 export async function checkSgdbKey(http: Fetch, key: string): Promise<'ok' | 'invalida' | 'sem-resposta'> {
   try {

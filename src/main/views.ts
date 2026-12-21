@@ -1,3 +1,4 @@
+import { readExtraArt } from './library/extraArt'
 import { matchesSearch } from '../shared/search'
 import { emulationLabel, emulationLinks } from './emulation/config'
 import type { SystemId } from '../shared/emulation'
@@ -203,9 +204,11 @@ export function cards(db: Db): GameCard[] {
     }
     return l
   }
+  const art = readExtraArt(db)
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
     const e = emu.get(g.id)?.[0]
+    const a = art.get(g.id)
     const time = times.get(g.id) ?? { seconds: 0, source: 'app' as const }
     return {
       id: g.id,
@@ -227,7 +230,8 @@ export function cards(db: Db): GameCard[] {
       lastPlayedAt: last.get(g.id) ?? null,
       achievementsUnlocked: c?.unlocked ?? 0,
       achievementsTotal: c?.total ?? 0,
-      ...(e ? { emulation: { system: e.system, path: e.path, ...labelOf(e.system) } } : {})
+      ...(e ? { emulation: { system: e.system, path: e.path, ...labelOf(e.system) } } : {}),
+      ...(a ? { art: a } : {})
     }
   })
 }

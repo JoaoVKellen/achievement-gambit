@@ -97,6 +97,8 @@ export interface GameCard {
   family: boolean
   /** jogo de consola aberto por um emulador do jogador: sistema e emulador ("PS2 · PCSX2") */
   emulation?: GameEmulation | null
+  /** arte das vistas da Biblioteca para jogos sem Steam: capa ao alto e logótipo (SteamGridDB) */
+  art?: { tall?: string; logo?: string }
 }
 
 export interface GameEmulation {

@@ -1,5 +1,6 @@
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
+import { resetExtraArtChecks } from './library/extraArt'
 import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } from './notify/feed'
 import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
 import { SOUND_CHOICES, type SoundChoice } from '../shared/sounds'
@@ -935,6 +936,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       // os jogos sem capa voltam a ser procurados já, agora também na SteamGridDB
       resetCoverChecks(db)
+      resetExtraArtChecks(db)
       deps.onChanged?.()
       fireCycle()
       return { ok: true, checked: check === 'ok' }

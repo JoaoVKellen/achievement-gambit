@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.18.1',
+    items: [
+      'Biblioteca com 5 vistas, no seletor Vista: Banner (a de sempre), Capa, Caixa 3D, Disco e Logótipo. A escolha fica guardada.',
+      'Capa mostra a capa ao alto do jogo. Caixa 3D põe-na numa caixa com lombada, que se endireita ao passar o rato. Disco mostra-a num disco; nos jogos de NES, SNES, N64, Game Boy, GBA, DS, Mega Drive e Switch aparece um cartucho.',
+      'Logótipo mostra só o logótipo do jogo sobre a arte desfocada; sem logótipo, o nome em letras grandes.',
+      'Os jogos da Steam usam a arte da Steam. Os outros usam a da SteamGridDB (com a chave em Definições › Preços e imagens) e, sem ela, uma capa desenhada com o nome.'
+    ]
+  },
+  {
     version: '0.18.0',
     items: [
       'RetroAchievements: liga a tua conta em Definições › Emulação com o nome de utilizador e a chave da Web API (nunca a palavra-passe). A chave fica cifrada neste PC.',
