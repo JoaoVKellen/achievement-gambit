@@ -2,6 +2,15 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.11.0
+
+- Discord: entra com a tua conta do Discord em Amigos ou em Definições › Discord.
+- Amigos, na barra lateral: os teus amigos do Discord em A jogar no Gambit, Online e Offline.
+- Conversar abre o chat dentro da app. As mensagens são DMs do Discord e aparecem também na app do Discord.
+- Ver perfil mostra o perfil Gambit dos amigos que também usam a app: nível, título, números, favorito e vitrine.
+- Enquanto jogas, o Discord mostra o jogo e as conquistas. Em Definições › Discord escolhes o que partilhas.
+- O Discord só mostra o jogo dos amigos que também têm o Gambit. Dos outros vês se estão online.
+
 ## 0.10.10
 
 - Ilha da música: clica numa playlist para veres as músicas (o ▶ na capa põe-na a tocar logo).
