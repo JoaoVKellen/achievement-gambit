@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.17.2',
+    items: [
+      'Pet: escolhe um de 3 ovos antes do primeiro pet. Só sabes o que tem cada um quando chocar.',
+      'Dá nome ao teu pet diretamente no quadrado do perfil.',
+      'Os menus do pet passam a ter a mesma letra do resto da app.',
+      'Os pets da 0.17.0 e da 0.17.1 recomeçam uma vez, para poderes escolher o ovo.'
+    ]
+  },
+  {
     version: '0.17.1',
     items: [
       'O pet passa a ser opcional: o Companheiro só aparece no perfil se o ligares em Personalizar perfil › Secções. Quem já tinha recebido o ovo na 0.17.0 continua com ele.',
