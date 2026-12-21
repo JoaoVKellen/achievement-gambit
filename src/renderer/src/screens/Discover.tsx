@@ -4,6 +4,7 @@ import { useAmbientArt } from '../ambient'
 import { IconBell, IconHeart } from '../components/Icons'
 import { Empty, PageTitle, Screen, SectionTitle, Segmented } from '../components/ui'
 import { Explore } from '../components/Explore'
+import { CatalogMatches, Giveaways } from '../components/Giveaways'
 import { StoreGame, type StoreGameOpen, type StoreTab } from './StoreGame'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum, fmtPrice } from '../format'
@@ -413,14 +414,14 @@ function Wishlist({ data, onOpen }: { data: DiscoverView | null; onOpen: OpenSto
   )
 }
 
-export type LojaTab = 'destaques' | 'catalogo' | 'desejos'
+export type LojaTab = 'destaques' | 'catalogo' | 'gratis' | 'desejos'
 
 /** a zona que desliza (a da App): para voltar da página de um jogo ao mesmo sítio da Loja */
 const contentEl = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="content"]')
 
 /**
  * Loja (antes Descobrir): Destaques (promoção em destaque e promoções da Steam), Catálogo (Steam, Epic e GOG com
- * filtros) e Lista de desejos. Os jogos abrem numa página dentro da app, com o comparador de preços e
+ * filtros), Grátis para ficar (ofertas por tempo limitado) e Lista de desejos. Os jogos abrem numa página dentro da app, com o comparador de preços e
  * "Adicionar à biblioteca". A Loja fica montada por baixo, para voltar ao mesmo separador, filtros e sítio.
  */
 export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: number) => void; onOpenSettings?: () => void } = {}): JSX.Element {
@@ -482,12 +483,14 @@ export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: num
               options={[
                 { value: 'destaques', label: 'Destaques' },
                 { value: 'catalogo', label: 'Catálogo' },
+                { value: 'gratis', label: 'Grátis para ficar' },
                 { value: 'desejos', label: wishCount > 0 ? `Lista de desejos (${fmtNum(wishCount)})` : 'Lista de desejos' }
               ]}
             />
           )}
 
           {view === 'destaques' && <Highlights data={data} onOpen={openStore} onCatalog={() => setTab('catalogo')} />}
+          {view === 'gratis' && <Giveaways />}
           {view === 'desejos' && <Wishlist data={data} onOpen={openStore} />}
           {/* o catálogo fica montado depois de aberto: os filtros e as páginas lidas não se perdem ao trocar de separador */}
           {catalogSeen && (
@@ -495,6 +498,7 @@ export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: num
               <Explore term={term} onOpenGame={openStore} />
             </div>
           )}
+          {searching && <CatalogMatches term={term} />}
         </Screen>
       </div>
     </>

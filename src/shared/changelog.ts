@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.18.2',
+    items: [
+      'Novo separador na Loja: Grátis para ficar. Mostra os jogos de PC que as lojas estão a oferecer por tempo limitado (Epic, Steam, GOG, Ubisoft, itch.io e outras), com a data de fim. Resgatas na loja e o jogo fica na tua conta.',
+      'A pesquisa da Loja passa a mostrar também "Mais jogos com este nome", do catálogo da Allkeyshop, com jogos de todas as lojas (exclusivos da Epic, EA, Ubisoft e Battle.net incluídos). Abre a comparação de preços.'
+    ]
+  },
+  {
     version: '0.18.1',
     items: [
       'Biblioteca com 5 vistas, no seletor Vista: Banner (a de sempre), Capa, Caixa 3D, Disco e Logótipo. A escolha fica guardada.',
