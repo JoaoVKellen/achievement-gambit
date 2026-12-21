@@ -30,6 +30,16 @@ describe('overlay à medida: disposição', () => {
     expect(sanitizeOverlayLayout({ opacity: 250 }).opacity).toBe(100)
   })
 
+  it('encolher os fixos vem ligado e os minimizados só guardam widgets conhecidos, sem repetidos', () => {
+    const d = defaultOverlayLayout()
+    expect(d.collapse).toBe(true)
+    expect(d.minimized).toEqual([])
+    const l = sanitizeOverlayLayout({ collapse: false, minimized: ['chat', 'chat', 'intruso', 3, 'musica'] })
+    expect(l.collapse).toBe(false)
+    expect(l.minimized).toEqual(['chat', 'musica'])
+    expect(sanitizeOverlayLayout({ collapse: 'não', minimized: 'chat' })).toMatchObject({ collapse: true, minimized: [] })
+  })
+
   it('arredonda a meio ponto e não deixa sair do ecrã', () => {
     expect(clampPct(33.3, 0)).toBe(33.5)
     expect(clampPct(-1, 0)).toBe(0)

@@ -29,6 +29,10 @@ export interface OverlayLayout {
   chatToasts: boolean
   /** atalho para escrever no chat sem abrir o overlay, no formato do Electron */
   chatHotkey: string
+  /** os fixos ficam encolhidos e abrem ao passar o rato (proposta v15) */
+  collapse: boolean
+  /** fixos minimizados para uma lingueta na borda do ecrã; voltam ao abrir o overlay */
+  minimized: OverlayWidgetId[]
 }
 
 export const DEFAULT_CHAT_HOTKEY = 'CommandOrControl+Shift+Enter'
@@ -67,7 +71,7 @@ const DEFAULT_WIDGETS: Record<OverlayWidgetId, OverlayWidgetConfig> = {
 
 export function defaultOverlayLayout(): OverlayLayout {
   const widgets = Object.fromEntries(OVERLAY_WIDGETS.map((id) => [id, { ...DEFAULT_WIDGETS[id] }])) as OverlayLayout['widgets']
-  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY }
+  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [] }
 }
 
 /** só as posições de origem (o botão "Repor posições") */
@@ -101,7 +105,11 @@ export function sanitizeOverlayLayout(raw: unknown, base: OverlayLayout = defaul
     opacity: Math.min(100, Math.max(MIN_OPACITY, op)),
     onlyNews: typeof r.onlyNews === 'boolean' ? r.onlyNews : base.onlyNews,
     chatToasts: typeof r.chatToasts === 'boolean' ? r.chatToasts : base.chatToasts,
-    chatHotkey: normalizeHotkey(r.chatHotkey) ?? base.chatHotkey
+    chatHotkey: normalizeHotkey(r.chatHotkey) ?? base.chatHotkey,
+    collapse: typeof r.collapse === 'boolean' ? r.collapse : base.collapse,
+    minimized: Array.isArray(r.minimized)
+      ? [...new Set(r.minimized.filter((id): id is OverlayWidgetId => OVERLAY_WIDGETS.includes(id as OverlayWidgetId)))]
+      : base.minimized
   }
 }
 

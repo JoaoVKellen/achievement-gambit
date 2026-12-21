@@ -846,6 +846,10 @@ export interface GambitApi {
   arrangeOverlay(): Promise<void>
   /** a janela dos fixos acabou de escrever: volta a deixar passar os cliques para o jogo */
   endPinnedChat(): Promise<void>
+  /** o rato está por cima de um widget fixo: a janela dos fixos apanha os cliques (false: voltam ao jogo) */
+  setPinnedInteractive(on: boolean): Promise<void>
+  /** "Responder" no chat fixo: abre a caixa de escrever, como o atalho */
+  startPinnedChat(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
   setOverlayHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
   setMusicSource(source: MusicSource): Promise<void>
@@ -1086,6 +1090,8 @@ export const INVOKE_METHODS = [
   'setChatHotkey',
   'arrangeOverlay',
   'endPinnedChat',
+  'setPinnedInteractive',
+  'startPinnedChat',
   'setMusicSource',
   'connectSpotify',
   'disconnectSpotify',

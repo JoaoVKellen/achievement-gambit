@@ -556,6 +556,23 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
             <input type="checkbox" checked={l.onlyNews} onChange={(e) => save({ ...l, onlyNews: e.target.checked })} />
             Só aparecem quando há novidades (mensagem nova ou música nova)
           </label>
+          <label style={check}>
+            <input type="checkbox" checked={l.collapse} onChange={(e) => save({ ...l, collapse: e.target.checked })} />
+            Encolher os fixos e abrir ao passar o rato
+          </label>
+          <p style={sub}>
+            Encolhidos ficam só com o essencial. Passa o rato por cima para abrir e usar os botões; o traço no canto minimiza para uma lingueta na borda do ecrã.
+            Nos jogos que escondem o rato (como os de tiros), usa o atalho do overlay.
+          </p>
+          {l.minimized.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13 }}>Minimizados: {l.minimized.map((id) => WIDGET_LABELS[id]).join(', ')}</span>
+              <button type="button" className="ag-btn" onClick={() => save({ ...l, minimized: [] })}
+                style={{ ...glass(t, true), height: 30, padding: '0 12px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+                Mostrar todos
+              </button>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
