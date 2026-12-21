@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Fetch } from '../accounts/types'
 import type { FriendProfile } from '../../shared/api'
 
@@ -6,8 +7,21 @@ export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | '
 
 export type PutResult = 'ok' | 'cedo' | 'sem-sessao' | 'erro'
 
+/** o Discord deixa ter até 1000 amigos */
+const MAX_FRIENDS = 1000
+
+/**
+ * A lista de amigos que segue com o perfil: o servidor só mostra o perfil a quem lá está.
+ * Vai cifrada (a mesma conta que friendKey em server/worker.ts), por isso o servidor não fica com os IDs.
+ */
+export function friendKeys(meId: string, friendIds: string[]): string[] {
+  const keys = friendIds.map((id) => createHash('sha256').update(`gambit-amigo:${meId}:${id}`).digest('hex').slice(0, 32))
+  return [...new Set(keys)].sort().slice(0, MAX_FRIENDS)
+}
+
 export interface ProfileServer {
-  put(token: string, profile: ProfilePayload): Promise<PutResult>
+  /** friends: as chaves de friendKeys; só quem lá está vê o perfil */
+  put(token: string, profile: ProfilePayload, friends: string[]): Promise<PutResult>
   remove(token: string): Promise<boolean>
   get(token: string, ids: string[]): Promise<Record<string, FriendProfile>>
 }
@@ -17,9 +31,9 @@ export function createProfileServer(baseUrl: string, http: Fetch): ProfileServer
   const base = baseUrl.replace(/\/+$/, '')
   const auth = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}`, 'content-type': 'application/json' })
   return {
-    async put(token, profile) {
+    async put(token, profile, friends) {
       try {
-        const r = await http(`${base}/v1/perfil`, { method: 'PUT', headers: auth(token), body: JSON.stringify(profile) })
+        const r = await http(`${base}/v1/perfil`, { method: 'PUT', headers: auth(token), body: JSON.stringify({ ...profile, amigos: friends }) })
         if (r.ok) return 'ok'
         if (r.status === 429) return 'cedo'
         if (r.status === 401) return 'sem-sessao'

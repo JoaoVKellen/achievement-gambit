@@ -2,7 +2,7 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
 import type { DiscordSocial } from './social'
-import type { ProfilePayload, ProfileServer } from './profileServer'
+import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
 
 export const SETTINGS_KEY = 'discord_settings'
 const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true }
@@ -38,7 +38,7 @@ export class DiscordService {
   private detail: string | null = null
   private friendProfiles = new Map<string, FriendProfile>()
   private friendsAt = 0
-  private lastPush = { at: 0, hash: '' }
+  private lastPush = { at: 0, hash: '', friends: '' }
   private playing: { name: string; since: number; state?: string } | null = null
   /** o jogo aberto mudou mas o envio ficou para depois (intervalo de 30 s): o tick seguinte envia */
   private playingPending = false
@@ -83,7 +83,7 @@ export class DiscordService {
     if (cur.shareProfile && !next.shareProfile && token && this.deps.server) {
       // partilha desligada: o perfil sai do servidor
       await this.deps.server.remove(token)
-      this.lastPush = { at: 0, hash: '' }
+      this.lastPush = { at: 0, hash: '', friends: '' }
     }
     if (!cur.shareProfile && next.shareProfile) await this.pushProfile(true)
     return next
@@ -126,7 +126,7 @@ export class DiscordService {
     this.detail = null
     this.friendProfiles.clear()
     this.friendsAt = 0
-    this.lastPush = { at: 0, hash: '' }
+    this.lastPush = { at: 0, hash: '', friends: '' }
     return this.view()
   }
 
@@ -169,12 +169,17 @@ export class DiscordService {
   /** envia o perfil se mudou (no máximo a cada 10 min; o jogo aberto pode passar à frente) */
   async pushProfile(force = false, playingChanged = false): Promise<void> {
     const token = this.deps.social.accessToken()
-    if (this.status !== 'ligado' || !token || !this.deps.server || !this.settings().shareProfile) return
+    const meId = this.deps.social.me()?.id
+    if (this.status !== 'ligado' || !token || !meId || !this.deps.server || !this.settings().shareProfile) return
     const payload = { ...this.deps.buildProfile(), playing: this.playing ? { name: this.playing.name, since: this.playing.since } : null }
-    const hash = JSON.stringify(payload)
+    // só os amigos do Discord veem o perfil: a lista segue junto e, se mudar, o perfil volta a seguir
+    const friends = friendKeys(meId, this.deps.social.friends().map((f) => f.id))
+    const hash = JSON.stringify([payload, friends])
     const now = this.deps.now()
     const gap = now - this.lastPush.at
-    const urgent = playingChanged || this.playingPending
+    // amigos novos (ou a lista a chegar do Discord logo depois de ligar) seguem como o jogo aberto, com 30 s de intervalo
+    const friendsChanged = this.lastPush.friends !== JSON.stringify(friends)
+    const urgent = playingChanged || this.playingPending || friendsChanged
     // a jogar: o perfil volta a seguir antes de os amigos o darem como velho (15 min), mesmo sem mudanças
     const keepAlive = this.playing !== null && gap >= PLAYING_REFRESH_MS
     if (!force && hash === this.lastPush.hash && !keepAlive) {
@@ -185,9 +190,9 @@ export class DiscordService {
       if (playingChanged) this.playingPending = true
       return
     }
-    const r = await this.deps.server.put(token, payload)
+    const r = await this.deps.server.put(token, payload, friends)
     if (r === 'ok') {
-      this.lastPush = { at: now, hash }
+      this.lastPush = { at: now, hash, friends: JSON.stringify(friends) }
       this.playingPending = false
     } else this.deps.log(`Discord: perfil não enviado (${r})`)
   }

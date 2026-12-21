@@ -3,7 +3,9 @@
  *
  * Cada pessoa guarda o seu perfil Gambit com a chave do ID do Discord. Para escrever, a app manda
  * o acesso do Discord e o servidor pergunta ao Discord quem é: ninguém escreve o perfil de outra pessoa.
- * Para ler, é preciso ter sessão do Discord. Não guarda tokens: só o ID a que um acesso pertence, 10 min.
+ * Para ler, é preciso ter sessão do Discord e ser amigo do dono: junto com o perfil, a app do dono manda
+ * a sua lista de amigos do Discord, cifrada com friendKey (o servidor não fica a saber os IDs), e o perfil
+ * só vai para quem está nessa lista. Não guarda tokens: só o ID a que um acesso pertence, 10 min.
  */
 
 /** O pedaço do KV da Cloudflare que o servidor usa. */
@@ -42,8 +44,10 @@ export interface SharedProfile {
  * sdk.social_layer; conforme o que o Discord aceitar, um destes três responde com o ID.
  */
 const WHO_URLS = ['https://discord.com/api/v10/users/@me', 'https://discord.com/api/v10/oauth2/@me', 'https://discord.com/api/oauth2/userinfo']
-const MAX_BODY = 16 * 1024
+/** cabe o perfil e a lista de amigos inteira (o Discord deixa ter até 1000) */
+const MAX_BODY = 64 * 1024
 const MAX_IDS = 100
+const MAX_FRIENDS = 1000
 const TOKEN_TTL = 600
 /** escritas do mesmo perfil: no mínimo 30 s entre elas (a app envia no máximo a cada 10 min) */
 const MIN_WRITE_GAP_MS = 30_000
@@ -61,6 +65,24 @@ const json = (status: number, body: unknown): Response =>
 async function sha256(s: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * A marca de "readerId é amigo de ownerId" guardada no servidor, em vez do ID do amigo.
+ * A app calcula a mesma coisa em src/main/discord/profileServer.ts (friendKeys).
+ */
+export async function friendKey(ownerId: string, readerId: string): Promise<string> {
+  return (await sha256(`gambit-amigo:${ownerId}:${readerId}`)).slice(0, 32)
+}
+
+const isFriendKey = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s)
+
+/** a lista de amigos que veio com o perfil, já limpa e ordenada; null se a app não a mandou (versão antiga) */
+export function cleanFriends(body: unknown): string[] | null {
+  if (!body || typeof body !== 'object') return null
+  const list = (body as Record<string, unknown>).amigos
+  if (!Array.isArray(list)) return null
+  return [...new Set(list.filter(isFriendKey))].sort().slice(0, MAX_FRIENDS)
 }
 
 const isId = (s: unknown): s is string => typeof s === 'string' && /^\d{5,25}$/.test(s)
@@ -139,6 +161,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     const key = `perfil:${user.id}`
     if (req.method === 'DELETE') {
       await env.PERFIS.delete(key)
+      await env.PERFIS.delete(`amigos:${user.id}`)
       return json(200, { ok: true })
     }
     if (req.method === 'PUT') {
@@ -155,6 +178,13 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       const profile = cleanProfile(body, user, deps.now())
       if (!profile) return json(400, { erro: 'perfil' })
       await env.PERFIS.put(key, JSON.stringify(profile))
+      // a lista de amigos só se escreve quando muda (o KV conta as escritas)
+      const friends = cleanFriends(body)
+      if (friends) {
+        const fkey = `amigos:${user.id}`
+        const next = JSON.stringify(friends)
+        if ((await env.PERFIS.get(fkey)) !== next) await env.PERFIS.put(fkey, next)
+      }
       return json(200, { ok: true })
     }
     if (req.method === 'GET') {
@@ -169,8 +199,12 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     const perfis: Record<string, SharedProfile> = {}
     await Promise.all(
       ids.map(async (id) => {
-        const p = await env.PERFIS.get(`perfil:${id}`)
-        if (p) perfis[id] = JSON.parse(p) as SharedProfile
+        // só os amigos do dono: quem não está na lista dele (ou um perfil sem lista, de uma versão antiga) não vê nada
+        const [p, friends] = await Promise.all([env.PERFIS.get(`perfil:${id}`), env.PERFIS.get(`amigos:${id}`)])
+        if (!p || !friends) return
+        const list = JSON.parse(friends) as unknown
+        if (!Array.isArray(list) || !list.includes(await friendKey(id, user.id))) return
+        perfis[id] = JSON.parse(p) as SharedProfile
       })
     )
     return json(200, { perfis })

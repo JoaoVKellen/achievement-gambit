@@ -916,7 +916,7 @@ function ToneSwatches({ label, tones, value, onChange }: { label: string; tones:
 
 const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string }[] = [
   { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
-  { key: 'shareProfile', label: 'Partilhar o meu perfil Gambit com amigos', help: 'Nível, título, vitrine, números e jogo atual. Desligado, o perfil sai do servidor.' },
+  { key: 'shareProfile', label: 'Partilhar o meu perfil Gambit com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
   { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' }
 ]
 
