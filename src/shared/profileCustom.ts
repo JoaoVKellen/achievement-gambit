@@ -49,6 +49,9 @@ export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | '
   { key: 'completos', name: 'Jogos a 100%', size: 'full' }
 ]
 const SECTION_KEYS = PROFILE_SECTIONS.map((s) => s.key)
+/** Secções que só aparecem se o jogador as ligar (o pet é opcional: só o tem quem quiser). */
+export const OPT_IN_SECTIONS: readonly SectionKey[] = ['pet']
+const isOptIn = (k: SectionKey): boolean => OPT_IN_SECTIONS.includes(k)
 
 export const MAX_DISPLAY_NAME = 24
 export const MAX_PAGE_BLUR = 80
@@ -68,10 +71,12 @@ export interface ProfileCustom {
   displayName: string
   order: SectionKey[]
   hidden: SectionKey[]
+  /** secções opcionais que o jogador ligou; as outras opcionais ficam em hidden */
+  optIn: SectionKey[]
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
-  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, displayName: '', order: [...SECTION_KEYS], hidden: []
+  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: []
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -100,11 +105,19 @@ export function cleanOrder(order: unknown): SectionKey[] {
   return out
 }
 
-/** Lê o que está guardado sem nunca falhar: o que não se perceber volta ao de origem. */
-export function parseProfileCustom(raw: string | null | undefined): ProfileCustom {
+/**
+ * Lê o que está guardado sem nunca falhar: o que não se perceber volta ao de origem.
+ * As secções opcionais só aparecem se estiverem em optIn. Guardado antes de haver optIn, conta
+ * o que se passa em `had`: quem já tinha começado o pet (`had.pet`) continua a vê-lo.
+ */
+export function parseProfileCustom(raw: string | null | undefined, had: Partial<Record<SectionKey, boolean>> = {}): ProfileCustom {
   let o: Record<string, unknown> = {}
   try { const v: unknown = raw ? JSON.parse(raw) : {}; if (v && typeof v === 'object') o = v as Record<string, unknown> } catch { /* fica o de origem */ }
   const d = DEFAULT_PROFILE_CUSTOM
+  const optIn = Array.isArray(o.optIn)
+    ? OPT_IN_SECTIONS.filter((k) => (o.optIn as unknown[]).includes(k))
+    : OPT_IN_SECTIONS.filter((k) => had[k] === true && !(Array.isArray(o.hidden) && o.hidden.includes(k)))
+  const hiddenSaved = Array.isArray(o.hidden) ? o.hidden.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey) && !isOptIn(k as SectionKey)) : []
   return {
     accent: isAccent(o.accent) ? (HEX.test(o.accent) ? o.accent.toUpperCase() : o.accent) : d.accent,
     background: PAGE_BACKGROUNDS.some((b) => b.key === o.background) ? (o.background as PageBackground) : d.background,
@@ -114,7 +127,8 @@ export function parseProfileCustom(raw: string | null | undefined): ProfileCusto
     bannerDark: clamp(o.bannerDark, 0, 70, d.bannerDark),
     displayName: cleanDisplayName(o.displayName),
     order: cleanOrder(o.order),
-    hidden: Array.isArray(o.hidden) ? [...new Set(o.hidden.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey)))] : []
+    hidden: [...new Set([...hiddenSaved, ...OPT_IN_SECTIONS.filter((k) => !optIn.includes(k))])],
+    optIn
   }
 }
 
@@ -128,7 +142,9 @@ export function checkProfileCustom(c: unknown, level: number): ProfileCustom {
   if (!frame) throw new Error('Moldura inválida')
   if (frame.level > level) throw new Error(`A moldura ${frame.name} abre no nível ${frame.level}`)
   if (typeof o.displayName === 'string' && o.displayName.trim().length > MAX_DISPLAY_NAME) throw new Error(`O nome tem no máximo ${MAX_DISPLAY_NAME} caracteres`)
-  return parseProfileCustom(JSON.stringify(c))
+  // o ecrã liga e desliga as secções só por hidden: as opcionais que não estão lá ficam ligadas
+  const hidden = Array.isArray(o.hidden) ? o.hidden : []
+  return parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
 }
 
 function hexToHsv(h: string): { h: number; s: number; v: number } {

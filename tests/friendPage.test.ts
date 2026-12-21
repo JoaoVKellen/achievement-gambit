@@ -22,7 +22,7 @@ describe('cleanFriendPage', () => {
     expect(p.name).toHaveLength(40)
     expect(p.emblem).toBe('coroa')
     expect(p.tags).toEqual(['bronze-folha'])
-    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa'] })
+    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa', 'pet'] })
     expect(p.banner.kind).toBe('preset')
     expect(p.avatarUrl).toBe('https://avatars.steamstatic.com/a.jpg')
     expect(p.backgroundUrl).toBeNull()

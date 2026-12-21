@@ -2,7 +2,7 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
-## 0.17.1
+## 0.17.2
 
 - Ver perfil, em Amigos, abre o perfil inteiro do teu amigo, tal como ele o vê: banner, cor, fundo, moldura, título, vitrine e as secções pela ordem que ele escolheu. Só para ver, com o botão Conversar ao lado.
 - O teu perfil passa a seguir para os amigos com a tua personalização e as imagens em tamanho reduzido (um GIF grande fica de fora). Continua a ser só para os teus amigos do Discord, e desliga-se em Definições › Discord.
@@ -11,6 +11,11 @@ As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra d
 - Também em Definições › Geral: Iniciar o Gambit com o Windows. Ao ligar o PC, a app abre sozinha já em segundo plano.
 - No perfil, "Horas por loja" passa a chamar-se "Horas por plataforma".
 - Na Biblioteca, os filtros por loja só mostram as plataformas onde tens jogos.
+
+## 0.17.1
+
+- O pet passa a ser opcional: o Companheiro só aparece no perfil se o ligares em Personalizar perfil › Secções. Quem já tinha recebido o ovo na 0.17.0 continua com ele.
+- Com o Companheiro desligado, o teu pet também deixa de aparecer aos amigos.
 
 ## 0.17.0
 
