@@ -34,7 +34,12 @@ export type PriceKeys = Record<PriceSourceId, string | null>
 type Source = PriceSource
 type ProblemKind = 'limite' | 'chave' | 'erro'
 
-export interface SteamPart { at: number; price: { final: number; initial: number; cut: number; currency: string } | null }
+export interface SteamPart {
+  at: number
+  price: { final: number; initial: number; cut: number; currency: string } | null
+  /** jogo ainda por lançar na Steam, com a data como a loja a mostra (null = por anunciar) */
+  soon?: { date: string | null } | null
+}
 interface AksPart {
   at: number
   /** id do jogo na Allkeyshop e o nome lá (para a página); null = não está no catálogo */
@@ -362,9 +367,11 @@ export async function gamePrices(
   if (title === null) return null
   const appId = detailsAppId(db, gameId)
   const parts = readPriceParts(db, gameId)
+  const before = { ...parts }
   const { fetched, problems } = await fetchPriceParts(db, parts, { appId, title }, deps)
-  if (fetched) writePriceParts(db, gameId, parts)
-  return buildPricesView(parts, { appId, keys: { ggdeals: !!deps.keys.ggdeals }, owned: ownedPlatforms(db, gameId), problems })
+  const merged = fetched ? mergeFetched(readPriceParts(db, gameId), before, parts) : parts
+  if (fetched) writePriceParts(db, gameId, merged)
+  return buildPricesView(merged, { appId, keys: { ggdeals: !!deps.keys.ggdeals }, owned: ownedPlatforms(db, gameId), problems })
 }
 
 /** Chave da cache de preços de um jogo fora da biblioteca. */
@@ -388,20 +395,33 @@ export function writeCachedParts(db: Db, key: string, parts: PriceParts): void {
 }
 
 /** Preço da Steam vindo de outro pedido (lista de desejos, promoções): conta como leitura da Steam. */
-export function setSteamPart(db: Db, subject: PriceSubject, price: SteamPart['price'], nowSec: number): void {
+export function setSteamPart(db: Db, subject: PriceSubject, price: SteamPart['price'], nowSec: number, soon?: SteamPart['soon']): void {
   const key = subjectKey(subject)
   const parts = readCachedParts(db, key)
-  parts.steam = { at: nowSec, price }
+  parts.steam = soon === undefined ? { at: nowSec, price } : { at: nowSec, price, soon }
   writeCachedParts(db, key, parts)
+}
+
+/** As fontes que mudaram neste pedido (de `before` para `after`) por cima das guardadas agora (`current`). */
+export function mergeFetched(current: PriceParts, before: PriceParts, after: PriceParts): PriceParts {
+  const out: PriceParts = { ...current }
+  for (const k of Object.keys(after) as (keyof PriceParts)[]) {
+    if (after[k] !== before[k]) (out as Record<string, unknown>)[k] = after[k]
+  }
+  return out
 }
 
 /** Preços de um jogo fora da biblioteca (cache de 6 horas por fonte, como o separador Comprar). */
 export async function subjectPrices(db: Db, subject: PriceSubject, deps: FetchPriceDeps): Promise<GamePricesView> {
   const key = subjectKey(subject)
   const parts = readCachedParts(db, key)
+  const before = { ...parts }
   const { fetched, problems } = await fetchPriceParts(db, parts, subject, deps)
-  if (fetched) writeCachedParts(db, key, parts)
-  return buildPricesView(parts, { appId: subject.appId, keys: { ggdeals: !!deps.keys.ggdeals }, owned: [], problems })
+  // enquanto se esperava pela loja, outro pedido (preços da Steam da lista, Explorar) pode ter escrito noutra fonte:
+  // grava-se só o que este pedido leu, por cima do que está guardado agora
+  const merged = fetched ? mergeFetched(readCachedParts(db, key), before, parts) : parts
+  if (fetched) writeCachedParts(db, key, merged)
+  return buildPricesView(merged, { appId: subject.appId, keys: { ggdeals: !!deps.keys.ggdeals }, owned: [], problems })
 }
 
 /** Os preços guardados de um jogo fora da biblioteca, sem pedir nada. */

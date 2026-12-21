@@ -102,9 +102,9 @@ describe('loja da Steam', () => {
       }
     })
     expect(items).toEqual([
-      { appId: 100, name: 'Chrono Reach', imageUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/100/header.jpg', price: { final: 23.99, initial: 59.99, cut: 60, currency: 'EUR' }, deck: null },
-      { appId: 7, name: 'Jogo 7', imageUrl: IMG(7), price: { final: 19.99, initial: 19.99, cut: 0, currency: 'EUR' }, deck: null },
-      { appId: 8, name: 'Grátis', imageUrl: IMG(8), price: null, deck: null }
+      { appId: 100, name: 'Chrono Reach', imageUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/100/header.jpg', price: { final: 23.99, initial: 59.99, cut: 60, currency: 'EUR' }, deck: null, soon: null },
+      { appId: 7, name: 'Jogo 7', imageUrl: IMG(7), price: { final: 19.99, initial: 19.99, cut: 0, currency: 'EUR' }, deck: null, soon: null },
+      { appId: 8, name: 'Grátis', imageUrl: IMG(8), price: null, deck: null, soon: null }
     ])
   })
 
@@ -208,6 +208,39 @@ describe('refreshDiscover', () => {
     setWishlistTarget(db, id, 25)
     const alerts = await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam: null, noSteam: 'sem-chave' })
     expect(alerts).toEqual([expect.objectContaining({ id, title: 'Chrono Reach', price: 23.99, target: 25 })])
+  })
+
+  it('a Allkeyshop pede para esperar: tenta o resto daqui a 15 min, não 6 h', async () => {
+    const http = fakeHttp((url) => (url.includes('allkeyshop.com') ? { status: 429 } : steamRoute(url)))
+    addWishlistItem(db, { appId: 100, title: 'Chrono Reach', imageUrl: null, source: 'app', addedAt: NOW })
+    await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam: null, noSteam: 'sem-chave' })
+    expect(discoverDue(db, NOW + 60)).toBe(false)
+    expect(discoverDue(db, NOW + 15 * 60)).toBe(true)
+  })
+
+  it('jogos por lançar: dizem que ainda não saíram, com a data da Steam', async () => {
+    const http = fakeHttp((url) => {
+      if (url.includes('IStoreBrowseService/GetItems')) {
+        return {
+          json: {
+            response: {
+              store_items: [
+                { appid: 50, success: 1, name: 'Wyldheart', release: { is_coming_soon: true, coming_soon_display: 'date_month', steam_release_date: 1803945600 } },
+                { appid: 51, success: 1, name: 'Aftergods', release: { is_coming_soon: true, coming_soon_display: 'text_tba' } },
+                { appid: 52, success: 1, name: 'Já saiu', best_purchase_option: { final_price_in_cents: '999' } }
+              ]
+            }
+          }
+        }
+      }
+      return steamRoute(url)
+    })
+    for (const appId of [50, 51, 52]) addWishlistItem(db, { appId, title: `J${appId}`, imageUrl: null, source: 'app', addedAt: NOW })
+    await refreshDiscover({ db, http, keys: { ggdeals: null }, nowSec: NOW, steam: null, noSteam: 'sem-chave' })
+    const w = discoverView(db, { ggdeals: false }).wishlist
+    expect(w.find((x) => x.appId === 50)).toMatchObject({ official: null, soon: { date: 'mar 2027' } })
+    expect(w.find((x) => x.appId === 51)).toMatchObject({ official: null, soon: { date: null } })
+    expect(w.find((x) => x.appId === 52)).toMatchObject({ official: { price: 9.99 }, soon: null })
   })
 
   it('pesquisa marca o que já tem e o que já está na lista', async () => {

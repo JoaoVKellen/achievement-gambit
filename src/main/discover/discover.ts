@@ -25,7 +25,9 @@ import {
 
 export const DISCOVER_TTL_SEC = PRICES_TTL_SEC
 /** quantos jogos da lista têm os preços das lojas de keys atualizados de cada vez (os mais recentes primeiro) */
-export const MAX_PRICED_WISHLIST = 60
+export const MAX_PRICED_WISHLIST = 200
+/** a Allkeyshop pediu para esperar: volta-se a tentar o resto da lista daqui a 15 min */
+const RETRY_AFTER_LIMIT_SEC = 15 * 60
 /** promoções mostradas e com o mínimo histórico procurado */
 export const MAX_PROMOS = 12
 
@@ -191,9 +193,10 @@ async function refreshStoreInfo(d: DiscoverDeps, force: boolean): Promise<void> 
   const items: StoreItem[] = await fetchStoreItems(d.http, rows.map((r) => r.appId as number))
   for (const it of items) {
     setStoreInfo(db, it.appId, { name: it.name, imageUrl: it.imageUrl })
-    setSteamPart(db, { appId: it.appId, title: it.name }, it.price ? { ...it.price } : null, nowSec)
+    setSteamPart(db, { appId: it.appId, title: it.name }, it.price ? { ...it.price } : null, nowSec, it.soon ?? null)
   }
-  if (items.length > 0) repo.setSyncState(db, 'wishlist_store_at', String(nowSec))
+  // um lote que falhou volta a ser pedido na próxima vez, em vez de ficar 6 h sem preço
+  if (items.length > 0 && items.length >= rows.length) repo.setSyncState(db, 'wishlist_store_at', String(nowSec))
 }
 
 async function refreshPromos(d: DiscoverDeps, force: boolean): Promise<void> {
@@ -240,6 +243,7 @@ export function refreshDiscover(d: DiscoverDeps, opts: { force?: boolean } = {})
         .map((p) => ({ s: { appId: p.appId, title: p.name }, wish: false }))
     ]
     const seen = new Set<string>()
+    let limited = false
     for (const { s, wish } of subjects) {
       const k = s.appId !== null ? `a${s.appId}` : `t${s.title}`
       if (seen.has(k)) continue
@@ -252,10 +256,10 @@ export function refreshDiscover(d: DiscoverDeps, opts: { force?: boolean } = {})
         refresh: force,
         only: wish ? ['allkeyshop', 'ggdeals'] : ['allkeyshop']
       })
-      // a Allkeyshop pediu para esperar: o resto fica para a próxima
-      if (v.problems.some((p) => p.kind === 'limite')) break
+      // a Allkeyshop pediu para esperar: o resto fica para daqui a 15 min (os já lidos ficam guardados 6 h)
+      if (v.problems.some((p) => p.kind === 'limite')) { limited = true; break }
     }
-    repo.setSyncState(d.db, 'discover_at', String(d.nowSec))
+    repo.setSyncState(d.db, 'discover_at', String(limited ? d.nowSec - DISCOVER_TTL_SEC + RETRY_AFTER_LIMIT_SEC : d.nowSec))
     return checkPriceAlerts(d.db, { ggdeals: !!d.keys.ggdeals })
   })().finally(() => {
     running = null

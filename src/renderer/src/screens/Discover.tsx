@@ -252,11 +252,20 @@ function WishRow({ w, last }: { w: WishlistItemView; last: boolean }): JSX.Eleme
       </div>
       <div style={cell}>
         <span style={{ fontSize: 15, fontWeight: 800, color: best ? t.accentText : t.text }}>{best ? eur(best.price, best.currency) : '—'}</span>
-        {best ? <Where shop={shopOf(best)} keys={best.kind === 'keys'} /> : <span>{w.fetchedAt === null ? 'a procurar…' : 'sem preço'}</span>}
+        {best ? <Where shop={shopOf(best)} keys={best.kind === 'keys'} /> : <span>{w.soon ? 'ainda não saiu' : w.fetchedAt === null ? 'a procurar…' : 'sem preço'}</span>}
       </div>
       <div style={cell}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{off ? eur(off.price, off.currency) : '—'}</span>
-        <span>{off ? (off.cut > 0 ? `-${off.cut}% · ${shopOf(off)}` : `sem promoção · ${shopOf(off)}`) : 'sem preço'}</span>
+        {!off && w.soon ? (
+          <>
+            <span style={{ fontSize: 13, fontWeight: 700, color: t.text }}>Ainda não saiu</span>
+            <span>{w.soon.date ? `Previsto: ${w.soon.date}` : 'Data por anunciar'}</span>
+          </>
+        ) : (
+          <>
+            <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{off ? eur(off.price, off.currency) : '—'}</span>
+            <span>{off ? (off.cut > 0 ? `-${off.cut}% · ${shopOf(off)}` : `sem promoção · ${shopOf(off)}`) : 'sem preço'}</span>
+          </>
+        )}
       </div>
       <div style={cell}>
         <span style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{w.historyLow ? eur(w.historyLow.price, w.historyLow.currency) : '—'}</span>

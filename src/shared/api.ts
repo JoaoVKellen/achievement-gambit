@@ -561,6 +561,8 @@ export interface WishlistItemView {
   ggdealsUrl: string | null
   /** segundos; null se ainda não há preços */
   fetchedAt: number | null
+  /** ainda não saiu na Steam: a data de lançamento como a loja a mostra (null = por anunciar); null = já saiu ou sem dados */
+  soon?: { date: string | null } | null
 }
 
 /** Descobrir: uma promoção da página de ofertas da Steam. */

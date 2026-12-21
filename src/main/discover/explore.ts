@@ -540,7 +540,8 @@ export class ExploreService {
       .map((i) => ({ appId: i.appId, title: i.name }))
       .filter((s) => !this.queued.has(s.appId !== null ? `a${s.appId}` : `t${s.title}`))
     for (const s of fresh) this.queued.add(s.appId !== null ? `a${s.appId}` : `t${s.title}`)
-    this.queue = [...fresh, ...this.queue].slice(0, 200)
+    // poucos de cada vez: a Allkeyshop limita os pedidos e a lista de desejos tem de ter preços primeiro
+    this.queue = [...fresh, ...this.queue].slice(0, 72)
     if (this.running) return
     this.running = true
     void (async () => {

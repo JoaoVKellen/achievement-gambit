@@ -39,6 +39,28 @@ export interface StoreItem {
   price: StorePrice | null
   /** Steam Deck: verificado, jogável ou sem dados */
   deck?: 'verificado' | 'jogavel' | null
+  /** ainda por lançar: a data como a loja a mostra (null = por anunciar); null = já saiu */
+  soon?: { date: string | null } | null
+}
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** A data de lançamento de um jogo por lançar, com a precisão que a Steam dá (dia, mês, trimestre ou ano). */
+export function releaseText(release: unknown): { date: string | null } | null {
+  const r = obj(release)
+  if (r.is_coming_soon !== true) return null
+  const custom = typeof r.custom_release_date_message === 'string' ? r.custom_release_date_message.trim().slice(0, 40) : ''
+  if (custom) return { date: custom }
+  const secs = int(r.steam_release_date)
+  const show = typeof r.coming_soon_display === 'string' ? r.coming_soon_display : 'date_full'
+  if (!secs || secs <= 0 || show === 'text_comingsoon' || show === 'text_tba') return { date: null }
+  const d = new Date(secs * 1000)
+  const y = d.getUTCFullYear()
+  const m = MESES[d.getUTCMonth()]
+  if (show === 'date_year') return { date: String(y) }
+  if (show === 'date_quarter') return { date: `T${Math.floor(d.getUTCMonth() / 3) + 1} ${y}` }
+  if (show === 'date_month') return { date: `${m} ${y}` }
+  return { date: `${d.getUTCDate()} ${m} ${y}` }
 }
 
 type Json = Record<string, unknown>
@@ -118,7 +140,7 @@ export function parseStoreItems(json: unknown): StoreItem[] {
     const price: StorePrice | null =
       it.is_free === true || final === null ? null : { final: final / 100, initial: (initial ?? final) / 100, cut: Math.max(0, int(p.discount_pct) ?? 0), currency: 'EUR' }
     const deckCat = int(obj(it.platforms).steam_deck_compat_category)
-    out.push({ appId: id, name, imageUrl, price, deck: deckCat === 3 ? 'verificado' : deckCat === 2 ? 'jogavel' : null })
+    out.push({ appId: id, name, imageUrl, price, deck: deckCat === 3 ? 'verificado' : deckCat === 2 ? 'jogavel' : null, soon: releaseText(it.release) })
   }
   return out
 }
@@ -130,7 +152,7 @@ export async function fetchStoreItems(http: Fetch, appIds: number[]): Promise<St
     const input = {
       ids: appIds.slice(i, i + ITEMS_BATCH).map((id) => ({ appid: id })),
       context: { language: 'portuguese', country_code: STORE_CC.toUpperCase(), steam_realm: 1 },
-      data_request: { include_assets: true, include_basic_info: false, include_platforms: true }
+      data_request: { include_assets: true, include_basic_info: false, include_platforms: true, include_release: true }
     }
     try {
       out.push(...parseStoreItems(await getJson(http, `${ITEMS_URL}?input_json=${encodeURIComponent(JSON.stringify(input))}`)))

@@ -1,7 +1,7 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { aksNorm } from '../store/allkeyshop'
-import { cachedSubjectPrices, type PriceSubject } from '../store/prices'
+import { cachedSubjectPrices, readCachedParts, subjectKey, type PriceSubject } from '../store/prices'
 import type { PriceLow, PriceSourceId, WishlistItemView } from '../../shared/api'
 
 /** Lista de desejos da Descobrir: guardada na base de dados, com preço alvo e alerta por jogo. */
@@ -166,7 +166,8 @@ export function wishlistView(db: Db, keys: Record<PriceSourceId, boolean>): Wish
       owned: isOwned(owned, r.appId, r.title),
       allkeyshopUrl: v.allkeyshopUrl,
       ggdealsUrl: v.ggdealsUrl,
-      fetchedAt: v.fetchedAt
+      fetchedAt: v.fetchedAt,
+      soon: official ? null : readCachedParts(db, subjectKey(subjectOf(r))).steam?.soon ?? null
     }
   })
 }
