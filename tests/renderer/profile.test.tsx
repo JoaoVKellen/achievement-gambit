@@ -6,9 +6,11 @@ import { completedLayout } from '../../src/renderer/src/components/ProfileSectio
 import { installFakeApi, profile } from './fakeApi'
 
 /** A personalização só aparece depois de carregar em "Editar perfil". */
-async function openEditor(): Promise<void> {
+async function openEditor(tab?: 'Aspeto' | 'Título' | 'Secções'): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
+  if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }))
 }
+const editor = (): HTMLElement => screen.getByRole('complementary', { name: 'Editor do perfil' })
 
 describe('Profile', () => {
   it('a personalização fica escondida até carregar em Editar perfil', async () => {
@@ -18,7 +20,7 @@ describe('Profile', () => {
     expect(screen.queryByRole('heading', { name: 'Personalizar perfil' })).toBeNull()
     await openEditor()
     expect(screen.getByRole('heading', { name: 'Personalizar perfil' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }))
+    fireEvent.click(within(editor()).getByRole('button', { name: 'Concluir' }))
     expect(screen.queryByRole('heading', { name: 'Personalizar perfil' })).toBeNull()
   })
   it('já não há distintivos no perfil', async () => {
@@ -44,8 +46,12 @@ describe('Profile com refresco', () => {
     })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir perfil' }))
-    await openEditor()
+    await openEditor('Título')
+    // a editar, a barra lateral fica só com os ícones
+    expect(screen.getByRole('button', { name: 'Abrir perfil' }).textContent).not.toContain('Nível')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Aprendiz' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Cabeçalho do perfil' }).textContent).toContain('Aprendiz'))
+    fireEvent.click(within(editor()).getByRole('button', { name: 'Concluir' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir perfil' }).textContent).toContain('Nível 12 · Aprendiz'))
     expect(screen.getByRole('region', { name: 'Cabeçalho do perfil' }).textContent).toContain('Aprendiz')
   })
@@ -56,7 +62,7 @@ describe('Profile com refresco', () => {
       setTitle: async () => { throw new Error('x') }
     })
     render(<Profile />)
-    await openEditor()
+    await openEditor('Título')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Aprendiz' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Não foi possível guardar o título.'))
   })
@@ -66,7 +72,7 @@ describe('Profile v2', () => {
   it('títulos de nível: abertos até ao nível atual, bloqueados acima', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openEditor('Título')
     const aprendiz = await screen.findByRole('button', { name: 'Usar o título Aprendiz' })
     expect((screen.getByRole('button', { name: 'Aventureiro: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(aprendiz)
@@ -75,7 +81,7 @@ describe('Profile v2', () => {
   it('título escrito pelo jogador vai com custom = true', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openEditor('Título')
     fireEvent.change(await screen.findByLabelText('O meu título'), { target: { value: '  Rei dos Souls ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Usar este' }))
     expect(api.setTitle).toHaveBeenCalledWith('Rei dos Souls', true)
@@ -83,7 +89,7 @@ describe('Profile v2', () => {
   it('efeitos abrem com o nível', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openEditor('Título')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o efeito Metálico' }))
     expect(api.setTitleEffect).toHaveBeenCalledWith('metal')
     expect((screen.getByRole('button', { name: 'Efeito Halo: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
@@ -216,5 +222,87 @@ describe('jogos a 100% e os mais perto', () => {
     expect(completedLayout(6, 3, 1)).toEqual({ completed: 3, near: 1 })
     // nenhum a 100%: uma linha dos mais perto
     expect(completedLayout(6, 0, 9)).toEqual({ completed: 0, near: 6 })
+  })
+})
+
+describe('Perfil à medida (v14)', () => {
+  it('cor do perfil, fundo e desfoque guardam-se', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    await openEditor()
+    expect(screen.getByRole('radio', { name: 'Do jogo favorito' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Violeta' }))
+    expect(screen.getByRole('radio', { name: 'Violeta' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Fundo da página' })).getByRole('radio', { name: 'Liso' }))
+    // liso: o desfoque não conta
+    expect((screen.getByRole('slider', { name: /Desfoque/ }) as HTMLInputElement).disabled).toBe(true)
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ accent: 'violeta', background: 'liso' })))
+    // as duas mudanças seguidas vão juntas num só pedido
+    expect(api.setProfileCustom).toHaveBeenCalledTimes(1)
+  })
+
+  it('outra cor: o seletor de cor manda a cor escrita em maiúsculas', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    await openEditor()
+    fireEvent.input(screen.getByLabelText('Outra cor'), { target: { value: '#12ab34' } })
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ accent: '#12AB34' })))
+  })
+
+  it('molduras abrem com o nível (nível 12: metal sim, aura não)', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    await openEditor()
+    const group = screen.getByRole('radiogroup', { name: 'Moldura da foto' })
+    expect((within(group).getByRole('radio', { name: 'Aura animada: abre no nível 50' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(within(group).getByRole('radio', { name: 'Metal do nível' }).textContent).toContain('Bronze')
+    fireEvent.click(within(group).getByRole('radio', { name: 'Metal do nível' }))
+    expect(screen.getByTestId('avatar-frame').getAttribute('data-frame')).toBe('metal')
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ frame: 'metal' })))
+  })
+
+  it('nome a mostrar: aparece no cabeçalho; vazio volta ao da Steam', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    await openEditor('Título')
+    const input = screen.getByRole('textbox', { name: 'Nome a mostrar' })
+    expect(input.getAttribute('placeholder')).toBe('João')
+    fireEvent.change(input, { target: { value: '  Kellen ' } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Kellen' })))
+  })
+
+  it('secções: esconder, mudar a ordem e repor', async () => {
+    const api = installFakeApi()
+    const { container } = render(<Profile />)
+    await screen.findByRole('region', { name: 'Vitrine' })
+    const order = (): (string | null)[] => Array.from(container.querySelectorAll('[data-section]')).map((e) => e.getAttribute('data-section'))
+    expect(order()).toEqual(['numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'])
+    await openEditor('Secções')
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar Vitrine' }))
+    expect(screen.queryByRole('region', { name: 'Vitrine' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Descer Números' }))
+    expect(order()).toEqual(['destaque', 'numeros', 'rara', 'mapa', 'lojas', 'atividade', 'completos'])
+    expect((screen.getByRole('button', { name: 'Subir Jogo favorito' }) as HTMLButtonElement).disabled).toBe(true)
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ hidden: ['vitrine'] })))
+    fireEvent.click(screen.getByRole('button', { name: 'Repor a ordem original' }))
+    expect(order()).toEqual(['numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'])
+  })
+
+  it('enquadrar e escurecer o banner', async () => {
+    installFakeApi({ getProfile: async () => ({ ...profile, banner: { kind: 'file', url: 'data:image/gif;base64,R0lGODlh' } }) })
+    render(<Profile />)
+    await openEditor()
+    fireEvent.change(screen.getByRole('slider', { name: /Enquadrar/ }), { target: { value: '80' } })
+    expect((screen.getByTestId('profile-banner').querySelector('img') as HTMLImageElement).style.objectPosition).toBe('center 80%')
+    fireEvent.change(screen.getByRole('slider', { name: /Escurecer/ }), { target: { value: '40' } })
+    expect(screen.getByTestId('profile-banner').innerHTML).toContain('rgba(0, 0, 0, 0.4)')
+  })
+
+  it('fundo com imagem própria: sem imagem, a opção abre a escolha do ficheiro', async () => {
+    installFakeApi()
+    render(<Profile />)
+    await openEditor()
+    expect(screen.getByLabelText('Fundo da página: carregar imagem ou GIF').getAttribute('type')).toBe('file')
   })
 })

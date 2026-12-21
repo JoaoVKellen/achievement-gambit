@@ -1,4 +1,5 @@
 import type { Db } from './db/database'
+import { parseProfileCustom } from '../shared/profileCustom'
 import * as repo from './db/repo'
 import { buildAllGameStats, buildGameStats, type GameStatsBundle } from './steam/sync'
 import { evaluateAppAchievements } from './xp/appAchievements'
@@ -275,6 +276,9 @@ export function profileView(db: Db): ProfileView {
     titleEffect: repo.getSyncState(db, 'title_effect') || 'liso',
     banner: { kind: 'preset', key: 'montanhas' },
     customAvatarUrl: null,
+    steamName: p.name,
+    custom: parseProfileCustom(repo.getSyncState(db, 'profile_custom')),
+    backgroundUrl: null,
     stats: {
       games: games.length,
       hoursPlayed: Math.round((seconds / 3600) * 10) / 10,

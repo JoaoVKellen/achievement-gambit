@@ -32,6 +32,7 @@ import { allAchievementsView, currentBadges, gameView, homeView, libraryView, pr
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
+import { checkProfileCustom, parseProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
@@ -336,8 +337,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     const bannerFile = repo.getSyncState(db, 'profile_banner') === 'file' && dir ? loadMedia(dir, 'banner') : null
     const preset = repo.getSyncState(db, 'profile_banner')
     const presetKey = BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key
+    const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
     return {
       ...p,
+      name: custom.displayName || p.name,
+      steamName: p.name,
+      custom,
+      backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
       title: p.title && !p.titleCustom && !titlesNow().includes(p.title) ? null : p.title,
       availableTitles: [...new Set(titlesNow())],
@@ -1140,6 +1146,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
     },
 
+    async setProfileCustom(c) {
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level())))
+      deps.onChanged?.()
+    },
+
     async setAppearance(a) {
       if (!a || !MODES.includes(a.mode) || !COLORS.includes(a.colors) || !LOOKS.includes(a.look) || !LAYOUTS.includes(a.layout) ||
         !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone)) throw new Error('Aparência inválida')
@@ -1177,6 +1188,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (kind === 'banner') {
         if (file !== null) repo.setSyncState(db, 'profile_banner', 'file')
         else if (repo.getSyncState(db, 'profile_banner') === 'file') repo.setSyncState(db, 'profile_banner', BANNER_PRESETS[0].key)
+      }
+      if (kind === 'fundo') {
+        // carregar uma imagem passa o fundo para ela; apagá-la volta à arte do jogo
+        const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+        const background = file !== null ? 'imagem' : custom.background === 'imagem' ? 'jogo' : custom.background
+        repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, background }))
       }
       deps.onChanged?.()
     },
