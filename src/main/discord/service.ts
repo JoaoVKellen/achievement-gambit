@@ -3,6 +3,7 @@ import * as repo from '../db/repo'
 import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
+import type { FriendPage } from '../../shared/friendPage'
 
 export const SETTINGS_KEY = 'discord_settings'
 const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true }
@@ -15,6 +16,10 @@ export const FRIENDS_EVERY_MS = 5 * 60_000
 const PLAYING_STALE_MS = 15 * 60_000
 /** enquanto se joga, o perfil volta a seguir de 10 em 10 min para não passar a "velho" nos amigos */
 const PLAYING_REFRESH_MS = 10 * 60_000
+/** a página do perfil (imagens e secções) só segue quando muda, e no máximo a cada 30 min */
+export const PAGE_EVERY_MS = 30 * 60_000
+/** a página de um amigo aberta há menos de 5 min não se volta a pedir */
+const FRIEND_PAGE_TTL_MS = 5 * 60_000
 export const MAX_MESSAGE = 2000
 
 export interface DiscordServiceDeps {
@@ -26,6 +31,8 @@ export interface DiscordServiceDeps {
   now(): number
   /** o perfil Gambit atual, para partilhar */
   buildProfile(): ProfilePayload
+  /** a página do perfil (personalização, imagens pequenas e secções), para os amigos verem o perfil inteiro */
+  buildPage?(): FriendPage
   log(m: string): void
   /** amigos, estado ou mensagens mudaram (o ecrã volta a ler) */
   changed?(): void
@@ -39,6 +46,8 @@ export class DiscordService {
   private friendProfiles = new Map<string, FriendProfile>()
   private friendsAt = 0
   private lastPush = { at: 0, hash: '', friends: '' }
+  private lastPage = { at: 0, hash: '' }
+  private friendPages = new Map<string, { at: number; page: FriendPage | null }>()
   private playing: { name: string; since: number; state?: string } | null = null
   /** o jogo aberto mudou mas o envio ficou para depois (intervalo de 30 s): o tick seguinte envia */
   private playingPending = false
@@ -84,8 +93,12 @@ export class DiscordService {
       // partilha desligada: o perfil sai do servidor
       await this.deps.server.remove(token)
       this.lastPush = { at: 0, hash: '', friends: '' }
+      this.lastPage = { at: 0, hash: '' }
     }
-    if (!cur.shareProfile && next.shareProfile) await this.pushProfile(true)
+    if (!cur.shareProfile && next.shareProfile) {
+      await this.pushProfile(true)
+      await this.pushPage(true)
+    }
     return next
   }
 
@@ -127,12 +140,15 @@ export class DiscordService {
     this.friendProfiles.clear()
     this.friendsAt = 0
     this.lastPush = { at: 0, hash: '', friends: '' }
+    this.lastPage = { at: 0, hash: '' }
+    this.friendPages.clear()
     return this.view()
   }
 
   private async afterConnect(): Promise<void> {
     await this.applyActivity()
     await this.pushProfile(true)
+    await this.pushPage(true)
     await this.refreshFriendProfiles(true)
   }
 
@@ -197,6 +213,29 @@ export class DiscordService {
     } else this.deps.log(`Discord: perfil não enviado (${r})`)
   }
 
+  /** envia a página do perfil se mudou (no máximo a cada 30 min; ao ligar segue logo) */
+  async pushPage(force = false): Promise<void> {
+    const token = this.deps.social.accessToken()
+    if (this.status !== 'ligado' || !token || !this.deps.server || !this.deps.buildPage || !this.settings().shareProfile) return
+    const now = this.deps.now()
+    if (!force && now - this.lastPage.at < PAGE_EVERY_MS) return
+    let page: FriendPage
+    try {
+      page = this.deps.buildPage()
+    } catch (e) {
+      this.deps.log(`Discord: página do perfil não montada (${String(e)})`)
+      return
+    }
+    const hash = JSON.stringify(page)
+    if (hash === this.lastPage.hash) {
+      this.lastPage.at = now
+      return
+    }
+    const r = await this.deps.server.putPage(token, page)
+    if (r === 'ok') this.lastPage = { at: now, hash }
+    else this.deps.log(`Discord: página do perfil não enviada (${r})`)
+  }
+
   private async refreshFriendProfiles(force = false): Promise<void> {
     const token = this.deps.social.accessToken()
     if (this.status !== 'ligado' || !token || !this.deps.server) return
@@ -211,7 +250,21 @@ export class DiscordService {
   /** de minuto a minuto: perfil próprio e perfis dos amigos */
   async tick(): Promise<void> {
     await this.pushProfile()
+    await this.pushPage()
     await this.refreshFriendProfiles()
+  }
+
+  /** a página do perfil de um amigo (o perfil inteiro); null se não tiver o Gambit ou não partilhar */
+  async friendPage(id: string): Promise<FriendPage | null> {
+    if (!this.isFriend(id)) return null
+    const now = this.deps.now()
+    const cached = this.friendPages.get(id)
+    if (cached && now - cached.at < FRIEND_PAGE_TTL_MS) return cached.page
+    const token = this.deps.social.accessToken()
+    if (!token || !this.deps.server) return null
+    const page = await this.deps.server.getPage(token, id)
+    this.friendPages.set(id, { at: now, page })
+    return page
   }
 
   async friendProfile(id: string): Promise<FriendProfile | null> {

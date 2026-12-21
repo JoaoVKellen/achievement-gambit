@@ -6,7 +6,11 @@
  * Para ler, é preciso ter sessão do Discord e ser amigo do dono: junto com o perfil, a app do dono manda
  * a sua lista de amigos do Discord, cifrada com friendKey (o servidor não fica a saber os IDs), e o perfil
  * só vai para quem está nessa lista. Não guarda tokens: só o ID a que um acesso pertence, 10 min.
+ *
+ * Além do perfil curto (lista de amigos), cada pessoa guarda a página do perfil (0.16.2): personalização,
+ * imagens pequenas e secções, para o amigo ver o perfil inteiro. Lê-se uma de cada vez (/v1/pagina?id=).
  */
+import { cleanFriendPage, FRIEND_PAGE_LIMITS } from '../src/shared/friendPage'
 
 /** O pedaço do KV da Cloudflare que o servidor usa. */
 export interface Kv {
@@ -51,6 +55,8 @@ const MAX_FRIENDS = 1000
 const TOKEN_TTL = 600
 /** escritas do mesmo perfil: no mínimo 30 s entre elas (a app envia no máximo a cada 10 min) */
 const MIN_WRITE_GAP_MS = 30_000
+/** escritas da página do perfil: no mínimo 60 s entre elas (a app envia no máximo a cada 30 min) */
+const MIN_PAGE_GAP_MS = 60_000
 
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
@@ -162,6 +168,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     if (req.method === 'DELETE') {
       await env.PERFIS.delete(key)
       await env.PERFIS.delete(`amigos:${user.id}`)
+      await env.PERFIS.delete(`pagina:${user.id}`)
       return json(200, { ok: true })
     }
     if (req.method === 'PUT') {
@@ -190,6 +197,38 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     if (req.method === 'GET') {
       const p = await env.PERFIS.get(key)
       return json(200, { perfil: p ? JSON.parse(p) : null, eu: user })
+    }
+    return json(405, { erro: 'metodo' })
+  }
+
+  if (url.pathname === '/v1/pagina') {
+    if (req.method === 'PUT') {
+      const text = await req.text()
+      if (text.length > FRIEND_PAGE_LIMITS.body) return json(413, { erro: 'grande-demais' })
+      let body: unknown
+      try {
+        body = JSON.parse(text)
+      } catch {
+        return json(400, { erro: 'json' })
+      }
+      const key = `pagina:${user.id}`
+      const prev = await env.PERFIS.get(key)
+      if (prev && deps.now() - ((JSON.parse(prev) as { at?: number }).at ?? 0) < MIN_PAGE_GAP_MS) return json(429, { erro: 'cedo-demais' })
+      const page = cleanFriendPage(body)
+      if (!page) return json(400, { erro: 'pagina' })
+      await env.PERFIS.put(key, JSON.stringify({ at: deps.now(), page }))
+      return json(200, { ok: true })
+    }
+    if (req.method === 'GET') {
+      const id = url.searchParams.get('id') ?? ''
+      if (!isId(id)) return json(400, { erro: 'id' })
+      // como nos perfis: só quem está na lista de amigos do dono (o próprio também vê a sua)
+      const [p, friends] = await Promise.all([env.PERFIS.get(`pagina:${id}`), env.PERFIS.get(`amigos:${id}`)])
+      if (id !== user.id) {
+        const list = friends ? (JSON.parse(friends) as unknown) : null
+        if (!Array.isArray(list) || !list.includes(await friendKey(id, user.id))) return json(200, { pagina: null })
+      }
+      return json(200, { pagina: p ? (JSON.parse(p) as { page: unknown }).page : null })
     }
     return json(405, { erro: 'metodo' })
   }

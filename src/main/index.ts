@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
@@ -16,7 +16,7 @@ import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
 import { chatHotkey, createPinned } from './overlay/pinned'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
-import { createHandlers, readAppearance, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
+import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
@@ -56,7 +56,12 @@ import { DiscordService } from './discord/service'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
 import { createProfileServer } from './discord/profileServer'
-import { buildProfilePayload } from './discord/profilePayload'
+import { buildFriendPage, buildProfilePayload } from './discord/profilePayload'
+import { loadMedia } from './profileMedia'
+import { loadCredentials } from './accounts/credentials'
+import { accountView } from './accounts/sync'
+import { ACCOUNT_IDS } from '../shared/api'
+import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
 import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
 import { cards } from './views'
 
@@ -103,6 +108,32 @@ async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra'
   // toBitmap devolve BGRA no Windows
   return { data: new Uint8Array(img.resize({ width: 48, quality: 'good' }).toBitmap()), order: 'bgra' }
 }
+/**
+ * Imagem do perfil reduzida para os amigos (data: URL JPEG). GIF e WebP o Electron não lê: seguem
+ * como estão se forem pequenos; senão ficam de fora (o banner volta ao pré-definido).
+ */
+const THUMB_SIZE = { banner: { width: 1200, limit: FRIEND_PAGE_LIMITS.banner }, fundo: { width: 800, limit: FRIEND_PAGE_LIMITS.background }, avatar: { width: 192, limit: FRIEND_PAGE_LIMITS.avatar } } as const
+function profileThumb(kind: 'banner' | 'avatar' | 'fundo'): string | null {
+  const url = loadMedia(join(app.getPath('userData'), 'perfil'), kind)
+  if (!url) return null
+  const { width, limit } = THUMB_SIZE[kind]
+  const img = nativeImage.createFromDataURL(url)
+  if (img.isEmpty()) return url.length <= limit ? url : null
+  const small = img.getSize().width > width ? img.resize({ width, quality: 'good' }) : img
+  for (const q of [78, 64, 50]) {
+    const out = `data:image/jpeg;base64,${small.toJPEG(q).toString('base64')}`
+    if (out.length <= limit) return out
+  }
+  return null
+}
+/** lojas ligadas à conta (os símbolos ao lado do nome no perfil) */
+function linkedStores(store: SecretStore): string[] {
+  const out: string[] = loadSteamKey(store, electronCipher) !== null ? ['steam'] : []
+  for (const id of ACCOUNT_IDS) {
+    if (accountView(db, id, loadCredentials(id, store, electronCipher) !== null).status === 'ligado') out.push(id)
+  }
+  return out
+}
 let watcher: SessionWatcher
 let discord: DiscordService | null = null
 /** Discord (0.11.0): carrega o Social SDK em segundo plano; sem configuração fica "indisponível" */
@@ -121,6 +152,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     server: PROFILE_SERVER_URL ? createProfileServer(PROFILE_SERVER_URL, storeFetch) : null,
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now()),
+    buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store)),
     log: console.warn,
     changed: () => notifyDataChanged(),
     // mensagem nova: os fixos mostram-na por cima do jogo durante uns segundos
@@ -513,9 +545,49 @@ function applyAppearance(a: Appearance): void {
 let mainWindow: BrowserWindow | null = null
 let ipcDeps: IpcDeps | null = null
 
+/** Segundo plano (0.16.2): o X esconde a janela e fica o ícone junto ao relógio; Sair (ou a atualização) fecha mesmo. */
+let quitting = false
+let tray: Tray | null = null
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = openMainWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+function ensureTray(): void {
+  if (tray) return
+  const icon = app.isPackaged ? join(process.resourcesPath, 'tray.ico') : join(process.cwd(), 'build', 'icon.ico')
+  tray = new Tray(icon)
+  tray.setToolTip('Achievement Gambit')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir o Gambit', click: showMainWindow },
+    { type: 'separator' },
+    { label: 'Sair', click: () => { quitting = true; app.quit() } }
+  ]))
+  tray.on('click', showMainWindow)
+}
+
 /** Janela principal. A página escondida do Social Club e o overlay escondido não podem manter a app viva sem ela. */
 function openMainWindow(): BrowserWindow {
   const w = createWindow()
+  // o Windows a desligar ou a terminar a sessão fecha mesmo
+  w.on('session-end', () => { quitting = true })
+  w.on('close', (e) => {
+    if (quitting || !db || !readCloseToTray(db)) return
+    e.preventDefault()
+    w.hide()
+    try {
+      ensureTray()
+    } catch (err) {
+      // sem ícone não há como voltar a abrir: fecha como dantes
+      console.warn('Ícone de segundo plano falhou', err)
+      quitting = true
+      w.close()
+    }
+  })
   w.on('closed', () => {
     rockstarPage.close()
     releaseOverlay(overlay)
@@ -547,8 +619,8 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow = openMainWindow()
       return
     }
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
+    // escondida em segundo plano: volta a aparecer
+    showMainWindow()
   })
 
   app
@@ -684,6 +756,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on('will-quit', () => { globalShortcut.unregisterAll(); mediaBridge.stop(); closeProcessShell() })
   app.on('before-quit', () => {
+    quitting = true
     // sessões ainda abertas (a app termina antes do jogo) não ficam órfãs
     if (db) repo.endOpenSessions(db, Math.floor(Date.now() / 1000))
   })

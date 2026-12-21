@@ -13,6 +13,9 @@ extraResources:
     to: discord
     filter:
       - '*.dll'
+  # ícone junto ao relógio quando a app fica em segundo plano
+  - from: build/icon.ico
+    to: tray.ico
 win:
   icon: build/icon.ico
   target:

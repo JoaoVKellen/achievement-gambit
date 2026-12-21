@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Fetch } from '../accounts/types'
 import type { FriendProfile } from '../../shared/api'
+import { cleanFriendPage, type FriendPage } from '../../shared/friendPage'
 
 /** O que se envia para o servidor; o nome e o avatar do Discord junta-os o servidor. */
 export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | 'discordAvatarUrl' | 'updatedAt'>
@@ -24,6 +25,10 @@ export interface ProfileServer {
   put(token: string, profile: ProfilePayload, friends: string[]): Promise<PutResult>
   remove(token: string): Promise<boolean>
   get(token: string, ids: string[]): Promise<Record<string, FriendProfile>>
+  /** a página do perfil (personalização, imagens pequenas e secções) */
+  putPage(token: string, page: FriendPage): Promise<PutResult>
+  /** a página do perfil de um amigo; null se não houver ou não for amigo */
+  getPage(token: string, id: string): Promise<FriendPage | null>
 }
 
 /** Cliente do servidor de perfis (server/worker.ts). */
@@ -59,6 +64,29 @@ export function createProfileServer(baseUrl: string, http: Fetch): ProfileServer
         return body.perfis && typeof body.perfis === 'object' ? body.perfis : {}
       } catch {
         return {}
+      }
+    },
+    async putPage(token, page) {
+      try {
+        const r = await http(`${base}/v1/pagina`, { method: 'PUT', headers: auth(token), body: JSON.stringify(page) })
+        if (r.ok) return 'ok'
+        if (r.status === 429) return 'cedo'
+        if (r.status === 401) return 'sem-sessao'
+        return 'erro'
+      } catch {
+        return 'erro'
+      }
+    },
+    async getPage(token, id) {
+      if (!/^\d{5,25}$/.test(id)) return null
+      try {
+        const r = await http(`${base}/v1/pagina?id=${id}`, { headers: auth(token) })
+        if (!r.ok) return null
+        const body = (await r.json()) as { pagina?: unknown }
+        // vem de outra pessoa: volta a limpar-se aqui
+        return body.pagina ? cleanFriendPage(body.pagina) : null
+      } catch {
+        return null
       }
     }
   }

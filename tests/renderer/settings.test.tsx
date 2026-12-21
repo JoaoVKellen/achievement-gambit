@@ -178,4 +178,14 @@ describe('Notificações', () => {
     render(<Settings />)
     expect((await screen.findByRole('tab', { name: 'Lojas e contas' })).getAttribute('aria-selected')).toBe('true')
   })
+
+  it('Geral: fechar a janela deixa o Gambit em segundo plano', async () => {
+    const api = installFakeApi()
+    render(<Settings initialTab="geral" />)
+    const box = (await screen.findByRole('checkbox', { name: 'Fechar a janela deixa o Gambit em segundo plano' })) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    fireEvent.click(box)
+    await waitFor(() => expect(api.setCloseToTray).toHaveBeenCalledWith(true))
+  })
 })
+

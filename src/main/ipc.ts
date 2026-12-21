@@ -306,6 +306,12 @@ export function readFolders(db: Db, key: string): string[] {
 }
 
 /** Pastas de jogos sem loja tirados da biblioteca pelo jogador (em minúsculas). */
+/** fechar a janela deixa a app em segundo plano (desligado de origem) */
+export const CLOSE_TO_TRAY_KEY = 'close_to_tray'
+export function readCloseToTray(db: Db): boolean {
+  return repo.getSyncState(db, CLOSE_TO_TRAY_KEY) === '1'
+}
+
 const NO_DISCORD: DiscordView = {
   status: 'indisponivel',
   detail: 'O Discord ainda não está configurado nesta versão.',
@@ -1059,6 +1065,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getFriendProfile(friendId) {
       return deps.discord && typeof friendId === 'string' ? deps.discord.friendProfile(friendId) : null
     },
+    async getFriendPage(friendId) {
+      return deps.discord && typeof friendId === 'string' ? deps.discord.friendPage(friendId) : null
+    },
     async setDiscordSettings(settings) {
       if (!settings || typeof settings !== 'object') throw new Error('Definições inválidas')
       if (!deps.discord) return NO_DISCORD.settings
@@ -1112,7 +1121,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null },
         imageKey: loadImageKey(deps.store, deps.cipher) !== null,
         steamFamily: familyView(db),
-        bigPicture: readBigPicture(db)
+        bigPicture: readBigPicture(db),
+        closeToTray: readCloseToTray(db)
       }
     },
 
@@ -1256,6 +1266,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setNotifications(n) {
       saveNotificationSettings(db, n)
+      deps.onChanged?.()
+    },
+
+    async setCloseToTray(on) {
+      if (typeof on !== 'boolean') throw new Error('Valor inválido')
+      repo.setSyncState(db, CLOSE_TO_TRAY_KEY, on ? '1' : '0')
       deps.onChanged?.()
     },
 

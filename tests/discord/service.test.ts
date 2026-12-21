@@ -5,6 +5,8 @@ import { unavailableSocial, type DiscordSocial, type SocialActivity, type Social
 import { createProfileServer, friendKeys, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
 import { friendKey } from '../../server/worker'
 import type { FriendProfile } from '../../src/shared/api'
+import { cleanFriendPage, type FriendPage } from '../../src/shared/friendPage'
+import { PAGE_EVERY_MS } from '../../src/main/discord/service'
 
 const ME = { id: '111111111111', name: 'João', avatarUrl: null }
 
@@ -40,8 +42,19 @@ function fakeSocial(): DiscordSocial & { activities: (SocialActivity | null)[]; 
   return s
 }
 
-function fakeServer(): ProfileServer & { puts: ProfilePayload[]; friends: string[][]; removed: number; stored: Record<string, FriendProfile> } {
+function fakeServer(): ProfileServer & { puts: ProfilePayload[]; friends: string[][]; removed: number; stored: Record<string, FriendProfile>; pages: FriendPage[]; storedPages: Record<string, FriendPage>; pageGets: number } {
   const srv = {
+    pages: [] as FriendPage[],
+    storedPages: {} as Record<string, FriendPage>,
+    pageGets: 0,
+    putPage: async (_t: string, p: FriendPage) => {
+      srv.pages.push(p)
+      return 'ok' as const
+    },
+    getPage: async (_t: string, id: string) => {
+      srv.pageGets++
+      return srv.storedPages[id] ?? null
+    },
     puts: [] as ProfilePayload[],
     friends: [] as string[][],
     removed: 0,
@@ -283,4 +296,53 @@ describe('Discord: jogo aberto no perfil', () => {
     expect(server.puts).toHaveLength(3)
     expect(server.puts[2].playing?.name).toBe('Hades II')
   })
+
+  describe('página do perfil (perfil inteiro do amigo)', () => {
+    const page = (bio: string): FriendPage => cleanFriendPage({ name: 'João', page: { bio } }) as FriendPage
+    let bio: string
+    let paged: DiscordService
+    beforeEach(() => {
+      bio = 'olá'
+      paged = new DiscordService({
+        db, social, server, now: () => now, log: () => undefined,
+        buildProfile: () => ({ level, title: null, titleEffect: null, stats: { games: 0, hours: 0, achievements: 0, legendary: 0 }, favorite: null, showcase: [], playing: null }),
+        buildPage: () => page(bio)
+      })
+    })
+
+    it('segue ao ligar e depois só quando muda, no máximo a cada 30 min', async () => {
+      await paged.connect()
+      expect(server.pages.map((p) => p.page.bio)).toEqual(['olá'])
+      bio = 'nova'
+      now += 60_000
+      await paged.tick()
+      expect(server.pages).toHaveLength(1)
+      now += PAGE_EVERY_MS
+      await paged.tick()
+      expect(server.pages.map((p) => p.page.bio)).toEqual(['olá', 'nova'])
+      now += PAGE_EVERY_MS
+      await paged.tick()
+      expect(server.pages).toHaveLength(2)
+    })
+
+    it('com a partilha desligada não segue', async () => {
+      await paged.connect()
+      await paged.setSettings({ shareProfile: false })
+      bio = 'outra'
+      now += PAGE_EVERY_MS
+      await paged.tick()
+      expect(server.pages).toHaveLength(1)
+    })
+
+    it('a página de um amigo pede-se uma vez em 5 min; quem não é amigo não', async () => {
+      server.storedPages['222222222222'] = page('do Diogo')
+      await paged.connect()
+      expect((await paged.friendPage('222222222222'))?.page.bio).toBe('do Diogo')
+      expect((await paged.friendPage('222222222222'))?.page.bio).toBe('do Diogo')
+      expect(server.pageGets).toBe(1)
+      expect(await paged.friendPage('999999999999')).toBeNull()
+      expect(server.pageGets).toBe(1)
+    })
+  })
 })
+

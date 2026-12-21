@@ -2,6 +2,11 @@ import type { Db } from '../db/database'
 import { profileView } from '../views'
 import { profilePageView } from '../profilePage'
 import type { ProfilePayload } from './profileServer'
+import * as repo from '../db/repo'
+import type { AchievementView, GameCard } from '../../shared/api'
+import { FRIEND_PAGE_LIMITS, type FriendPage } from '../../shared/friendPage'
+import { parseProfileCustom } from '../../shared/profileCustom'
+import { BANNER_PRESETS } from '../../shared/profileLook'
 
 /** O perfil Gambit que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
 export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
@@ -26,5 +31,51 @@ export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
       .slice(0, 6)
       .map((a) => ({ name: a.name, gameName: a.gameName, iconUrl: a.iconUrl && /^https:\/\//.test(a.iconUrl) ? a.iconUrl : null, rarityPct: a.rarityPct })),
     playing: null
+  }
+}
+
+/** As imagens do perfil, já reduzidas para partilhar (data: URL), ou null. */
+export type ProfileThumbs = (kind: 'banner' | 'avatar' | 'fundo') => string | null
+
+const httpsOnly = (u: string | null | undefined): string | null => (u && /^https:\/\//.test(u) ? u : null)
+const shareGame = (g: GameCard): GameCard => ({ ...g, coverUrl: httpsOnly(g.coverUrl), installedPlatforms: [], installed: false, chosenPlatform: null, emulation: null })
+const shareAch = (a: AchievementView): AchievementView => ({ ...a, iconUrl: httpsOnly(a.iconUrl) })
+
+/**
+ * A página do perfil para os amigos (0.16.2): o que o ecrã do Perfil mostra, sem nada do PC
+ * (caminhos, capas locais, instalação). As imagens carregadas seguem em miniatura.
+ */
+export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, linked: string[]): FriendPage {
+  const p = profileView(db)
+  const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+  const page = profilePageView(db, { now: Math.floor(nowMs / 1000), running: null })
+  const preset = repo.getSyncState(db, 'profile_banner')
+  const bannerFile = preset === 'file' ? thumbs('banner') : null
+  const L = FRIEND_PAGE_LIMITS
+  return {
+    name: p.name,
+    avatarUrl: thumbs('avatar') ?? httpsOnly(p.avatarUrl),
+    emblem: p.emblem,
+    tags: p.tags,
+    titleEffect: p.titleEffect ?? null,
+    xpIntoLevel: p.xpIntoLevel,
+    xpForNext: p.xpForNext,
+    banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key },
+    backgroundUrl: custom.background === 'imagem' ? thumbs('fundo') : null,
+    custom,
+    linked,
+    page: {
+      ...page,
+      // invisível também não mostra o estado aos amigos
+      status: page.status === 'ocupado' ? 'ocupado' : 'auto',
+      playing: null,
+      favorite: page.favorite ? shareGame(page.favorite) : null,
+      rarest: page.rarest ? shareAch(page.rarest) : null,
+      showcase: page.showcase.slice(0, L.showcase).map((e) => (e.kind === 'game' ? { kind: 'game', game: shareGame(e.game) } : { kind: 'achievement', achievement: shareAch(e.achievement) })),
+      activity: { today: page.activity.today, days: page.activity.days.slice(-L.days) },
+      recent: page.recent.slice(0, L.recent).map((r) => (r.kind === 'unlock' ? { ...r, achievement: shareAch(r.achievement) } : r)),
+      completed: page.completed.slice(0, L.completed).map((c) => ({ ...c, game: shareGame(c.game) })),
+      nearComplete: page.nearComplete.slice(0, L.near).map((c) => ({ ...c, game: shareGame(c.game) }))
+    }
   }
 }

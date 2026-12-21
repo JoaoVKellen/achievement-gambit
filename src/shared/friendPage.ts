@@ -1,0 +1,234 @@
+/**
+ * Página do perfil de um amigo (0.16.2): o mesmo ecrã do Perfil, em modo de leitura.
+ *
+ * O dono envia ao servidor de perfis a personalização (cor, fundo, secções), as imagens em tamanho
+ * reduzido e as secções do perfil. Quem lê é outra pessoa, por isso tudo passa por cleanFriendPage,
+ * no servidor (server/worker.ts) e outra vez na app de quem abre o perfil: só campos conhecidos,
+ * textos cortados, listas curtas, imagens só https ou data: de imagem.
+ */
+import type {
+  AchievementView, BannerView, GameCard, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry
+} from './api'
+import { parseProfileCustom, type ProfileCustom } from './profileCustom'
+import { BANNER_PRESETS, EMBLEMS, TAGS } from './profileLook'
+
+export interface FriendPage {
+  /** nome a mostrar (o escrito no perfil, ou o da Steam); null usa o nome do Discord */
+  name: string | null
+  /** foto: a carregada (miniatura) ou a da Steam; null usa a do Discord */
+  avatarUrl: string | null
+  emblem: string | null
+  tags: string[]
+  titleEffect: string | null
+  xpIntoLevel: number
+  xpForNext: number
+  banner: BannerView
+  /** imagem do fundo da página (miniatura), quando o fundo escolhido é "Imagem ou GIF teu" */
+  backgroundUrl: string | null
+  custom: ProfileCustom
+  /** lojas ligadas à conta (para os símbolos ao lado do nome) */
+  linked: string[]
+  page: ProfilePageView
+}
+
+/** limites do que se partilha */
+export const FRIEND_PAGE_LIMITS = {
+  /** corpo inteiro do pedido (as imagens vêm em data: base64) */
+  body: 900 * 1024,
+  banner: 360 * 1024,
+  background: 300 * 1024,
+  avatar: 120 * 1024,
+  showcase: 6,
+  recent: 12,
+  completed: 24,
+  near: 6,
+  days: 380,
+  stores: 12
+} as const
+
+const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native', 'emulacao']
+const ORIGINS: Origin[] = ['platform', 'save', 'app']
+const TIERS: RarityTier[] = ['lendaria', 'epica', 'rara', 'incomum', 'comum', 'sem-dados']
+const LINKABLE = ['steam', 'epic', 'gog', 'xbox', 'ubisoft', 'ea', 'psn', 'nintendo']
+
+type Obj = Record<string, unknown>
+const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {})
+const arr = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : [])
+const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+const num = (v: unknown, max = 1e12): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, 0), max) : 0)
+const int = (v: unknown, max = 1e12): number => Math.floor(num(v, max))
+const numOrNull = (v: unknown, max = 1e12): number | null => (typeof v === 'number' && Number.isFinite(v) ? num(v, max) : null)
+const intOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null)
+const oneOf = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d)
+const platformOrNull = (v: unknown): Platform | null => (PLATFORMS.includes(v as Platform) ? (v as Platform) : null)
+const platforms = (v: unknown): Platform[] => [...new Set(arr(v, 12).filter((p): p is Platform => PLATFORMS.includes(p as Platform)))]
+
+/** só endereços https sem caracteres estranhos */
+export function httpsUrl(v: unknown): string | null {
+  const s = str(v, 600)
+  return s && /^https:\/\/[^\s"'<>\\]+$/.test(s) ? s : null
+}
+
+/** imagem embutida (PNG, JPG, GIF ou WebP em base64) até max caracteres, ou https */
+export function imageUrl(v: unknown, max: number): string | null {
+  if (typeof v !== 'string') return null
+  if (/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v)) return v.length <= max ? v : null
+  return httpsUrl(v)
+}
+
+function cleanGame(v: unknown): GameCard | null {
+  const g = obj(v)
+  const name = str(g.name, 120)
+  if (!name) return null
+  const unlocked = int(g.achievementsUnlocked, 100_000)
+  return {
+    id: int(g.id, 1e9),
+    name,
+    coverUrl: httpsUrl(g.coverUrl),
+    steamAppId: intOrNull(g.steamAppId),
+    platforms: platforms(g.platforms),
+    preferredPlatform: platformOrNull(g.preferredPlatform),
+    chosenPlatform: null,
+    installedPlatforms: [],
+    installed: false,
+    hoursPlayed: num(g.hoursPlayed, 1e6),
+    lastPlayedAt: numOrNull(g.lastPlayedAt, 1e11),
+    achievementsUnlocked: unlocked,
+    achievementsTotal: Math.max(unlocked, int(g.achievementsTotal, 100_000)),
+    hoursSource: g.hoursSource === 'app' ? 'app' : platformOrNull(g.hoursSource) ?? 'app',
+    accountLost: false,
+    subscription: g.subscription === true,
+    family: g.family === true,
+    emulation: null
+  }
+}
+
+function cleanAchievement(v: unknown): AchievementView | null {
+  const a = obj(v)
+  const name = str(a.name, 120)
+  if (!name) return null
+  const prog = obj(a.progress)
+  const total = int(prog.total, 1e9)
+  return {
+    id: int(a.id, 1e12),
+    gameId: int(a.gameId, 1e9),
+    gameName: str(a.gameName, 120) ?? '',
+    origin: oneOf(a.origin, ORIGINS, 'platform'),
+    platform: platformOrNull(a.platform),
+    name,
+    description: str(a.description, 300),
+    iconUrl: httpsUrl(a.iconUrl),
+    rarityPct: numOrNull(a.rarityPct, 100),
+    rarityTier: oneOf(a.rarityTier, TIERS, 'sem-dados'),
+    xp: int(a.xp, 1e6),
+    unlockedAt: numOrNull(a.unlockedAt, 1e11),
+    progress: total > 0 ? { current: Math.min(int(prog.current, 1e9), total), total } : null,
+    pending: false,
+    saveState: a.saveState === 'confirmed' || a.saveState === 'unverifiable' ? a.saveState : null
+  }
+}
+
+function cleanShowcase(v: unknown): ShowcaseEntry | null {
+  const e = obj(v)
+  if (e.kind === 'game') {
+    const game = cleanGame(e.game)
+    return game ? { kind: 'game', game } : null
+  }
+  if (e.kind === 'achievement') {
+    const achievement = cleanAchievement(e.achievement)
+    return achievement ? { kind: 'achievement', achievement } : null
+  }
+  return null
+}
+
+function cleanRecent(v: unknown): RecentActivity | null {
+  const r = obj(v)
+  const at = num(r.at, 1e11)
+  if (r.kind === 'unlock') {
+    const achievement = cleanAchievement(r.achievement)
+    return achievement ? { kind: 'unlock', at, achievement } : null
+  }
+  const gameName = str(r.gameName, 120)
+  if (!gameName) return null
+  const gameId = int(r.gameId, 1e9)
+  if (r.kind === 'session') return { kind: 'session', at, gameId, gameName, seconds: int(r.seconds, 1e8) }
+  if (r.kind === 'complete' || r.kind === 'start') return { kind: r.kind, at, gameId, gameName }
+  return null
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** As secções do perfil de outra pessoa, já limpas. */
+export function cleanProfilePage(v: unknown): ProfilePageView {
+  const p = obj(v)
+  const n = obj(p.numbers)
+  const act = obj(p.activity)
+  const L = FRIEND_PAGE_LIMITS
+  const today = typeof act.today === 'string' && DAY.test(act.today) ? act.today : ''
+  return {
+    bio: str(p.bio, 120) ?? '',
+    status: oneOf<ProfileStatus>(p.status, ['auto', 'ocupado'], 'auto'),
+    // o jogo aberto vem do perfil curto (sempre mais fresco)
+    playing: null,
+    favorite: cleanGame(p.favorite),
+    favoriteChosen: p.favoriteChosen === true,
+    numbers: {
+      games: int(n.games, 1e6), stores: int(n.stores, 50), hours: num(n.hours, 1e7), hoursThisMonth: num(n.hoursThisMonth, 1e4),
+      achievements: int(n.achievements, 1e7), achievementsThisMonth: int(n.achievementsThisMonth, 1e6),
+      completionPct: num(n.completionPct, 100), complete: int(n.complete, 1e6)
+    },
+    rarest: cleanAchievement(p.rarest),
+    showcase: arr(p.showcase, L.showcase).map(cleanShowcase).filter((e): e is ShowcaseEntry => e !== null),
+    showcaseChosen: p.showcaseChosen === true,
+    activity: {
+      today,
+      days: arr(act.days, L.days).flatMap((d) => {
+        const o = obj(d)
+        return typeof o.day === 'string' && DAY.test(o.day) ? [{ day: o.day, seconds: int(o.seconds, 86_400), unlocks: int(o.unlocks, 10_000) }] : []
+      })
+    },
+    stores: arr(p.stores, L.stores).flatMap((s) => {
+      const o = obj(s)
+      const platform = platformOrNull(o.platform)
+      return platform ? [{ platform, hours: num(o.hours, 1e7), achievements: int(o.achievements, 1e7) }] : []
+    }),
+    recent: arr(p.recent, L.recent).map(cleanRecent).filter((r): r is RecentActivity => r !== null),
+    completed: arr(p.completed, L.completed).flatMap((c) => {
+      const o = obj(c)
+      const game = cleanGame(o.game)
+      return game ? [{ game, at: numOrNull(o.at, 1e11) }] : []
+    }),
+    nearComplete: arr(p.nearComplete, L.near).flatMap((c) => {
+      const o = obj(c)
+      const game = cleanGame(o.game)
+      return game ? [{ game, left: int(o.left, 1e5) }] : []
+    })
+  }
+}
+
+/** A página do perfil de outra pessoa, já limpa; null se não for um objeto. */
+export function cleanFriendPage(v: unknown): FriendPage | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Obj
+  const L = FRIEND_PAGE_LIMITS
+  const b = obj(o.banner)
+  const bannerFile = b.kind === 'file' ? imageUrl(b.url, Math.ceil(L.banner * 1.4)) : null
+  const banner: BannerView = bannerFile
+    ? { kind: 'file', url: bannerFile }
+    : { kind: 'preset', key: BANNER_PRESETS.some((p) => p.key === b.key) ? (b.key as string) : BANNER_PRESETS[0].key }
+  const xpForNext = Math.max(1, int(o.xpForNext, 1e9))
+  return {
+    name: str(o.name, 40),
+    avatarUrl: imageUrl(o.avatarUrl, Math.ceil(L.avatar * 1.4)),
+    emblem: EMBLEMS.some((e) => e.key === o.emblem) ? (o.emblem as string) : null,
+    tags: [...new Set(arr(o.tags, 3).filter((t): t is string => TAGS.some((x) => x.key === t)))],
+    titleEffect: str(o.titleEffect, 20),
+    xpIntoLevel: Math.min(int(o.xpIntoLevel, 1e9), xpForNext),
+    xpForNext,
+    banner,
+    backgroundUrl: imageUrl(o.backgroundUrl, Math.ceil(L.background * 1.4)),
+    custom: parseProfileCustom(JSON.stringify(obj(o.custom))),
+    linked: [...new Set(arr(o.linked, 12).filter((x): x is string => typeof x === 'string' && LINKABLE.includes(x)))],
+    page: cleanProfilePage(o.page)
+  }
+}

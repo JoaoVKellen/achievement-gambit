@@ -8,6 +8,10 @@ on:
       - main
     paths:
       - 'server/**'
+      - 'src/shared/friendPage.ts'
+      - 'src/shared/profileCustom.ts'
+      - 'src/shared/profileLook.ts'
+      - 'src/shared/ambient.ts'
       - '.github/workflows/servidor-perfis.yml'
   workflow_dispatch:
 

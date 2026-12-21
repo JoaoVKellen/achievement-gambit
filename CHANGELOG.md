@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.16.2
+
+- Ver perfil, em Amigos, abre o perfil inteiro do teu amigo, tal como ele o vê: banner, cor, fundo, moldura, título, vitrine e as secções pela ordem que ele escolheu. Só para ver, com o botão Conversar ao lado.
+- O teu perfil passa a seguir para os amigos com a tua personalização e as imagens em tamanho reduzido (um GIF grande fica de fora). Continua a ser só para os teus amigos do Discord, e desliga-se em Definições › Discord.
+- Amigo que ainda não tem o Gambit: o botão Convidar abre a conversa com um convite já escrito, para enviares ou mudares.
+- Nova opção em Definições › Geral: fechar a janela deixa o Gambit em segundo plano, com um ícone junto ao relógio. As sessões, as conquistas e o atalho do overlay continuam. Para sair de vez, botão direito no ícone › Sair.
+
 ## 0.16.1
 
 - O teu perfil do Gambit partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.

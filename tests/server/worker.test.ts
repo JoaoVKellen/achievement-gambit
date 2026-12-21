@@ -163,4 +163,38 @@ describe('servidor de perfis', () => {
     expect(p?.showcase).toHaveLength(6)
     expect(p?.showcase[0].iconUrl).toBeNull()
   })
+
+  describe('página do perfil', () => {
+    const PAGINA = { name: 'João', emblem: 'coroa', custom: { accent: 'verde' }, page: { bio: 'olá' }, segredo: 'x' }
+    const get = async (id: string, token: string): Promise<{ pagina: { name: string; page: { bio: string } } | null }> =>
+      (await (await handle(req('GET', `/v1/pagina?id=${id}`, token), env, deps)).json()) as { pagina: { name: string; page: { bio: string } } | null }
+
+    it('guarda limpa e só os amigos do dono a leem', async () => {
+      await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos: [await friendKey('111111111111', '222222222222')] }), env, deps)
+      expect((await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', PAGINA), env, deps)).status).toBe(200)
+      expect(env.PERFIS.data.get('pagina:111111111111')).not.toContain('segredo')
+      const r = await get('111111111111', 'token-do-amigo-456')
+      expect(r.pagina?.name).toBe('João')
+      expect(r.pagina?.page.bio).toBe('olá')
+      expect((await get('111111111111', 'token-so-openid-789')).pagina).toBeNull()
+      expect((await get('111111111111', 'token-do-joao-123')).pagina?.name).toBe('João')
+    })
+
+    it('sem lista de amigos ninguém a lê; escritas seguidas esperam 60 s; apagar o perfil leva a página', async () => {
+      await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', PAGINA), env, deps)
+      expect((await get('111111111111', 'token-do-amigo-456')).pagina).toBeNull()
+      expect((await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', PAGINA), env, deps)).status).toBe(429)
+      now += 61_000
+      expect((await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', PAGINA), env, deps)).status).toBe(200)
+      await handle(req('DELETE', '/v1/perfil', 'token-do-joao-123'), env, deps)
+      expect(env.PERFIS.data.has('pagina:111111111111')).toBe(false)
+    })
+
+    it('recusa corpos grandes demais e IDs estranhos', async () => {
+      const big = { ...PAGINA, name: 'x'.repeat(950 * 1024) }
+      expect((await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', big), env, deps)).status).toBe(413)
+      expect((await handle(req('GET', '/v1/pagina?id=abc', 'token-do-amigo-456'), env, deps)).status).toBe(400)
+      expect((await handle(req('GET', '/v1/pagina?id=111111111111'), env, deps)).status).toBe(401)
+    })
+  })
 })

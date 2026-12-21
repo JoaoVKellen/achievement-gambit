@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChatMessage, DiscordView, FriendProfile, FriendStatus, FriendView } from '../../../shared/api'
+import type { ChatMessage, DiscordView, FriendStatus, FriendView } from '../../../shared/api'
 import { api, useData } from '../data'
-import { fmtNum } from '../format'
 import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconChat, IconUser } from '../components/Icons'
 import { Empty, PageTitle, Panel, Screen, SectionTitle } from '../components/ui'
+import { FriendProfileScreen } from './FriendProfile'
 
 const STATUS_LABEL: Record<FriendStatus, string> = { online: 'Online', idle: 'Ausente', dnd: 'Não incomodar', offline: 'Offline' }
 const SEND_ERRORS = {
@@ -54,10 +54,10 @@ export function DiscordConnect({ view }: { view: DiscordView }): JSX.Element {
   )
 }
 
-function Chat({ friend, onClose }: { friend: FriendView; onClose: () => void }): JSX.Element {
+function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClose: () => void; initialText?: string }): JSX.Element {
   const t = useTheme()
   const [msgs, setMsgs] = useState<ChatMessage[]>([])
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [err, setErr] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const live = useRef(true)
@@ -104,57 +104,6 @@ function Chat({ friend, onClose }: { friend: FriendView; onClose: () => void }):
   )
 }
 
-function FriendProfilePanel({ friend, onClose }: { friend: FriendView; onClose: () => void }): JSX.Element {
-  const t = useTheme()
-  const [p, setP] = useState<FriendProfile | null | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    api().getFriendProfile(friend.id).then((x) => live && setP(x)).catch(() => live && setP(null))
-    return () => { live = false }
-  }, [friend.id])
-  const stat = (label: string, value: string): JSX.Element => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 90 }}>
-      <span style={{ fontSize: 20, fontWeight: 700, color: t.text }}>{value}</span>
-      <span style={{ fontSize: 12, color: t.sub }}>{label}</span>
-    </div>
-  )
-  return (
-    <Panel style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <Avatar url={p?.discordAvatarUrl ?? friend.avatarUrl} name={friend.name} emblem={null} size={44} />
-        <div style={{ flex: 1 }}>
-          <strong style={{ fontSize: 17, color: t.text }}>{friend.name}</strong>
-          {p && <div style={{ fontSize: 13, color: t.sub }}>Nível {p.level}{p.title ? ` · ${p.title}` : ''}</div>}
-        </div>
-        <button type="button" aria-label="Fechar perfil" onClick={onClose} style={{ border: 0, background: 'none', color: t.sub, fontSize: 18, cursor: 'pointer' }}>×</button>
-      </div>
-      {p === undefined && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>A carregar…</p>}
-      {p === null && <p style={{ margin: 0, fontSize: 14, color: t.sub }}>Ainda não tem o Gambit, ou não partilha o perfil.</p>}
-      {p && (
-        <>
-          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-            {stat('jogos', fmtNum(p.stats.games))}
-            {stat('horas', fmtNum(Math.round(p.stats.hours)))}
-            {stat('conquistas', fmtNum(p.stats.achievements))}
-            {stat('lendárias', fmtNum(p.stats.legendary))}
-          </div>
-          {p.favorite && <p style={{ margin: 0, fontSize: 14, color: t.text }}>Favorito: <strong>{p.favorite.name}</strong> · {fmtNum(Math.round(p.favorite.hours))} h · {p.favorite.pct}%</p>}
-          {p.showcase.length > 0 && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {p.showcase.map((a, i) => (
-                <div key={i} title={`${a.name} · ${a.gameName}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 10px', borderRadius: 10, background: t.fill, fontSize: 13, color: t.text }}>
-                  {a.iconUrl && <img src={a.iconUrl} alt="" width={24} height={24} style={{ borderRadius: 6 }} />}
-                  <span>{a.name}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </Panel>
-  )
-}
-
 function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; onChat: () => void; onProfile: () => void }): JSX.Element {
   const t = useTheme()
   const dot = f.status === 'online' ? t.green : f.status === 'idle' ? t.gold : f.status === 'dnd' ? t.warn : t.sep
@@ -181,7 +130,7 @@ function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; 
 export function Friends(): JSX.Element {
   const t = useTheme()
   const { data: view, reload } = useData((a) => a.getDiscord(), [])
-  const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string } | null>(null)
+  const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string; text?: string } | null>(null)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     // os estados dos amigos mudam sem aviso: volta a ler de 30 em 30 s
@@ -193,6 +142,10 @@ export function Friends(): JSX.Element {
   }, [reload])
   if (!view) return <Screen><PageTitle>Amigos</PageTitle></Screen>
   const friend = open ? view.friends.find((f) => f.id === open.id) : undefined
+  // "Ver perfil": o perfil inteiro do amigo, no lugar da lista
+  if (friend && open?.kind === 'perfil' && view.status === 'ligado') {
+    return <FriendProfileScreen friend={friend} onBack={() => setOpen(null)} onChat={(text) => setOpen({ kind: 'chat', id: friend.id, text })} />
+  }
   const groups: [string, FriendView[]][] = [
     ['A jogar no Gambit', view.friends.filter((f) => f.playing)],
     ['Online', view.friends.filter((f) => !f.playing && f.status !== 'offline')],
@@ -208,8 +161,7 @@ export function Friends(): JSX.Element {
         </Panel>
       ) : (
         <>
-          {friend && open?.kind === 'chat' && <Chat key={friend.id} friend={friend} onClose={() => setOpen(null)} />}
-          {friend && open?.kind === 'perfil' && <FriendProfilePanel friend={friend} onClose={() => setOpen(null)} />}
+          {friend && open?.kind === 'chat' && <Chat key={friend.id} friend={friend} initialText={open.text} onClose={() => setOpen(null)} />}
           {view.friends.length === 0 && <Empty>Ainda não tens amigos no Discord.</Empty>}
           {groups.filter(([, list]) => list.length > 0).map(([title, list]) => (
             <section key={title} aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

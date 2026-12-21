@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AccountId, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
+import type { AccountId, BannerView, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
 import { MAX_BIO } from '../../../shared/api'
 import { ProgressBar } from '../components/ProgressBar'
 import { Screen } from '../components/ui'
@@ -18,7 +18,7 @@ import { fmtNum } from '../format'
 import { useTheme } from '../theme'
 
 /** Plataformas ligadas à conta, por ordem. Siglas até haver os ícones oficiais. */
-const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; color: string }[] = [
+export const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; color: string }[] = [
   { id: 'steam', name: 'Steam', short: 'ST', color: '#66C0F4' },
   { id: 'epic', name: 'Epic Games', short: 'EP', color: '#C9CED8' },
   { id: 'gog', name: 'GOG', short: 'GOG', color: '#B57BE6' },
@@ -30,7 +30,7 @@ const PLATFORM_CHIPS: { id: 'steam' | AccountId; name: string; short: string; co
 ]
 
 /** Grelha de 6 colunas das secções; numa janela estreita cada secção ocupa a linha toda. */
-const GRID_CSS = `
+export const GRID_CSS = `
 .pf-wrap{container-type:inline-size;container-name:pfgrid}
 .pf-cell{min-width:0;display:flex;flex-direction:column}
 .pf-cell>*{flex:1 1 auto}
@@ -38,9 +38,9 @@ const GRID_CSS = `
 `
 
 /** Imagem do banner (ficheiro do jogador ou o pré-definido com imagem), ou null nos gradientes. */
-function bannerImage(data: ProfileView): string | null {
-  if (data.banner.kind === 'file') return data.banner.url
-  return bannerSrc(data.banner.key) ?? null
+export function bannerImage(banner: BannerView): string | null {
+  if (banner.kind === 'file') return banner.url
+  return bannerSrc(banner.key) ?? null
 }
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
@@ -73,7 +73,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const bg = c?.background ?? 'jogo'
   useProfileScene({
     // "Arte do jogo" é uma escolha do perfil: aparece mesmo com as cores "Da app" no resto da app
-    art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(data) : data.backgroundUrl,
+    art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(data.banner) : data.backgroundUrl,
     blur: c?.blur,
     accent: c && c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: editing
@@ -157,7 +157,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
       <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 22, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
-          <Banner data={data} y={c.bannerY} dark={c.bannerDark} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
+          <Banner banner={data.banner} y={c.bannerY} dark={c.bannerDark} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
           {medals.length > 0 && (
             <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
@@ -270,10 +270,10 @@ function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boole
 }
 
 /** Banner com enquadramento e escurecer; a editar, arrasta-se para cima e para baixo para enquadrar. */
-function Banner({ data, y, dark, editing, onFrame }: { data: ProfileView; y: number; dark: number; editing: boolean; onFrame: (y: number) => void }): JSX.Element {
+export function Banner({ banner, y, dark, editing, onFrame }: { banner: BannerView; y: number; dark: number; editing: boolean; onFrame: (y: number) => void }): JSX.Element {
   const t = useTheme()
-  const key = data.banner.kind === 'preset' ? data.banner.key : null
-  const img = bannerImage(data)
+  const key = banner.kind === 'preset' ? banner.key : null
+  const img = bannerImage(banner)
   const fade = t.dark ? 'rgba(14,15,20,0.85)' : 'rgba(228,231,237,0.85)'
   const grab = useRef<{ startY: number; from: number; h: number } | null>(null)
   const [live, setLive] = useState<number | null>(null)
@@ -305,10 +305,15 @@ function Banner({ data, y, dark, editing, onFrame }: { data: ProfileView; y: num
 }
 
 function Platforms({ settings }: { settings: SettingsView | null }): JSX.Element | null {
-  const t = useTheme()
   if (!settings) return null
   const linked = (id: 'steam' | AccountId): boolean =>
     id === 'steam' ? settings.hasKey : settings.accounts.some((a) => a.id === id && a.status === 'ligado')
+  return <PlatformChips linked={linked} />
+}
+
+/** As lojas ligadas, em siglas (também no perfil dos amigos). */
+export function PlatformChips({ linked }: { linked: (id: 'steam' | AccountId) => boolean }): JSX.Element {
+  const t = useTheme()
   const count = PLATFORM_CHIPS.filter((p) => linked(p.id)).length
   return (
     <div role="group" aria-label={`Plataformas ligadas à conta: ${count} de ${PLATFORM_CHIPS.length}`} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>

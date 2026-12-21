@@ -93,6 +93,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
       <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28 }}>
         {tab === 'geral' && (
           <>
+            <BackgroundSection value={data.closeToTray} />
             <NotificationsSection value={data.notifications} />
             <UpdatesSection appVersion={data.appVersion} />
           </>
@@ -297,6 +298,32 @@ export const POSITION_LABELS: Record<ToastPosition, string> = {
   'inferior-esquerdo': 'Em baixo, à esquerda',
   'inferior-centro': 'Em baixo, ao centro',
   'inferior-direito': 'Em baixo, à direita'
+}
+
+/** Fechar a janela deixa a app em segundo plano, com o ícone junto ao relógio (0.16.2). */
+export function BackgroundSection({ value }: { value: boolean }): JSX.Element {
+  const t = useTheme()
+  const [on, setOn] = useState(value)
+  useEffect(() => setOn(value), [value])
+  const save = (next: boolean): void => {
+    setOn(next)
+    void api().setCloseToTray(next).catch(() => setOn(value))
+  }
+  return (
+    <section id="segundo-plano" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Ao fechar</SectionTitle>
+      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...pane(t) }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+          <input type="checkbox" checked={on} onChange={(e) => save(e.target.checked)} />
+          Fechar a janela deixa o Gambit em segundo plano
+        </label>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+          O Gambit fica com um ícone junto ao relógio e continua a contar as sessões, as conquistas e o atalho do overlay.
+          Clica no ícone para voltar a abrir; para sair de vez, clica com o botão direito e escolhe Sair.
+        </p>
+      </Panel>
+    </section>
+  )
 }
 
 const settingsOf = (v: NotificationSettings): NotificationSettings => ({ enabled: v.enabled, position: v.position, sound: v.sound, volume: v.volume })
