@@ -233,7 +233,7 @@ function PetCard({ ctx, onOpen }: { ctx: PetCtx; onOpen: (tab: PanelTab) => void
 /** O painel completo, por cima da app. Fecha com Esc, no X ou ao carregar fora. */
 function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; onTab: (t: PanelTab) => void; onClose: () => void }): JSX.Element {
   const t = useTheme()
-  const { view, battle, busy, error, anim, act, fight } = ctx
+  const { view, battle, busy, error, act, fight } = ctx
   const pet = view.active
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const tabsRef = useRef<(HTMLButtonElement | null)[]>([])
