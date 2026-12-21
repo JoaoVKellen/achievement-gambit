@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.12.6
+
+- Perfil à medida: o Editar perfil abre um painel ao lado e vês cada mudança logo no perfil. Escolhe a cor do perfil, o fundo da página (arte do jogo, o banner, liso ou uma imagem tua) com o desfoque, a moldura da foto (metal do nível a partir do nível 10, aura animada no nível 50), o enquadramento do banner e o nome a mostrar. Também podes esconder e reordenar as secções do perfil.
+
 ## 0.12.5
 
 - O chat do Discord no overlay mostra agora todos os teus amigos, e não só os que estão online. Os online aparecem primeiro, com um ponto verde, e a fila percorre-se com a roda do rato.
