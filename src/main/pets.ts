@@ -101,14 +101,16 @@ export function cardOf(p: Pet, now: number): PetCardView {
   }
 }
 
-/** O pet ativo para o perfil partilhado (só quando já chocou). */
 /** A personalização do perfil; quem já tinha começado o pet antes de ele ser opcional continua a vê-lo. */
 export function profileCustomOf(db: Db): ProfileCustom {
   const s = loadPets(db)
   return parseProfileCustom(repo.getSyncState(db, 'profile_custom'), { pet: s.pets.length > 0 || s.resetFromV1 === true })
 }
 
-/** O pet só se partilha com os amigos se o jogador tiver o Companheiro ligado no perfil. */
+/**
+ * O pet ativo para o perfil partilhado (só quando já chocou).
+ * Só se partilha com os amigos se o jogador tiver o Companheiro ligado no perfil.
+ */
 export function sharedPetOf(db: Db): SharedPet | null {
   if (profileCustomOf(db).hidden.includes('pet')) return null
   const s = loadPets(db)
