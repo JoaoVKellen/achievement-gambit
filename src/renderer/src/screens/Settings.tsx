@@ -11,6 +11,7 @@ import { AccountRow, AutoDetectRow } from './Accounts'
 import { ImageKeySection, PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
 import { DiscordConnect } from './Friends'
+import { EmulationSection } from './EmulationSettings'
 import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
 import { DARK_TONES, LIGHT_TONES, type Tone } from '../../../shared/tones'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
@@ -57,11 +58,12 @@ const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = 
   { value: 'icone', label: 'Só ícone' }
 ]
 
-export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'jogo' | 'musica' | 'precos'
+export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'musica' | 'precos'
 export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'geral', label: 'Geral' },
   { key: 'aparencia', label: 'Aparência' },
   { key: 'lojas', label: 'Lojas e contas' },
+  { key: 'emulacao', label: 'Emulação' },
   { key: 'jogo', label: 'No jogo' },
   { key: 'musica', label: 'Música e Discord' },
   { key: 'precos', label: 'Preços e imagens' }
@@ -176,6 +178,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
             </section>
           </>
         )}
+
+        {tab === 'emulacao' && <EmulationSection />}
 
         {tab === 'jogo' && (
           <>

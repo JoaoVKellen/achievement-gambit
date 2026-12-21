@@ -159,7 +159,7 @@ describe('Notificações', () => {
     const { unmount } = render(<Settings />)
     const list = await screen.findByRole('tablist', { name: 'Partes das definições' })
     const tabs = within(list).getAllByRole('tab')
-    expect(tabs.map((x) => x.textContent)).toEqual(['Geral', 'Aparência', 'Lojas e contas', 'No jogo', 'Música e Discord', 'Preços e imagens'])
+    expect(tabs.map((x) => x.textContent)).toEqual(['Geral', 'Aparência', 'Lojas e contas', 'Emulação', 'No jogo', 'Música e Discord', 'Preços e imagens'])
     expect(screen.getByRole('tab', { name: 'Geral' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('heading', { name: 'Notificações' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Aparência' })).toBeNull()

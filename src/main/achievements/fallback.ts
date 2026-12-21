@@ -44,6 +44,11 @@ export function fallbackCandidates(db: Db, nowSec: number): { id: number; name: 
       `SELECT g.id, g.name FROM games g
        WHERE NOT EXISTS (SELECT 1 FROM achievements a WHERE a.game_id = g.id AND a.origin = 'platform')
          AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = g.id AND p.platform = 'steam')
+         -- jogos de consola só por emulação: a lista da Steam é de outra versão do jogo
+         AND NOT (
+           EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = g.id AND p.platform = 'emulacao')
+           AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = g.id AND p.platform <> 'emulacao')
+         )
        ORDER BY g.id`
     )
     .all() as { id: number; name: string }[]

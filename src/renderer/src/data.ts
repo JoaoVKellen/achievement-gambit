@@ -32,7 +32,10 @@ export function useData<T>(load: (a: GambitApi) => Promise<T>, deps: unknown[]):
 const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {
   'sem-executavel': 'Este jogo não tem executável. Na página do jogo, usa Escolher executável.',
   launcher: 'Não foi possível abrir o launcher.',
-  'nao-encontrado': 'Este jogo já não está disponível nesta plataforma.'
+  'nao-encontrado': 'Este jogo já não está disponível nesta plataforma.',
+  'sem-emulador': 'Não há nenhum emulador para este sistema. Junta um em Definições › Emulação.',
+  'escolher-emulador': 'Escolhe o emulador para este jogo.',
+  'sem-ficheiro': 'O ficheiro deste jogo já não está na pasta. Vê as pastas em Definições › Emulação.'
 }
 
 const NATIVE_EXE_ERRORS: Record<NativeExeError, string | null> = {
@@ -50,5 +53,6 @@ export function nativeExeMessage(r: { ok: true } | { ok: false; error: NativeExe
 
 export function launchMessage(r: LaunchResult): string | null {
   if (r.ok) return null
+  if (r.error === 'launcher' && r.system) return 'O emulador não abriu. Vê em Definições › Emulação se ainda está na mesma pasta.'
   return r.error ? LAUNCH_ERRORS[r.error] : 'Não foi possível abrir o jogo.'
 }

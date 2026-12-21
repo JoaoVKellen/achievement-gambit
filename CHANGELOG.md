@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.16.0
+
+- Emulação: joga os teus jogos de consola pelos emuladores que já tens (RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, RPCS3, Cemu, Ryujinx, xemu, melonDS e mGBA). A app encontra sozinha os que estão instalados ou em pastas com o nome deles, e em Definições › Emulação podes juntar um emulador portátil.
+- Em Definições › Emulação escolhe a pasta dos jogos de cada consola. Os jogos entram na Biblioteca com o nome limpo (sem região nem versão), a etiqueta "PS2 · PCSX2" e a capa da caixa. Há um filtro Emulação na Biblioteca, e o nome muda-se em Opções do jogo.
+- Jogar abre o jogo no emulador, em ecrã inteiro, e as horas contam enquanto o emulador estiver aberto. Se tiveres mais do que um emulador para a mesma consola, a app pergunta qual, e podes lembrar a escolha para todos os jogos dessa consola.
+- A app só lê os nomes dos ficheiros das pastas que escolheres. Nunca descarrega jogos, BIOS, firmware ou chaves, nem lê as pastas onde os emuladores os guardam.
+
 ## 0.15.1
 
 - Grande ronda de correções. Uma chave da Steam nova que seja recusada já não apaga a que funcionava.

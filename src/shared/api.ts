@@ -8,9 +8,10 @@ export type { AmbientPalette } from './ambient'
 export type { OverlayLayout, OverlayWidgetConfig, OverlayWidgetId } from './overlayLayout'
 export type { SoundChoice } from './sounds'
 import type { SwitchConfirm } from './gamepad'
+import type { EmulatorId, SystemId } from './emulation'
 export type { PadKind, SwitchConfirm } from './gamepad'
 
-export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'nintendo' | 'native'
+export type Platform = 'steam' | 'epic' | 'ea' | 'ubisoft' | 'gog' | 'xbox' | 'battlenet' | 'rockstar' | 'psn' | 'nintendo' | 'native' | 'emulacao'
 export type Origin = 'platform' | 'save' | 'app'
 export type RarityTier = 'lendaria' | 'epica' | 'rara' | 'incomum' | 'comum' | 'sem-dados'
 /** Aparência do tema escuro: vidro fosco ou painéis sólidos. */
@@ -90,7 +91,47 @@ export interface GameCard {
   subscription: boolean
   /** jogo partilhado pela Steam Family (de outra pessoa da família) */
   family: boolean
+  /** jogo de consola aberto por um emulador do jogador: sistema e emulador ("PS2 · PCSX2") */
+  emulation?: GameEmulation | null
 }
+
+export interface GameEmulation {
+  system: SystemId
+  /** "PS2", "GameCube"… */
+  systemShort: string
+  /** emulador que o abre (o escolhido, ou o único que há); null se houver vários por escolher ou nenhum */
+  emulator: string | null
+  /** ficheiro do jogo */
+  path: string
+}
+
+/** Emulador encontrado neste PC (Definições › Emulação). */
+export interface EmulatorView {
+  id: EmulatorId
+  name: string
+  exePath: string
+  /** sistemas que lança (no RetroArch, os que têm núcleo instalado) */
+  systems: SystemId[]
+  /** juntado à mão (pode sair da lista) */
+  manual: boolean
+}
+
+export interface RomFolderView {
+  system: SystemId
+  path: string
+}
+
+export interface EmulationView {
+  emulators: EmulatorView[]
+  folders: RomFolderView[]
+  /** emulador escolhido para cada sistema */
+  choices: Partial<Record<SystemId, EmulatorId>>
+  /** jogos na biblioteca de cada sistema */
+  games: Partial<Record<SystemId, number>>
+}
+
+export type AddEmulatorResult = { ok: true; name: string } | { ok: false; error: 'cancelado' | 'desconhecido' | 'nao-encontrado' }
+export type AddRomFolderResult = { ok: true; path: string } | { ok: false; error: 'cancelado' | 'invalida' | 'bloqueada' }
 
 export interface GameView extends GameCard {
   /** origin 'platform' ou 'save' */
@@ -545,7 +586,13 @@ export type ToastPayload =
   | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }
   | { kind: 'challenge'; title: string; xp: number; rewardTitle: string | null; dark: boolean }
 
-export type LaunchResult = { ok: boolean; error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' }
+export type LaunchResult = {
+  ok: boolean
+  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro'
+  /** jogos de emulação: o sistema e, em 'escolher-emulador', os emuladores à escolha */
+  system?: SystemId
+  emulators?: { id: EmulatorId; name: string }[]
+}
 
 /** Fontes de preços que pedem chave pessoal (guardada cifrada, só no PC). */
 export type PriceSourceId = 'ggdeals'
@@ -927,6 +974,17 @@ export interface GambitApi {
   getStoreAchievements(appId: number): Promise<StoreAchievementsView>
   /** Loja: junta o jogo à biblioteca, em Nativo e por instalar */
   addStoreGame(ref: StoreGameRef): Promise<AddStoreGameResult>
+  /** Emulação (0.16.0): emuladores que o jogador já tem e as pastas dos jogos dele */
+  getEmulation(): Promise<EmulationView>
+  /** janela do Windows para escolher o .exe de um emulador portátil */
+  addEmulator(): Promise<AddEmulatorResult>
+  removeEmulator(exePath: string): Promise<void>
+  /** janela do Windows para escolher a pasta dos jogos de um sistema */
+  addRomFolder(system: SystemId): Promise<AddRomFolderResult>
+  removeRomFolder(system: SystemId, path: string): Promise<void>
+  setSystemEmulator(system: SystemId, emulator: EmulatorId | null): Promise<void>
+  /** joga com este emulador (e lembra-o para o sistema, se pedido) */
+  playEmulated(gameId: number, emulator: EmulatorId, remember: boolean): Promise<LaunchResult>
   setPriceKey(source: PriceSourceId, key: string): Promise<SetPriceKeyResult>
   clearPriceKey(source: PriceSourceId): Promise<void>
   /** chave gratuita da SteamGridDB, para as capas dos jogos que a Steam não tem; fica cifrada só neste PC */
@@ -1171,6 +1229,13 @@ export const INVOKE_METHODS = [
   'openStoreOffer',
   'getStoreAchievements',
   'addStoreGame',
+  'getEmulation',
+  'addEmulator',
+  'removeEmulator',
+  'addRomFolder',
+  'removeRomFolder',
+  'setSystemEmulator',
+  'playEmulated',
   'setPriceKey',
   'clearPriceKey',
   'setImageKey',

@@ -18,7 +18,9 @@ export const PLATFORM_ICON_PATHS: Record<Platform, string> = {
   rockstar: 'M5.971 6.816h3.241c1.469 0 2.741-.448 2.741-2.084 0-1.3-1.117-1.576-2.19-1.576H6.748l-.777 3.66Zm12.834 8.753h5.168l-4.664 3.228.755 5.087-4.041-3.07L10.599 24l2.536-5.392s-2.95-3.075-2.947-3.075c-.198-.262-.265-.936-.265-1.226 0-.367.024-.739.049-1.134.028-.451.058-.933.058-1.476 0-1.338-.59-2.038-2.036-2.038H5.283l-1.18 5.525H.026L3.269 0h7.672c2.852 0 5.027.702 5.027 3.936 0 2.276-1.12 3.894-3.592 4.233v.045c1.162.276 1.598 1.062 1.598 2.527 0 .585-.018 1.098-.034 1.581-.015.428-.03.834-.03 1.243 0 .525.137 1.382.48 1.968h.567l3.028-5.06.82 5.096Zm-1.233-2.948-2.187 3.654h-3.457l2.103 2.189-1.73 3.672 3.777-2.218 2.976 2.263-.553-3.731 3.093-2.139h-3.43l-.592-3.69Z',
   psn: 'M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z',
   nintendo: 'M8.5 3H10v18H8.5A5.5 5.5 0 0 1 3 15.5v-7A5.5 5.5 0 0 1 8.5 3zM7 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7-4h1.5A5.5 5.5 0 0 1 21 8.5v7a5.5 5.5 0 0 1-5.5 5.5H14zm3 9.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
-  native: 'M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6z'
+  native: 'M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6z',
+  // comando genérico (jogos de consola abertos por um emulador)
+  emulacao: 'M7 6h10a5 5 0 0 1 5 5v2.5a3.5 3.5 0 0 1-6.3 2.1L14.5 14h-5l-1.2 1.6A3.5 3.5 0 0 1 2 13.5V11a5 5 0 0 1 5-5zm-.5 3v1.75H4.75v1.5H6.5V14H8v-1.75h1.75v-1.5H8V9zm10 .25a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'
 }
 
 /** Como aparecem os botões e etiquetas das lojas (Definições › Aparência). */
@@ -43,11 +45,13 @@ export function PlatformIcon({ p, size = 14, title }: { p: Platform; size?: numb
  * Só o ícone continua a ter o nome para leitores de ecrã e como dica ao passar o rato.
  * `short` usa o nome curto (Epic em vez de Epic Games); `prefix` vai antes do nome (ex.: "+ ").
  */
-export function PlatformLabel({ p, short = false, size = 14, prefix = '', style }: {
+export function PlatformLabel({ p, short = false, size = 14, prefix = '', style, label }: {
   p: Platform; short?: boolean; size?: number; prefix?: string; style?: CSSProperties
+  /** texto no lugar do nome da loja (jogos de emulação: "PS2 · PCSX2") */
+  label?: string
 }): JSX.Element {
   const mode = usePlatformLabels()
-  const name = short ? PLATFORM_SHORT[p] : PLATFORM_NAMES[p]
+  const name = label ?? (short ? PLATFORM_SHORT[p] : PLATFORM_NAMES[p])
   if (mode === 'nome') return <>{prefix}{name}</>
   if (mode === 'icone') {
     return (
@@ -63,6 +67,12 @@ export function PlatformLabel({ p, short = false, size = 14, prefix = '', style 
       <span>{prefix}{name}</span>
     </span>
   )
+}
+
+/** "PS2 · PCSX2" (ou só "PS2" quando o emulador ainda não está escolhido); undefined se não for de emulação. */
+export function emulationText(e: { systemShort: string; emulator: string | null } | null | undefined): string | undefined {
+  if (!e) return undefined
+  return e.emulator ? `${e.systemShort} · ${e.emulator}` : e.systemShort
 }
 
 /** Para os filtros: o que se vê no botão da loja, ou undefined quando é só o nome (fica o texto). */

@@ -1,4 +1,6 @@
 import { matchesSearch } from '../shared/search'
+import { emulationLabel, emulationLinks } from './emulation/config'
+import type { SystemId } from '../shared/emulation'
 import type { Db } from './db/database'
 import { parseProfileCustom } from '../shared/profileCustom'
 import * as repo from './db/repo'
@@ -188,8 +190,20 @@ export function cards(db: Db): GameCard[] {
     if (links.some((l) => l.subscription && l.inAccount) && !links.some((o) => o.platform === 'steam' || o.platform === 'native' || (o.inAccount && !o.subscription))) subscription.add(gameId)
   }
   const times = repo.playTimes(db)
+  // jogos de emulação: sistema e emulador do cartão ("PS2 · PCSX2")
+  const emu = emulationLinks(db)
+  const labels = new Map<SystemId, { systemShort: string; emulator: string | null }>()
+  const labelOf = (system: SystemId): { systemShort: string; emulator: string | null } => {
+    let l = labels.get(system)
+    if (!l) {
+      l = emulationLabel(db, system)
+      labels.set(system, l)
+    }
+    return l
+  }
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
+    const e = emu.get(g.id)?.[0]
     const time = times.get(g.id) ?? { seconds: 0, source: 'app' as const }
     return {
       id: g.id,
@@ -210,7 +224,8 @@ export function cards(db: Db): GameCard[] {
       family: family.has(g.id),
       lastPlayedAt: last.get(g.id) ?? null,
       achievementsUnlocked: c?.unlocked ?? 0,
-      achievementsTotal: c?.total ?? 0
+      achievementsTotal: c?.total ?? 0,
+      ...(e ? { emulation: { system: e.system, path: e.path, ...labelOf(e.system) } } : {})
     }
   })
 }

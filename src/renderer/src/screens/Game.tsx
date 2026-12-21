@@ -5,12 +5,13 @@ import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails
 import { BuyTab } from '../components/BuyTab'
 import { IconBack, IconPlay } from '../components/Icons'
 import { NativeOptions } from '../components/NativeOptions'
+import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
-import { PlatformLabel } from '../components/PlatformLabel'
+import { PlatformLabel, emulationText } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { api, useData } from '../data'
 import { useAmbientArt } from '../ambient'
-import { actionLabel, launchChoices, mainPlatform, useLauncher } from '../launch'
+import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
@@ -89,7 +90,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
       <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
         <Banner game={game} />
         <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {game.platforms.map((p) => <span key={p} style={chip}><PlatformLabel p={p} /></span>)}
+          {game.platforms.map((p) => <span key={p} style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
           <span style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
         <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
@@ -99,7 +100,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
           </p>
         )}
         <div style={{ position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {game.installed ? (
+          {game.installed || isEmulatedOnly(game) ? (
             <button type="button" onClick={() => void launch.start(game, 'play')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
               <IconPlay />Jogar
@@ -121,7 +122,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Jogar na <PlatformLabel p={p} size={16} /></span>
             </button>
           ))}
-          {game.native && (
+          {(game.native || game.emulation) && (
             <button type="button" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}
               style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: showOptions ? 'rgba(255,255,255,0.16)' : 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
               Opções
@@ -166,6 +167,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
       </section>
 
       {game.native && showOptions && <NativeOptions game={game} onRemoved={onBack} />}
+      {!game.native && game.emulation && showOptions && <EmulationOptions game={game} />}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />

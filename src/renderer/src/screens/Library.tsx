@@ -8,7 +8,7 @@ import { api, nativeExeMessage, useData } from '../data'
 import { useLauncher } from '../launch'
 import { PLATFORM_SHORT, useTheme } from '../theme'
 
-const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native']
+const PLATFORMS: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native', 'emulacao']
 type State = 'todos' | 'instalados' | 'nao-instalados'
 
 /** Filtros e pesquisa da Biblioteca: ficam guardados ao abrir um jogo e voltar. */

@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.16.0',
+    items: [
+      'Emulação: joga os teus jogos de consola pelos emuladores que já tens (RetroArch, Dolphin, PCSX2, DuckStation, PPSSPP, RPCS3, Cemu, Ryujinx, xemu, melonDS e mGBA). A app encontra sozinha os que estão instalados ou em pastas com o nome deles, e em Definições › Emulação podes juntar um emulador portátil.',
+      'Em Definições › Emulação escolhe a pasta dos jogos de cada consola. Os jogos entram na Biblioteca com o nome limpo (sem região nem versão), a etiqueta "PS2 · PCSX2" e a capa da caixa. Há um filtro Emulação na Biblioteca, e o nome muda-se em Opções do jogo.',
+      'Jogar abre o jogo no emulador, em ecrã inteiro, e as horas contam enquanto o emulador estiver aberto. Se tiveres mais do que um emulador para a mesma consola, a app pergunta qual, e podes lembrar a escolha para todos os jogos dessa consola.',
+      'A app só lê os nomes dos ficheiros das pastas que escolheres. Nunca descarrega jogos, BIOS, firmware ou chaves, nem lê as pastas onde os emuladores os guardam.'
+    ]
+  },
+  {
     version: '0.15.1',
     items: [
       'Grande ronda de correções. Uma chave da Steam nova que seja recusada já não apaga a que funcionava.',

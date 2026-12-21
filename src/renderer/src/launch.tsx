@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { ActivityView, GameCard, Platform } from '../../shared/api'
+import type { ActivityView, GameCard, LaunchResult, Platform } from '../../shared/api'
+import type { EmulatorId } from '../../shared/emulation'
+import { systemInfo } from '../../shared/emulation'
 import { ProgressBar } from './components/ProgressBar'
 import { PlatformLabel } from './components/PlatformLabel'
 import { api, launchMessage, nativeExeMessage } from './data'
@@ -19,7 +21,7 @@ export function launchChoices(g: LaunchGame, kind: LaunchKind): Platform[] {
     const p = g.preferredPlatform ?? g.platforms[0]
     return p ? [p] : []
   }
-  return g.platforms.filter((p) => p !== 'native')
+  return g.platforms.filter((p) => p !== 'native' && p !== 'emulacao')
 }
 
 /** A loja a usar sem perguntar, 'perguntar' quando há várias e nenhuma lembrada, ou null se não há nenhuma. */
@@ -39,9 +41,14 @@ export function isNativeOnly(g: Pick<LaunchGame, 'platforms'>): boolean {
   return g.platforms.every((p) => p === 'native')
 }
 
+/** Jogo de consola que só se abre por um emulador do jogador. */
+export function isEmulatedOnly(g: Pick<LaunchGame, 'platforms'>): boolean {
+  return g.platforms.length > 0 && g.platforms.every((p) => p === 'emulacao')
+}
+
 /** "Jogar", "Instalar", "Escolher executável" (jogo sem loja sem .exe) ou, para jogos só de consola, "Ver na loja". */
 export function actionLabel(g: LaunchGame): 'Jogar' | 'Instalar' | 'Ver na loja' | 'Escolher executável' {
-  if (g.installed) return 'Jogar'
+  if (g.installed || isEmulatedOnly(g)) return 'Jogar'
   if (isNativeOnly(g)) return 'Escolher executável'
   const c = launchChoices(g, 'install')
   return c.length > 0 && c.every((p) => CONSOLE_PLATFORMS.includes(p)) ? 'Ver na loja' : 'Instalar'
@@ -79,8 +86,16 @@ interface Pending {
   choices: Platform[]
 }
 
+/** Jogo de emulação com vários emuladores para o sistema e nenhum escolhido. */
+interface EmuPending {
+  game: LaunchGame
+  systemName: string
+  emulators: { id: EmulatorId; name: string }[]
+}
+
 export function LaunchProvider({ children }: { children: ReactNode }): JSX.Element {
   const [pending, setPending] = useState<Pending | null>(null)
+  const [emuPending, setEmuPending] = useState<EmuPending | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [poke, setPoke] = useState(0)
 
@@ -93,7 +108,11 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
   const run = useCallback(async (g: LaunchGame, kind: LaunchKind, p?: Platform): Promise<void> => {
     setError(null)
     try {
-      const r = kind === 'play' ? await api().play(g.id, p) : await api().install(g.id, p as Platform)
+      const r: LaunchResult = kind === 'play' ? await api().play(g.id, p) : await api().install(g.id, p as Platform)
+      if (r.error === 'escolher-emulador' && r.emulators && r.emulators.length > 0) {
+        setEmuPending({ game: g, systemName: r.system ? systemInfo(r.system).name : 'este sistema', emulators: r.emulators })
+        return
+      }
       setError(launchMessage(r))
     } catch {
       setError('Não foi possível abrir o jogo.')
@@ -114,6 +133,8 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
         return
       }
       if (platform) return run(g, kind, platform)
+      // jogo de consola só por emulação: abre sempre pelo emulador (se o ficheiro faltar, diz porquê)
+      if (isEmulatedOnly(g)) return run(g, 'play', 'emulacao')
       const pick = pickPlatform(g, kind)
       if (pick === 'perguntar') {
         setPending({ game: g, kind, choices: launchChoices(g, kind) })
@@ -143,6 +164,20 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
             setPending(null)
             if (remember) void api().setChosenPlatform(game.id, p).catch(() => undefined)
             void run(game, kind, p)
+          }}
+        />
+      )}
+      {emuPending && (
+        <EmulatorChoice
+          pending={emuPending}
+          onCancel={() => setEmuPending(null)}
+          onChoose={(id, remember) => {
+            const { game } = emuPending
+            setEmuPending(null)
+            setError(null)
+            void api().playEmulated(game.id, id, remember)
+              .then((r) => setError(launchMessage(r)), () => setError('Não foi possível abrir o jogo.'))
+              .finally(() => setPoke((n) => n + 1))
           }}
         />
       )}
@@ -210,6 +245,62 @@ export function StoreChoice({
   )
 }
 
+/** Pop-up a perguntar o emulador quando há vários para o sistema do jogo. */
+export function EmulatorChoice({
+  pending, onChoose, onCancel
+}: { pending: EmuPending; onChoose: (id: EmulatorId, remember: boolean) => void; onCancel: () => void }): JSX.Element {
+  const t = useTheme()
+  const [remember, setRemember] = useState(true)
+  const { game, systemName, emulators } = pending
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  return (
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
+      style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}
+    >
+      <div
+        role="dialog" aria-modal="true" aria-label={`Escolher o emulador para jogar ${game.name}`}
+        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+      >
+        <div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>Com que emulador?</div>
+          <div style={{ marginTop: 4, fontSize: 13, color: t.sub }}>Tens {emulators.length} emuladores para {systemName}.</div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {emulators.map((e, i) => (
+            <button
+              key={e.id} type="button" autoFocus={i === 0} onClick={() => onChoose(e.id, remember)} className="ag-chip"
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: 12,
+                border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer'
+              }}
+            >
+              <span>{e.name}</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: t.sub }}>Jogar</span>
+            </button>
+          ))}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: t.sub, cursor: 'pointer' }}>
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          Lembrar a escolha para os jogos de {systemName}
+        </label>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button" onClick={onCancel}
+            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function fmtGb(bytes: number): string {
   return `${(bytes / 1024 ** 3).toLocaleString('pt-PT', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`
 }
@@ -227,6 +318,7 @@ const NO_SIGNAL: Partial<Record<Platform, { app: string; sub?: string }>> = {
 }
 
 export function noSignalText(platform: Platform): { title: string; detail: string } {
+  if (platform === 'emulacao') return { title: 'O emulador não abriu o jogo', detail: 'Abre o emulador uma vez sozinho para ver se precisa de alguma configuração. Em Definições › Emulação podes escolher outro.' }
   if (platform === 'native') return { title: 'O jogo não abriu', detail: 'O executável não arrancou. Em Opções do jogo podes escolher outro.' }
   const store = PLATFORM_SHORT[platform]
   const n = NO_SIGNAL[platform]
@@ -254,7 +346,7 @@ export function activityText(a: ActivityView): { title: string; detail: string |
     case 'instalado':
       return { title: 'Instalado', detail: 'Pronto a jogar.' }
     case 'a-iniciar':
-      return { title: `A iniciar pela ${store}…`, detail: null }
+      return { title: a.platform === 'emulacao' ? 'A abrir o emulador…' : `A iniciar pela ${store}…`, detail: null }
     case 'a-jogar':
       return { title: 'Bom jogo!', detail: 'A sessão está a ser contada.' }
     case 'sem-sinal':

@@ -58,6 +58,9 @@ export function playTarget(link: PlatformLink, exePath: string | null): LaunchTa
     case 'native':
       if (!exePath) throw new Error('Jogo nativo sem caminho do executável')
       return { kind: 'exe', value: exePath }
+    case 'emulacao':
+      // lança-se pelo emulador (ver emulation/launch), não por aqui
+      throw new Error('Jogo de emulação')
   }
 }
 
@@ -93,6 +96,7 @@ export function installTarget(link: PlatformLink): string | null {
     case 'nintendo':
       return null
     case 'native':
+    case 'emulacao':
       return null
   }
 }

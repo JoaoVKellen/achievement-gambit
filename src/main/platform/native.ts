@@ -208,7 +208,7 @@ export function createNativeDetector(opts: NativeOptions): Detector {
 /** Tira jogos "sem loja" que estão dentro da pasta de um jogo de uma loja (a loja já o conhece). */
 export function dropNativeInsideStores(games: DetectedGame[]): DetectedGame[] {
   const dirs = games
-    .filter((g) => g.platform !== 'native' && g.installDir)
+    .filter((g) => g.platform !== 'native' && g.platform !== 'emulacao' && g.installDir)
     .map((g) => (g.installDir as string).toLowerCase().replace(/[\\/]+$/, ''))
   return games.filter((g) => {
     if (g.platform !== 'native' || !g.installDir) return true

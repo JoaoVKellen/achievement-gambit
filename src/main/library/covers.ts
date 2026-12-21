@@ -4,6 +4,8 @@ import * as repo from '../db/repo'
 import { findSteamApp } from '../achievements/fallback'
 import { appIdKey } from '../saves/engine'
 import { findSgdbGame, sgdbCover } from './steamGridDb'
+import { emulationLinks } from '../emulation/config'
+import { findLibretroCover } from '../emulation/covers'
 
 /** Um jogo sem capa volta a ser procurado ao fim de uma semana (pode entrar na Steam entretanto). */
 export const COVER_RETRY_S = 7 * 24 * 3600
@@ -44,12 +46,16 @@ export async function findCovers(deps: { db: Db; http: Fetch; nowSec: number; lo
     deps.log(`Capas: leitura falhou (${String(e)})`)
     return 0
   }
+  const emu = emulationLinks(db)
   for (const g of candidates) {
     try {
+      // jogos de consola: primeiro a capa da caixa (libretro), pelo nome do ficheiro do jogo
+      const e = emu.get(g.id)?.[0]
+      let url = e ? await findLibretroCover(deps.http, e.system, e.path, g.name) : null
       // o plano de recurso das conquistas pode já ter encontrado o jogo na Steam
       const known = Number(repo.getSyncState(db, appIdKey(g.id)))
-      const appId = Number.isInteger(known) && known > 0 ? known : await findSteamApp(deps.http, g.name)
-      let url = appId !== null ? steamHeaderUrl(appId) : null
+      const appId = url ? null : Number.isInteger(known) && known > 0 ? known : await findSteamApp(deps.http, g.name)
+      if (!url && appId !== null) url = steamHeaderUrl(appId)
       if (!url && deps.sgdbKey) {
         const sgdbId = await findSgdbGame(deps.http, deps.sgdbKey, g.name)
         if (sgdbId !== null) url = await sgdbCover(deps.http, deps.sgdbKey, sgdbId)

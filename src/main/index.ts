@@ -37,6 +37,7 @@ import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
 import { winRegistry } from './platform/winRegistry'
+import { createEmulationDetector } from './emulation/detector'
 import { createSpotifyOpener } from './music/spotifyApp'
 import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadSteamKey, type SecretStore } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
@@ -78,7 +79,13 @@ const detectNative = createNativeDetector({
   knownGame: (name) => (db ? findAksGame(db, name)?.name ?? null : null),
   now: Date.now
 })
-const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative]
+/** Emulação: emuladores que o jogador já tem e os jogos das pastas que escolheu (Definições › Emulação). */
+const detectEmulation = createEmulationDetector({
+  db: () => db ?? null,
+  env: process.env,
+  extraRoots: () => (db ? [...readFolders(db, 'game_folders'), ...readFolders(db, 'game_folders_auto')] : [])
+})
+const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative, detectEmulation]
 
 let db: Db
 
@@ -591,9 +598,9 @@ if (!app.requestSingleInstanceLock()) {
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
-          pickExe: async () => {
+          pickExe: async (title?: string) => {
             const opts = {
-              title: 'Escolher o executável do jogo',
+              title: title ?? 'Escolher o executável do jogo',
               properties: ['openFile' as const],
               filters: [{ name: 'Executável', extensions: ['exe'] }]
             }
@@ -612,12 +619,14 @@ if (!app.requestSingleInstanceLock()) {
             return file ? readFile(file) : null
           },
           fs: nodeFileSystem,
+          reg: winRegistry,
+          env: process.env,
           openPath: async (dir) => {
             const err = await shell.openPath(dir)
             if (err) throw new Error(err)
           },
-          pickFolder: async () => {
-            const opts = { title: 'Escolher uma pasta de jogos', properties: ['openDirectory' as const] }
+          pickFolder: async (title?: string) => {
+            const opts = { title: title ?? 'Escolher uma pasta de jogos', properties: ['openDirectory' as const] }
             const r = mainWindow ? await dialog.showOpenDialog(mainWindow, opts) : await dialog.showOpenDialog(opts)
             return r.canceled ? null : (r.filePaths[0] ?? null)
           },
