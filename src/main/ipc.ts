@@ -597,6 +597,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     receivePetEgg: async () => pets.receiveEgg(),
     feedPet: async (id, all) => pets.feed(id, all),
     bathePet: async (id) => pets.bathe(id),
+    waterPet: async (id) => pets.water(id),
     setPetSleeping: async (id, sleeping) => pets.sleep(id, sleeping),
     setActivePet: async (id) => pets.setActive(id),
     setPetHome: async (id, home) => pets.setHome(id, home),

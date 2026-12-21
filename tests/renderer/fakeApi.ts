@@ -130,6 +130,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     receivePetEgg: vi.fn(async () => petsEmpty),
     feedPet: vi.fn(async () => petsEmpty),
     bathePet: vi.fn(async () => petsEmpty),
+    waterPet: vi.fn(async () => petsEmpty),
     setPetSleeping: vi.fn(async () => petsEmpty),
     setActivePet: vi.fn(async () => petsEmpty),
     setPetHome: vi.fn(async () => petsEmpty),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BREED_COST, FEED_COST, PetError, bathe, breed, canBreed, emptyState, feed, homesUnlocked, levelOf, moodOf, parseState,
+  BREED_COST, FEED_COST, PetError, bathe, breed, canBreed, emptyState, feed, giveWater, homesUnlocked, levelOf, moodOf, parseState,
   phaseOf, poolOf, receiveFirstEgg, setSleeping, tick, xpForLevel, type PetState
 } from '../../src/shared/pets/core'
 import { seededRng } from '../../src/shared/pets/rng'
@@ -91,9 +91,32 @@ describe('cuidados', () => {
   })
 
   it('humor pelas barras', () => {
-    expect(moodOf({ food: 60, clean: 60, energy: 60 })).toBe('feliz')
-    expect(moodOf({ food: 10, clean: 90, energy: 90 })).toBe('triste')
-    expect(moodOf({ food: 40, clean: 90, energy: 90 })).toBe('normal')
+    expect(moodOf({ food: 60, water: 60, clean: 60, energy: 60 })).toBe('feliz')
+    expect(moodOf({ food: 10, water: 90, clean: 90, energy: 90 })).toBe('triste')
+    expect(moodOf({ food: 40, water: 90, clean: 90, energy: 90 })).toBe('normal')
+    expect(moodOf({ food: 90, water: 10, clean: 90, energy: 90 })).toBe('triste')
+  })
+
+  it('a água é de graça, enche a sede e a sede desce mais depressa que a fome', () => {
+    let s = receiveFirstEgg(emptyState(), 10000, T0, seededRng(3))
+    s = feed(s, 'p1', 10000, T0)
+    const before = s.pets[0].needs
+    s = { ...s, pets: [tick(s.pets[0], T0 + DAY)] }
+    const p = s.pets[0]
+    expect(before.water - p.needs.water).toBeGreaterThan(before.food - p.needs.food)
+    const spent = s.spent
+    s = giveWater(s, 'p1', T0 + DAY)
+    expect(s.pets[0].needs.water).toBe(100)
+    expect(s.spent).toBe(spent)
+    s = setSleeping(s, 'p1', true, T0 + DAY)
+    expect(() => giveWater(s, 'p1', T0 + DAY)).toThrow(/dormir/)
+  })
+
+  it('pets guardados antes da água começam com a sede cheia', () => {
+    const old = { ...receiveFirstEgg(emptyState(), 100, T0, seededRng(1)) }
+    const raw = JSON.parse(JSON.stringify(old))
+    delete raw.pets[0].needs.water
+    expect(parseState(JSON.stringify(raw)).pets[0].needs.water).toBe(100)
   })
 })
 

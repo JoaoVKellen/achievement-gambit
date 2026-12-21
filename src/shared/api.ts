@@ -823,6 +823,8 @@ export interface GambitApi {
   /** all = dar toda a reserva de uma vez */
   feedPet(petId: string, all?: boolean): Promise<PetsView>
   bathePet(petId: string): Promise<PetsView>
+  /** água é de graça */
+  waterPet(petId: string): Promise<PetsView>
   setPetSleeping(petId: string, sleeping: boolean): Promise<PetsView>
   setActivePet(petId: string): Promise<PetsView>
   setPetHome(petId: string, home: string): Promise<PetsView>
@@ -1098,6 +1100,7 @@ export const INVOKE_METHODS = [
   'receivePetEgg',
   'feedPet',
   'bathePet',
+  'waterPet',
   'setPetSleeping',
   'setActivePet',
   'setPetHome',
@@ -1240,7 +1243,7 @@ export interface PetCardView {
   xpNextLevel: number | null
   rare: boolean
   hatched: boolean
-  needs: { food: number; clean: number; energy: number }
+  needs: { food: number; water: number; clean: number; energy: number }
   sleeping: boolean
   mood: 'feliz' | 'normal' | 'triste'
   home: string

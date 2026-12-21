@@ -2,7 +2,7 @@ import type { Db } from './db/database'
 import * as repo from './db/repo'
 import {
   BATTLE_XP_LOSS, BATTLE_XP_PER_DAY, BATTLE_XP_WIN, BREED_COOLDOWN_SEC, BREED_COST, BREED_MIN_LEVEL, FEED_COST, HOMES,
-  MAX_LEVEL, PHASE_NAMES, PetError, bathe, breed, cleanNickname, feed, findPet, homesUnlocked, levelOf, moodFactor, moodOf,
+  MAX_LEVEL, PHASE_NAMES, PetError, bathe, breed, giveWater, cleanNickname, feed, findPet, homesUnlocked, levelOf, moodFactor, moodOf,
   nameOf, parseState, phaseOf, poolOf, randomGenes, receiveFirstEgg, replacePet, setSleeping, tick, xpForLevel,
   type HomeId, type Pet, type PetState
 } from '../shared/pets/core'
@@ -67,7 +67,7 @@ export function cardOf(p: Pet, now: number): PetCardView {
     xpNextLevel: level >= MAX_LEVEL ? null : xpForLevel(level + 1),
     rare: pet.rare,
     hatched: pet.hatched,
-    needs: { food: Math.round(pet.needs.food), clean: Math.round(pet.needs.clean), energy: Math.round(pet.needs.energy) },
+    needs: { food: Math.round(pet.needs.food), water: Math.round(pet.needs.water), clean: Math.round(pet.needs.clean), energy: Math.round(pet.needs.energy) },
     sleeping: pet.sleeping,
     mood: moodOf(pet.needs),
     home: pet.home,
@@ -182,6 +182,10 @@ export function createPets(deps: PetsDeps) {
 
     bathe(id: unknown): PetsView {
       return update((s) => bathe(s, requirePet(s, id).id, now()))
+    },
+
+    water(id: unknown): PetsView {
+      return update((s) => giveWater(s, requirePet(s, id).id, now()))
     },
 
     sleep(id: unknown, sleeping: unknown): PetsView {

@@ -2,7 +2,7 @@ import { SPECIES, STAT_KEYS, speciesById, type Species, type Stats } from './spe
 import { pick, randInt, type Rng } from './rng'
 
 /**
- * Regras do pet: reserva de XP, nível e fases, cuidados (fome, higiene, energia), ovos e criação.
+ * Regras do pet: reserva de XP, nível e fases, cuidados (fome, sede, higiene, energia), ovos e criação.
  * Tudo puro: o estado entra e sai, as horas vêm de fora (segundos Unix).
  */
 
@@ -24,6 +24,7 @@ export const RARE_ODDS_RARE_PARENT = 16
 const HOUR = 3600
 /** descidas por dia */
 const FOOD_PER_DAY = 25
+const WATER_PER_DAY = 35
 const CLEAN_PER_DAY = 20
 const ENERGY_PER_DAY = 30
 /** a dormir, a energia sobe isto por hora */
@@ -44,6 +45,7 @@ export type HomeId = (typeof HOMES)[number]['id']
 
 export interface Needs {
   food: number
+  water: number
   clean: number
   energy: number
 }
@@ -128,7 +130,7 @@ export function statsAt(sp: Species, genes: Stats, level: number): Stats {
 
 /** +5% com tudo acima de 50, −10% com alguma barra abaixo de 20 */
 export function moodFactor(needs: Needs): number {
-  const v = [needs.food, needs.clean, needs.energy]
+  const v = [needs.food, needs.water, needs.clean, needs.energy]
   if (v.some((x) => x < 20)) return 0.9
   if (v.every((x) => x > 50)) return 1.05
   return 1
@@ -164,6 +166,7 @@ export function tick(pet: Pet, now: number): Pet {
   const energy = pet.sleeping ? pet.needs.energy + SLEEP_ENERGY_PER_HOUR * hours : pet.needs.energy - ENERGY_PER_DAY * days
   const needs = {
     food: clamp(pet.needs.food - FOOD_PER_DAY * days),
+    water: clamp(pet.needs.water - WATER_PER_DAY * days),
     clean: clamp(pet.needs.clean - CLEAN_PER_DAY * days),
     energy: clamp(energy)
   }
@@ -186,7 +189,7 @@ export function feed(state: PetState, petId: string, playerXp: number, now: numb
   if (p.sleeping) throw new PetError('Está a dormir. Acorda-o primeiro.')
   const n = Math.max(1, Math.min(can, Math.floor(meals)))
   const cost = n * FEED_COST
-  const base = p.hatched ? p.needs : { food: 40, clean: 100, energy: 100 }
+  const base = p.hatched ? p.needs : { food: 40, water: 100, clean: 100, energy: 100 }
   const fed: Pet = { ...p, hatched: true, xp: p.xp + cost, needs: { ...base, food: clamp(base.food + FEED_FOOD * n) } }
   return replacePet({ ...state, spent: state.spent + cost }, fed)
 }
@@ -196,6 +199,14 @@ export function bathe(state: PetState, petId: string, now: number): PetState {
   if (!p.hatched) throw new PetError('Os ovos não tomam banho.')
   if (p.sleeping) throw new PetError('Está a dormir. Acorda-o primeiro.')
   return replacePet(state, { ...p, needs: { ...p.needs, clean: 100 } })
+}
+
+/** Água é de graça: enche a sede. */
+export function giveWater(state: PetState, petId: string, now: number): PetState {
+  const p = tick(findPet(state, petId), now)
+  if (!p.hatched) throw new PetError('Os ovos não bebem.')
+  if (p.sleeping) throw new PetError('Está a dormir. Acorda-o primeiro.')
+  return replacePet(state, { ...p, needs: { ...p.needs, water: 100 } })
 }
 
 export function setSleeping(state: PetState, petId: string, sleeping: boolean, now: number): PetState {
@@ -220,7 +231,7 @@ function newPet(state: PetState, speciesId: string, genes: Stats, rare: boolean,
     rare,
     bornAt: now,
     hatched: false,
-    needs: { food: 100, clean: 100, energy: 100 },
+    needs: { food: 100, water: 100, clean: 100, energy: 100 },
     sleeping: false,
     tickAt: now,
     home: 'ninho',
@@ -316,7 +327,11 @@ export function parseState(raw: string | null): PetState {
   try {
     const v = JSON.parse(raw) as PetState
     if (!v || v.version !== 1 || !Array.isArray(v.pets)) return emptyState()
-    return { ...emptyState(), ...v, pets: v.pets.filter((p) => p && typeof p.id === 'string' && speciesById(p.speciesId)) }
+    const pets = v.pets
+      .filter((p) => p && typeof p.id === 'string' && speciesById(p.speciesId))
+      // guardados antes da água: começam com a sede cheia
+      .map((p) => (typeof p.needs?.water === 'number' ? p : { ...p, needs: { ...p.needs, water: 100 } }))
+    return { ...emptyState(), ...v, pets }
   } catch {
     return emptyState()
   }

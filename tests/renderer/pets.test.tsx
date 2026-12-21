@@ -10,7 +10,7 @@ function card(over: Partial<PetCardView> = {}): PetCardView {
     id: 'p1', speciesId: 'brasa', speciesName: 'Brasa', blurb: '', name: 'Brasa', nickname: null,
     element: 'fogo', elementName: 'Fogo', level: 12, phase: 'jovem', phaseName: 'Jovem', xp: 3000,
     xpLevelStart: 2880, xpNextLevel: 3380, rare: false, hatched: true,
-    needs: { food: 70, clean: 15, energy: 90 }, sleeping: false, mood: 'normal', home: 'ninho',
+    needs: { food: 70, water: 60, clean: 15, energy: 90 }, sleeping: false, mood: 'normal', home: 'ninho',
     stats: { hp: 40, atk: 25, def: 20, spd: 22 }, genes: { hp: 10, atk: 20, def: 5, spd: 31 },
     moves: [
       { name: 'Faísca', kind: 'basico', power: 55, accuracy: 100, pp: 25, maxPp: 25, description: 'Golpe de fogo.' },
