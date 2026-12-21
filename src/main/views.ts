@@ -1,6 +1,6 @@
 import type { Db } from './db/database'
 import * as repo from './db/repo'
-import { buildGameStats } from './steam/sync'
+import { buildAllGameStats, buildGameStats, type GameStatsBundle } from './steam/sync'
 import { evaluateAppAchievements } from './xp/appAchievements'
 import { evaluateBadges, titlesFor, type BadgeInput, type BadgeState } from './xp/badges'
 import { levelFromXp, rarityTier } from './xp/rules'
@@ -81,14 +81,22 @@ const ACH_SELECT = `SELECT a.id, a.game_id AS gameId, g.name AS gameName, a.orig
   FROM achievements a JOIN games g ON g.id = a.game_id
   LEFT JOIN unlocks u ON u.achievement_id = a.id`
 
+const BULK_AFTER = 8
+
 /** Progresso das conquistas da app por desbloquear é calculado na leitura (uma vez por jogo). */
 function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
   const cache = new Map<number, Map<string, { current: number; total: number } | null>>()
+  // poucos jogos: lê jogo a jogo; a partir de BULK_AFTER jogos lê todos de uma vez (lista de todas as conquistas)
+  let all: ((gameId: number) => GameStatsBundle) | null = null
+  const statsOf = (gameId: number): GameStatsBundle => {
+    if (!all && cache.size >= BULK_AFTER) all = buildAllGameStats(db)
+    return all ? all(gameId) : buildGameStats(db, gameId)
+  }
   const lockedProgress = (gameId: number, apiName: string): { current: number; total: number } | null => {
     let m = cache.get(gameId)
     if (!m) {
       m = new Map()
-      for (const r of evaluateAppAchievements(buildGameStats(db, gameId).stats)) m.set(r.id, r.progress)
+      for (const r of evaluateAppAchievements(statsOf(gameId).stats)) m.set(r.id, r.progress)
       cache.set(gameId, m)
     }
     return m.get(apiName) ?? null
