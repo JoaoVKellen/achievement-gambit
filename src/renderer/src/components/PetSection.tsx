@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, ReactNode } from 'react'
 import type { PetBattleView, PetCardView, PetFighterView, PetLearnView, PetMoveKind, PetMoveView, PetOpponent, PetsView } from '../../../shared/api'
 import { ELEMENT_COLORS, ELEMENT_NAMES, isElement } from '../../../shared/pets/elements'
+import { SPECIES } from '../../../shared/pets/species'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
 import { pane } from '../glass'
@@ -260,7 +261,10 @@ function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; on
         <div style={{ padding: '16px 18px 12px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginRight: 'auto' }}>
             <h2 id="petpanel-h" style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>{pet && pet.hatched ? pet.name : 'Companheiro'}</h2>
-            <span style={{ fontSize: 12, color: t.sub }}>{fmtNum(view.pool)} XP na reserva</span>
+            <span style={{ fontSize: 12, color: t.sub, display: 'flex', alignItems: 'center', gap: 6 }}>
+              {pet && pet.hatched && <><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: elColor(pet.element) }} />{pet.elementName} · Nv. {pet.level} · </>}
+              {fmtNum(view.pool)} XP na reserva
+            </span>
           </div>
           {!battle && (
             <div role="tablist" aria-label="Partes do pet" style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 12, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
@@ -515,27 +519,71 @@ function Homes({ view, pet, busy, onPick }: { view: PetsView; pet: PetCardView; 
   )
 }
 
+/**
+ * Coleção à maneira da proposta C: os teus pets em cima e, por baixo, as 25 espécies. As que tens
+ * aparecem a cores, as que já viste num amigo aparecem esbatidas e as outras são silhuetas com "?".
+ */
 function Collection({ view, busy, onPick }: { view: PetsView; busy: boolean; onPick: (id: string) => void }): JSX.Element {
   const t = useTheme()
+  const owned = new Set(view.pets.filter((p) => p.hatched).map((p) => p.speciesId))
+  const seen = new Set(view.friends.map((f) => f.pet.speciesId))
+  const found = SPECIES.filter((sp) => owned.has(sp.id)).length
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
-        {view.pets.map((p) => {
-          const on = view.active?.id === p.id
-          return (
-            <button
-              key={p.id} type="button" aria-pressed={on} disabled={busy || on} onClick={() => onPick(p.id)}
-              aria-label={on ? `${p.hatched ? p.name : 'Ovo'}: pet ativo` : `Mostrar ${p.hatched ? p.name : 'o ovo'} no perfil`}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '10px 8px', borderRadius: 14, border: 0, background: on ? t.accentSoft : t.fill, boxShadow: on ? `inset 0 0 0 1px ${t.ring}` : 'none', color: t.text, font: 'inherit', cursor: on ? 'default' : 'pointer' }}
-            >
-              <PetSprite speciesId={p.speciesId} phase={p.phase as PetPhase} rare={p.rare} size={84} action={p.sleeping ? 'dormir' : 'parado'} />
-              <strong style={{ fontSize: 13 }}>{p.hatched ? p.name : 'Ovo'}</strong>
-              <span style={{ fontSize: 11, color: t.sub }}>{p.hatched ? `${p.speciesName} · Nv. ${p.level}` : 'Por chocar'}</span>
-            </button>
-          )
-        })}
-      </div>
-      <span style={{ fontSize: 12, color: t.sub }}>O pet ativo é o que aparece no teu perfil e o que os teus amigos podem desafiar. Cabem 12 na coleção.</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <section aria-labelledby="pet-col-mine" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+          <h3 id="pet-col-mine" style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Os teus pets</h3>
+          <span style={{ fontSize: 12, color: t.sub }}>{view.pets.length} de 12</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 10 }}>
+          {view.pets.map((p) => {
+            const on = view.active?.id === p.id
+            return (
+              <button
+                key={p.id} type="button" aria-pressed={on} disabled={busy || on} onClick={() => onPick(p.id)}
+                aria-label={on ? `${p.hatched ? p.name : 'Ovo'}: pet ativo` : `Mostrar ${p.hatched ? p.name : 'o ovo'} no perfil`}
+                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '10px 8px', borderRadius: 14, border: 0, background: on ? t.accentSoft : t.fill, boxShadow: on ? `inset 0 0 0 1px ${t.ring}` : 'none', color: t.text, font: 'inherit', cursor: on ? 'default' : 'pointer' }}
+              >
+                <PetSprite speciesId={p.speciesId} phase={p.phase as PetPhase} rare={p.rare} size={80} action={p.sleeping ? 'dormir' : 'parado'} />
+                <strong style={{ fontSize: 13 }}>{p.hatched ? p.name : 'Ovo'}</strong>
+                <span style={{ fontSize: 11, color: t.sub, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  {p.hatched && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 4, background: elColor(p.element) }} />}
+                  {p.hatched ? `${p.speciesName} · Nv. ${p.level}` : 'Por chocar'}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <span style={{ fontSize: 12, color: t.sub }}>O pet ativo é o que aparece no teu perfil e o que os teus amigos podem desafiar.</span>
+      </section>
+      <section aria-labelledby="pet-col-dex" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+          <h3 id="pet-col-dex" style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Espécies</h3>
+          <span style={{ fontSize: 12, color: t.sub }}>{found} de {SPECIES.length} descobertas</span>
+        </div>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8 }}>
+          {SPECIES.map((sp) => {
+            const mine = owned.has(sp.id)
+            const friend = !mine && seen.has(sp.id)
+            const known = mine || friend
+            const state = mine ? 'Tens' : friend ? 'Vista num amigo' : 'Por descobrir'
+            return (
+              <li key={sp.id} aria-label={known ? `${sp.name}: ${state}` : 'Espécie por descobrir'}
+                style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '8px 6px 8px', borderRadius: 12, background: t.fill, boxShadow: mine ? `inset 0 0 0 1px ${t.edge}` : 'none' }}>
+                <div aria-hidden="true" style={{ filter: known ? (friend ? 'saturate(0.35) opacity(0.6)' : 'none') : 'brightness(0) opacity(0.35)' }}>
+                  <PetSprite speciesId={sp.id} phase="adulto" size={64} />
+                </div>
+                {!known && <span aria-hidden="true" style={{ position: 'absolute', top: 26, fontSize: 18, fontWeight: 700, color: t.sub }}>?</span>}
+                <span style={{ fontSize: 12, fontWeight: 600, color: known ? t.text : t.sub, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  {known && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 4, background: elColor(sp.element) }} />}
+                  {known ? sp.name : '???'}
+                </span>
+                <span style={{ fontSize: 10.5, color: t.sub }}>{state}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
     </div>
   )
 }

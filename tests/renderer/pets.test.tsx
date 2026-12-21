@@ -162,4 +162,17 @@ describe('Pet no perfil', () => {
     await open()
     expect(await screen.findByText(/Luta justa, os dois no nível 30/)).toBeTruthy()
   })
+  it('na Coleção mostra as 25 espécies: as tuas, as vistas num amigo e silhuetas por descobrir', async () => {
+    const pet = card()
+    const friendPet = { speciesId: 'kitsu', nickname: null, level: 30, phase: 'adulto' as const, genes: { hp: 1, atk: 1, def: 1, spd: 1 }, rare: false }
+    installFakeApi({ getPets: async () => started(pet, { friends: [{ friendId: 'f1', friendName: 'Rui', pet: friendPet, speciesName: 'Kitsu', element: 'sombra' }] }) })
+    render(<PetSection />)
+    await open('Coleção')
+    expect(screen.getByText('1 de 25 descobertas')).toBeTruthy()
+    const dex = screen.getByRole('heading', { name: 'Espécies' }).closest('section')!
+    expect(within(dex).getAllByRole('listitem')).toHaveLength(25)
+    expect(within(dex).getByLabelText('Brasa: Tens')).toBeTruthy()
+    expect(within(dex).getByLabelText('Kitsu: Vista num amigo')).toBeTruthy()
+    expect(within(dex).getAllByLabelText('Espécie por descobrir')).toHaveLength(23)
+  })
 })
