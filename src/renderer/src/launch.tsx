@@ -213,6 +213,30 @@ function fmtGb(bytes: number): string {
   return `${(bytes / 1024 ** 3).toLocaleString('pt-PT', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`
 }
 
+/** A loja (ou o executável) não abriu o jogo a tempo: o que costuma ser e o que fazer. */
+const NO_SIGNAL: Partial<Record<Platform, { app: string; sub?: string }>> = {
+  steam: { app: 'Steam' },
+  epic: { app: 'Epic Games Launcher' },
+  ea: { app: 'EA app', sub: 'EA Play' },
+  ubisoft: { app: 'Ubisoft Connect', sub: 'Ubisoft+' },
+  gog: { app: 'GOG Galaxy' },
+  xbox: { app: 'app Xbox', sub: 'Game Pass' },
+  battlenet: { app: 'Battle.net' },
+  rockstar: { app: 'Rockstar Games Launcher' }
+}
+
+export function noSignalText(platform: Platform): { title: string; detail: string } {
+  if (platform === 'native') return { title: 'O jogo não abriu', detail: 'O executável não arrancou. Em Opções do jogo podes escolher outro.' }
+  const store = PLATFORM_SHORT[platform]
+  const n = NO_SIGNAL[platform]
+  if (!n) return { title: 'O jogo não abriu', detail: `Vê se a ${store} está à espera de alguma coisa (login, atualização).` }
+  const sub = n.sub ? ` Se veio do ${n.sub}, a subscrição tem de estar ativa.` : ''
+  return {
+    title: `A ${store} não abriu o jogo`,
+    detail: `Confirma que entraste na ${n.app} com a conta que tem o jogo.${sub} Se a loja estiver a atualizar, espera um pouco.`
+  }
+}
+
 /** Texto do pop-up para cada fase. */
 export function activityText(a: ActivityView): { title: string; detail: string | null } {
   const store = PLATFORM_SHORT[a.platform]
@@ -233,7 +257,7 @@ export function activityText(a: ActivityView): { title: string; detail: string |
     case 'a-jogar':
       return { title: 'Bom jogo!', detail: 'A sessão está a ser contada.' }
     case 'sem-sinal':
-      return { title: 'O jogo não abriu', detail: `Vê se a ${store} está à espera de alguma coisa (login, atualização).` }
+      return noSignalText(a.platform)
   }
 }
 
