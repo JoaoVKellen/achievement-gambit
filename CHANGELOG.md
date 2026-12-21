@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.12.0
+
+- Big Picture: a app em ecrã inteiro para a TV, toda pelo comando. Abre no botão da barra de cima, em Definições › Big Picture ou com View + Menu no comando.
+- Funciona com comandos Xbox, PlayStation e Switch, e os botões no ecrã mostram os símbolos do teu comando.
+- Ao ligar um comando, a app pergunta se queres mudar para o Big Picture. Com o rato e o teclado fica tudo como sempre.
+- Dentro do Big Picture: Início, Biblioteca, Conquistas, Perfil, a página de cada jogo e um Centro de controlo com a música, os amigos e a sessão.
+
 ## 0.11.3
 
 - Descobrir: há uma barra de pesquisa no topo para procurar qualquer jogo à venda na Steam, Epic e GOG, sempre com o preço mais baixo entre a loja e as keys.
