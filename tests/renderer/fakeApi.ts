@@ -106,7 +106,7 @@ export const settings: SettingsView = {
 }
 
 export const petsEmpty: PetsView = {
-  started: false, pool: 0, feedCost: 50, breedCost: 500, breedMinLevel: 25, active: null, pets: [],
+  started: false, eggChoices: 3, pool: 0, feedCost: 50, breedCost: 500, breedMinLevel: 25, active: null, pets: [],
   homes: [{ id: 'ninho', name: 'Ninho', level: 1, unlocked: true }], battlesWithXpLeft: 3, friends: [], battle: null
 }
 

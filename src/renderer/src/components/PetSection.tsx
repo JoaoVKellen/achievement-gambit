@@ -19,6 +19,11 @@ const STAT_LABEL = { hp: 'Vida', atk: 'Ataque', def: 'Defesa', spd: 'Velocidade'
 const STATUS_LABEL: Record<NonNullable<PetFighterView['status']>, string> = { queimado: 'Queimado', paralisado: 'Paralisado', congelado: 'Congelado', adormecido: 'A dormir' }
 const MOOD_LABEL: Record<PetCardView['mood'], string> = { feliz: 'Está feliz', normal: 'Está bem', triste: 'Está em baixo: precisa de cuidados' }
 
+/** A letra da app (App.tsx): o painel abre num portal fora da app e não a herda sozinho. */
+const APP_FONT = 'Inter, system-ui, sans-serif'
+/** Cores dos ovos à escolha: só para os distinguir, não dizem nada da espécie. */
+const EGG_TINTS = ['none', 'hue-rotate(150deg) saturate(1.2)', 'hue-rotate(260deg) saturate(1.1)']
+
 const elColor = (e: string): string => (isElement(e) ? ELEMENT_COLORS[e] : '#A3A8B5')
 
 function errorText(e: unknown): string {
@@ -108,6 +113,8 @@ const PET_UI_CSS = `
 .ag-need:hover:not(:disabled){transform:scale(1.08)}
 .ag-need circle.ag-need-val{transition:stroke-dasharray .6s ease}
 .ag-petpanel{animation:agPetPanel .28s cubic-bezier(.2,.8,.3,1)}
+.ag-egg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.ag-egg:hover:not(:disabled),.ag-egg:focus-visible{transform:translateY(-6px) scale(1.06)}
 @keyframes agPetPanel{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.ag-need{transition:none}.ag-petpanel{animation:none}}
 `
@@ -181,6 +188,38 @@ function CareRings({ pet, ctx }: { pet: PetCardView; ctx: PetCtx }): JSX.Element
   )
 }
 
+/** O nome no quadrado do perfil; sem nome dado, convida a dar um. */
+function PetName({ pet, busy, onSave }: { pet: PetCardView; busy: boolean; onSave: (name: string | null) => void }): JSX.Element {
+  const t = useTheme()
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(pet.nickname ?? '')
+  useEffect(() => { setName(pet.nickname ?? ''); setEditing(false) }, [pet.id, pet.nickname])
+  const save = (): void => { onSave(name.trim() || null); setEditing(false) }
+  if (editing) {
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); save() }} style={{ display: 'flex', gap: 6 }}>
+        <input
+          autoFocus value={name} maxLength={16} aria-label="Nome do pet" placeholder={pet.speciesName}
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false) }}
+          style={{ flex: 1, minWidth: 0, height: 30, padding: '0 8px', borderRadius: 9, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, fontWeight: 700 }}
+        />
+        <Btn primary onClick={save} disabled={busy} style={{ height: 30, padding: '0 10px', fontSize: 12 }}>Guardar</Btn>
+      </form>
+    )
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+      <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+        <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pet.name}</span>
+        <button type="button" onClick={() => setEditing(true)} style={{ border: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0, whiteSpace: 'nowrap' }}>
+          {pet.nickname ? 'Mudar nome' : 'Dar nome'}
+        </button>
+      </span>
+      <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap' }}>{pet.phaseName} · Nv. {pet.level}</span>
+    </div>
+  )
+}
+
 /** O quadrado do perfil. */
 function PetCard({ ctx, onOpen }: { ctx: PetCtx; onOpen: (tab: PanelTab) => void }): JSX.Element {
   const t = useTheme()
@@ -196,10 +235,22 @@ function PetCard({ ctx, onOpen }: { ctx: PetCtx; onOpen: (tab: PanelTab) => void
         {view.started && <IconButton label="Abrir o painel do pet" onClick={() => onOpen('cuidar')}><IconExpand /></IconButton>}
       </div>
       <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 140, borderRadius: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', background: `radial-gradient(70% 60% at 50% 78%, ${glow}2E 0%, ${glow}00 70%)` }}>
-        <PetSprite
-          speciesId={pet?.speciesId ?? 'ouro'} phase={pet ? (pet.phase as PetPhase) : 'ovo'} action={!pet || egg ? 'parado' : action} rare={pet?.rare ?? false} size={150}
-          label={!pet ? 'Ovo por receber' : egg ? 'Ovo por chocar' : `${pet.name}, ${pet.speciesName}`}
-        />
+        {!view.started ? (
+          <div role="group" aria-label="Ovos à escolha" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 6, paddingBottom: 6 }}>
+            {Array.from({ length: Math.max(1, view.eggChoices) }, (_, i) => (
+              <button key={i} type="button" className="ag-egg" disabled={busy} onClick={() => act(api().receivePetEgg(i), 'feliz')}
+                aria-label={`Escolher o ovo ${i + 1}`}
+                style={{ padding: 0, border: 0, background: 'none', cursor: busy ? 'wait' : 'pointer', filter: EGG_TINTS[i % EGG_TINTS.length] }}>
+                <PetSprite speciesId="ouro" phase="ovo" size={84} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <PetSprite
+            speciesId={pet?.speciesId ?? 'ouro'} phase={pet ? (pet.phase as PetPhase) : 'ovo'} action={egg ? 'parado' : action} rare={pet?.rare ?? false} size={150}
+            label={!pet ? 'Ovo' : egg ? 'Ovo por chocar' : `${pet.name}, ${pet.speciesName}`}
+          />
+        )}
         {battle && (
           <button type="button" onClick={() => onOpen('lutas')} style={{ position: 'absolute', top: 8, left: 8, padding: '3px 9px', borderRadius: 999, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>Luta a decorrer</button>
         )}
@@ -207,9 +258,8 @@ function PetCard({ ctx, onOpen }: { ctx: PetCtx; onOpen: (tab: PanelTab) => void
       {error && <p role="alert" style={{ margin: 0, fontSize: 12, color: t.warn }}>{error}</p>}
       {!view.started ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>Tens um ovo à tua espera</span>
-          <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.45 }}>Um de 25 companheiros, ao acaso. Cresce com o XP que ganhas a jogar.</span>
-          <Btn primary onClick={() => act(api().receivePetEgg(), 'feliz')} disabled={busy}>Receber o ovo</Btn>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Escolhe o teu ovo</span>
+          <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.45 }}>Cada ovo guarda um de 25 companheiros, mas não sabes qual. Cresce com o XP que ganhas a jogar.</span>
         </div>
       ) : pet && egg ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -219,10 +269,7 @@ function PetCard({ ctx, onOpen }: { ctx: PetCtx; onOpen: (tab: PanelTab) => void
         </div>
       ) : pet ? (
         <>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pet.name}</span>
-            <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap' }}>{pet.phaseName} · Nv. {pet.level}</span>
-          </div>
+          <PetName pet={pet} busy={busy} onSave={(n) => act(api().renamePet(pet.id, n))} />
           <CareRings pet={pet} ctx={ctx} />
           <span style={{ fontSize: 11, color: t.sub, textAlign: 'center' }}>{fmtNum(view.pool)} XP na reserva</span>
         </>
@@ -254,7 +301,7 @@ function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; on
   }
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
-      style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(6,8,14,0.5)', WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32, boxSizing: 'border-box' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 80, fontFamily: APP_FONT, background: 'rgba(6,8,14,0.5)', WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32, boxSizing: 'border-box' }}>
       <style>{PETS_CSS + PET_UI_CSS}</style>
       <div role="dialog" aria-modal="true" aria-labelledby="petpanel-h" className="ag-petpanel"
         style={{ width: 'min(980px, 100%)', maxHeight: '100%', display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', background: t.solid ? t.surface : t.glassStrong, ...(!t.solid ? { WebkitBackdropFilter: 'blur(30px) saturate(175%)', backdropFilter: 'blur(30px) saturate(175%)' } : {}), border: `1px solid ${t.edge}`, boxShadow: '0 30px 80px rgba(0,0,0,0.45)', color: t.text }}>
@@ -392,7 +439,7 @@ function PetMain({ pet, ctx }: { pet: PetCardView; ctx: PetCtx }): JSX.Element {
           ) : (
             <>
               <h3 style={{ margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{egg ? 'Ovo misterioso' : pet.name}</h3>
-              {!egg && <button type="button" onClick={() => setRenaming(true)} style={{ border: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Mudar nome</button>}
+              {!egg && <button type="button" onClick={() => setRenaming(true)} style={{ border: 0, background: 'none', color: t.accentText, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>{pet.nickname ? 'Mudar nome' : 'Dar nome'}</button>}
             </>
           )}
         </div>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
-import { setSyncState } from '../../src/main/db/repo'
-import { createPets, sharedPetOf, type PetsDeps } from '../../src/main/pets'
+import { getSyncState, setSyncState } from '../../src/main/db/repo'
+import { createPets, profileCustomOf, sharedPetOf, type PetsDeps } from '../../src/main/pets'
 import { seededRng } from '../../src/shared/pets/rng'
 import { xpForLevel } from '../../src/shared/pets/core'
 import type { SharedPet } from '../../src/shared/api'
@@ -85,6 +85,34 @@ describe('serviço dos pets', () => {
     pets.feed(id)
     expect(() => pets.setHome(id, 'vulcao')).toThrow(/fechada/)
     expect(() => pets.setHome(id, 'ninho')).not.toThrow()
+  })
+
+  it('escolher um de 3 ovos: a oferta não muda ao reabrir e o escolhido é o que nasce', () => {
+    const pets = service()
+    expect(pets.view().eggChoices).toBe(3)
+    const offer = JSON.parse(getSyncState(db, 'pets')!).eggOffer as string[]
+    expect(offer).toHaveLength(3)
+    pets.view()
+    expect(JSON.parse(getSyncState(db, 'pets')!).eggOffer).toEqual(offer)
+    const v = pets.receiveEgg(2)
+    expect(v.eggChoices).toBe(0)
+    expect(JSON.parse(getSyncState(db, 'pets')!).pets[0].speciesId).toBe(offer[2])
+    expect(() => pets.receiveEgg('1')).toThrow()
+  })
+
+  it('um pet da 0.17.0 recomeça, mas o Companheiro continua ligado no perfil', () => {
+    const pets = service()
+    pets.receiveEgg()
+    const old = JSON.parse(getSyncState(db, 'pets')!)
+    setSyncState(db, 'pets', JSON.stringify({ ...old, version: 1 }))
+    expect(profileCustomOf(db).hidden).not.toContain('pet')
+    const v = pets.view()
+    expect(v.started).toBe(false)
+    expect(v.eggChoices).toBe(3)
+    expect(profileCustomOf(db).hidden).not.toContain('pet')
+    // sem pet e sem recomeço, o Companheiro começa desligado
+    db = openDatabase(':memory:')
+    expect(profileCustomOf(db).hidden).toContain('pet')
   })
 
   it('nome do pet', () => {
