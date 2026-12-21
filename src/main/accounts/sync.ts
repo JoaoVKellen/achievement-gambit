@@ -96,8 +96,15 @@ export function mergeAccountAchievements(
         .prepare("SELECT name, icon_url AS iconUrl, rarity_pct AS rarityPct FROM achievements WHERE game_id = ? AND fallback = 1")
         .all(gameId) as { name: string; iconUrl: string | null; rarityPct: number | null }[]
       const twin = new Map(steamTwin.map((t) => [t.name.trim().toLowerCase(), t]))
+      const before = db.prepare(
+        "SELECT icon_url AS iconUrl, rarity_pct AS rarityPct FROM achievements WHERE game_id = ? AND origin = 'platform' AND api_name = ?"
+      )
       for (const raw of list) {
-        const t = raw.iconUrl === null && raw.rarityPct === null ? twin.get(raw.name.trim().toLowerCase()) : undefined
+        const bare = raw.iconUrl === null && raw.rarityPct === null
+        // sem a lista da Steam ao lado (já saiu), fica o ícone e a raridade que já tinha
+        const t = bare
+          ? twin.get(raw.name.trim().toLowerCase()) ?? (before.get(gameId, raw.apiName) as { iconUrl: string | null; rarityPct: number | null } | undefined)
+          : undefined
         const a = t ? { ...raw, iconUrl: t.iconUrl, rarityPct: t.rarityPct } : raw
         const id = repo.upsertAchievement(db, {
           gameId,

@@ -208,5 +208,11 @@ describe('conquistas sem ícone', () => {
     const row = repo.listAchievements(db, gameId).find((a) => a.platform === 'ea')
     expect(row?.iconUrl).toBe('https://steam/c.jpg')
     expect(row?.rarityPct).toBe(4)
+    // a lista da Steam sai (o jogo passa a ter as oficiais da EA): o ícone e a raridade ficam
+    db.prepare('DELETE FROM achievements WHERE fallback = 1').run()
+    mergeAccountAchievements(db, ea, new Map([['OFR.1', [{ apiName: '1', name: 'Comandante', description: null, iconUrl: null, rarityPct: null, unlockedAt: 100 }]]]), NOW)
+    const again = repo.listAchievements(db, gameId).find((a) => a.platform === 'ea')
+    expect(again?.iconUrl).toBe('https://steam/c.jpg')
+    expect(again?.rarityPct).toBe(4)
   })
 })
