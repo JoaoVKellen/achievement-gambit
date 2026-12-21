@@ -41,7 +41,9 @@ CREATE TABLE IF NOT EXISTS unlocks (
   achievement_id INTEGER PRIMARY KEY REFERENCES achievements(id) ON DELETE CASCADE,
   unlocked_at INTEGER NOT NULL,
   progress_current INTEGER,
-  progress_total INTEGER
+  progress_total INTEGER,
+  -- RetroAchievements: feita no modo hardcore
+  hardcore INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS badges (

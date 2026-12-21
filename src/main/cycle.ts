@@ -12,6 +12,8 @@ import { runSaveRules } from './saves/engine'
 import type { SaveEnv } from './saves/rules'
 import { SAVE_PACKS } from './saves/packs'
 import { syncSteamFamily, type FamilySyncDeps } from './steam/family'
+import { syncRetro, syncRetroGame } from './retro/sync'
+import type { RetroCredentials } from './retro/api'
 import { loadUserPacks, mergePacks } from './saves/userPacks'
 
 export interface SteamAccess {
@@ -40,6 +42,13 @@ export interface CycleDeps {
   saves?: SavesConfig
   /** Steam Family: jogos que a família partilha contigo (só com a ligação feita em Definições) */
   steamFamily?: Omit<FamilySyncDeps, 'db' | 'log'>
+  /** RetroAchievements (0.18.0): conquistas dos jogos de emulação, com a conta do jogador */
+  retro?: RetroAccess
+}
+
+export interface RetroAccess {
+  http: Fetch
+  creds(): RetroCredentials | null
 }
 
 export interface SavesConfig {
@@ -114,6 +123,13 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   }
   if (deps.accounts?.providers.length) step(deps)
   if (deps.steamFamily && (await syncSteamFamily({ ...deps.steamFamily, db, log: deps.log }))) step(deps)
+  if (deps.retro) {
+    const creds = deps.retro.creds()
+    if (creds) {
+      await syncRetro({ db, http: deps.retro.http, creds, nowSec, log: deps.log })
+      step(deps)
+    }
+  }
   try {
     // jogos juntados pela Loja que entretanto chegaram por uma loja
     if (repo.dropStorePlaceholders(db) > 0) step(deps)
@@ -143,13 +159,18 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
 
 /** Ao fechar um jogo: recolhe o appid Steam dele (se tiver), relê o save dele (se houver regras) e recalcula. */
 export async function syncAfterClose(
-  deps: Pick<CycleDeps, 'db' | 'now' | 'steam'> & Partial<Pick<CycleDeps, 'fs' | 'log' | 'saves'>>,
+  deps: Pick<CycleDeps, 'db' | 'now' | 'steam'> & Partial<Pick<CycleDeps, 'fs' | 'log' | 'saves' | 'retro'>>,
   gameId: number
 ): Promise<void> {
   const nowSec = Math.floor(deps.now() / 1000)
   const appId = repo.steamAppIdOf(deps.db, gameId)
   if (deps.steam && appId !== null) {
     await syncSteam(deps.db, deps.steam.api, deps.steam.steamId, { appIds: [appId], now: nowSec })
+  }
+  // jogo de emulação com conquistas do RetroAchievements: relê as dele
+  if (deps.retro) {
+    const creds = deps.retro.creds()
+    if (creds) await syncRetroGame({ db: deps.db, http: deps.retro.http, creds, nowSec, log: deps.log ?? (() => undefined) }, gameId)
   }
   if (deps.fs && deps.saves) {
     await confirmBySaves({ db: deps.db, fs: deps.fs, log: deps.log ?? (() => undefined), saves: deps.saves }, nowSec, [gameId])

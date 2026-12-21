@@ -35,7 +35,7 @@ const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {
   'nao-encontrado': 'Este jogo já não está disponível nesta plataforma.',
   'sem-emulador': 'Não há nenhum emulador para este sistema. Junta um em Definições › Emulação.',
   'escolher-emulador': 'Escolhe o emulador para este jogo.',
-  'sem-ficheiro': 'O ficheiro deste jogo já não está na pasta. Vê as pastas em Definições › Emulação.'
+  'sem-ficheiro': 'Este jogo não tem o ficheiro neste PC. Escolhe-o em Opções do jogo › Escolher ficheiro, ou vê as pastas em Definições › Emulação.'
 }
 
 const NATIVE_EXE_ERRORS: Record<NativeExeError, string | null> = {

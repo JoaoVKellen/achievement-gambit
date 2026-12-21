@@ -60,6 +60,11 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
           <IconClock size={12} /> Por confirmar
         </span>
       )}
+      {a.hardcore && done && (
+        <span title="Desbloqueada no modo hardcore do RetroAchievements (sem estados guardados nem câmara lenta)." style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 999, background: t.fill, color: t.gold, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+          Hardcore
+        </span>
+      )}
       {a.origin !== 'app' && <RarityPill pct={a.rarityPct} tier={a.rarityTier} />}
       {showGame && <OriginBadge origin={a.origin} platform={a.platform} />}
       <span style={{ width: 56, textAlign: 'right', fontSize: 13, fontWeight: 600, color: done ? t.accentText : t.sub }}>+{fmtNum(a.xp)} XP</span>

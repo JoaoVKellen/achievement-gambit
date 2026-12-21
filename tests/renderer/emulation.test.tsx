@@ -2,9 +2,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { GameCard } from '../../src/renderer/src/components/GameCard'
-import { EmulationSection } from '../../src/renderer/src/screens/EmulationSettings'
+import { EmulationSection, RetroSection } from '../../src/renderer/src/screens/EmulationSettings'
 import { LaunchProvider, useLauncher, actionLabel } from '../../src/renderer/src/launch'
-import { installFakeApi } from './fakeApi'
+import { game, installFakeApi } from './fakeApi'
+import { EmulationOptions } from '../../src/renderer/src/components/EmulationOptions'
 import type { EmulationView, GameCard as GameCardData } from '../../src/shared/api'
 
 const okami: GameCardData = {
@@ -66,7 +67,8 @@ describe('Definições › Emulação', () => {
     ],
     folders: [{ system: 'ps1', path: 'D:\\ROMs\\PS1' }],
     choices: {},
-    games: { ps1: 12 }
+    games: { ps1: 12 },
+    retro: { status: 'desligado', user: null, games: null, withFile: null, lastSync: null }
   }
 
   it('lista os emuladores e as pastas, e muda o emulador de um sistema', async () => {
@@ -95,5 +97,53 @@ describe('Definições › Emulação', () => {
     render(<EmulationSection />)
     fireEvent.click(await screen.findByRole('button', { name: 'Juntar emulador' }))
     expect((await screen.findByRole('status')).textContent).toContain('RetroArch, Dolphin, PCSX2')
+  })
+})
+
+describe('Definições › Emulação › RetroAchievements', () => {
+  const off = { status: 'desligado' as const, user: null, games: null, withFile: null, lastSync: null }
+
+  it('liga com utilizador e chave e limpa a chave do ecrã', async () => {
+    const api = installFakeApi()
+    const onChange = vi.fn()
+    render(<RetroSection view={off} onChange={onChange} />)
+    const ligar = screen.getByRole('button', { name: 'Ligar' }) as HTMLButtonElement
+    expect(ligar.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Utilizador do RetroAchievements'), { target: { value: 'Dikatra' } })
+    fireEvent.change(screen.getByLabelText('Chave da Web API'), { target: { value: 'abc123' } })
+    fireEvent.click(ligar)
+    await waitFor(() => expect(api.connectRetro).toHaveBeenCalledWith('Dikatra', 'abc123'))
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect((screen.getByLabelText('Chave da Web API') as HTMLInputElement).value).toBe('')
+  })
+
+  it('explica uma chave recusada', async () => {
+    installFakeApi({ connectRetro: vi.fn(async () => ({ ok: false as const, error: 'recusada' as const })) })
+    render(<RetroSection view={off} onChange={() => undefined} />)
+    fireEvent.change(screen.getByLabelText('Utilizador do RetroAchievements'), { target: { value: 'Dikatra' } })
+    fireEvent.change(screen.getByLabelText('Chave da Web API'), { target: { value: 'abc123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ligar' }))
+    expect(await screen.findByText(/recusou a chave/)).toBeTruthy()
+  })
+
+  it('ligado: mostra a conta, os jogos e o botão Desligar', async () => {
+    const api = installFakeApi()
+    render(<RetroSection view={{ status: 'ligado', user: 'Dikatra', games: 14, withFile: 3, lastSync: 1 }} onChange={() => undefined} />)
+    expect(screen.getByText('Ligado como Dikatra')).toBeTruthy()
+    expect(screen.getByText(/14 jogos com conquistas, 3 com o ficheiro/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar' }))
+    await waitFor(() => expect(api.disconnectRetro).toHaveBeenCalled())
+  })
+})
+
+describe('Opções do jogo: jogo do RetroAchievements sem ficheiro', () => {
+  it('diz que falta o ficheiro e guarda o que o jogador escolhe', async () => {
+    const api = installFakeApi({ chooseRomFile: vi.fn(async () => ({ ok: true as const, path: 'E:\\Crash.cue' })) })
+    const crash = { ...game, id: 5, name: 'Crash', platforms: ['emulacao' as const], emulation: { system: 'ps1' as const, systemShort: 'PS1', emulator: null, path: 'ra:11' } }
+    render(<EmulationOptions game={crash} />)
+    expect(screen.getByTestId('emu-file').textContent).toContain('Ainda sem ficheiro')
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher ficheiro' }))
+    await waitFor(() => expect(api.chooseRomFile).toHaveBeenCalledWith(5))
+    expect(await screen.findByText('Ficheiro guardado. Já podes jogar.')).toBeTruthy()
   })
 })

@@ -54,6 +54,10 @@ describe('GameCard arte', () => {
 })
 
 describe('AchievementRow e as regras de save', () => {
+  it('marca as conquistas do RetroAchievements desbloqueadas em hardcore', () => {
+    render(<AchievementRow a={ach({ id: 9, name: 'Sem continues', unlockedAt: 1_766_000_000, hardcore: true })} />)
+    expect(screen.getByText('Hardcore')).toBeTruthy()
+  })
   it('"Não verificável" substitui "Por confirmar" quando o save não regista a conquista', () => {
     render(<AchievementRow a={ach({ id: 1, name: 'Sem morrer', pending: true, saveState: 'unverifiable' })} />)
     expect(screen.getByText('Não verificável')).toBeTruthy()

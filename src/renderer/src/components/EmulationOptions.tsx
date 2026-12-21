@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
-import type { GameView } from '../../../shared/api'
+import type { ChooseRomResult, GameView } from '../../../shared/api'
+import { isRaPath } from '../../../shared/retro'
 import { emulatorInfo, systemInfo, type EmulatorId } from '../../../shared/emulation'
 import { api, useData } from '../data'
 import { useTheme } from '../theme'
 import { Panel, SectionTitle } from './ui'
+
+const ROM_ERRORS: Record<Exclude<ChooseRomResult, { ok: true }>['error'], string | null> = {
+  cancelado: null,
+  'nao-emulacao': 'Este jogo não abre por emulação.',
+  extensao: 'Esse ficheiro não é de um jogo desta consola.',
+  bloqueada: 'Essa pasta é de BIOS, firmware ou chaves de um emulador. A app nunca lê essas pastas.'
+}
 
 const RENAME_ERRORS = { vazio: 'Escreve um nome.', existe: 'Já tens um jogo com esse nome.', loja: 'Este jogo muda de nome na loja onde o tens.' } as const
 
@@ -45,6 +53,14 @@ export function EmulationOptions({ game }: { game: GameView }): JSX.Element | nu
     }
   }
 
+  async function chooseFile(): Promise<void> {
+    setMsg(null)
+    const r = await api().chooseRomFile(game.id).catch(() => null)
+    if (!r) setMsg({ ok: false, text: 'Não foi possível escolher o ficheiro.' })
+    else if (r.ok) setMsg({ ok: true, text: 'Ficheiro guardado. Já podes jogar.' })
+    else if (ROM_ERRORS[r.error]) setMsg({ ok: false, text: ROM_ERRORS[r.error] as string })
+  }
+  const noFile = isRaPath(emu.path)
   const onlyEmulation = game.platforms.every((p) => p === 'emulacao' || p === 'native')
   return (
     <Panel style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -58,9 +74,14 @@ export function EmulationOptions({ game }: { game: GameView }): JSX.Element | nu
       )}
       <div style={row}>
         <span style={label}>Ficheiro do jogo ({system.name})</span>
-        <span data-testid="emu-file" title={emu.path} style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, Consolas, monospace' }}>
-          {emu.path}
-        </span>
+        {noFile ? (
+          <span data-testid="emu-file" style={{ flex: 1, minWidth: 0, fontSize: 13, color: t.sub }}>Ainda sem ficheiro: este jogo veio do RetroAchievements.</span>
+        ) : (
+          <span data-testid="emu-file" title={emu.path} style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, Consolas, monospace' }}>
+            {emu.path}
+          </span>
+        )}
+        <button type="button" onClick={() => void chooseFile()} style={btn}>{noFile ? 'Escolher ficheiro' : 'Mudar ficheiro'}</button>
       </div>
       <div style={row}>
         <label htmlFor="emu-choice" style={label}>Emulador para {system.short}</label>
