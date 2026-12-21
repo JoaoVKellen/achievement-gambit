@@ -305,7 +305,8 @@ describe('widgets fixos por cima do jogo', () => {
     expect(toast.textContent).toContain('Rita')
     expect(toast.textContent).toContain('Estás aí?')
     expect(toast.textContent).toContain('Ctrl+Shift+Enter para responder')
-    expect(screen.getByRole('group', { name: 'Chat do Discord' }).textContent).toContain('1 mensagem nova')
+    // a mensagem ocupa o lugar da pílula do chat
+    expect(screen.queryByRole('group', { name: 'Chat do Discord' })).toBeNull()
     ev.emit({ kind: 'chat' })
     expect(screen.queryByRole('status', { name: 'Mensagem nova' })).toBeNull()
     const input = await screen.findByRole('textbox', { name: 'Mensagem' })

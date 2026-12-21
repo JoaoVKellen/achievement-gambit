@@ -239,11 +239,14 @@ export function OverlayView(): JSX.Element {
       </div>
 
       {arranging && (
-        <div role="toolbar" aria-label="Arrumar widgets" className="ov-w ov-fade" onClick={stop}
-          style={{ position: 'absolute', left: '50%', bottom: 'clamp(20px,4vh,44px)', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 14, padding: '8px 8px 8px 20px', borderRadius: 999, zIndex: 10 }}>
-          <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.86)' }}>Arrasta cada widget para onde quiseres. Fica no mesmo sítio no overlay e por cima do jogo.</span>
-          <button type="button" className="ov-btn" onClick={reset} style={{ ...btn, height: 36, background: 'rgba(255,255,255,0.10)' }}>Repor posições</button>
-          <button type="button" className="ov-btn" onClick={() => setArranging(false)} style={{ ...btn, height: 36, background: 'var(--btn)', color: '#fff' }}>Feito</button>
+        // centrado por fora: a animação de entrada mexe no transform da barra
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'clamp(20px,4vh,44px)', display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 10 }}>
+          <div role="toolbar" aria-label="Arrumar widgets" className="ov-w ov-fade" onClick={stop}
+            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 8px 8px 20px', borderRadius: 999, pointerEvents: 'auto', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.86)' }}>Arrasta cada widget para onde quiseres. Fica no mesmo sítio por cima do jogo.</span>
+            <button type="button" className="ov-btn" onClick={reset} style={{ ...btn, height: 36, background: 'rgba(255,255,255,0.10)' }}>Repor posições</button>
+            <button type="button" className="ov-btn" onClick={() => setArranging(false)} style={{ ...btn, height: 36, background: 'var(--btn)', color: '#fff' }}>Feito</button>
+          </div>
         </div>
       )}
     </div>

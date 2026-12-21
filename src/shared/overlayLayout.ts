@@ -48,7 +48,7 @@ export const WIDGET_LABELS: Record<OverlayWidgetId, string> = {
 
 /** tamanho de cada widget no overlay, em px (os fixos são mais pequenos) */
 export const WIDGET_SIZE: Record<OverlayWidgetId, { w: number; h: number }> = {
-  hora: { w: 280, h: 118 },
+  hora: { w: 340, h: 118 },
   musica: { w: 300, h: 44 },
   sessao: { w: 300, h: 150 },
   conquista: { w: 340, h: 150 },

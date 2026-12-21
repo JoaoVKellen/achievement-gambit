@@ -122,7 +122,8 @@ export function PinnedView(): JSX.Element {
     <div data-testid="pinned" style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
       <style>{WIDGET_CSS + CSS + ISLAND_CSS}</style>
       <div style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
-        {showPinned && !chatting && OVERLAY_WIDGETS.filter((id) => layout.widgets[id].pinned).map((id) => {
+        {/* com uma mensagem à vista, ela ocupa o lugar da pílula do chat */}
+        {showPinned && !chatting && OVERLAY_WIDGETS.filter((id) => layout.widgets[id].pinned && !(id === 'chat' && toast)).map((id) => {
           const body = pills[id]()
           if (!body) return null
           return <div key={id} className="ov-fade" data-widget={id} style={{ ...pos(id), opacity: layout.opacity / 100 }}>{body}</div>
@@ -145,6 +146,7 @@ export function PinnedView(): JSX.Element {
         {chatting && (
           <div className="ov-fade" style={{ ...slotStyle('chat', layout.widgets.chat.x, layout.widgets.chat.y), pointerEvents: 'auto' }}>
             <ChatWidget chat={chat} inputRef={input} autoFocus maxMsgs={5} onSent={() => { void api().endPinnedChat() }} />
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 8, textAlign: 'right', textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>Enter envia · Esc volta ao jogo</div>
           </div>
         )}
       </div>
