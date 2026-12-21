@@ -72,7 +72,8 @@ function SearchBar({ value, onChange }: { value: string; onChange: (v: string) =
     <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, boxSizing: 'border-box', padding: '0 10px 0 18px', borderRadius: 999, color: t.sub, ...glass(t) }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input
-        type="search" placeholder="Procurar qualquer jogo à venda: nome ou saga" aria-label="Procurar jogos à venda"
+        type="text" role="searchbox" enterKeyHint="search" autoComplete="off" spellCheck={false}
+        placeholder="Procurar qualquer jogo à venda: nome ou saga" aria-label="Procurar jogos à venda"
         value={value} maxLength={80}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); onChange('') } }}

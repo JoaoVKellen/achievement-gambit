@@ -176,12 +176,45 @@ describe('Explorar: leitura das lojas', () => {
     expect(noGog.items.every((i) => i.store === 'steam')).toBe(true)
   })
 
+  it('pesquisa pelo nome: Steam por relevância, GOG com like:, Epic filtrada pelo nome', async () => {
+    const steam = (x: Partial<ExploreQuery>): URLSearchParams => new URL(steamSearchUrl(Q(x), 0, 24)).searchParams
+    expect(steam({ preset: 'pop', term: 'hollow knight' }).get('term')).toBe('hollow knight')
+    // em Populares a pesquisa não fica só nos mais vendidos
+    expect(steam({ preset: 'pop', term: 'hollow' }).get('filter')).toBeNull()
+    // os outros filtros continuam
+    expect(steam({ preset: 'u10', term: 'hollow' }).get('maxprice')).toBe('10')
+    expect(steam({}).get('term')).toBeNull()
+    const gog = new URL(gogCatalogUrl(Q({ preset: 'pop', term: 'witcher' }), 0, 24) as string).searchParams
+    expect(gog.get('query')).toBe('like:witcher')
+    expect(new URL(gogCatalogUrl(Q(), 0, 24) as string).searchParams.get('query')).toBeNull()
+    const free = await fetchExplore(fakeHttp(allRoute), Q({ preset: 'free', store: 'epic', term: 'free' }), NOW)
+    expect(free.items.map((i) => i.name)).toEqual(['Free Now'])
+    const none = await fetchExplore(fakeHttp(allRoute), Q({ preset: 'free', store: 'epic', term: 'zelda' }), NOW)
+    expect(none.items).toEqual([])
+  })
+
+  it('a pesquisa tem cache própria', async () => {
+    const http = fakeHttp(allRoute)
+    const svc = new ExploreService({ db, http, now: () => NOW * 1000, keys: () => ({ ggdeals: null }), changed: () => undefined })
+    await svc.page(Q({ preset: 'pop' }))
+    await svc.page(Q({ preset: 'pop', term: 'chrono' }))
+    await svc.page(Q({ preset: 'pop', term: 'Chrono' }))
+    const steamCalls = http.calls.filter((c) => c.includes('store.steampowered.com/search'))
+    expect(steamCalls).toHaveLength(2)
+    expect(new URL(steamCalls[1]).searchParams.get('term')).toBe('chrono')
+  })
+
   it('pedido da interface validado', () => {
     expect(readExploreQuery({ ...Q(), genre: 'rpg', page: 3 })).toEqual({ ...Q(), genre: 'rpg', page: 3 })
     expect(() => readExploreQuery({ ...Q(), preset: 'x' })).toThrow()
     expect(() => readExploreQuery({ ...Q(), page: -1 })).toThrow()
     expect(() => readExploreQuery({ ...Q(), page: 1.5 })).toThrow()
     expect(() => readExploreQuery({ ...Q(), store: 'ubisoft' })).toThrow()
+    // a pesquisa: espaços a mais saem, vazio é sem pesquisa, no máximo 80 letras
+    expect(readExploreQuery({ ...Q(), term: '  hollow   knight ' })).toEqual({ ...Q(), term: 'hollow knight' })
+    expect(readExploreQuery({ ...Q(), term: '   ' })).toEqual(Q())
+    expect(readExploreQuery({ ...Q(), term: 'x'.repeat(200) }).term).toHaveLength(80)
+    expect(() => readExploreQuery({ ...Q(), term: 42 })).toThrow()
   })
 })
 
