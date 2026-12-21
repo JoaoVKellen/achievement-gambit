@@ -11,7 +11,7 @@ import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
 import { chatHotkey, createPinned } from './overlay/pinned'
-import { anyPinned } from '../shared/overlayLayout'
+import { pinnedWanted } from '../shared/overlayLayout'
 import { createHandlers, readAppearance, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
@@ -578,7 +578,7 @@ if (!app.requestSingleInstanceLock()) {
             setHotkey: (accel) => hotkey?.set(accel) ?? false,
             setChatHotkey: (accel) => chatKey?.set(accel) ?? false,
             layoutChanged: () => {
-              pinned.update({ wanted: anyPinned(readOverlayLayout(db)) })
+              pinned.update({ wanted: pinnedWanted(readOverlayLayout(db)) })
               notifyDataChanged()
             },
             arrange: () => overlay.open({ kind: 'arrange' }),
@@ -607,7 +607,7 @@ if (!app.requestSingleInstanceLock()) {
       hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
       const layout = readOverlayLayout(db)
       chatKey = chatHotkey(startChat, layout.chatHotkey)
-      pinned.update({ wanted: anyPinned(layout) })
+      pinned.update({ wanted: pinnedWanted(layout) })
       void startUpdates(app.isPackaged, () => notifyDataChanged())
     })
     .catch((e) => {

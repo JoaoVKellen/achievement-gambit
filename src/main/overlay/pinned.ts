@@ -55,7 +55,7 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
       thickFrame: false,
       show: false,
       title: 'Achievement Gambit',
-      webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+      webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
     })
     w.setAlwaysOnTop(true, 'screen-saver')
     w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })

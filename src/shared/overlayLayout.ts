@@ -62,7 +62,7 @@ const DEFAULT_WIDGETS: Record<OverlayWidgetId, OverlayWidgetConfig> = {
   sessao: { overlay: true, pinned: false, x: 3, y: 70 },
   conquista: { overlay: true, pinned: false, x: 30, y: 70 },
   chat: { overlay: true, pinned: true, x: 70, y: 43 },
-  amigos: { overlay: false, pinned: false, x: 76, y: 5 }
+  amigos: { overlay: false, pinned: false, x: 76, y: 12 }
 }
 
 export function defaultOverlayLayout(): OverlayLayout {
@@ -107,3 +107,6 @@ export function sanitizeOverlayLayout(raw: unknown, base: OverlayLayout = defaul
 
 /** algum widget fica fixo por cima do jogo */
 export const anyPinned = (l: OverlayLayout): boolean => OVERLAY_WIDGETS.some((id) => l.widgets[id].pinned)
+
+/** a janela dos fixos faz falta: há widgets fixos, ou as mensagens novas aparecem por cima do jogo */
+export const pinnedWanted = (l: OverlayLayout): boolean => anyPinned(l) || l.chatToasts
