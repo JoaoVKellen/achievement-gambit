@@ -1,6 +1,20 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.13.0',
+    items: [
+      'Overlay: os widgets fixos ficam encolhidos durante o jogo e abrem ao passar o rato, com os botões a funcionar. O traço no canto minimiza cada um para uma lingueta na borda do ecrã. O chat fixo mostra as últimas mensagens e tem um botão Responder. Em Definições › Overlay podes desligar o encolher e mostrar outra vez os minimizados.',
+      'Tempo de jogo: se a app fechar de repente ou o PC se desligar a meio de um jogo, o tempo jogado até aí conta. Antes, essa sessão ficava a zero.',
+      'Tempo de jogo: com o PC suspenso e o jogo aberto (por exemplo, o portátil fechado durante a noite), as horas da pausa já não contam como tempo de jogo.',
+      'Perfil: o número de conquistas conta só as oficiais das lojas, como no ecrã Conquistas. Antes as conquistas da app entravam também e os números não batiam certo.',
+      'Biblioteca: o mesmo jogo em lojas diferentes junta-se num só, mesmo quando os nomes diferem num apóstrofo (’ e \'), num acento, no ™ ou ®, num traço ou em "&" e "and".',
+      'Pesquisa na Biblioteca e nas Conquistas: ignora acentos e maiúsculas e entende números romanos. "dark souls 3" encontra DARK SOULS™ III e "pokemon" encontra Pokémon.',
+      'Conquistas: os troféus da PlayStation e as conquistas da Rockstar têm o seu filtro e a sua linha no Progresso por loja. Os filtros mostram só as lojas de onde já vieram conquistas.',
+      'Overlay: a barra de progresso da próxima conquista nunca passa dos 100%.',
+      'Biblioteca vazia (primeira vez): explica como aparecem os jogos, em vez de "Nenhum jogo encontrado". Com filtros diz "Nenhum jogo com estes filtros".'
+    ]
+  },
+  {
     version: '0.12.6',
     items: [
       'Perfil à medida: o Editar perfil abre um painel ao lado e vês cada mudança logo no perfil. Escolhe a cor do perfil, o fundo da página (arte do jogo, o banner, liso ou uma imagem tua) com o desfoque, a moldura da foto (metal do nível a partir do nível 10, aura animada no nível 50), o enquadramento do banner e o nome a mostrar. Também podes esconder e reordenar as secções do perfil.'

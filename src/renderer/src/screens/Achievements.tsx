@@ -14,7 +14,8 @@ import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
 type Status = 'todas' | 'desbloqueadas' | 'por-fazer' | 'por-confirmar'
 type Store = Platform | 'todas' | 'app'
-const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea']
+/** lojas com conquistas próprias (os troféus da PlayStation e as da Rockstar incluídos), por esta ordem */
+const STORES: Platform[] = ['steam', 'gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'battlenet']
 const RARE = new Set(['rara', 'epica', 'lendaria'])
 
 export type AchievementsTab = 'todas' | 'backlog'
@@ -139,7 +140,12 @@ export function Achievements({ initialTab = 'todas', onOpenGame }: { initialTab?
           />
           <Chips
             label="Filtrar por loja" value={store} onChange={setStore}
-            options={[{ value: 'todas', label: 'Todas' }, ...STORES.map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s] })), { value: 'app', label: 'App' }]}
+            options={[
+              { value: 'todas', label: 'Todas' },
+              // só as lojas de onde já vieram conquistas (e a escolhida, para não desaparecer)
+              ...STORES.filter((s) => s === store || perStore.some((x) => x.p === s)).map((s) => ({ value: s as Store, label: PLATFORM_SHORT[s] })),
+              { value: 'app', label: 'App' }
+            ]}
           />
           <Panel>
             {!all.data ? null : rows.length === 0 ? <Empty>Nenhuma conquista com estes filtros.</Empty>

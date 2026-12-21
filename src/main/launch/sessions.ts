@@ -36,7 +36,17 @@ interface Watched {
   dir: string
   deadline: number
   sessionId: number | null
+  /** última vez (segundos) que ficou gravado que o jogo continua aberto */
+  seenAt?: number
 }
+
+/** De quanto em quanto tempo se grava que o jogo continua aberto (o tick é de 5 em 5 s). */
+const SEEN_EVERY_S = 30
+/**
+ * O vigia corre de 5 em 5 s. Um intervalo maior do que isto entre duas leituras quer dizer que o PC
+ * esteve suspenso (ou a app parada): o tempo desse intervalo não conta como tempo de jogo.
+ */
+export const SLEEP_GAP_S = 600
 
 const LAUNCH_TIMEOUT_MS = 120_000
 /** Sem jogos vigiados, a lista de processos (PowerShell, caro) só é lida de 30 em 30 s. */
@@ -124,6 +134,8 @@ export function processOwner(
 export class SessionWatcher {
   private watched = new Map<number, Watched>()
   private lastScan = Number.NEGATIVE_INFINITY
+  /** segundos da última leitura dos processos com sessões abertas */
+  private lastTickSec: number | null = null
 
   constructor(private deps: SessionWatcherDeps) {}
 
@@ -177,6 +189,13 @@ export class SessionWatcher {
       }
       const nowMs = this.deps.now()
       const nowSec = Math.floor(nowMs / 1000) // a BD guarda segundos
+      // PC suspenso com o jogo aberto: as sessões abertas acabam na última leitura antes da pausa
+      const pausedAt = this.lastTickSec !== null && nowSec - this.lastTickSec > SLEEP_GAP_S ? this.lastTickSec : null
+      this.lastTickSec = nowSec
+      // só as sessões que já vinham de antes da pausa (as que abrem nesta leitura começam agora)
+      const openBefore = new Set<number>()
+      if (pausedAt !== null) for (const w of this.watched.values()) if (w.sessionId !== null) openBefore.add(w.sessionId)
+      const pauseOf = (sessionId: number): number | null => (openBefore.has(sessionId) ? pausedAt : null)
       let installed: { gameId: number; dir: string }[] = []
       if (canScan) {
         try { installed = usableDirs(this.deps.installedDirs?.() ?? []) } catch { installed = [] }
@@ -198,11 +217,17 @@ export class SessionWatcher {
             this.watched.delete(gameId)
           }
         } else if (!running) {
-          endSession(this.deps.db, w.sessionId, nowSec)
+          endSession(this.deps.db, w.sessionId, pauseOf(w.sessionId) ?? nowSec)
           this.watched.delete(gameId)
           this.deps.onGameClosed(gameId)
-        } else {
+        } else if (pauseOf(w.sessionId) !== null) {
+          // o jogo continua aberto depois da pausa: fecha a sessão antes dela e abre outra agora
+          endSession(this.deps.db, w.sessionId, pauseOf(w.sessionId)!)
+          w.sessionId = startSession(this.deps.db, gameId, nowSec)
+          w.seenAt = nowSec
+        } else if (nowSec - (w.seenAt ?? 0) >= SEEN_EVERY_S) {
           touchSession(this.deps.db, w.sessionId, nowSec)
+          w.seenAt = nowSec
         }
       }
     } catch {

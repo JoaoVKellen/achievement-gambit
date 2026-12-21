@@ -36,6 +36,14 @@ beforeEach(() => {
   gameId = mkGame('Dark Souls')
 })
 
+/** o tempo passa com o vigia a ler os processos (de 5 em 5 min chega: a pausa só conta acima de 10 min) */
+const play = async (ms: number): Promise<void> => {
+  for (let left = ms; left > 0; left -= 300_000) {
+    nowMs += Math.min(300_000, left)
+    await w.tick()
+  }
+}
+
 const rows = () =>
   db.prepare('SELECT game_id, started_at, ended_at FROM sessions ORDER BY id').all() as {
     game_id: number
@@ -83,8 +91,7 @@ describe('SessionWatcher', () => {
     await w.tick()
     expect(rows()).toHaveLength(1)
     expect(rows()[0].ended_at).toBeNull()
-    nowMs += 3_600_000
-    await w.tick()
+    await play(3_600_000)
     procs = []
     await w.tick()
     await w.tick()
@@ -97,12 +104,41 @@ describe('SessionWatcher', () => {
     w.watch(gameId, 'C:\\Games\\DS')
     procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
     await w.tick()
-    nowMs += 1_800_000
-    await w.tick()
+    await play(1_800_000)
     // a app morre aqui: a sessão fica aberta; no arranque seguinte fecha-se até à última vez visto
     expect(rows()[0].ended_at).toBeNull()
     repo.closeOrphanSessions(db)
     expect(repo.totalSeconds(db, gameId)).toBe(1800)
+  })
+
+  it('PC suspenso com o jogo aberto: o tempo da pausa não conta', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    nowMs += 600_000 // 10 min a jogar, de 5 em 5 s
+    await w.tick()
+    nowMs += 8 * 3_600_000 // a noite com o portátil fechado
+    await w.tick()
+    nowMs += 300_000 // mais 5 min depois de acordar
+    await w.tick()
+    procs = []
+    await w.tick()
+    expect(repo.totalSeconds(db, gameId)).toBe(600 + 300)
+    expect(rows()).toHaveLength(2)
+    expect(closed).toEqual([gameId])
+  })
+
+  it('PC suspenso e o jogo já fechado ao acordar: a sessão acaba antes da pausa', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    nowMs += 60_000
+    await w.tick()
+    nowMs += 3_600_000
+    procs = []
+    await w.tick()
+    expect(repo.totalSeconds(db, gameId)).toBe(60)
+    expect(closed).toEqual([gameId])
   })
 
   it('não arranca em 120 s: deixa de vigiar, sem sessão nem onGameClosed', async () => {
