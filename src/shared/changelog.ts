@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.17.3',
+    items: [
+      'Uma música tocada a partir da pesquisa da ilha já não para no fim: continua pelo álbum dela e, com o autoplay do Spotify ligado, segue com músicas parecidas.'
+    ]
+  },
+  {
     version: '0.17.2',
     items: [
       'Pet: escolhe um de 3 ovos antes do primeiro pet. Só sabes o que tem cada um quando chocar.',

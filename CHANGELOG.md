@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.17.3
+
+- Uma música tocada a partir da pesquisa da ilha já não para no fim: continua pelo álbum dela e, com o autoplay do Spotify ligado, segue com músicas parecidas.
+
 ## 0.17.2
 
 - Pet: escolhe um de 3 ovos antes do primeiro pet. Só sabes o que tem cada um quando chocar.

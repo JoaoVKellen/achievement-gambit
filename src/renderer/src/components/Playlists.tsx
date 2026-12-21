@@ -301,7 +301,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
                     {heading('Músicas')}
                     <div role="list" aria-label="Músicas encontradas">
                       {res.tracks.map((s) => (
-                        <TrackRow key={s.uri} s={s} on={!!media?.itemUri && media.itemUri === s.uri} busy={busy === `t:${s.uri}`} colors={colors} onPlay={play(`t:${s.uri}`, null, s.uri)} />
+                        <TrackRow key={s.uri} s={s} on={!!media?.itemUri && media.itemUri === s.uri} busy={busy === `t:${s.uri}`} colors={colors} onPlay={play(`t:${s.uri}`, s.album ?? null, s.uri)} />
                       ))}
                     </div>
                   </>

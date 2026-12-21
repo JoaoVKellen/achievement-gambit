@@ -412,7 +412,7 @@ describe('Spotify: playlists na ilha', () => {
     const http = vi.fn(async (url: string) => {
       urls.push(url)
       return res(200, {
-        tracks: { items: [{ uri: `spotify:track:${TR1}`, name: 'Vida Loka, Pt. 1', duration_ms: 300_000, artists: [{ name: 'Racionais MCs' }], album: { images: [{ url: 'https://i.scdn.co/image/300', width: 300 }, { url: 'https://i.scdn.co/image/64', width: 64 }] } }, null] },
+        tracks: { items: [{ uri: `spotify:track:${TR1}`, name: 'Vida Loka, Pt. 1', duration_ms: 300_000, artists: [{ name: 'Racionais MCs' }], album: { uri: `spotify:album:${PL1}`, images: [{ url: 'https://i.scdn.co/image/300', width: 300 }, { url: 'https://i.scdn.co/image/64', width: 64 }] } }, null] },
         playlists: { items: [null, { id: PL2, name: 'Vida Loka mix', owner: { display_name: 'Ana' }, images: [] }] }
       })
     })
@@ -420,7 +420,7 @@ describe('Spotify: playlists na ilha', () => {
     const r = await sp.search('  vida loka ')
     expect(r).toEqual({
       state: 'ok',
-      tracks: [{ uri: `spotify:track:${TR1}`, name: 'Vida Loka, Pt. 1', artist: 'Racionais MCs', duration: 300, cover: 'https://i.scdn.co/image/64' }],
+      tracks: [{ uri: `spotify:track:${TR1}`, name: 'Vida Loka, Pt. 1', artist: 'Racionais MCs', duration: 300, cover: 'https://i.scdn.co/image/64', album: `spotify:album:${PL1}` }],
       playlists: [{ id: PL2, uri: `spotify:playlist:${PL2}`, name: 'Vida Loka mix', cover: null, tracks: null, collaborative: false, owner: 'Ana' }]
     })
     const u = new URL(urls[0])
@@ -435,9 +435,12 @@ describe('Spotify: playlists na ilha', () => {
     await expect(linked(vi.fn(async () => res(400, { error: { status: 400, message: 'Invalid market code' } }))).search('x')).resolves.toEqual({ state: 'offline', status: 400, detail: 'Invalid market code' })
     await expect(linked(vi.fn(async () => res(401))).search('x')).resolves.toEqual({ state: 'reconnect' })
     expect(parseTrack({ uri: 'spotify:artist:x', name: 'Não é música' })).toBeNull()
+    // só um álbum verdadeiro serve para continuar a tocar
+    expect(parseTrack({ uri: `spotify:track:${TR1}`, name: 'x', album: { uri: `spotify:playlist:${PL1}` } })?.album).toBeNull()
+    expect(parseTrack({ uri: `spotify:episode:${TR1}`, name: 'Episódio' })?.album).toBeNull()
   })
 
-  it('uma música da pesquisa toca sozinha (uris), sem playlist', async () => {
+  it('sem álbum (um episódio), a música toca sozinha (uris)', async () => {
     const bodies: string[] = []
     const http = vi.fn(async (url: string, init?: Init) => {
       if (url.endsWith('/me/player/devices')) return res(200, { devices: [{ id: 'pc-1', type: 'Computer' }] })
@@ -450,6 +453,18 @@ describe('Spotify: playlists na ilha', () => {
     await expect(sp.play({ playlistUri: null })).resolves.toBe('failed')
     await expect(sp.play({ playlistUri: null, trackUri: 'spotify:playlist:x' })).resolves.toBe('failed')
     expect(bodies).toHaveLength(1)
+  })
+
+  it('uma música da pesquisa toca a partir do álbum dela, para não parar no fim', async () => {
+    const bodies: string[] = []
+    const http = vi.fn(async (url: string, init?: Init) => {
+      if (url.endsWith('/me/player/devices')) return res(200, { devices: [{ id: 'pc-1', type: 'Computer' }] })
+      bodies.push(init!.body!)
+      return res(204)
+    })
+    const sp = linked(http)
+    await expect(sp.play({ playlistUri: `spotify:album:${PL1}`, trackUri: `spotify:track:${TR1}` })).resolves.toBe('ok')
+    expect(JSON.parse(bodies[0])).toEqual({ context_uri: `spotify:album:${PL1}`, offset: { uri: `spotify:track:${TR1}` } })
   })
 
   it('a faixa a tocar diz de que playlist vem', () => {
