@@ -317,7 +317,7 @@ function Room({ home, width, height, children }: { home: string; width: number |
   const src = homeSrc(home)
   return (
     <div style={{ position: 'relative', width, height, flex: typeof width === 'number' ? `0 0 ${width}px` : undefined, borderRadius: 16, overflow: 'hidden', background: '#141821', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.08)' }}>
-      {src && <img src={src} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(1.5px) brightness(0.72) saturate(1.1)', transform: 'scale(1.04)' }} />}
+      {src && <img src={src} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'brightness(0.82) saturate(1.05)' }} />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.35) 100%)' }} />
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 6, display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 12 }}>{children}</div>
     </div>
