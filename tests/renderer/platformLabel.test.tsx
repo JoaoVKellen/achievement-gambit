@@ -53,7 +53,7 @@ describe('lojas com nome, ícone e nome, ou só ícone', () => {
 
   it('Definições › Aparência guarda a escolha e mostra o exemplo', async () => {
     const api = installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="aparencia" />)
     const group = await screen.findByRole('group', { name: 'Lojas' })
     expect(screen.getByTestId('platform-label-preview').querySelector('svg')).toBeNull()
     fireEvent.click(within(group).getByRole('button', { name: 'Só ícone' }))

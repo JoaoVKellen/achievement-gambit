@@ -14,7 +14,7 @@ import { Game } from './screens/Game'
 import { Home } from './screens/Home'
 import { DEFAULT_LIBRARY_FILTERS, Library, type LibraryFilters } from './screens/Library'
 import { Profile } from './screens/Profile'
-import { Settings } from './screens/Settings'
+import { Settings, type SettingsTab } from './screens/Settings'
 import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
@@ -139,10 +139,12 @@ export function App(): JSX.Element {
     restoreTo.current = scrollMemo.current[gameFrom] ?? 0
     setScreen(gameFrom)
   }, [gameFrom])
-  const go = useCallback((s: ScreenName) => { if (s === 'achievements') setAchTab('todas'); setScreen(s) }, [])
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
+  const go = useCallback((s: ScreenName) => { if (s === 'achievements') setAchTab('todas'); setSettingsTab(undefined); setScreen(s) }, [])
   const openBacklog = useCallback(() => { setAchTab('backlog'); setScreen('achievements') }, [])
   // do separador Comprar para Definições › Preços
   const openPriceSettings = useCallback(() => {
+    setSettingsTab('precos')
     setScreen('settings')
     // as Definições carregam os dados primeiro: espera pela secção até 1 segundo
     let tries = 0
@@ -220,7 +222,7 @@ export function App(): JSX.Element {
           {screen === 'discover' && <Discover />}
           {screen === 'friends' && <Friends />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
-          {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} />}
+          {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} />}
           </div>
         </div>
         </>)}

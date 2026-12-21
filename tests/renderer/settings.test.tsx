@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Settings } from '../../src/renderer/src/screens/Settings'
 import { installFakeApi, settings } from './fakeApi'
 
 describe('Settings', () => {
   it('perfil privado mostra o passo para tornar os detalhes de jogo públicos', async () => {
     installFakeApi({ getSettings: async () => ({ ...settings, steamStatus: 'perfil-privado' }) })
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     expect(
       await screen.findByText(/Perfil Steam › Editar perfil › Privacidade › Detalhes de jogo: Público/)
     ).toBeTruthy()
@@ -17,7 +17,7 @@ describe('Settings', () => {
     let done!: () => void
     const refresh = vi.fn(() => new Promise<void>((r) => (done = r)))
     installFakeApi({ refresh })
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Atualizar' }))
     expect(refresh).toHaveBeenCalledTimes(1)
     const busy = (await screen.findByRole('button', { name: 'A atualizar…' })) as HTMLButtonElement
@@ -63,7 +63,7 @@ describe('Settings', () => {
       refresh,
       getSettings: async () => ({ ...settings, autoDetected: [{ platform: 'battlenet', installed: 2 }] })
     })
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     expect(await screen.findByText('Deteção automática: 2 jogos instalados')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Procurar agora' }))
     expect(refresh).toHaveBeenCalledTimes(1)
@@ -76,7 +76,7 @@ describe('Settings', () => {
       removeGameFolder,
       getSettings: async () => ({ ...settings, gameFolders: { auto: ['D:\\Games'], custom: ['E:\\Jogos antigos'] } })
     })
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     const list = await screen.findByRole('list', { name: 'Pastas de jogos' })
     expect(list.textContent).toContain('D:\\Games')
     expect(list.textContent).toContain('Encontrada sozinha')
@@ -151,5 +151,31 @@ describe('Notificações', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Esse ficheiro não é MP3, WAV nem OGG.')
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
     await waitFor(() => expect(api.setNotificationSoundFile).toHaveBeenLastCalledWith(null))
+  })
+
+  // fica no fim: mudar de separador fica lembrado para as aberturas seguintes
+  it('separadores: Geral por defeito, setas mudam, aviso em Lojas e contas quando a Steam tem problema, e lembra o último', async () => {
+    installFakeApi({ getSettings: async () => ({ ...settings, steamStatus: 'chave' }) })
+    const { unmount } = render(<Settings />)
+    const list = await screen.findByRole('tablist', { name: 'Partes das definições' })
+    const tabs = within(list).getAllByRole('tab')
+    expect(tabs.map((x) => x.textContent)).toEqual(['Geral', 'Aparência', 'Lojas e contas', 'No jogo', 'Música e Discord', 'Preços e imagens'])
+    expect(screen.getByRole('tab', { name: 'Geral' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('heading', { name: 'Notificações' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Aparência' })).toBeNull()
+    expect(screen.getByTestId('settings-tab-warn-lojas')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Lojas e contas' }).getAttribute('aria-description')).toBe('Precisa de atenção')
+    fireEvent.keyDown(list, { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Aparência' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Aparência' }))
+    expect(screen.getByRole('heading', { name: 'Aparência' })).toBeTruthy()
+    fireEvent.keyDown(list, { key: 'End' })
+    expect(screen.getByRole('heading', { name: 'Preços' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Lojas e contas' }))
+    expect(screen.getByRole('heading', { name: 'Contas das lojas' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Chave da Steam' })).toBeTruthy()
+    unmount()
+    render(<Settings />)
+    expect((await screen.findByRole('tab', { name: 'Lojas e contas' })).getAttribute('aria-selected')).toBe('true')
   })
 })

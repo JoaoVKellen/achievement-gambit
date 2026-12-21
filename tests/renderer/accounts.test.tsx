@@ -8,7 +8,7 @@ import { ach, installFakeApi, settings } from './fakeApi'
 describe('Definições › Contas', () => {
   it('ligar a GOG mostra primeiro o aviso e depois o nome da conta', async () => {
     const api = installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ligar conta' }))
     expect(api.connectAccount).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog').textContent).toContain('nunca vê a tua palavra-passe')
@@ -19,7 +19,7 @@ describe('Definições › Contas', () => {
 
   it('o guia explica os passos e como retirar o acesso', async () => {
     installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Guia' }))
     expect(screen.getByText(/auth\.gog\.com/)).toBeTruthy()
     expect(screen.getByText('Retirar o acesso:')).toBeTruthy()
@@ -30,7 +30,7 @@ describe('Definições › Contas', () => {
       getSettings: async () => ({ ...settings, accounts: [{ id: 'gog', status: 'expirada', userName: 'joao', gameCount: 3 }] }),
       connectAccount: async () => ({ ok: false, error: 'cancelado' })
     })
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     expect(await screen.findByText('Ligação expirada')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Ligar outra vez' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
@@ -86,7 +86,7 @@ describe('Contas: Epic e Xbox', () => {
         ]
       })
     })
-    render(<Settings />)
+    render(<Settings initialTab="lojas" />)
     expect(await screen.findByText('Ligado como JoaoEpic · 42 jogos')).toBeTruthy()
     const guides = screen.getAllByRole('button', { name: 'Guia' })
     expect(guides).toHaveLength(3)

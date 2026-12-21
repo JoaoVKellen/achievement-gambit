@@ -126,7 +126,7 @@ describe('atalho do quick overlay em Definições', () => {
   it('muda o atalho com as teclas carregadas', async () => {
     const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const api = installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="jogo" />)
     expect((await screen.findByTestId('overlay-hotkey')).textContent).toBe('Ctrl+Shift+G')
     const btn = screen.getByRole('button', { name: 'Mudar atalho' })
     fireEvent.click(btn)
@@ -143,7 +143,7 @@ describe('atalho do quick overlay em Definições', () => {
   it('avisa quando outra app já usa o atalho', async () => {
     const { Settings } = await import('../../src/renderer/src/screens/Settings')
     installFakeApi({ setOverlayHotkey: async () => ({ ok: false, hotkey: 'CommandOrControl+Shift+G' }) })
-    render(<Settings />)
+    render(<Settings initialTab="jogo" />)
     const btn = await screen.findByRole('button', { name: 'Mudar atalho' })
     fireEvent.click(btn)
     fireEvent.keyDown(btn, { key: 'F9', code: 'F9' })
@@ -423,7 +423,7 @@ describe('Definições › Overlay', () => {
     const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const saved: OverlayLayout[] = []
     const api = installFakeApi({ setOverlayLayout: async (l) => { saved.push(l); return l } })
-    render(<Settings />)
+    render(<Settings initialTab="jogo" />)
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Amigos online no overlay' }))
     await waitFor(() => expect(saved.length).toBe(1))
     expect(saved[0].widgets.amigos.overlay).toBe(true)
@@ -453,7 +453,7 @@ describe('Definições › Overlay', () => {
       getSettings: async () => ({ ...settings, overlayLayout: { ...defaultOverlayLayout(), minimized: ['musica', 'chat'] } }),
       setOverlayLayout: async (l) => { saved.push(l); return l }
     })
-    render(<Settings />)
+    render(<Settings initialTab="jogo" />)
     expect(await screen.findByText('Minimizados: Música, Chat do Discord')).toBeTruthy()
     fireEvent.click(screen.getByRole('checkbox', { name: /Encolher os fixos/ }))
     await waitFor(() => expect(saved.length).toBe(1))
@@ -467,7 +467,7 @@ describe('Definições › Overlay', () => {
   it('muda o atalho do chat', async () => {
     const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const api = installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="jogo" />)
     expect((await screen.findByTestId('chat-hotkey')).textContent).toBe('Ctrl+Shift+Enter')
     const btn = screen.getByRole('button', { name: 'Mudar atalho do chat' })
     fireEvent.click(btn)

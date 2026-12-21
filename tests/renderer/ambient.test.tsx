@@ -45,6 +45,7 @@ describe('cores do jogo', () => {
     const api = installFakeApi()
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Definições/ }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Da app' }))
     expect(api.setAppearance).toHaveBeenCalledWith(expect.objectContaining({ colors: 'app' }))
   })

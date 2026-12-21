@@ -56,101 +56,184 @@ const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = 
   { value: 'icone', label: 'Só ícone' }
 ]
 
-export function Settings({ appearance: shown, onAppearanceChange, onBigPicture }: { appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void; onBigPicture?: () => void }): JSX.Element {
+export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'jogo' | 'musica' | 'precos'
+export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
+  { key: 'geral', label: 'Geral' },
+  { key: 'aparencia', label: 'Aparência' },
+  { key: 'lojas', label: 'Lojas e contas' },
+  { key: 'jogo', label: 'No jogo' },
+  { key: 'musica', label: 'Música e Discord' },
+  { key: 'precos', label: 'Preços e imagens' }
+]
+// o último separador aberto, para voltar a ele enquanto a app está aberta
+let lastTab: SettingsTab = 'geral'
+
+export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, initialTab }: {
+  appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void; onBigPicture?: () => void
+  /** abre neste separador (ex.: Preços e imagens vindo do separador Comprar de um jogo) */
+  initialTab?: SettingsTab
+}): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getSettings(), [])
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
+  const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
+  useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
+  const setTab = (k: SettingsTab): void => { lastTab = k; setTabState(k) }
   if (!data) return <Screen>{null}</Screen>
   const bad = data.steamStatus !== 'ok'
   return (
     <Screen>
       <PageTitle>Definições</PageTitle>
+      <SettingsTabs value={tab} onChange={setTab} attention={bad ? ['lojas'] : []} />
 
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <SectionTitle>Aparência</SectionTitle>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Tema</span>
-            <Segmented label="Tema" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
-            <span style={{ fontSize: 12, color: t.sub }}>Também na lua/sol da barra de cima.</span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Cores</span>
-            <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS} />
-            <span style={{ fontSize: 12, color: t.sub }}>O fundo e o acento acompanham o jogo em destaque, ou ficam fixos no tom escolhido.</span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Material</span>
-            <Segmented label="Material" value={appearance.look} onChange={(look) => change({ ...appearance, look })} options={LOOK_OPTIONS} />
-            <span style={{ fontSize: 12, color: t.sub }}>Vidro fosco translúcido ou painéis sólidos.</span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Disposição</span>
-            <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
-            <span style={{ fontSize: 12, color: t.sub }}>Painéis separados, ou tudo num só painel com linhas.</span>
-          </div>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Lojas</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <Segmented label="Lojas" value={appearance.platformLabels ?? 'nome'} onChange={(platformLabels) => change({ ...appearance, platformLabels })} options={PLATFORM_LABEL_OPTIONS} />
-              <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
-                <span data-testid="platform-label-preview" aria-label="Exemplo" style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 13, color: t.sub, flexWrap: 'wrap' }}>
-                  <PlatformLabel p="steam" short /><PlatformLabel p="epic" short /><PlatformLabel p="xbox" short /><PlatformLabel p="psn" short />
-                </span>
-              </PlatformLabelContext.Provider>
-            </div>
-            <span style={{ fontSize: 12, color: t.sub }}>Como aparecem as lojas nos filtros, nos cartões dos jogos e na página de cada jogo.</span>
-          </div>
-        </div>
-        <div style={{ height: 4 }} />
-        <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={appearance.darkTone} onChange={(darkTone) => change({ ...appearance, darkTone, mode: 'escuro' })} />
-        <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={appearance.lightTone} onChange={(lightTone) => change({ ...appearance, lightTone, mode: 'claro' })} />
-      </section>
-
-      <NotificationsSection value={data.notifications} />
-      <OverlaySection hotkey={data.overlayHotkey} layout={data.overlayLayout} />
-      {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
-      <MusicSection value={data.music} />
-      <DiscordSection />
-
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <SectionTitle>Steam</SectionTitle>
-        <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t), ...(bad ? { background: t.warnSoft } : {}) }}>
-          {data.steamName && <span style={{ fontSize: 13, color: t.sub }}>Conta: {data.steamName}</span>}
-          <p role={bad ? 'status' : undefined} style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: bad ? t.warn : t.text }}>
-            {STEAM_MESSAGES[data.steamStatus]}
-          </p>
-        </Panel>
-        <div><RefreshButton /></div>
-        {data.steamErrors.length > 0 && (
-          <ul aria-label="Erros da última recolha" style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: t.sub, lineHeight: 1.6 }}>
-            {data.steamErrors.map((c) => <li key={c}>{STEAM_ERROR_MESSAGES[c] ?? `Erro: ${c}`}</li>)}
-          </ul>
+      <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28 }}>
+        {tab === 'geral' && (
+          <>
+            <NotificationsSection value={data.notifications} />
+            <UpdatesSection appVersion={data.appVersion} />
+          </>
         )}
-      </section>
 
-      <section id="contas" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <SectionTitle>Contas das lojas</SectionTitle>
-        <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
-          Liga cada loja uma vez, na página oficial dela, para veres toda a biblioteca, também os jogos não instalados. Cada loja tem o seu guia.
-        </p>
-        {data.accounts.map((a) => <AccountRow key={a.id} a={a} />)}
-        {data.autoDetected.map((a) => <AutoDetectRow key={a.platform} a={a} />)}
-      </section>
+        {tab === 'aparencia' && (
+          <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <SectionTitle>Aparência</SectionTitle>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Tema</span>
+                <Segmented label="Tema" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
+                <span style={{ fontSize: 12, color: t.sub }}>Também na lua/sol da barra de cima.</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Cores</span>
+                <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS} />
+                <span style={{ fontSize: 12, color: t.sub }}>O fundo e o acento acompanham o jogo em destaque, ou ficam fixos no tom escolhido.</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Material</span>
+                <Segmented label="Material" value={appearance.look} onChange={(look) => change({ ...appearance, look })} options={LOOK_OPTIONS} />
+                <span style={{ fontSize: 12, color: t.sub }}>Vidro fosco translúcido ou painéis sólidos.</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Disposição</span>
+                <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
+                <span style={{ fontSize: 12, color: t.sub }}>Painéis separados, ou tudo num só painel com linhas.</span>
+              </div>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Lojas</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                  <Segmented label="Lojas" value={appearance.platformLabels ?? 'nome'} onChange={(platformLabels) => change({ ...appearance, platformLabels })} options={PLATFORM_LABEL_OPTIONS} />
+                  <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
+                    <span data-testid="platform-label-preview" aria-label="Exemplo" style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 13, color: t.sub, flexWrap: 'wrap' }}>
+                      <PlatformLabel p="steam" short /><PlatformLabel p="epic" short /><PlatformLabel p="xbox" short /><PlatformLabel p="psn" short />
+                    </span>
+                  </PlatformLabelContext.Provider>
+                </div>
+                <span style={{ fontSize: 12, color: t.sub }}>Como aparecem as lojas nos filtros, nos cartões dos jogos e na página de cada jogo.</span>
+              </div>
+            </div>
+            <div style={{ height: 4 }} />
+            <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={appearance.darkTone} onChange={(darkTone) => change({ ...appearance, darkTone, mode: 'escuro' })} />
+            <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={appearance.lightTone} onChange={(lightTone) => change({ ...appearance, lightTone, mode: 'claro' })} />
+          </section>
+        )}
 
-      <GameFoldersSection folders={data.gameFolders} />
+        {tab === 'lojas' && (
+          <>
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <SectionTitle>Steam</SectionTitle>
+              <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t), ...(bad ? { background: t.warnSoft } : {}) }}>
+                {data.steamName && <span style={{ fontSize: 13, color: t.sub }}>Conta: {data.steamName}</span>}
+                <p role={bad ? 'status' : undefined} style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: bad ? t.warn : t.text }}>
+                  {STEAM_MESSAGES[data.steamStatus]}
+                </p>
+              </Panel>
+              <div><RefreshButton /></div>
+              {data.steamErrors.length > 0 && (
+                <ul aria-label="Erros da última recolha" style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: t.sub, lineHeight: 1.6 }}>
+                  {data.steamErrors.map((c) => <li key={c}>{STEAM_ERROR_MESSAGES[c] ?? `Erro: ${c}`}</li>)}
+                </ul>
+              )}
+            </section>
 
-      <PriceKeysSection keys={data.priceKeys} />
-      <ImageKeySection saved={data.imageKey} />
+            <section id="contas" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <SectionTitle>Contas das lojas</SectionTitle>
+              <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+                Liga cada loja uma vez, na página oficial dela, para veres toda a biblioteca, também os jogos não instalados. Cada loja tem o seu guia.
+              </p>
+              {data.accounts.map((a) => <AccountRow key={a.id} a={a} />)}
+              {data.autoDetected.map((a) => <AutoDetectRow key={a.platform} a={a} />)}
+            </section>
 
-      <section id="steam-key" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <SectionTitle>Chave da Steam</SectionTitle>
-        <SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} />
-      </section>
+            <GameFoldersSection folders={data.gameFolders} />
 
-      <UpdatesSection appVersion={data.appVersion} />
+            <section id="steam-key" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <SectionTitle>Chave da Steam</SectionTitle>
+              <SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} />
+            </section>
+          </>
+        )}
+
+        {tab === 'jogo' && (
+          <>
+            <OverlaySection hotkey={data.overlayHotkey} layout={data.overlayLayout} />
+            {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
+          </>
+        )}
+
+        {tab === 'musica' && (
+          <>
+            <MusicSection value={data.music} />
+            <DiscordSection />
+          </>
+        )}
+
+        {tab === 'precos' && (
+          <>
+            <PriceKeysSection keys={data.priceKeys} />
+            <ImageKeySection saved={data.imageKey} />
+          </>
+        )}
+      </div>
     </Screen>
+  )
+}
+
+/** Separadores das Definições: setas esquerda/direita, Home e End mudam de separador. */
+function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onChange: (k: SettingsTab) => void; attention: SettingsTab[] }): JSX.Element {
+  const t = useTheme()
+  const refs = useRef<(HTMLButtonElement | null)[]>([])
+  const move = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const i = SETTINGS_TABS.findIndex((x) => x.key === value)
+    const n = SETTINGS_TABS.length
+    const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    onChange(SETTINGS_TABS[to].key)
+    refs.current[to]?.focus()
+  }
+  return (
+    <div role="tablist" aria-label="Partes das definições" onKeyDown={move}
+      style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignSelf: 'flex-start', padding: 4, borderRadius: 16, ...glass(t) }}>
+      {SETTINGS_TABS.map((x, i) => {
+        const on = x.key === value
+        const warn = attention.includes(x.key)
+        return (
+          <button
+            key={x.key} ref={(el) => { refs.current[i] = el }} type="button" role="tab" id={`settings-tab-${x.key}`}
+            aria-selected={on} aria-controls="settings-panel" tabIndex={on ? 0 : -1} onClick={() => onChange(x.key)} className="ag-chip"
+            {...(warn ? { 'aria-description': 'Precisa de atenção' } : {})}
+            style={{
+              position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 16px', border: 0, borderRadius: 12,
+              background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
+            }}
+          >
+            {x.label}
+            {warn && <span aria-hidden="true" data-testid={`settings-tab-warn-${x.key}`} style={{ width: 7, height: 7, borderRadius: 999, background: on ? '#FFFFFF' : t.warn }} />}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

@@ -42,6 +42,7 @@ describe('aparência', () => {
     render(<App />)
     const root = await screen.findByTestId('app-root')
     fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
     const dark = await screen.findByRole('radiogroup', { name: 'Tons do escuro' })
     expect(dark.querySelectorAll('[role=radio]').length).toBe(5)
     expect(screen.getByRole('radio', { name: 'Tons do escuro: Grafite' }).getAttribute('aria-checked')).toBe('true')
