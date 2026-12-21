@@ -45,6 +45,7 @@ import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
+import { STEAM_STORE_PARTITION, STEAM_TOKEN_URL, parseToken, steamFamilyLogin } from './steam/family'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import type { Fetch } from './accounts/types'
@@ -248,6 +249,17 @@ async function resolveSteam(): Promise<SteamResolution> {
   }
 }
 
+/**
+ * Steam Family: pede à loja um acesso novo com a sessão guardada do login (dura ~24 h; nunca é
+ * guardado). null quando a sessão acabou e é preciso entrar outra vez.
+ */
+async function steamFamilyToken(): Promise<string | null> {
+  const { session } = await import('electron')
+  const res = await session.fromPartition(STEAM_STORE_PARTITION).fetch(STEAM_TOKEN_URL, { credentials: 'include', signal: AbortSignal.timeout(15_000) })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return parseToken(await res.text())
+}
+
 async function cycle(): Promise<void> {
   const steam = await resolveSteam()
   const { errors } = await runSyncCycle({
@@ -265,7 +277,8 @@ async function cycle(): Promise<void> {
       deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
     },
     fallback: { http: storeFetch, sgdbKey: () => loadImageKey(fileSecretStore(app.getPath('userData')), electronCipher) },
-    saves: savesConfig()
+    saves: savesConfig(),
+    steamFamily: { http: storeFetch, token: steamFamilyToken }
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))
 }
@@ -575,6 +588,7 @@ if (!app.requestSingleInstanceLock()) {
           http: storeFetch,
           artPixels,
           openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
+          steamFamilyLogin: () => openLoginWindow(steamFamilyLogin, mainWindow ?? undefined),
           clearSession: async (partition) => {
             rockstarPage.close()
             const { session } = await import('electron')

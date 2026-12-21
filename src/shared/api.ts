@@ -88,6 +88,8 @@ export interface GameCard {
   accountLost: boolean
   /** jogo na biblioteca só por subscrição (Ubisoft+, EA Play) */
   subscription: boolean
+  /** jogo partilhado pela Steam Family (de outra pessoa da família) */
+  family: boolean
 }
 
 export interface GameView extends GameCard {
@@ -434,6 +436,8 @@ export interface SettingsView {
   priceKeys: Record<PriceSourceId, boolean>
   /** chave da SteamGridDB (imagens dos jogos sem capa) guardada neste PC */
   imageKey: boolean
+  /** jogos partilhados pela Steam Family (0.14.0) */
+  steamFamily: SteamFamilyView
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
   /** widgets do overlay e fixos no jogo */
@@ -443,6 +447,17 @@ export interface SettingsView {
   /** modo Big Picture (0.12.0) */
   bigPicture: BigPictureSettings
 }
+
+export type SteamFamilyStatus = 'desligado' | 'ligado' | 'sem-familia' | 'expirada' | 'erro'
+export interface SteamFamilyView {
+  status: SteamFamilyStatus
+  /** nome da família na Steam */
+  name: string | null
+  /** jogos partilhados contigo (sem os teus) */
+  gameCount: number | null
+  members: number | null
+}
+export type ConnectSteamFamilyResult = { ok: true } | { ok: false; error: 'cancelado' | 'offline' | 'erro' }
 
 /** O que fazer quando se liga um comando: perguntar, mudar logo para o Big Picture ou nada. */
 export type ControllerChoice = 'perguntar' | 'sempre' | 'nunca'
@@ -876,6 +891,9 @@ export interface GambitApi {
   /** chave gratuita da SteamGridDB, para as capas dos jogos que a Steam não tem; fica cifrada só neste PC */
   setImageKey(key: string): Promise<SetPriceKeyResult>
   clearImageKey(): Promise<void>
+  /** login na página da Steam para ler os jogos que a família partilha contigo */
+  connectSteamFamily(): Promise<ConnectSteamFamilyResult>
+  disconnectSteamFamily(): Promise<void>
   getProfile(): Promise<ProfileView>
   getProfilePage(): Promise<ProfilePageView>
   setProfileBio(bio: string): Promise<void>
@@ -1111,6 +1129,8 @@ export const INVOKE_METHODS = [
   'clearPriceKey',
   'setImageKey',
   'clearImageKey',
+  'connectSteamFamily',
+  'disconnectSteamFamily',
   'getProfile',
   'getProfilePage',
   'setProfileBio',

@@ -60,6 +60,7 @@ export function GameCard({
           {platform && <Pill>{focused ? <PlatformLabel p={platform} short prefix="+ " size={12} /> : <PlatformLabel p={platform} size={12} />}</Pill>}
           {!game.installed && <Pill>{game.accountLost ? 'Conta desligada' : 'Não instalado'}</Pill>}
           {game.subscription && <Pill>Subscrição</Pill>}
+          {game.family && <Pill>Família</Pill>}
         </div>
         {onPlay && (
           <button

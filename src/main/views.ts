@@ -179,7 +179,10 @@ export function cards(db: Db): GameCard[] {
   }
   const lost = new Set<number>()
   const subscription = new Set<number>()
+  const family = new Set<number>()
   for (const [gameId, links] of byGame) {
+    // da Steam Family: partilhado pela família e sem nenhuma cópia tua numa loja
+    if (links.some((l) => l.family) && !links.some((o) => o.inAccount && !o.subscription)) family.add(gameId)
     if (links.some((l) => l.accountLost) && !links.some((o) => o.inAccount && !o.accountLost)) lost.add(gameId)
     // só de subscrição: tem uma ligação de subscrição e nenhuma compra (nem Steam ou nativo)
     if (links.some((l) => l.subscription && l.inAccount) && !links.some((o) => o.platform === 'steam' || o.platform === 'native' || (o.inAccount && !o.subscription))) subscription.add(gameId)
@@ -204,6 +207,7 @@ export function cards(db: Db): GameCard[] {
       hoursSource: time.source,
       accountLost: !g.installed && lost.has(g.id),
       subscription: subscription.has(g.id),
+      family: family.has(g.id),
       lastPlayedAt: last.get(g.id) ?? null,
       achievementsUnlocked: c?.unlocked ?? 0,
       achievementsTotal: c?.total ?? 0

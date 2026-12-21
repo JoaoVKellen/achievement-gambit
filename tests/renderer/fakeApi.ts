@@ -48,7 +48,7 @@ export const challenges: ChallengesView = { week: [], month: null, weekEndsAt: 1
 
 export const game: GameView = {
   id: 1, name: 'Dark Souls', steamAppId: 570, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', chosenPlatform: null, installedPlatforms: ['steam'], installed: true,
-  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false, subscription: false,
+  hoursPlayed: 46, lastPlayedAt: null, achievementsUnlocked: 1, achievementsTotal: 2, hoursSource: 'steam', accountLost: false, subscription: false, family: false,
   native: null,
   official: [
     ach({ id: 1, name: 'Fim da saga', unlockedAt: 1_766_000_000 }),
@@ -60,7 +60,7 @@ export const game: GameView = {
 export function card(p: Partial<GameCard> & { id: number; name: string }): GameCard {
   return {
     steamAppId: null, coverUrl: null, platforms: ['steam'], preferredPlatform: 'steam', chosenPlatform: null, installedPlatforms: [], installed: false,
-    hoursPlayed: 10, lastPlayedAt: null, achievementsUnlocked: 5, achievementsTotal: 10, hoursSource: 'steam', accountLost: false, subscription: false, ...p
+    hoursPlayed: 10, lastPlayedAt: null, achievementsUnlocked: 5, achievementsTotal: 10, hoursSource: 'steam', accountLost: false, subscription: false, family: false, ...p
   }
 }
 
@@ -100,6 +100,7 @@ export const settings: SettingsView = {
   music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false },
   priceKeys: { ggdeals: false },
   imageKey: false,
+  steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }
 }
 
@@ -157,6 +158,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     clearPriceKey: vi.fn(async () => undefined),
     setImageKey: vi.fn(async () => ({ ok: true as const, checked: true })),
     clearImageKey: vi.fn(async () => undefined),
+    connectSteamFamily: vi.fn(async () => ({ ok: true as const })),
+    disconnectSteamFamily: vi.fn(async () => undefined),
     getProfile: vi.fn(async () => profile),
     getTimeline: vi.fn(async () => []),
     getAllAchievements: vi.fn(async () => []),

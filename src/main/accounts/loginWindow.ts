@@ -1,12 +1,15 @@
 import { hostAllowed, type AccountProvider } from './types'
 
+/** O que a janela de login precisa de saber (uma loja das Contas, ou o login da Steam Family). */
+export type LoginTarget = Pick<AccountProvider, 'loginUrl' | 'allowedHosts' | 'partition' | 'afterLogin' | 'captureCode' | 'codePage'> & { id: string }
+
 /**
  * Janela de login isolada: só o domínio oficial da loja, numa sessão separada e sem o preload da app
  * (sem acesso ao window.gambit). Lê apenas o código no endereço final (ou, na Epic, na página JSON
  * de redirecionamento da própria loja); nunca o conteúdo das páginas de login.
  * Devolve o código, ou null se o João fechar a janela.
  */
-export async function openLoginWindow(provider: AccountProvider, parent?: unknown): Promise<string | null> {
+export async function openLoginWindow(provider: LoginTarget, parent?: unknown): Promise<string | null> {
   const { BrowserWindow, session } = await import('electron')
   // Rockstar: sessão guardada (a página do Social Club renova o token sozinha); as outras: temporária
   const keep = provider.partition !== undefined

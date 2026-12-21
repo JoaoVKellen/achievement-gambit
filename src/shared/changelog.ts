@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.14.0',
+    items: [
+      'Steam Family: os jogos que a tua família Steam partilha contigo aparecem na Biblioteca, com a etiqueta Família. Liga em Definições › Lojas e contas › Steam Family, entrando uma vez na página oficial da Steam (a chave da Steam não chega para isto). Jogar e Instalar abrem a Steam, como nos teus jogos.',
+      'Quando a família deixa de partilhar um jogo que nunca jogaste, ele sai da Biblioteca. Os que já jogaste ou instalaste ficam. Os teus jogos continuam a vir da tua conta, e um jogo que também tens deixa de ter a etiqueta Família.'
+    ]
+  },
+  {
     version: '0.13.1',
     items: [
       'As Definições estão organizadas em separadores: Geral, Aparência, Lojas e contas, No jogo, Música e Discord, e Preços e imagens. Quando a Steam tem um problema, aparece um ponto de aviso em Lojas e contas.',

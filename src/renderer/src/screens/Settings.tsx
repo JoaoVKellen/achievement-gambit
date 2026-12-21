@@ -6,6 +6,7 @@ import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components
 import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
+import { SteamFamilySection } from './SteamFamily'
 import { AccountRow, AutoDetectRow } from './Accounts'
 import { ImageKeySection, PriceKeysSection } from './PriceKeys'
 import { glass, pane } from '../glass'
@@ -155,6 +156,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
                 </ul>
               )}
             </section>
+
+            {data.steamFamily && <SteamFamilySection f={data.steamFamily} />}
 
             <section id="contas" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <SectionTitle>Contas das lojas</SectionTitle>

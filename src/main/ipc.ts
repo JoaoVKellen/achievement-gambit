@@ -31,6 +31,7 @@ import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamA
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
+import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected, syncSteamFamily } from './steam/family'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
 import { checkProfileCustom, parseProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
@@ -71,6 +72,7 @@ import {
   type DiscordView,
   type BigPictureSettings,
   type ControllerChoice,
+  type ConnectSteamFamilyResult,
   CONTROLLER_CHOICES
 } from '../shared/api'
 
@@ -116,6 +118,8 @@ export interface IpcDeps {
   openLogin?(provider: AccountProvider): Promise<string | null>
   /** apaga a sessão de navegador guardada de uma loja (Rockstar) */
   clearSession?(partition: string): Promise<void>
+  /** Steam Family: login na página da loja (devolve o acesso lido no fim, ou null se fechou a janela) */
+  steamFamilyLogin?(): Promise<string | null>
   providers?: Record<AccountId, AccountProvider>
   /** atualização automática (só na versão instalada) */
   updates?: { state(): UpdateState | null; install(): void; check(): Promise<ManualCheck> }
@@ -966,6 +970,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         },
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null },
         imageKey: loadImageKey(deps.store, deps.cipher) !== null,
+        steamFamily: familyView(db),
         bigPicture: readBigPicture(db)
       }
     },
@@ -1114,6 +1119,29 @@ export function createHandlers(deps: IpcDeps): Handlers {
         console.warn(`${provider.id}: login falhou`, e instanceof Error ? e.message : String(e))
         return { ok: false, error: e instanceof AccountOfflineError ? 'offline' : 'erro' }
       }
+    },
+
+    async connectSteamFamily(): Promise<ConnectSteamFamilyResult> {
+      if (!deps.steamFamilyLogin || !deps.http) return { ok: false, error: 'erro' }
+      let token: string | null
+      try {
+        token = await deps.steamFamilyLogin()
+      } catch (e) {
+        console.warn('Janela de login da Steam falhou', e)
+        return { ok: false, error: 'erro' }
+      }
+      if (!token) return { ok: false, error: 'cancelado' }
+      setFamilyConnected(db)
+      // primeira leitura já, com o acesso que acabou de chegar
+      await syncSteamFamily({ db, http: deps.http, token: async () => token, log: (m) => console.warn(m) })
+      deps.onChanged?.()
+      return { ok: true }
+    },
+
+    async disconnectSteamFamily() {
+      disconnectFamily(db)
+      await deps.clearSession?.(STEAM_STORE_PARTITION).catch(() => undefined)
+      deps.onChanged?.()
     },
 
     async disconnectAccount(raw) {

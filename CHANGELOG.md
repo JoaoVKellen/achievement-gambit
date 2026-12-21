@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.14.0
+
+- Steam Family: os jogos que a tua família Steam partilha contigo aparecem na Biblioteca, com a etiqueta Família. Liga em Definições › Lojas e contas › Steam Family, entrando uma vez na página oficial da Steam (a chave da Steam não chega para isto). Jogar e Instalar abrem a Steam, como nos teus jogos.
+- Quando a família deixa de partilhar um jogo que nunca jogaste, ele sai da Biblioteca. Os que já jogaste ou instalaste ficam. Os teus jogos continuam a vir da tua conta, e um jogo que também tens deixa de ter a etiqueta Família.
+
 ## 0.13.1
 
 - As Definições estão organizadas em separadores: Geral, Aparência, Lojas e contas, No jogo, Música e Discord, e Preços e imagens. Quando a Steam tem um problema, aparece um ponto de aviso em Lojas e contas.

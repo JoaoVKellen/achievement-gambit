@@ -349,6 +349,34 @@ export function clearMissingFromAccount(db: Db, platform: Platform, keep: Set<st
   for (const r of rows) if (!keep.has(r.id)) stmt.run(platform, r.id)
 }
 
+/**
+ * Jogos da Steam Family: marca os partilhados agora (appids da Steam) e desmarca os que deixaram de
+ * estar. Um jogo que só existia por vir da família, sem instalação, sem conta e nunca jogado, sai da
+ * biblioteca. Devolve quantos saíram.
+ */
+export function setFamilyLinks(db: Db, shared: Set<string>): number {
+  let removed = 0
+  const mark = db.prepare("UPDATE game_platforms SET family = 1 WHERE platform = 'steam' AND platform_game_id = ?")
+  for (const id of shared) mark.run(id)
+  const was = db
+    .prepare("SELECT game_id AS gameId, platform_game_id AS id, in_account AS inAccount, install_dir AS dir FROM game_platforms WHERE platform = 'steam' AND family = 1")
+    .all() as { gameId: number; id: string; inAccount: number; dir: string | null }[]
+  const unmark = db.prepare("UPDATE game_platforms SET family = 0 WHERE platform = 'steam' AND platform_game_id = ?")
+  for (const r of was) {
+    if (shared.has(r.id)) continue
+    unmark.run(r.id)
+    if (r.inAccount === 1 || r.dir !== null) continue
+    const links = (db.prepare('SELECT COUNT(*) AS n FROM game_platforms WHERE game_id = ?').get(r.gameId) as { n: number }).n
+    const played = db.prepare('SELECT 1 FROM sessions WHERE game_id = ? LIMIT 1').get(r.gameId) !== undefined
+    const installed = isInstalled(db, r.gameId)
+    if (links === 1 && !played && !installed) {
+      db.prepare('DELETE FROM games WHERE id = ?').run(r.gameId)
+      removed++
+    }
+  }
+  return removed
+}
+
 /** Ao desligar a conta: os jogos dessa loja ficam marcados como "conta desligada". */
 export function markAccountLost(db: Db, platform: Platform): void {
   db.prepare('UPDATE game_platforms SET account_lost = 1 WHERE platform = ? AND in_account = 1').run(platform)
@@ -430,14 +458,16 @@ export interface LinkAccountState {
   accountLost: boolean
   /** na conta só por subscrição (Ubisoft+, EA Play) */
   subscription: boolean
+  /** partilhado pela Steam Family */
+  family: boolean
 }
 
 export function linkAccountStates(db: Db): LinkAccountState[] {
   return (
     db
       .prepare(
-        `SELECT game_id AS gameId, platform, in_account AS inAccount, account_lost AS accountLost, subscription FROM game_platforms`
+        `SELECT game_id AS gameId, platform, in_account AS inAccount, account_lost AS accountLost, subscription, family FROM game_platforms`
       )
-      .all() as { gameId: number; platform: Platform; inAccount: number; accountLost: number; subscription: number }[]
-  ).map((r) => ({ ...r, inAccount: r.inAccount === 1, accountLost: r.accountLost === 1, subscription: r.subscription === 1 }))
+      .all() as { gameId: number; platform: Platform; inAccount: number; accountLost: number; subscription: number; family: number }[]
+  ).map((r) => ({ ...r, inAccount: r.inAccount === 1, accountLost: r.accountLost === 1, subscription: r.subscription === 1, family: r.family === 1 }))
 }
