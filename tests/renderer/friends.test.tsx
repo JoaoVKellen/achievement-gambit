@@ -16,6 +16,19 @@ describe('Amigos', () => {
     expect(within(screen.getByRole('region', { name: 'Offline' })).getByText('Tiago')).toBeTruthy()
   })
 
+  it('foto que não carrega mostra a inicial do nome, não o ícone partido', async () => {
+    const friends = discordView.friends.map((f) => ({ ...f, avatarUrl: `https://cdn.discordapp.com/avatars/${f.id}/${'a'.repeat(32)}.png?size=128` }))
+    installFakeApi({ getDiscord: vi.fn(async () => ({ ...discordView, friends })) })
+    const { container } = render(<Friends />)
+    const offline = await screen.findByRole('region', { name: 'Offline' })
+    const img = offline.querySelector('img') as HTMLImageElement
+    expect(img).toBeTruthy()
+    fireEvent.error(img)
+    await waitFor(() => expect(offline.querySelector('img')).toBeNull())
+    expect(within(offline).getByText('T')).toBeTruthy()
+    expect(container).toBeTruthy()
+  })
+
   it('sem sessão mostra Entrar com o Discord; indisponível diz Em breve', async () => {
     const api = installFakeApi({ getDiscord: vi.fn(async () => ({ ...discordView, status: 'desligado' as const, me: null, friends: [] })) })
     render(<Friends />)

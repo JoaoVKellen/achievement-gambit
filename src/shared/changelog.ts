@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.12.1',
+    items: [
+      'Amigos: os nomes e as fotos dos amigos do Discord voltam a aparecer.',
+      'Uma foto que não carrega mostra a inicial do nome, em vez de um ícone partido.'
+    ]
+  },
+  {
     version: '0.12.0',
     items: [
       'Big Picture: a app em ecrã inteiro para a TV, toda pelo comando. Abre no botão da barra de cima, em Definições › Big Picture ou com View + Menu no comando.',

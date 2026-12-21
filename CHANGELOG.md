@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.12.1
+
+- Amigos: os nomes e as fotos dos amigos do Discord voltam a aparecer.
+- Uma foto que não carrega mostra a inicial do nome, em vez de um ícone partido.
+
 ## 0.12.0
 
 - Big Picture: a app em ecrã inteiro para a TV, toda pelo comando. Abre no botão da barra de cima, em Definições › Big Picture ou com View + Menu no comando.

@@ -2,7 +2,7 @@ import { win32 } from 'node:path'
 import type { Cipher, SecretStore } from '../secrets'
 import type { FileSystem } from '../platform/types'
 import type { FriendStatus } from '../../shared/api'
-import { protoOnce, type KoffiProtos } from './koffiTypes'
+import { fixVoidGetters, protoOnce, type KoffiLoader, type KoffiProtos } from './koffiTypes'
 import { unavailableSocial, type DiscordSocial, type SocialFriend, type SocialMessage, type SocialUser } from './social'
 
 /** acesso do Discord guardado cifrado, como o das lojas */
@@ -20,6 +20,10 @@ export interface NativeSocialDeps {
 
 const STATUS: Record<string, FriendStatus> = { online: 'online', streaming: 'online', idle: 'idle', dnd: 'dnd' }
 
+/** nome a mostrar: o do perfil, o global, o de utilizador; nunca vazio */
+export const nameOf = (u: { displayName?: string; globalName?: string; username?: string }): string =>
+  u.displayName?.trim() || u.globalName?.trim() || u.username?.trim() || 'Amigo do Discord'
+
 const avatarOf = (u: { id: string; avatar?: string }): string | null =>
   u.avatar && /^(a_)?[0-9a-f]{32}$/.test(u.avatar) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : null
 
@@ -35,6 +39,7 @@ export async function createNativeSocial(deps: NativeSocialDeps): Promise<Discor
   // antes de a biblioteca declarar os callbacks: tipos repetidos deixam de impedir o arranque
   const koffi = await import('koffi')
   protoOnce((koffi.default ?? koffi) as unknown as KoffiProtos)
+  fixVoidGetters((koffi.default ?? koffi) as unknown as KoffiLoader)
   const dk = await import('@discordkit/native')
   const auth = await import('@discordkit/native/auth')
   const users = await import('@discordkit/native/users')
@@ -89,7 +94,7 @@ export async function createNativeSocial(deps: NativeSocialDeps): Promise<Discor
     me(): SocialUser | null {
       if (!ready()) return null
       const u = users.getCurrentUser(opts)
-      return u ? { id: String(u.id), name: u.displayName || u.username, avatarUrl: avatarOf({ id: String(u.id), avatar: u.avatar }) } : null
+      return u ? { id: String(u.id), name: nameOf(u), avatarUrl: avatarOf({ id: String(u.id), avatar: u.avatar }) } : null
     },
     accessToken: () => token,
     friends(): SocialFriend[] {
@@ -99,7 +104,7 @@ export async function createNativeSocial(deps: NativeSocialDeps): Promise<Discor
         .filter((r) => r.discordType === 'friend' && r.user)
         .map((r) => {
           const u = r.user as NonNullable<typeof r.user>
-          return { id: String(u.id), name: u.displayName || u.username, avatarUrl: avatarOf({ id: String(u.id), avatar: u.avatar }), status: STATUS[u.status] ?? 'offline' }
+          return { id: String(u.id), name: nameOf(u), avatarUrl: avatarOf({ id: String(u.id), avatar: u.avatar }), status: STATUS[u.status] ?? 'offline' }
         })
     },
     async setActivity(a) {

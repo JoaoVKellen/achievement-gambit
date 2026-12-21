@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
 import { useTheme } from './theme'
 
@@ -34,13 +34,15 @@ export function TitleText({ text, effect, size = 17, align = 'flex-start' }: { t
 /** Foto da Steam (ou inicial) com o emblema escolhido no canto. */
 export function Avatar({ url, name, emblem, size }: { url: string | null; name: string; emblem: string | null; size: number }): JSX.Element {
   const badge = Math.round(size * 0.42)
+  // imagem que não carrega (sem internet, link antigo): mostra a inicial em vez do ícone partido
+  const [broken, setBroken] = useState<string | null>(null)
   return (
     <span style={{ position: 'relative', width: size, height: size, flexShrink: 0, display: 'inline-block' }}>
-      {url ? (
-        <img src={url} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', display: 'block', border: '2px solid rgba(255,255,255,0.7)', boxSizing: 'border-box' }} />
+      {url && broken !== url ? (
+        <img src={url} alt="" width={size} height={size} onError={() => setBroken(url)} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', display: 'block', border: '2px solid rgba(255,255,255,0.7)', boxSizing: 'border-box' }} />
       ) : (
         <span aria-hidden="true" style={{ width: size, height: size, borderRadius: '50%', background: '#3B4A5E', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.4), border: '2px solid rgba(255,255,255,0.7)', boxSizing: 'border-box' }}>
-          {name.charAt(0).toUpperCase()}
+          {(name.trim().charAt(0) || '?').toUpperCase()}
         </span>
       )}
       {emblem && emblemSrc(emblem) && (
