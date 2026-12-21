@@ -93,7 +93,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
       <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${tab}`} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28 }}>
         {tab === 'geral' && (
           <>
-            <BackgroundSection value={data.closeToTray} />
+            <BackgroundSection value={data.closeToTray} atLogin={data.openAtLogin} />
             <NotificationsSection value={data.notifications} />
             <UpdatesSection appVersion={data.appVersion} />
           </>
@@ -301,13 +301,19 @@ export const POSITION_LABELS: Record<ToastPosition, string> = {
 }
 
 /** Fechar a janela deixa a app em segundo plano, com o ícone junto ao relógio (0.16.2). */
-export function BackgroundSection({ value }: { value: boolean }): JSX.Element {
+export function BackgroundSection({ value, atLogin = null }: { value: boolean; atLogin?: boolean | null }): JSX.Element {
   const t = useTheme()
   const [on, setOn] = useState(value)
+  const [login, setLogin] = useState(atLogin)
   useEffect(() => setOn(value), [value])
+  useEffect(() => setLogin(atLogin), [atLogin])
   const save = (next: boolean): void => {
     setOn(next)
     void api().setCloseToTray(next).catch(() => setOn(value))
+  }
+  const saveLogin = (next: boolean): void => {
+    setLogin(next)
+    void api().setOpenAtLogin(next).catch(() => setLogin(atLogin))
   }
   return (
     <section id="segundo-plano" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -321,6 +327,17 @@ export function BackgroundSection({ value }: { value: boolean }): JSX.Element {
           O Gambit fica com um ícone junto ao relógio e continua a contar as sessões, as conquistas e o atalho do overlay.
           Clica no ícone para voltar a abrir; para sair de vez, clica com o botão direito e escolhe Sair.
         </p>
+        {login !== null && (
+          <>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer', marginTop: 6 }}>
+              <input type="checkbox" checked={login} onChange={(e) => saveLogin(e.target.checked)} />
+              Iniciar o Gambit com o Windows
+            </label>
+            <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+              Ao ligar o PC, o Gambit abre sozinho já em segundo plano, com o ícone junto ao relógio, para contar as sessões desde o primeiro jogo.
+            </p>
+          </>
+        )}
       </Panel>
     </section>
   )

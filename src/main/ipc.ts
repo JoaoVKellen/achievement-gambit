@@ -158,6 +158,8 @@ export interface IpcDeps {
   pickFolder?(title?: string): Promise<string | null>
   /** janela do Windows para escolher o .exe de um jogo sem loja */
   pickExe?(title?: string): Promise<string | null>
+  /** arranque com o Windows (só na app instalada) */
+  loginItem?: { get(): boolean; set(on: boolean): void }
   /** janela do Windows para escolher uma imagem (capa de um jogo); devolve os bytes */
   pickImage?(): Promise<Buffer | null>
   /** pasta das capas escolhidas à mão */
@@ -1144,7 +1146,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
         imageKey: loadImageKey(deps.store, deps.cipher) !== null,
         steamFamily: familyView(db),
         bigPicture: readBigPicture(db),
-        closeToTray: readCloseToTray(db)
+        closeToTray: readCloseToTray(db),
+        openAtLogin: deps.loginItem ? deps.loginItem.get() : null
       }
     },
 
@@ -1294,6 +1297,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setCloseToTray(on) {
       if (typeof on !== 'boolean') throw new Error('Valor inválido')
       repo.setSyncState(db, CLOSE_TO_TRAY_KEY, on ? '1' : '0')
+      deps.onChanged?.()
+    },
+
+    async setOpenAtLogin(on) {
+      if (typeof on !== 'boolean') throw new Error('Valor inválido')
+      if (!deps.loginItem) throw new Error('Indisponível')
+      deps.loginItem.set(on)
       deps.onChanged?.()
     },
 

@@ -103,7 +103,8 @@ export const settings: SettingsView = {
   imageKey: false,
   steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita' },
-  closeToTray: false
+  closeToTray: false,
+  openAtLogin: false
 }
 
 export const petsEmpty: PetsView = {
@@ -238,6 +239,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     checkForUpdates: vi.fn(async () => ({ status: 'latest' as const })),
     setNotifications: vi.fn(async () => undefined),
     setCloseToTray: vi.fn(async () => undefined),
+    setOpenAtLogin: vi.fn(async () => undefined),
     addGameFolder: vi.fn(async () => 'E:\\Coisas\\Jogos'),
     removeGameFolder: vi.fn(async () => undefined),
     testNotification: vi.fn(async () => undefined),

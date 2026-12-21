@@ -547,6 +547,12 @@ let ipcDeps: IpcDeps | null = null
 
 /** Segundo plano (0.16.2): o X esconde a janela e fica o ícone junto ao relógio; Sair (ou a atualização) fecha mesmo. */
 let quitting = false
+/** argumento do arranque com o Windows (Definições › Geral) */
+const STARTUP_FLAG = '--com-o-windows'
+const loginItem = {
+  get: (): boolean => app.getLoginItemSettings({ args: [STARTUP_FLAG] }).openAtLogin,
+  set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, args: [STARTUP_FLAG] })
+}
 let tray: Tray | null = null
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -670,6 +676,7 @@ if (!app.requestSingleInstanceLock()) {
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
+          loginItem: app.isPackaged ? loginItem : undefined,
           pickExe: async (title?: string) => {
             const opts = {
               title: title ?? 'Escolher o executável do jogo',
@@ -739,6 +746,15 @@ if (!app.requestSingleInstanceLock()) {
         if (ipcDeps) ipcDeps.discord = svc
       }).catch((e) => console.warn('Discord falhou', e))
       mainWindow = openMainWindow()
+      // aberto pelo Windows ao ligar o PC: fica em segundo plano, com o ícone junto ao relógio
+      if (process.argv.includes(STARTUP_FLAG)) {
+        try {
+          ensureTray()
+          mainWindow.hide()
+        } catch (err) {
+          console.warn('Ícone de segundo plano falhou', err)
+        }
+      }
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
       const layout = readOverlayLayout(db)

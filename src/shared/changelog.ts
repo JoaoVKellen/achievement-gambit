@@ -7,6 +7,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'O teu perfil passa a seguir para os amigos com a tua personalização e as imagens em tamanho reduzido (um GIF grande fica de fora). Continua a ser só para os teus amigos do Discord, e desliga-se em Definições › Discord.',
       'Amigo que ainda não tem o Gambit: o botão Convidar abre a conversa com um convite já escrito, para enviares ou mudares.',
       'Nova opção em Definições › Geral: fechar a janela deixa o Gambit em segundo plano, com um ícone junto ao relógio. As sessões, as conquistas e o atalho do overlay continuam. Para sair de vez, botão direito no ícone › Sair.',
+      'Também em Definições › Geral: Iniciar o Gambit com o Windows. Ao ligar o PC, a app abre sozinha já em segundo plano.',
       'No perfil, "Horas por loja" passa a chamar-se "Horas por plataforma".',
       'Na Biblioteca, os filtros por loja só mostram as plataformas onde tens jogos.'
     ]

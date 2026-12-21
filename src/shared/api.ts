@@ -521,6 +521,8 @@ export interface SettingsView {
   bigPicture: BigPictureSettings
   /** fechar a janela deixa a app em segundo plano, com o ícone junto ao relógio (0.16.2) */
   closeToTray: boolean
+  /** iniciar com o Windows; null quando não dá (versão de desenvolvimento) */
+  openAtLogin: boolean | null
 }
 
 export type SteamFamilyStatus = 'desligado' | 'ligado' | 'sem-familia' | 'expirada' | 'erro'
@@ -1085,6 +1087,7 @@ export interface GambitApi {
   setNotifications(n: NotificationSettings): Promise<void>
   /** fechar a janela deixa a app em segundo plano */
   setCloseToTray(on: boolean): Promise<void>
+  setOpenAtLogin(on: boolean): Promise<void>
   /** Big Picture: ecrã inteiro ligado ou desligado */
   setBigPicture(on: boolean): Promise<void>
   setBigPictureSettings(p: Partial<BigPictureSettings>): Promise<BigPictureSettings>
@@ -1331,6 +1334,7 @@ export const INVOKE_METHODS = [
   'checkForUpdates',
   'setNotifications',
   'setCloseToTray',
+  'setOpenAtLogin',
   'setBigPicture',
   'setBigPictureSettings',
   'addGameFolder',
