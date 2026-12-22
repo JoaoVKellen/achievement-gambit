@@ -9,7 +9,7 @@ import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { PlatformLabel, emulationText } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
-import { api, nativeExeMessage, useData } from '../data'
+import { api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
@@ -32,13 +32,22 @@ function Banner({ game }: { game: GameView }): JSX.Element {
   const [stage, setStage] = useState(0)
   useEffect(() => setStage(0), [game.id, game.steamAppId, game.coverUrl])
   const src = sources[stage]
+  // a arte do cartão já está carregada: fica por baixo até a grande chegar, para o banner nunca abrir vazio
+  const base = stage === 0 && sources.length > 1 ? sources[1] : null
+  const [loaded, setLoaded] = useState<string | null>(null)
   return (
     <>
       <div style={{ position: 'absolute', inset: 0, background: solidFor(game.id) }} />
+      {base && (
+        <img
+          key={`base:${base}`} src={base} alt="" decoding="sync" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+      )}
       {src && (
         <img
-          key={src} src={src} alt="" data-testid="game-banner" onError={() => setStage((s) => s + 1)}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          key={src} src={src} alt="" data-testid="game-banner" decoding="sync" onLoad={() => setLoaded(src)} onError={() => setStage((s) => s + 1)}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: base && loaded !== src ? 0 : 1, transition: 'opacity .35s ease' }}
         />
       )}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
@@ -59,13 +68,13 @@ const PC_STORE_PLATFORMS: Platform[] = ['steam', 'epic', 'gog', 'ubisoft', 'ea',
 
 export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: { id: number; onBack: () => void; backLabel?: string; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
-  const { data: game, error } = useData((a) => a.getGame(id), [id])
+  const { data: game, error } = useData((a) => a.getGame(id), [id], gameKey(id))
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
   const [showOptions, setShowOptions] = useState(false)
   const [coverNote, setCoverNote] = useState<string | null>(null)
   // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
-  const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id])
+  const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id], `details:${id}`)
   const details = store.data?.d ?? null
   useEffect(() => setTab('conquistas'), [id])
   const launch = useLauncher()
@@ -90,7 +99,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         <IconBack />{backLabel}
       </button>
 
-      <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
+      <section data-game-art={game.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
         <Banner game={game} />
         <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {game.platforms.map((p) => <span key={p} style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}

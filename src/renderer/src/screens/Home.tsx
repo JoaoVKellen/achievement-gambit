@@ -15,9 +15,9 @@ export function Home({ onOpenGame, onNavigate, onOpenBacklog }: {
   onOpenBacklog?: () => void
 }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getHome(), [])
-  const news = useData((a) => a.getNews(), [])
-  const challenges = useData((a) => a.getChallenges(), [])
+  const { data } = useData((a) => a.getHome(), [], 'home')
+  const news = useData((a) => a.getNews(), [], 'news')
+  const challenges = useData((a) => a.getChallenges(), [], 'challenges')
   const launch = useLauncher()
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []
