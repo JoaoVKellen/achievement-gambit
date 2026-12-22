@@ -136,12 +136,12 @@ import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
 
-/** a personalização do perfil guardada (o que não se perceber volta ao de origem) */
 /** De onde vêm as fotos dos perfis: Steam e Discord. */
 const AVATAR_URL = /^https:\/\/(avatars\.(steamstatic|akamai\.steamstatic|cloudflare\.steamstatic|fastly\.steamstatic)\.com|steamcdn-a\.akamaihd\.net|cdn\.discordapp\.com)\/[\w\-/.]+(\?[\w=&]*)?$/
 /** Entre pedidos de géneros à Steam, para um erro não os repetir a cada abertura do perfil. */
 const GENRES_GAP_MS = 10 * 60_000
 
+/** a personalização do perfil guardada (o que não se perceber volta ao de origem) */
 function profileCustomOf(db: Db): ProfileCustom {
   return parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
 }

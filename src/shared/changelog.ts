@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.24.0',
+    items: [
+      'Temas completos em Definições › Aparência: Ourox, Néon, Terminal, BD, Cartucho e Abismo. Um toque muda cores, fundo, letra, cantos e menu, e depois afinas cada parte. Um código passa o teu tema a um amigo.',
+      'O Início faz-se por peças: escolhes quais aparecem e por que ordem. Há quatro novas: Quase a cair, Amigos a jogar, A sair em breve e Neste dia.',
+      'Novos avisos de conquista (Épico, Cartucho e Mínimo), ícone da app em vários materiais e jogos a 100% com selo, moldura ou folha de ouro na Biblioteca.',
+      'No perfil: cabeçalho em cartaz ou dividido, letra do nome, cartões em metal, papel ou holograma, autocolantes no banner e uma entrada animada para quem te visita.',
+      'Seis secções novas para o perfil, que ligas em Editar perfil › Secções: estante de troféus, cartão de jogador que se guarda como imagem, linha da vida, banda sonora, ADN de jogador e os meus cinco.',
+      'Se não mudares nada, a app e o perfil ficam como estavam. Os teus amigos precisam desta versão para verem o teu perfil assim.'
+    ]
+  },
+  {
     version: '0.23.0',
     items: [
       '28 etiquetas novas para o perfil, ganhas a jogar: jogos a 100%, conquistas raras, horas, dias seguidos, desafios e três secretas. Contam o que já fizeste. Estão em Editar perfil › Etiquetas, com o que falta para cada uma.',
