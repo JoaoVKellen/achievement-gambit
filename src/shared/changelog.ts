@@ -6,7 +6,10 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.',
       'Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don\'t have access".',
       'Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.',
-      'A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.'
+      'A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.',
+      'O chat do overlay mostra a conversa das últimas 72 horas (o máximo que o Discord deixa), com scroll, em vez de só as últimas mensagens.',
+      'Os jogos que estavam repetidos na Biblioteca por diferenças de ™, acentos ou apóstrofos juntam-se num só ao abrir a app, com as lojas, horas e conquistas dos dois. Antes disso, a app guarda uma cópia de segurança na pasta copias, dentro da pasta de dados.',
+      'Jogos sem conquistas na loja: a app passa a confirmar pelo save as conquistas de VVVVVV, FTL: Faster Than Light e Plants vs. Zombies GOTY.'
     ]
   },
   {

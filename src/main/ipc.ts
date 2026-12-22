@@ -329,7 +329,7 @@ export function readFolders(db: Db, key: string): string[] {
 }
 
 /** Pastas de jogos sem loja tirados da biblioteca pelo jogador (em minúsculas). */
-/** fechar a janela deixa a app em segundo plano (desligado de origem) */
+/** fechar a janela deixa a app em segundo plano (ligado de origem) */
 export const CLOSE_TO_TRAY_KEY = 'close_to_tray'
 export function readCloseToTray(db: Db): boolean {
   // ligado de origem: fechar a janela deixa a app em segundo plano (pedido do João e do Diogo)
