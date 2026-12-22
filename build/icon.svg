@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Ourox</title>
+  <defs>
+    <mask id="horns">
+      <circle cx="512" cy="262" r="288" fill="#fff"/>
+      <circle cx="512" cy="152" r="278" fill="#000"/>
+      <circle cx="512" cy="676" r="198" fill="#000"/>
+    </mask>
+    <clipPath id="inner"><circle cx="512" cy="248" r="272"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="#1A1C22"/>
+  <g mask="url(#horns)">
+    <rect width="1024" height="1024" fill="#E2A634"/>
+    <rect width="1024" height="1024" fill="#F4C452" clip-path="url(#inner)"/>
+  </g>
+  <circle cx="512" cy="676" r="170" fill="#F4C452"/>
+</svg>
