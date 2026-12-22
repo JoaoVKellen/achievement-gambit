@@ -38,7 +38,7 @@ function FamilyGuide({ f }: { f: SteamFamilyView }): JSX.Element {
   const connect = f.status === 'expirada' ? 'Ligar outra vez' : 'Ligar'
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, lineHeight: 1.55 }}>
-      <p style={{ margin: 0 }}>Os jogos que a tua família da Steam partilha contigo aparecem na Biblioteca, ao lado dos teus. São dois passos: ter uma família na Steam e ligá-la aqui.</p>
+      <p style={{ margin: 0 }}>Os jogos que a tua família da Steam partilha contigo aparecem na Biblioteca, ao lado dos teus. Primeiro precisas de uma família na Steam, depois ligas a tua conta aqui.</p>
 
       <h3 style={title}>1. Na Steam: ter uma família</h3>
       <p style={{ margin: 0, color: t.sub }}>Se já estás numa família da Steam, salta para o passo 2.</p>
