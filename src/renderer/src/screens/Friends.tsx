@@ -5,6 +5,7 @@ import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconChat, IconUser } from '../components/Icons'
 import { Empty, PageTitle, Panel, Screen, SectionTitle } from '../components/ui'
+import { useSendQueue } from '../sendQueue'
 import { FriendProfileScreen } from './FriendProfile'
 
 const STATUS_LABEL: Record<FriendStatus, string> = { online: 'Online', idle: 'Ausente', dnd: 'Não incomodar', offline: 'Offline' }
@@ -57,8 +58,7 @@ export function DiscordConnect({ view }: { view: DiscordView }): JSX.Element {
 function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClose: () => void; initialText?: string }): JSX.Element {
   const t = useTheme()
   const [msgs, setMsgs] = useState<ChatMessage[]>([])
-  const [text, setText] = useState(initialText)
-  const [err, setErr] = useState<string | null>(null)
+  const { text, setText, error, sending, submit } = useSendQueue(initialText)
   const list = useRef<HTMLDivElement>(null)
   const live = useRef(true)
   useEffect(() => () => { live.current = false }, [])
@@ -71,13 +71,11 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
   useEffect(() => {
     list.current?.scrollTo?.({ top: list.current.scrollHeight })
   }, [msgs.length])
-  async function send(): Promise<void> {
-    setErr(null)
-    const r = await api().sendDiscordMessage(friend.id, text).catch(() => ({ ok: false as const, error: 'falhou' as const }))
-    if (r.ok) {
-      setText('')
-      load()
-    } else setErr(SEND_ERRORS[r.error])
+  async function send(message: string): Promise<string | null> {
+    const r = await api().sendDiscordMessage(friend.id, message).catch(() => ({ ok: false as const, error: 'falhou' as const }))
+    if (!r.ok) return SEND_ERRORS[r.error]
+    load()
+    return null
   }
   return (
     <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -94,12 +92,12 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
           </div>
         ))}
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); void send() }} style={{ display: 'flex', gap: 8 }}>
-        <input aria-label="Mensagem" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={`Mensagem para ${friend.name}`}
+      <form onSubmit={(e) => { e.preventDefault(); submit(send) }} style={{ display: 'flex', gap: 8 }}>
+        <input aria-label="Mensagem" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={sending ? 'A enviar…' : `Mensagem para ${friend.name}`}
           style={{ flex: 1, minWidth: 0, height: 38, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
         <button type="submit" style={{ height: 38, padding: '0 16px', borderRadius: 999, border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Enviar</button>
       </form>
-      {err && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{err}</p>}
+      {error && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{error}</p>}
     </Panel>
   )
 }
