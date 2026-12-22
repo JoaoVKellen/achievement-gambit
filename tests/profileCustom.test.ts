@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, accentPalette, checkProfileCustom, cleanOrder, parseProfileCustom, sectionLayout
+  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanOrder, parseProfileCustom, sectionLayout
 } from '../src/shared/profileCustom'
 
 describe('perfil à medida', () => {
@@ -14,8 +14,8 @@ describe('perfil à medida', () => {
     expect(c.bannerY).toBe(0)
     expect(c.frame).toBe('cor')
     expect(c.order[0]).toBe('mapa')
-    expect(c.order).toHaveLength(9)
-    expect(c.hidden).toEqual(['rara', 'pet'])
+    expect(c.order).toHaveLength(8)
+    expect(c.hidden).toEqual(['rara'])
   })
 
   it('recusa molduras acima do nível', () => {
@@ -37,36 +37,33 @@ describe('perfil à medida', () => {
   it('duas metades seguidas ficam lado a lado; uma sozinha ocupa a linha', () => {
     const all = DEFAULT_PROFILE_CUSTOM.order
     expect(sectionLayout(all, [])).toEqual([
-      { key: 'numeros', span: 6 }, { key: 'destaque', span: 4 }, { key: 'pet', span: 2 }, { key: 'vitrine', span: 6 },
+      { key: 'numeros', span: 6 }, { key: 'destaque', span: 6 }, { key: 'vitrine', span: 6 },
       { key: 'mapa', span: 6 }, { key: 'rara', span: 2 }, { key: 'lojas', span: 4 }, { key: 'atividade', span: 6 }, { key: 'completos', span: 6 }
     ])
-    expect(sectionLayout(all, ['pet', 'rara', 'atividade'])).toEqual([
+    expect(sectionLayout(all, ['rara', 'atividade'])).toEqual([
       { key: 'numeros', span: 6 }, { key: 'destaque', span: 6 }, { key: 'vitrine', span: 6 },
       { key: 'mapa', span: 6 }, { key: 'lojas', span: 6 }, { key: 'completos', span: 6 }
     ])
-    expect(sectionLayout(['rara', 'lojas', 'destaque', 'numeros', 'pet', 'vitrine', 'mapa', 'atividade', 'completos'], []).slice(0, 3))
+    expect(sectionLayout(['rara', 'lojas', 'destaque', 'numeros', 'vitrine', 'mapa', 'atividade', 'completos'], []).slice(0, 3))
       .toEqual([{ key: 'rara', span: 2 }, { key: 'lojas', span: 4 }, { key: 'destaque', span: 6 }])
   })
 
   it('uma secção nova entra junto da vizinha da ordem original, não no fundo', () => {
-    const before = ['numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos']
-    expect(cleanOrder(before)).toEqual(['numeros', 'destaque', 'pet', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'])
+    const before = ['numeros', 'destaque', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos']
+    expect(cleanOrder(before)).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
   })
-  it('o pet é opcional: só aparece se o ligares, e quem já o tinha começado continua a vê-lo', () => {
-    expect(DEFAULT_PROFILE_CUSTOM.hidden).toEqual(['pet'])
-    // guardado antes de haver optIn, sem pet começado: fica desligado
-    const old = JSON.stringify({ hidden: ['rara'] })
-    expect(parseProfileCustom(old).hidden).toEqual(['rara', 'pet'])
-    // com o pet já começado: continua ligado, a não ser que já o tivesse escondido
-    expect(parseProfileCustom(old, { pet: true }).hidden).toEqual(['rara'])
-    expect(parseProfileCustom(JSON.stringify({ hidden: ['pet'] }), { pet: true }).hidden).toEqual(['pet'])
-    expect(parseProfileCustom(null, { pet: true }).optIn).toEqual(['pet'])
-    // ligar no ecrã (tirar de hidden) fica guardado em optIn, e desligar também
-    const on = checkProfileCustom({ ...DEFAULT_PROFILE_CUSTOM, hidden: [] }, 1)
-    expect(on.optIn).toEqual(['pet'])
-    expect(parseProfileCustom(JSON.stringify(on)).hidden).toEqual([])
-    const off = checkProfileCustom({ ...on, hidden: ['pet'] }, 1)
-    expect(off.optIn).toEqual([])
-    expect(parseProfileCustom(JSON.stringify(off), { pet: true }).hidden).toEqual(['pet'])
+  it('o Companheiro (pet) saiu na 0.19.4: perfis guardados com ele abrem sem erro e sem ele', () => {
+    expect(PROFILE_SECTIONS.map((x) => x.key as string)).not.toContain('pet')
+    expect(DEFAULT_PROFILE_CUSTOM.hidden).toEqual([])
+    const saved = JSON.stringify({
+      order: ['pet', 'numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'], hidden: ['pet', 'rara'], optIn: ['pet']
+    })
+    const c = parseProfileCustom(saved)
+    expect(c.order).toEqual(['numeros', 'destaque', 'rara', 'vitrine', 'mapa', 'lojas', 'atividade', 'completos'])
+    expect(c.hidden).toEqual(['rara'])
+    expect(c.optIn).toEqual([])
+    // guardado antes de haver optIn (0.17.0) e o que vem do ecrã também não o trazem de volta
+    expect(parseProfileCustom(JSON.stringify({ hidden: ['pet'] })).hidden).toEqual([])
+    expect(checkProfileCustom({ ...c, hidden: ['pet', 'rara'] }, 1).hidden).toEqual(['rara'])
   })
 })

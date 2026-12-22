@@ -1,6 +1,27 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.19.5',
+    items: [
+      'A ilha da música tem controlo de volume, na barra de cima, no overlay e no widget fixo. O altifalante corta e repõe o som.',
+      'Com o Spotify, muda o volume do aparelho onde está a tocar. Com a música do Windows, muda só o da app que toca, não o do PC.'
+    ]
+  },
+  {
+    version: '0.19.4',
+    items: [
+      'Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.'
+    ]
+  },
+  {
+    version: '0.19.3',
+    items: [
+      'O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.',
+      'Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.',
+      'Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.'
+    ]
+  },
+  {
     version: '0.19.2',
     items: [
       'As barras de progresso voltam a ver-se nos cartões da Biblioteca, no teu cartão de perfil da barra lateral e no perfil.',
