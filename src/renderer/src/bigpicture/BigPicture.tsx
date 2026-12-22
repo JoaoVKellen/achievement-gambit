@@ -293,6 +293,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(0deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.55) 26%, rgba(8,9,12,0) 52%)' }} />
 
         <TopBar
+          pad={padConnected}
           g={g} tab={tab} showTabs={gameId === null} tabsFocused={!cc && gameId === null && zone === 'tabs'}
           onPick={(t) => { setTab(t); setZone('tabs') }} media={media.media} avatar={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} name={profile?.name ?? null}
           onExit={exit}
@@ -341,7 +342,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
               <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em', marginRight: 18 }}>Biblioteca</span>
               <span style={{ padding: '10px 22px', borderRadius: 999, background: installedOnly ? 'transparent' : '#fff', color: installedOnly ? '#fff' : '#0B0C10', fontSize: 19, fontWeight: 600 }} className={installedOnly ? 'bp-glass' : undefined}>Todos · {allGames.length}</span>
               <span style={{ padding: '10px 22px', borderRadius: 999, background: installedOnly ? '#fff' : 'transparent', color: installedOnly ? '#0B0C10' : '#fff', fontSize: 19, fontWeight: 600 }} className={installedOnly ? undefined : 'bp-glass'}>Instalados · {allGames.filter((x) => x.installed).length}</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 18, color: '#D5D8E0', marginLeft: 8 }}><PadGlyph g={g} which="option" size={28} />Mudar filtro</span>
+              {padConnected && <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 18, color: '#D5D8E0', marginLeft: 8 }}><PadGlyph g={g} which="option" size={28} />Mudar filtro</span>}
             </div>
             <div className="bp-scroll" style={{ flex: 1, minHeight: 0, padding: '18px 14px 24px 14px', margin: '-18px -14px 0 -14px' }}>
               {libList.length === 0 ? <Empty text={library.data ? 'Nenhum jogo aqui.' : 'A carregar…'} inline /> : (
@@ -412,12 +413,12 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
         {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
 
-        {/* legenda do comando */}
-        <div style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: 18, color: '#D5D8E0', zIndex: 4 }}>
+        {/* legenda do comando (sem comando ligado, as teclas dele não aparecem) */}
+        {padConnected && <div data-testid="bp-legend" style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: 18, color: '#D5D8E0', zIndex: 4 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="confirm" />Selecionar</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="back" />Voltar</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="menu" />Centro de controlo</span>
-        </div>
+        </div>}
 
         {padGone && !cc && (
           <div className="bp-glass-dark" role="alert" style={{ position: 'absolute', left: '50%', top: 140, transform: 'translateX(-50%)', padding: '12px 14px 12px 26px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 16, fontSize: 20, fontWeight: 600, zIndex: 9 }}>
@@ -446,8 +447,8 @@ function Stat({ value, label }: { value: string; label: string }): JSX.Element {
   )
 }
 
-function TopBar({ g, tab, showTabs, tabsFocused, onPick, media, avatar, name, onExit }: {
-  g: PadGlyphs; tab: number; showTabs: boolean; tabsFocused: boolean; onPick: (t: number) => void
+function TopBar({ g, pad, tab, showTabs, tabsFocused, onPick, media, avatar, name, onExit }: {
+  g: PadGlyphs; pad: boolean; tab: number; showTabs: boolean; tabsFocused: boolean; onPick: (t: number) => void
   media: ReturnType<typeof useMedia>['media']; avatar: string | null; name: string | null; onExit: () => void
 }): JSX.Element {
   const [now, setNow] = useState(() => new Date())
@@ -469,7 +470,7 @@ function TopBar({ g, tab, showTabs, tabsFocused, onPick, media, avatar, name, on
       <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
         {showTabs && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <Shoulder label={g.lb} />
+            {pad && <Shoulder label={g.lb} />}
             <nav className="bp-glass" aria-label="Separadores" style={{ display: 'flex', gap: 4, padding: 6, borderRadius: 999 }}>
               {TABS.map((label, i) => {
                 const sel = i === tab
@@ -482,7 +483,7 @@ function TopBar({ g, tab, showTabs, tabsFocused, onPick, media, avatar, name, on
                 )
               })}
             </nav>
-            <Shoulder label={g.rb} />
+            {pad && <Shoulder label={g.rb} />}
           </div>
         )}
       </div>

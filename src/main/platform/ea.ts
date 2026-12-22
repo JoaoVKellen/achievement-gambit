@@ -8,7 +8,8 @@ export const detectEa: Detector = async ({ fs, reg, log }) => {
   for (const key of await reg.subkeys(UNINSTALL)) {
     try {
       const v = await reg.values(`${UNINSTALL}\\${key}`)
-      if (!/electronic arts/i.test(v.Publisher ?? '') || !v.InstallLocation) continue
+      // jogos da EA, PopCap, Respawn…: o que os distingue é a pasta __Installer do EA app/Origin, não o editor
+      if (!v.InstallLocation) continue
       // o registo traz por vezes aspas e/ou barra final
       const installDir = v.InstallLocation.trim().replace(/^"+|"+$/g, '').trim().replace(/[\\/]+$/, '')
       if (!installDir) continue

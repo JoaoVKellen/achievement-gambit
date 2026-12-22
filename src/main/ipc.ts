@@ -1,6 +1,8 @@
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
+import { battleNetExe, isEaOfferId, PC_STORES, xboxAppId } from './launch/storeLaunch'
+import { bnetLaunchCode } from './platform/battlenet'
 import { GiveawayService, searchCatalog as searchCatalogNames } from './store/giveaways'
 import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } from './notify/feed'
 import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
@@ -21,7 +23,7 @@ import { addStoreGame, readStoreRef, storeAchievements, storeGameView } from './
 import { DARK_TONES, DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, LIGHT_TONES } from '../shared/tones'
 import { whatsNewSince } from '../shared/changelog'
 import * as repo from './db/repo'
-import { consoleStoreUrl, installTarget, launch, playTarget, splitArgs, type Opener } from './launch/launcher'
+import { consoleStoreUrl, installTarget, launch, playTarget, splitArgs, type LaunchTarget, type Opener } from './launch/launcher'
 import { win32 } from 'node:path'
 import { checkChosenExe, cleanName, gameFolderOf } from './platform/native'
 import type { FileSystem } from './platform/types'
@@ -504,6 +506,27 @@ export function createHandlers(deps: IpcDeps): Handlers {
     return { ok: true }
   }
 
+  /**
+   * Como lançar pela loja. EA: o id da conta (offerId) abre o jogo; o da instalação (contentID) não.
+   * Battle.net: Battle.net.exe --exec="launch <código>" abre o jogo, battlenet:// só abria a página.
+   * Xbox: shell:AppsFolder\\<PFN>!<App> abre o jogo, a Microsoft Store só mostrava a página.
+   */
+  async function storePlayTarget(link: repo.PlatformLink, game: repo.GameWithPlatforms): Promise<LaunchTarget> {
+    if (link.platform === 'ea') {
+      const offer = game.platforms.find((p) => p.platform === 'ea' && isEaOfferId(p.platformGameId))
+      if (offer) return playTarget(offer, game.exePath)
+    }
+    if (link.platform === 'battlenet' && deps.fs) {
+      const exe = await battleNetExe(deps.fs, deps.reg ?? null).catch(() => null)
+      if (exe) return { kind: 'exe', value: exe, args: [`--exec=launch ${bnetLaunchCode(link.platformGameId)}`] }
+    }
+    if (link.platform === 'xbox' && link.installDir && deps.fs) {
+      const app = await xboxAppId(deps.fs, link.installDir).catch(() => null)
+      if (app) return { kind: 'exe', value: 'explorer.exe', args: [`shell:AppsFolder\\${link.platformGameId}!${app}`] }
+    }
+    return playTarget(link, game.exePath)
+  }
+
   async function runLaunch(
     gameId: unknown,
     platform: Platform | undefined,
@@ -530,10 +553,16 @@ export function createHandlers(deps: IpcDeps): Handlers {
           return { ok: false, error: 'launcher' }
         }
       }
-      let target
-      if (kind === 'play') {
+      let target: LaunchTarget
+      // .exe escolhido à mão num jogo de loja que a app não vê instalado: abre-o diretamente
+      const manualStoreExe = kind === 'play' && link.platform !== 'native' && link.installDir === null && game.exePath && repo.nativeOptions(db, id).exeManual
+        ? game.exePath
+        : null
+      if (manualStoreExe) {
+        target = { kind: 'exe', value: manualStoreExe }
+      } else if (kind === 'play') {
         try {
-          target = playTarget(link, game.exePath)
+          target = await storePlayTarget(link, game)
         } catch {
           return { ok: false, error: 'sem-executavel' }
         }
@@ -550,7 +579,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         return { ok: false, error: 'launcher' }
       }
       // jogo sem loja: vigia a pasta do executável escolhido (pode não ser a da ligação)
-      const watchDir = link.platform === 'native' && game.exePath ? gameFolderOf(game.exePath) : link.installDir
+      const watchDir = (link.platform === 'native' || manualStoreExe) && game.exePath ? gameFolderOf(game.exePath) : link.installDir
       if (kind === 'play' && watchDir) deps.watcher.watch(id, watchDir)
       startActivity(id, game, link, kind)
       return { ok: true }
@@ -996,8 +1025,18 @@ export function createHandlers(deps: IpcDeps): Handlers {
     install: (gameId, platform) => runLaunch(gameId, platform, 'install'),
 
     async chooseGameExe(gameId) {
-      const g = nativeOnly(requireId(gameId))
-      if (!g) return { ok: false, error: 'loja' }
+      const id = requireId(gameId)
+      const g = nativeOnly(id)
+      if (!g) {
+        // jogo de loja que a app não vê instalado (EA, Epic…): o jogador aponta o .exe e o Jogar passa a abri-lo
+        const full = repo.listGames(db).find((x) => x.id === id)
+        if (!full || !full.platforms.some((p) => PC_STORES.includes(p.platform))) return { ok: false, error: 'loja' }
+        const picked = await pickCheckedExe()
+        if (!picked.ok) return picked
+        repo.setManualExe(db, id, picked.exePath)
+        deps.onChanged?.()
+        return { ok: true, exePath: picked.exePath }
+      }
       const picked = await pickCheckedExe()
       if (!picked.ok) return picked
       if (!g.platforms.some((p) => p.platform === 'native' && p.installDir !== null)) {

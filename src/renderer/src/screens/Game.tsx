@@ -9,7 +9,7 @@ import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { PlatformLabel, emulationText } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
-import { api, useData } from '../data'
+import { api, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
@@ -53,6 +53,9 @@ const COVER_ERRORS: Record<'cancelado' | 'vazio' | 'grande' | 'formato' | 'steam
   formato: 'Só dá para usar PNG, JPG, WebP ou GIF.',
   steam: 'Os jogos da Steam usam sempre a imagem da Steam.'
 }
+
+/** lojas de PC (um jogo delas pode estar instalado sem a app o ver) */
+const PC_STORE_PLATFORMS: Platform[] = ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'xbox', 'battlenet', 'rockstar']
 
 export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: { id: number; onBack: () => void; backLabel?: string; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
@@ -116,6 +119,16 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               {actionLabel(game)}
             </button>
           ) : null}
+          {!game.installed && !game.native && !isEmulatedOnly(game) && game.platforms.some((p) => PC_STORE_PLATFORMS.includes(p)) && (
+            <button type="button" title="Se o jogo já está instalado e a app não o vê, aponta o .exe e o Jogar passa a abri-lo"
+              onClick={() => {
+                setCoverNote(null)
+                void api().chooseGameExe(game.id).then((r) => setCoverNote(nativeExeMessage(r)), () => setCoverNote('Não foi possível escolher o executável.'))
+              }}
+              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              Já instalado? Escolher .exe
+            </button>
+          )}
           {game.installed && others.map((p) => (
             <button key={p} type="button" onClick={() => void launch.start(game, 'play', p)}
               style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>

@@ -837,6 +837,7 @@ describe('Descobrir, Backlog e Desafios', () => {
 describe('jogos sem loja (ipc)', () => {
   const FILES = {
     'D:\\Velho\\Jogo Antigo\\bin\\jogo.exe': '',
+    'D:\\Jogos\\Peggle\\Peggle.exe': '',
     'D:\\Velho\\Crack\\jogo.exe': '',
     'D:\\Velho\\Crack\\steam_emu.ini': ''
   }
@@ -869,7 +870,9 @@ describe('jogos sem loja (ipc)', () => {
 
   it('Escolher executável só nos jogos sem loja, e o jogo passa a jogar-se com argumentos', async () => {
     pick('D:\\Velho\\Jogo Antigo\\bin\\jogo.exe')
-    expect(await h.chooseGameExe(gameId)).toEqual({ ok: false, error: 'loja' })
+    const ps = repo.upsertGame(db, { name: 'Só PS5', coverUrl: null, preferredPlatform: 'psn', exePath: null, installed: false })
+    repo.addPlatformLink(db, ps, { platform: 'psn', platformGameId: 'PPSA1', installDir: null })
+    expect(await h.chooseGameExe(ps)).toEqual({ ok: false, error: 'loja' })
     const n = repo.upsertGame(db, { name: 'N', coverUrl: null, preferredPlatform: 'native', exePath: null, installed: false })
     repo.addPlatformLink(db, n, { platform: 'native', platformGameId: 'n', installDir: null })
     expect(await h.play(n)).toEqual({ ok: false, error: 'sem-executavel' })
@@ -882,6 +885,27 @@ describe('jogos sem loja (ipc)', () => {
     expect(spawned).toEqual([['D:\\Velho\\Jogo Antigo\\bin\\jogo.exe', 'D:\\Velho\\Jogo Antigo\\bin', ['-windowed', '-lang', 'pt pt']]])
     expect(watched).toEqual([[n, 'D:\\Velho\\Jogo Antigo']])
     await expect(h.setGameLaunchArgs(gameId, '-x')).rejects.toThrow()
+  })
+
+  it('jogo de loja que a app não vê instalado: o .exe escolhido passa a abrir no Jogar', async () => {
+    pick('D:\\Jogos\\Peggle\\Peggle.exe')
+    const ea = repo.upsertGame(db, { name: 'Peggle', coverUrl: null, preferredPlatform: 'ea', exePath: null, installed: false })
+    repo.addPlatformLink(db, ea, { platform: 'ea', platformGameId: 'Origin.OFR.50.0000500', installDir: null })
+    expect(await h.chooseGameExe(ea)).toEqual({ ok: true, exePath: 'D:\\Jogos\\Peggle\\Peggle.exe' })
+    const spawned: unknown[][] = []
+    deps.opener.spawnDetached = async (...a: unknown[]) => void spawned.push(a)
+    expect(await h.play(ea)).toEqual({ ok: true })
+    expect(spawned).toEqual([['D:\\Jogos\\Peggle\\Peggle.exe', 'D:\\Jogos\\Peggle']])
+    expect(watched).toContainEqual([ea, 'D:\\Jogos\\Peggle'])
+  })
+
+  it('EA instalado: abre pelo offerId da conta, não pelo contentID da instalação', async () => {
+    const ea = repo.upsertGame(db, { name: 'Peggle', coverUrl: null, preferredPlatform: 'ea', exePath: null, installed: true })
+    repo.addPlatformLink(db, ea, { platform: 'ea', platformGameId: '1015365', installDir: 'C:\\EA\\Peggle' })
+    repo.addPlatformLink(db, ea, { platform: 'ea', platformGameId: 'Origin.OFR.50.0000500', installDir: null })
+    opened.length = 0
+    expect(await h.play(ea, 'ea')).toEqual({ ok: true })
+    expect(opened).toEqual(['origin2://game/launch?offerIds=Origin.OFR.50.0000500'])
   })
 
   it('mudar o nome: vazio, repetido e jogos de loja não', async () => {

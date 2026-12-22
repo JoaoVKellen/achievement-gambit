@@ -137,3 +137,12 @@ describe('Game sem loja', () => {
     expect(screen.queryByRole('button', { name: 'Opções' })).toBeNull()
   })
 })
+
+describe('Jogo de loja que a app não vê instalado', () => {
+  it('Já instalado? Escolher .exe aponta o executável', async () => {
+    const api = installFakeApi({ getGame: vi.fn(async () => ({ ...game, platforms: ['ea' as const], preferredPlatform: 'ea' as const, installedPlatforms: [], installed: false, steamAppId: null })) })
+    render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    fireEvent.click(await screen.findByRole('button', { name: 'Já instalado? Escolher .exe' }))
+    await waitFor(() => expect(api.chooseGameExe).toHaveBeenCalledWith(1))
+  })
+})

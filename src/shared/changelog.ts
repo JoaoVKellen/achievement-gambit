@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.18.3',
+    items: [
+      'Jogos da Battle.net (WoW, Diablo, Overwatch…) passam a abrir o jogo pela Battle.net, em vez de só abrirem a página dele.',
+      'Jogos da app Xbox abrem o próprio jogo, em vez da página na Microsoft Store.',
+      'Jogos da EA abrem pelo id da tua conta EA, e a app reconhece instalações da EA de outros editores (PopCap, Respawn…).',
+      'Jogo de loja instalado que a app não vê (EA, Epic…): na página do jogo, "Já instalado? Escolher .exe" aponta o executável e o Jogar passa a abri-lo.',
+      'Big Picture sem comando ligado já não mostra as teclas do comando.'
+    ]
+  },
+  {
     version: '0.18.2',
     items: [
       'Novo separador na Loja: Jogos grátis. Mostra os jogos de PC que as lojas estão a oferecer por tempo limitado (Epic, Steam, GOG, Ubisoft, itch.io e outras), com a data de fim. Resgatas na loja e o jogo fica na tua conta.',
