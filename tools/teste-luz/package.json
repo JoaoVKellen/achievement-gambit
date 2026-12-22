@@ -1,0 +1,17 @@
+{
+  "name": "teste-de-luz-gambit",
+  "productName": "Teste de luz do Gambit",
+  "version": "1.0.0",
+  "description": "Mede quanto custa ao PC ler a luz do jogo para o overlay",
+  "author": "Achievement Gambit",
+  "private": true,
+  "main": "main.js",
+  "build": {
+    "appId": "pt.gambit.testeluz",
+    "electronVersion": "45.8.2",
+    "files": ["*.js", "*.html"],
+    "directories": { "output": "/tmp/teste-luz-dist" },
+    "win": { "target": "portable", "signAndEditExecutable": false },
+    "portable": { "artifactName": "Teste-de-luz-do-Gambit.exe" }
+  }
+}

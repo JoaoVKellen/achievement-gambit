@@ -1,0 +1,36 @@
+name: Teste de luz (Windows)
+
+# Confirma num Windows do GitHub que o teste avulso de tools/teste-luz arranca e lê o ecrã.
+# Não publica nada; o resultado fica como anotação da execução.
+on:
+  push:
+    branches:
+      - claude/project-thread-0gvpxm
+    paths:
+      - 'tools/teste-luz/**'
+      - '.github/workflows/teste-luz.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Gerar a versão portátil
+        shell: bash
+        run: npx --yes electron-builder@26.18.0 --projectDir tools/teste-luz --win portable --x64 --publish never -c.directories.output="$RUNNER_TEMP/dist"
+      - name: Correr
+        shell: pwsh
+        run: |
+          $saida = "$env:RUNNER_TEMP\luz.json"
+          $exe = "$env:RUNNER_TEMP\dist\Teste-de-luz-do-Gambit.exe"
+          $p = Start-Process $exe -ArgumentList '--auto',"--saida=$saida" -PassThru
+          $p.WaitForExit(120000) | Out-Null
+          if (!(Test-Path $saida)) { Write-Output "::error title=luz::sem resultado"; exit 1 }
+          Write-Output "::notice title=luz::$(Get-Content $saida -Raw)"

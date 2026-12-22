@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="pt-PT"><meta charset="utf-8"><title>Teste de luz do Gambit</title><style>
+body{margin:0;padding:32px;background:#101a18;color:#f2f5f6;font:16px/1.55 'Segoe UI',system-ui,sans-serif}h1{font-size:28px;line-height:1.15;margin:0 0 12px}p{margin:0 0 14px;color:#d3dddb}ol{padding-left:22px;margin:0 0 22px}li{margin:6px 0}
+button{font:inherit;font-weight:600;height:48px;padding:0 24px;border:0;border-radius:24px;background:#f2f5f6;color:#101614;cursor:pointer}button:disabled{opacity:.5}button:focus-visible{outline:3px solid #8fe0b8;outline-offset:2px}
+pre{white-space:pre-wrap;background:#0009;padding:16px;border-radius:16px;font:14px/1.5 Consolas,monospace;user-select:text}#r{display:none}
+</style><h1>Teste de luz do Gambit</h1>
+<p>Mede se ler a luz do jogo pesa no teu PC. Demora cerca de um minuto. Não guarda nem envia imagens.</p>
+<ol><li>Abre um jogo em janela ou em ecrã inteiro sem bordas.</li><li>Carrega em Começar e volta ao jogo em 10 segundos.</li><li>Joga normalmente até este painel voltar. Vais ver um quadrado magenta por um instante e uma pílula no topo.</li></ol>
+<button id="b">Começar</button> <p id="e" role="status" style="margin-top:14px"></p>
+<div id="r"><pre id="o"></pre><button id="c">Copiar resultados</button></div>
+<script>
+let txt=''
+b.onclick=()=>{b.disabled=true;r.style.display='none';teste.comecar()}
+teste.on('estado',(t)=>{e.textContent=t})
+const l=(n,f)=>!f?`${n}: não correu`:f.erro&&!f.leituras?`${n}: falhou (${f.erro})`:`${n}: leitura ${f.leituras.mediana??'-'} ms (pior ${f.leituras.max??'-'}), CPU ${f.cpuPct.mediana}%, imagem ${f.quadrosMs.mediana} ms (p95 ${f.quadrosMs.p95}, pior ${f.quadrosMs.max}), ${f.leituras.n} leituras, vazias ${f.vazias}, pretas ${f.escuras}${f.erro?', erro: '+f.erro:''}`
+teste.on('fim',(x)=>{b.disabled=false;b.textContent='Repetir';e.textContent='Terminado. Copia os resultados e cola-os na conversa do Gambit.'
+ txt=[`Teste de luz do Gambit v${x.versao}`,`Windows ${x.windows}, ${x.cpu}, ${x.nucleos} núcleos`,x.ecra?`Ecrã ${x.ecra.largura}x${x.ecra.altura} a ${x.ecra.hz} Hz, escala ${x.ecra.escala}, ${x.ecra.ecras} ecrã(s)`:'',l('Sem ler',x.fases.semLer),l('Leitura A',x.fases.miniatura),l('Leitura B',x.fases.video),x.proprioOverlay?`Overlay na captura: ${x.proprioOverlay.pontosSemProtecao} pontos, protegido ${x.proprioOverlay.pontosComProtecao}`:'',x.erro?`Erro: ${x.erro}`:''].filter(Boolean).join('\n')
+ o.textContent=txt;r.style.display='block'})
+c.onclick=()=>{teste.copiar(txt);c.textContent='Copiado'}
+</script></html>
