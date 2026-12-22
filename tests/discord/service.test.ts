@@ -161,6 +161,10 @@ describe('Discord', () => {
       { id: 'm2', mine: true, text: 'bora?', at: 2000 }
     ])
     expect(await svc.chat('999999999999')).toEqual([])
+    // uma leitura que falha mantém o que já se via
+    social.messages = async () => { throw new Error('HTTPError 404') }
+    expect((await svc.chat('222222222222')).map((m) => m.id)).toEqual(['m1', 'm2'])
+    expect(await svc.chat('333333333333')).toEqual([])
     expect(await svc.send('222222222222', '   ')).toEqual({ ok: false, error: 'vazio' })
     expect(await svc.send('999999999999', 'olá')).toEqual({ ok: false, error: 'nao-amigo' })
     expect(await svc.send('222222222222', '  gg \r\n ')).toEqual({ ok: true })

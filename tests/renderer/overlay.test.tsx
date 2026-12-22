@@ -287,6 +287,30 @@ describe('quick overlay: chat do Discord', () => {
     await waitFor(() => expect(input.getAttribute('placeholder')).toContain('Mensagem para'))
   })
 
+  it('mostra a conversa toda; a ler as antigas, uma mensagem nova não puxa para baixo', async () => {
+    const msgs = Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, mine: i % 2 === 0, text: `linha ${i}.`, at: i }))
+    let changed = (): void => undefined
+    installFakeApi({ getDiscordChat: async () => [...msgs], onDataChanged: (cb) => { const prev = changed; changed = () => { prev(); cb() }; return () => undefined } })
+    render(<OverlayView />)
+    expect(await screen.findByText('linha 0.')).toBeTruthy()
+    expect(screen.getByText('linha 39.')).toBeTruthy()
+    const log = screen.getByRole('log')
+    expect(log.textContent).toContain('72 horas')
+    const scrollTo = vi.fn()
+    log.scrollTo = scrollTo as never
+    Object.defineProperties(log, { scrollHeight: { value: 1000 }, clientHeight: { value: 200 } })
+    log.scrollTop = 100
+    fireEvent.scroll(log)
+    msgs.push({ id: 'n1', mine: false, text: 'nova dele', at: 50 })
+    changed()
+    await screen.findByText('nova dele')
+    expect(scrollTo).not.toHaveBeenCalled()
+    msgs.push({ id: 'n2', mine: true, text: 'nova minha', at: 51 })
+    changed()
+    await screen.findByText('nova minha')
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1000 })
+  })
+
   it('sem Discord ligado diz onde ligar', async () => {
     installFakeApi({ getDiscord: async () => ({ ...discordView, status: 'desligado', me: null, friends: [] }) })
     render(<OverlayView />)

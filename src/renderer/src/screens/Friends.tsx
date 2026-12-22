@@ -5,6 +5,7 @@ import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconChat, IconUser } from '../components/Icons'
 import { Empty, PageTitle, Panel, Screen, SectionTitle } from '../components/ui'
+import { CHAT_LIMIT } from '../components/OverlayWidgets'
 import { useSendQueue } from '../sendQueue'
 import { FriendProfileScreen } from './FriendProfile'
 
@@ -70,7 +71,7 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
   }, [friend.id])
   useEffect(() => {
     list.current?.scrollTo?.({ top: list.current.scrollHeight })
-  }, [msgs.length])
+  }, [msgs[msgs.length - 1]?.id])
   async function send(message: string): Promise<string | null> {
     const r = await api().sendDiscordMessage(friend.id, message).catch(() => ({ ok: false as const, error: 'falhou' as const }))
     if (!r.ok) return SEND_ERRORS[r.error]
@@ -85,7 +86,7 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
         <button type="button" aria-label="Fechar conversa" onClick={onClose} style={{ border: 0, background: 'none', color: t.sub, fontSize: 18, cursor: 'pointer' }}>×</button>
       </div>
       <div ref={list} role="log" aria-label={`Conversa com ${friend.name}`} style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {msgs.length === 0 && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Ainda não há mensagens. O que escreveres aparece também no Discord.</p>}
+        <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{msgs.length === 0 ? `Sem mensagens para mostrar. ${CHAT_LIMIT}` : CHAT_LIMIT}</p>
         {msgs.map((m) => (
           <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '7px 12px', borderRadius: 14, background: m.mine ? '#5865F2' : t.fill, color: m.mine ? '#FFFFFF' : t.text, fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {m.text}
