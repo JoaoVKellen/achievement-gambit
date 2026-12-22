@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.20.0',
+    items: [
+      'Overlay vivo: o vidro dos widgets fica claro ou escuro conforme a luz do jogo, com o texto sempre legível. A app reduz o ecrã a 32 por 18 pontos, só na memória: nada é guardado nem enviado. Desliga-se em Definições, na secção do overlay, em "Seguir a luz do jogo".',
+      'Ao abrir o overlay, os widgets saem da ilha da música, e ao fechar voltam para ela. O rato e o teclado voltam logo ao jogo.',
+      'Ilha no jogo: uma pílula com a nota musical fica por cima do jogo e cresce para mostrar conquistas, mensagens do Discord (com duas respostas rápidas), o nome do jogo ao abrir e a música que começa. Passa o rato por cima para abrir o leitor.',
+      'Se a ilha te incomodar, desliga "Ilha no jogo" em Definições: as conquistas voltam a aparecer no pop-up do canto.'
+    ]
+  },
+  {
     version: '0.19.6',
     items: [
       'Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.',

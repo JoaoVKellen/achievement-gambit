@@ -633,6 +633,27 @@ describe('ilha no jogo', () => {
     expect(screen.queryByRole('status', { name: 'Mensagem nova' })).toBeNull()
   })
 
+  it('uma conquista ganha a escrever no chat espera e aparece ao fechar', async () => {
+    const ev = events()
+    installFakeApi({ ...ev.over, getMedia: async () => null })
+    render(<PinnedView />)
+    await screen.findByTestId('ilha')
+    ev.emit({ kind: 'chat' })
+    await screen.findByRole('textbox', { name: 'Mensagem' })
+    vi.useFakeTimers()
+    try {
+      ev.emit({ kind: 'news', items: [unlock('Fim da saga')] })
+      expect(screen.queryByRole('status', { name: 'Conquista' })).toBeNull()
+      act(() => { vi.advanceTimersByTime(20_000) })
+      ev.emit({ kind: 'chat-end' })
+      expect(screen.getByRole('status', { name: 'Conquista' }).textContent).toContain('Fim da saga')
+      act(() => { vi.advanceTimersByTime(5000) })
+      expect(screen.queryByRole('status', { name: 'Conquista' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('no overlay aberto, a conquista aparece na ilha e os widgets saem e voltam', async () => {
     const ev = events()
     installFakeApi(ev.over)

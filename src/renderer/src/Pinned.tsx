@@ -95,7 +95,8 @@ export function PinnedView(): JSX.Element {
   const toastsOn = useRef(layout.chatToasts)
   toastsOn.current = layout.chatToasts
   // a ilha: em repouso só a nota musical; cresce quando há novidade e volta a encolher
-  const { news: islandNews, push, done, noMessages } = useIslandNews(overIsland)
+  // a escrever no chat a ilha está escondida: a novidade espera em vez de se perder
+  const { news: islandNews, push, done, noMessages } = useIslandNews(overIsland || chatting)
   const islandOn = useRef(layout.island)
   islandOn.current = layout.island
 
