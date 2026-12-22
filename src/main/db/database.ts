@@ -3,6 +3,11 @@ import schema from './schema.sql?raw'
 
 export type Db = Database.Database
 
+/** Abre uma base de dados só para ler (confirmar uma cópia de segurança), sem migrações. */
+export function openReadOnly(path: string): Db {
+  return new Database(path, { readonly: true, fileMustExist: true })
+}
+
 export function openDatabase(path: string): Db {
   const db = new Database(path)
   db.pragma('foreign_keys = ON')
