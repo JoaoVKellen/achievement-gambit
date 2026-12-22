@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
