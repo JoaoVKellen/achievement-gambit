@@ -2,12 +2,20 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
-## 0.19.2
+## 0.19.3
 
 - Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.
 - Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don't have access".
 - Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.
 - A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.
+
+## 0.19.2
+
+- As barras de progresso voltam a ver-se nos cartões da Biblioteca, no teu cartão de perfil da barra lateral e no perfil.
+- Abrir e fechar um jogo ficou sem cortes: a arte cresce do cartão até à página do jogo e volta ao mesmo cartão, com a lista no mesmo sítio.
+- Os ecrãs passam de um para o outro com uma transição curta e abrem já preenchidos. Com "reduzir movimento" no Windows, trocam sem animação.
+- Esc volta atrás na página do jogo. Com um painel aberto (galeria, escolher loja, música), fecha só o painel.
+- Trocas de pets: se receberes um pet de uma espécie que a tua versão ainda não conhece, a troca espera por uma versão mais recente da app em vez de se perder.
 
 ## 0.19.1
 

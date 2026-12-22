@@ -426,7 +426,7 @@ const contentEl = (): HTMLElement | null => document.querySelector<HTMLElement>(
  */
 export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: number) => void; onOpenSettings?: () => void } = {}): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getDiscover(), [])
+  const { data } = useData((a) => a.getDiscover(), [], 'discover')
   const [tab, setTab] = useState<LojaTab>('destaques')
   const [q, setQ] = useState('')
   const [opened, setOpened] = useState<{ game: StoreGameOpen; tab: StoreTab } | null>(null)

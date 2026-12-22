@@ -2,17 +2,19 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
 import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
 import { Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
-import { useData } from './data'
+import { gameKey, libraryKey, prefetch, useData } from './data'
+import { AmbientLayer } from './components/AmbientLayer'
+import { changeScreen, visibleArt } from './transition'
 import { Achievements, type AchievementsTab } from './screens/Achievements'
 import { Game } from './screens/Game'
 import { Home } from './screens/Home'
-import { DEFAULT_LIBRARY_FILTERS, Library, type LibraryFilters } from './screens/Library'
+import { DEFAULT_LIBRARY_FILTERS, Library, libraryQuery, type LibraryFilters } from './screens/Library'
 import { Profile } from './screens/Profile'
 import { Settings, type SettingsTab } from './screens/Settings'
 import { Discover } from './screens/Discover'
@@ -52,8 +54,8 @@ export function App(): JSX.Element {
   const restoreTo = useRef<number | null>(null)
   const [override, setOverride] = useState<Appearance | null>(null)
 
-  const settings = useData((a) => a.getSettings(), [])
-  const profile = useData((a) => a.getProfile(), [])
+  const settings = useData((a) => a.getSettings(), [], 'settings')
+  const profile = useData((a) => a.getProfile(), [], 'profile')
   const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
 
   // cores do jogo: arte do jogo em destaque (o Início e a página do jogo dizem qual) e o acento tirado dela
@@ -128,35 +130,93 @@ export function App(): JSX.Element {
     void api().setAppearance(a).catch(() => setOverride(null))
   }, [])
 
-  const openGame = useCallback((id: number) => {
-    const from = screenRef.current
-    if (from !== 'game') {
-      setGameFrom(from)
-      scrollMemo.current[from] = scroller.current?.scrollTop ?? 0
-      // ao voltar, as Conquistas abrem no separador em que estavam (Backlog, por exemplo)
-      if (from === 'achievements') setAchTab(achTabNow.current)
+  const libFiltersRef = useRef(libFilters)
+  libFiltersRef.current = libFilters
+  /** Lê o que o ecrã precisa antes de o mostrar, para não abrir vazio. */
+  const prepare = useCallback((s: ScreenName, game?: number): Promise<unknown> => {
+    switch (s) {
+      case 'home': return prefetch('home', (a) => a.getHome())
+      case 'library': {
+        const q = libraryQuery(libFiltersRef.current)
+        return prefetch(libraryKey(q), (a) => a.getLibrary(q))
+      }
+      case 'game': return game === undefined ? Promise.resolve() : prefetch(gameKey(game), (a) => a.getGame(game))
+      case 'achievements': return achTabNow.current === 'backlog' ? prefetch('backlog', (a) => a.getBacklog()) : prefetch('achievements', (a) => a.getAllAchievements({}))
+      case 'discover': return prefetch('discover', (a) => a.getDiscover())
+      case 'friends': return prefetch('discord', (a) => a.getDiscord())
+      case 'profile': return Promise.all([prefetch('profile', (a) => a.getProfile()), prefetch('profilePage', (a) => a.getProfilePage())])
+      // as Definições guardam em campos próprios o valor com que abrem: têm de abrir com o de agora
+      case 'settings': return prefetch('settings', (a) => a.getSettings(), true)
     }
-    setGameId(id)
-    setScreen('game')
   }, [])
+  const navSeq = useRef(0)
+  /** Muda de ecrã com os dados já lidos e o antigo a fundir no novo; game: o jogo que se abre ou fecha. */
+  const show = useCallback((s: ScreenName, update: () => void, game: number | null = null) => {
+    const n = ++navSeq.current
+    void prepare(s, s === 'game' && game !== null ? game : undefined).then(() => {
+      // entretanto carregou-se noutro sítio: vale o último
+      if (n === navSeq.current) changeScreen(update, scroller.current, game)
+    })
+  }, [prepare])
+
+  const openGame = useCallback((id: number) => {
+    show('game', () => {
+      const from = screenRef.current
+      if (from !== 'game') {
+        const el = scroller.current
+        setGameFrom(from)
+        scrollMemo.current[from] = el?.scrollTop ?? 0
+        // altura real dos cartões (sem a moldura): ao voltar, os que ainda não foram desenhados contam com ela e a lista fica no mesmo sítio
+        const h = visibleArt(el, id)?.closest<HTMLElement>('.ag-card')?.clientHeight
+        if (h) el?.style.setProperty('--ag-card-h', `${h}px`)
+        // ao voltar, as Conquistas abrem no separador em que estavam (Backlog, por exemplo)
+        if (from === 'achievements') setAchTab(achTabNow.current)
+      }
+      setGameId(id)
+      setScreen('game')
+    }, id)
+  }, [show])
   const backFromGame = useCallback(() => {
-    restoreTo.current = scrollMemo.current[gameFrom] ?? 0
-    setScreen(gameFrom)
-  }, [gameFrom])
+    show(gameFrom, () => {
+      restoreTo.current = scrollMemo.current[gameFrom] ?? 0
+      setScreen(gameFrom)
+    }, gameId)
+  }, [gameFrom, gameId, show])
+  // Esc na página do jogo volta atrás, a não ser que haja um painel aberto (é ele que fecha) ou se esteja a escrever
+  useEffect(() => {
+    if (screen !== 'game' || bigPicture || prompt) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.fullscreenElement) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      backFromGame()
+    }
+    // na captura: corre antes de o painel aberto ouvir o Esc e desaparecer
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [screen, bigPicture, prompt, backFromGame])
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
   // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
   const [lojaKey, setLojaKey] = useState(0)
   const go = useCallback((s: ScreenName) => {
-    if (s === 'achievements') { setAchTab('todas'); achTabNow.current = 'todas' }
-    if (s === 'discover' && screenRef.current === 'discover') setLojaKey((k) => k + 1)
-    setSettingsTab(undefined)
-    setScreen(s)
-  }, [])
-  const openBacklog = useCallback(() => { setAchTab('backlog'); achTabNow.current = 'backlog'; setScreen('achievements') }, [])
+    if (s === 'achievements') achTabNow.current = 'todas'
+    show(s, () => {
+      if (s === 'achievements') setAchTab('todas')
+      if (s === 'discover' && screenRef.current === 'discover') setLojaKey((k) => k + 1)
+      setSettingsTab(undefined)
+      setScreen(s)
+    })
+  }, [show])
+  const openBacklog = useCallback(() => {
+    achTabNow.current = 'backlog'
+    show('achievements', () => { setAchTab('backlog'); setScreen('achievements') })
+  }, [show])
   // do separador Comprar para Definições › Preços
   const openPriceSettings = useCallback(() => {
-    setSettingsTab('precos')
-    setScreen('settings')
+    show('settings', () => {
+      setSettingsTab('precos')
+      setScreen('settings')
+    })
     // as Definições carregam os dados primeiro: espera pela secção até 1 segundo
     let tries = 0
     const find = (): void => {
@@ -165,10 +225,11 @@ export function App(): JSX.Element {
       else if (++tries < 20) window.setTimeout(find, 50)
     }
     window.setTimeout(find, 50)
-  }, [])
+  }, [show])
 
-  // cada ecrã novo abre no topo; ao voltar de um jogo, no sítio onde estava (quando a lista já carregou)
-  useEffect(() => {
+  // cada ecrã novo abre no topo; ao voltar de um jogo, no sítio onde estava (quando a lista já carregou);
+  // antes de desenhar, para a passagem entre ecrãs já apanhar a lista no sítio certo
+  useLayoutEffect(() => {
     const el = scroller.current
     const target = restoreTo.current
     restoreTo.current = null
@@ -202,11 +263,8 @@ export function App(): JSX.Element {
         <style>{GLASS_CSS}</style>
         {shownArt && (
           <>
-            {/* a arte do jogo, muito desfocada, por trás de toda a janela; um véu do tom escolhido por cima */}
-            <div
-              key={shownArt} aria-hidden="true" data-testid="ambient-art" className="ag-ambient"
-              style={{ position: 'absolute', inset: -80, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${JSON.stringify(shownArt)})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: `blur(${artBlur}px) saturate(140%)`, opacity: theme.dark ? 0.8 : 0.5 }}
-            />
+            {/* a arte do jogo desfocada e, por cima, um véu do tom escolhido */}
+            <AmbientLayer art={shownArt} blur={artBlur} opacity={theme.dark ? 0.8 : 0.5} />
             <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
           </>
         )}

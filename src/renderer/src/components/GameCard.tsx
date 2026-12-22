@@ -39,18 +39,18 @@ export function GameCard({
   const focused = focusPlatform && focusPlatform !== platform && game.platforms.includes(focusPlatform) ? focusPlatform : null
   const action = actionLabel(game)
   return (
-    <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto 320px' }}>
+    <article className="ag-card ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto var(--ag-card-h, 320px)' }}>
       <div style={{ position: 'relative' }}>
         {view !== 'banner' ? (
           <button
-            type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`}
+            type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`} data-game-art={game.id}
             style={{ display: 'block', width: '100%', border: 0, padding: 0, background: 'transparent', cursor: 'pointer', font: 'inherit', filter: game.installed ? undefined : 'saturate(0.55) brightness(0.85)' }}
           >
             <GameArt g={game} view={view} />
           </button>
         ) : (
           <button
-            type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`}
+            type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`} data-game-art={game.id}
             style={{
               width: '100%', height: 150, position: 'relative', border: 0, padding: 14, boxSizing: 'border-box', cursor: 'pointer',
               display: 'flex', alignItems: 'flex-end', textAlign: 'left', font: 'inherit',

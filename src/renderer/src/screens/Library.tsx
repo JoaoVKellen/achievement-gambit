@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { Platform } from '../../../shared/api'
+import type { GambitApi, Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
 import { usePlatformNode } from '../components/PlatformLabel'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
-import { api, nativeExeMessage, useData } from '../data'
+import { api, libraryKey, nativeExeMessage, useData } from '../data'
 import { useLauncher } from '../launch'
 import { readLibraryView } from '../libraryViewPref'
 import { PLATFORM_SHORT, useTheme } from '../theme'
@@ -19,6 +19,12 @@ export interface LibraryFilters {
   state: State
 }
 export const DEFAULT_LIBRARY_FILTERS: LibraryFilters = { search: '', platform: 'todas', state: 'todos' }
+
+/** O pedido ao núcleo para estes filtros. */
+export const libraryQuery = ({ search, platform, state }: LibraryFilters): Parameters<GambitApi['getLibrary']>[0] => ({
+  search: search || undefined, platform: platform === 'todas' ? undefined : platform,
+  installedOnly: state === 'instalados' || undefined, notInstalledOnly: state === 'nao-instalados' || undefined
+})
 
 export function Library({
   onOpenGame, initial = DEFAULT_LIBRARY_FILTERS, onFiltersChange
@@ -45,12 +51,10 @@ export function Library({
       setAdding(false)
     }
   }
-  const { data } = useData(
-    (a) => a.getLibrary({ search: search || undefined, platform: platform === 'todas' ? undefined : platform, installedOnly: state === 'instalados' || undefined, notInstalledOnly: state === 'nao-instalados' || undefined }),
-    [search, platform, state]
-  )
+  const query = libraryQuery({ search, platform, state })
+  const { data } = useData((a) => a.getLibrary(query), [search, platform, state], libraryKey(query))
   // só as plataformas com jogos na biblioteca (a escolhida fica sempre, para se poder voltar a Todas)
-  const all = useData((a) => a.getLibrary({}), [])
+  const all = useData((a) => a.getLibrary({}), [], libraryKey({}))
   const [view] = useState(readLibraryView)
   const shown = all.data ? PLATFORMS.filter((p) => p === platform || all.data?.some((g) => g.platforms.includes(p))) : PLATFORMS
   return (
