@@ -132,8 +132,6 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
       case 'lojas': return <StoreHours stores={pd.stores} />
       case 'atividade': return <RecentFeed items={pd.recent} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} />
-      // o pet do amigo aparece nas Lutas do teu pet
-      case 'pet': return null
     }
   }
 
