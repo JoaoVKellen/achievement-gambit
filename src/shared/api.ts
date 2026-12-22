@@ -354,7 +354,11 @@ export interface OverlayView {
  */
 export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'chat-end' } | { kind: 'message'; friendId: string }
 
-export type MediaCommand = 'toggle' | 'next' | 'previous'
+/** Botões da ilha, ou { volume } de 0 a 100 */
+export type MediaCommand = 'toggle' | 'next' | 'previous' | { volume: number }
+export const isMediaCommand = (c: unknown): c is MediaCommand =>
+  c === 'toggle' || c === 'next' || c === 'previous' ||
+  (!!c && typeof c === 'object' && Number.isInteger((c as { volume?: unknown }).volume) && (c as { volume: number }).volume >= 0 && (c as { volume: number }).volume <= 100)
 /** O que está a tocar, lido da sessão de multimédia do Windows. */
 export type MusicSource = 'windows' | 'spotify'
 export interface MediaState {
@@ -370,6 +374,11 @@ export interface MediaState {
   duration: number
   /** milissegundos desde epoch em que a posição foi lida */
   updatedAt: number
+  /**
+   * 0 a 100: o volume da app no misturador do Windows, ou o do aparelho onde o Spotify toca.
+   * Ausente quando não se pode mudar (a ilha não mostra o controlo).
+   */
+  volume?: number
   /** capa em data:image/…;base64 (Windows) ou https://i.scdn.co/… (Spotify), ou null */
   cover: string | null
   /** Spotify: a playlist (ou álbum) de onde vem a faixa, spotify:playlist:…, e a própria faixa */

@@ -165,7 +165,7 @@ describe('Spotify: estado e controlos', () => {
     expect(sp.connected()).toBe(true)
     expect(sp.state()).toBeNull()
     await flush()
-    expect(http).toHaveBeenCalledWith('https://api.spotify.com/v1/me/player/currently-playing', expect.objectContaining({ headers: { Authorization: 'Bearer A1' } }))
+    expect(http).toHaveBeenCalledWith('https://api.spotify.com/v1/me/player', expect.objectContaining({ headers: { Authorization: 'Bearer A1' } }))
     expect(sp.state()).toMatchObject({ title: 'Bohemian Rhapsody', source: 'spotify' })
   })
 
@@ -186,14 +186,14 @@ describe('Spotify: estado e controlos', () => {
     const body = new URLSearchParams((http.mock.calls[0] as unknown as [string, { body: string }])[1].body)
     expect(body.get('grant_type')).toBe('refresh_token')
     expect(body.get('refresh_token')).toBe('R1')
-    expect(http.mock.calls[1]).toEqual(['https://api.spotify.com/v1/me/player/currently-playing', expect.objectContaining({ headers: { Authorization: 'Bearer A2' } })])
+    expect(http.mock.calls[1]).toEqual(['https://api.spotify.com/v1/me/player', expect.objectContaining({ headers: { Authorization: 'Bearer A2' } })])
   })
 
   it('pausa, continua e muda de faixa nos endpoints certos', async () => {
     const now = { v: 10_000 }
     const calls: string[] = []
     const http = vi.fn(async (url: string, init?: { method?: string }) => {
-      if (url.endsWith('currently-playing')) return res(200, playing)
+      if (url.endsWith('/me/player')) return res(200, playing)
       calls.push(`${init?.method} ${url.replace('https://api.spotify.com/v1/me/player/', '')}`)
       return res(204)
     })
@@ -205,6 +205,54 @@ describe('Spotify: estado e controlos', () => {
     await sp.control('next')
     await sp.control('previous')
     expect(calls).toEqual(['PUT pause', 'PUT play', 'POST next', 'POST previous'])
+  })
+
+  it('muda o volume do aparelho: a arrastar segue só o último valor e uma leitura atrasada não o desfaz', async () => {
+    const now = { v: 10_000 }
+    const calls: string[] = []
+    const http = vi.fn(async (url: string, init?: { method?: string }) => {
+      if (url.endsWith('/me/player')) return res(200, { ...playing, device: { volume_percent: 40, supports_volume: true } })
+      calls.push(`${init?.method} ${url.replace('https://api.spotify.com/v1/me/player/', '')}`)
+      return res(204)
+    })
+    const store = memStore()
+    store.write('spotify-token.bin', cipher.encrypt(JSON.stringify({ access: 'A1', refresh: 'R1', expiresAt: 9_000_000, clientId: CLIENT })))
+    const sp = createSpotify({ http, store, cipher, openExternal: vi.fn(), now: () => now.v, wait: () => flush() as Promise<void> })
+    sp.state(); await flush()
+    expect(sp.state()?.volume).toBe(40)
+    await Promise.all([sp.control({ volume: 50 }), sp.control({ volume: 60 }), sp.control({ volume: 75 })])
+    expect(calls).toEqual(['PUT volume?volume_percent=75'])
+    now.v += 3000; sp.state(); now.v += 500
+    await sp.control('next')
+    now.v += 200; sp.state(); await flush()
+    expect(sp.state()?.volume).toBe(75)
+    // passados uns segundos vale o que o Spotify disser (mudado no telemóvel, por exemplo)
+    now.v += 6000; sp.state(); await flush()
+    expect(sp.state()?.volume).toBe(40)
+  })
+
+  it('volume recusado: volta ao verdadeiro na leitura seguinte; aparelho sem volume não o mostra nem pede', async () => {
+    const now = { v: 10_000 }
+    let device: Record<string, unknown> = { volume_percent: 40, supports_volume: true }
+    const calls: string[] = []
+    const http = vi.fn(async (url: string) => {
+      if (url.endsWith('/me/player')) return res(200, { ...playing, device })
+      calls.push(url)
+      return res(403)
+    })
+    const store = memStore()
+    store.write('spotify-token.bin', cipher.encrypt(JSON.stringify({ access: 'A1', refresh: 'R1', expiresAt: 9_000_000, clientId: CLIENT })))
+    const sp = createSpotify({ http, store, cipher, openExternal: vi.fn(), now: () => now.v, wait: async () => undefined })
+    sp.state(); await flush()
+    await sp.control({ volume: 90 })
+    expect(calls).toHaveLength(1)
+    now.v += 1600; sp.state(); await flush()
+    expect(sp.state()?.volume).toBe(40)
+    device = { volume_percent: 100, supports_volume: false }
+    now.v += 6000; sp.state(); await flush()
+    expect(sp.state()).not.toHaveProperty('volume')
+    await sp.control({ volume: 10 })
+    expect(calls).toHaveLength(1)
   })
 
   it('um 401 noutro pedido durante a renovação não deita fora o refresh token novo', async () => {

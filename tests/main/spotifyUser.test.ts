@@ -47,7 +47,7 @@ function fakeSpotify(clock: { v: number }) {
       s.refresh = `R${n}`
       return reply(200, { access_token: a, refresh_token: s.refresh, expires_in: 3600, scope: 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative' })
     }
-    if (s.hangNext && path.startsWith('/me/player/currently-playing')) {
+    if (s.hangNext && path === '/me/player') {
       s.hangNext = false
       return new Promise<never>((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
     }
@@ -58,7 +58,7 @@ function fakeSpotify(clock: { v: number }) {
     }
     const p = s.player
     const item = p.single ? track(p.single, 'Vida Loka, Pt. 1') : p.index >= 0 ? TRACKS[p.index] : null
-    if (path === '/me/player/currently-playing') {
+    if (path === '/me/player') {
       if (!item) return reply(204)
       const pos = p.position + (p.playing ? clock.v - p.at : 0)
       return reply(200, { is_playing: p.playing, progress_ms: pos, context: p.context ? { uri: p.context } : null, item })
@@ -118,7 +118,8 @@ function app() {
     return sp.state()
   }
   const count = (prefix: string) => spotify.s.requests.filter((r) => r.startsWith(prefix)).length
-  return { clock, sp, s: spotify.s, islands, count }
+  const reads = () => spotify.s.requests.filter((r) => r === 'GET /me/player').length
+  return { clock, sp, s: spotify.s, islands, count, reads }
 }
 
 afterEach(() => { vi.useRealTimers() })
@@ -158,15 +159,15 @@ describe('Spotify como utilizador: barra de cima e overlay', () => {
   })
 
   it('pede pouco ao Spotify: com as duas ilhas abertas, no máximo uma leitura de 5 em 5 s a tocar e de 15 em 15 s parado', async () => {
-    const { sp, islands, count, s } = app()
+    const { sp, islands, reads, s } = app()
     await islands(60)
     // nada a tocar: 1 leitura logo ao abrir e depois de 15 em 15 s
-    expect(count('GET /me/player/currently-playing')).toBeLessThanOrEqual(5)
+    expect(reads()).toBeLessThanOrEqual(5)
     await sp.play({ playlistUri: `spotify:playlist:${MINE}` })
     s.requests.length = 0
     await islands(60)
-    expect(count('GET /me/player/currently-playing')).toBeLessThanOrEqual(13)
-    expect(count('GET /me/player/currently-playing')).toBeGreaterThanOrEqual(10)
+    expect(reads()).toBeLessThanOrEqual(13)
+    expect(reads()).toBeGreaterThanOrEqual(10)
   })
 
   it('ao fim de uma hora o login renova-se uma só vez, mesmo com tudo a pedir ao mesmo tempo', async () => {
@@ -222,19 +223,19 @@ describe('Spotify como utilizador: barra de cima e overlay', () => {
 
   it('um pedido pendurado não deixa a ilha parada', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], now: 0 })
-    const { clock, sp, s, count } = app()
+    const { clock, sp, s, reads } = app()
     await sp.play({ playlistUri: `spotify:playlist:${MINE}` })
     s.hangNext = true
     clock.v += 20_000
     sp.state()
     await vi.advanceTimersByTimeAsync(0)
-    expect(count('GET /me/player/currently-playing')).toBe(1)
+    expect(reads()).toBe(1)
     // passados 10 s o pedido é cancelado e a leitura seguinte já sai
     await vi.advanceTimersByTimeAsync(10_000)
     clock.v += 20_000
     sp.state()
     await vi.advanceTimersByTimeAsync(0)
-    expect(count('GET /me/player/currently-playing')).toBe(2)
+    expect(reads()).toBe(2)
     expect(sp.state()).toMatchObject({ title: 'Midnight Drive' })
   })
 

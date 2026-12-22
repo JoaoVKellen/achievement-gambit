@@ -328,10 +328,12 @@ describe('quick overlay (ipc)', () => {
   })
   it('passa os comandos ao leitor e fecha', async () => {
     const got: string[] = []
-    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(c), close: () => void got.push('fechar') } })
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(JSON.stringify(c)), close: () => void got.push('fechar') } })
     await hh.mediaControl('next')
+    await hh.mediaControl({ volume: 35 })
+    for (const volume of [-1, 101, 2.5, NaN, '5']) await expect(hh.mediaControl({ volume } as never)).rejects.toThrow('Comando inválido')
     await hh.closeOverlay()
-    expect(got).toEqual(['next', 'fechar'])
+    expect(got).toEqual(['"next"', '{"volume":35}', 'fechar'])
   })
   it('o atalho guarda-se, é recusado se for estranho e fica o anterior se estiver ocupado', async () => {
     const taken = new Set(['Alt+F4'])
@@ -355,7 +357,7 @@ describe('quick overlay (ipc)', () => {
       disconnect: () => { got.push('desligar'); linked = false },
       connected: () => linked,
       state: () => spMedia,
-      control: async (c: string) => void got.push(`spotify ${c}`)
+      control: async (c: unknown) => void got.push(`spotify ${c}`)
     }
     const hh = createHandlers({ ...deps, spotify, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => winMedia, control: (c) => void got.push(`windows ${c}`), close: () => undefined } })
     expect((await hh.getSettings()).music).toEqual({ source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false })

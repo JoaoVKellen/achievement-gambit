@@ -83,6 +83,7 @@ import {
   type Appearance,
   type MediaKind,
   type NewsItem,
+  isMediaCommand,
   type MediaCommand,
   type MediaState,
   type MusicSource,
@@ -843,7 +844,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       return deps.overlay?.media() ?? null
     },
     async mediaControl(cmd) {
-      if (cmd !== 'toggle' && cmd !== 'next' && cmd !== 'previous') throw new Error('Comando inválido')
+      if (!isMediaCommand(cmd)) throw new Error('Comando inválido')
       if (useSpotify()) await deps.spotify!.control(cmd)
       else deps.overlay?.control(cmd)
     },
