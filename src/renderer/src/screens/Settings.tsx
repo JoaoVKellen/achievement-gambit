@@ -324,7 +324,7 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
           Fechar a janela deixa o Gambit em segundo plano
         </label>
         <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-          O Gambit fica com um ícone junto ao relógio e continua a contar as sessões, as conquistas e o atalho do overlay.
+          Vem ligado. O ícone do Gambit fica sempre junto ao relógio e a app continua a contar as sessões, as conquistas e o atalho do overlay.
           Clica no ícone para voltar a abrir; para sair de vez, clica com o botão direito e escolhe Sair.
         </p>
         {login !== null && (

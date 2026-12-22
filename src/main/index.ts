@@ -759,14 +759,13 @@ if (!app.requestSingleInstanceLock()) {
         if (ipcDeps) ipcDeps.discord = svc
       }).catch((e) => console.warn('Discord falhou', e))
       mainWindow = openMainWindow()
-      // aberto pelo Windows ao ligar o PC: fica em segundo plano, com o ícone junto ao relógio
-      if (process.argv.includes(STARTUP_FLAG)) {
-        try {
-          ensureTray()
-          mainWindow.hide()
-        } catch (err) {
-          console.warn('Ícone de segundo plano falhou', err)
-        }
+      // o ícone junto ao relógio fica sempre enquanto a app corre
+      try {
+        ensureTray()
+        // aberto pelo Windows ao ligar o PC: fica em segundo plano
+        if (process.argv.includes(STARTUP_FLAG)) mainWindow.hide()
+      } catch (err) {
+        console.warn('Ícone de segundo plano falhou', err)
       }
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       hotkey = overlayHotkey(overlay, readOverlayHotkey(db))

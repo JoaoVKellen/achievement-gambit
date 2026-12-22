@@ -103,7 +103,7 @@ export const settings: SettingsView = {
   imageKey: false,
   steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita' },
-  closeToTray: false,
+  closeToTray: true,
   openAtLogin: false
 }
 

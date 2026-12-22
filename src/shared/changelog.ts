@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.18.5',
+    items: [
+      'Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.',
+      'Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don\'t have access".'
+    ]
+  },
+  {
     version: '0.18.4',
     items: [
       'As secções que escondes no teu perfil já não seguem para os amigos, nem os dados delas (atividade, mapa, vitrine, horas por plataforma…).',

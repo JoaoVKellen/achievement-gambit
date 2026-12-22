@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.18.5
+
+- Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.
+- Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don't have access".
+
 ## 0.18.4
 
 - As secções que escondes no teu perfil já não seguem para os amigos, nem os dados delas (atividade, mapa, vitrine, horas por plataforma…).

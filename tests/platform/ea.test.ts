@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectEa } from '../../src/main/platform/ea'
+import { detectEa, launcherExe } from '../../src/main/platform/ea'
 import { fakeFs, fakeRegistry } from './fakes'
 
 const K = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
@@ -67,3 +67,22 @@ describe('detectEa', () => {
     expect(await detectEa({ fs, reg: r, log: () => {} })).toHaveLength(1)
   })
 })
+
+describe('launcherExe', () => {
+  const DIR = 'C:\\Program Files (x86)\\Origin Games\\Peggle'
+  const xml = (...l: string[]): string => `<DiPManifest><runtime>${l.join('')}</runtime></DiPManifest>`
+  const L = (path: string, trial = 0): string => `<launcher><filePath>${path}</filePath><trial>${trial}</trial></launcher>`
+
+  it('tira a pasta entre [] e fica com o primeiro que existe e não é demo', async () => {
+    const fs = fakeFs({ [DIR + '\\Peggle.exe']: '', [DIR + '\\PeggleTrial.exe']: '' })
+    expect(await launcherExe(fs, DIR, xml(L('[HKEY_LOCAL_MACHINE\\SOFTWARE\\PopCap\\Peggle\\Install Dir]PeggleTrial.exe', 1), L('[HKEY_LOCAL_MACHINE\\SOFTWARE\\PopCap\\Peggle\\Install Dir]Peggle.exe')))).toBe(DIR + '\\Peggle.exe')
+  })
+
+  it('sem launcher, ficheiro em falta ou caminho para fora da pasta: nada', async () => {
+    const fs = fakeFs({ 'C:\\Windows\\x.exe': '' })
+    expect(await launcherExe(fs, DIR, '<DiPManifest/>')).toBeNull()
+    expect(await launcherExe(fs, DIR, xml(L('[X]Peggle.exe')))).toBeNull()
+    expect(await launcherExe(fs, DIR, xml(L('[X]..\\..\\..\\Windows\\x.exe')))).toBeNull()
+  })
+})
+

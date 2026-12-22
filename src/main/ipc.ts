@@ -325,7 +325,8 @@ export function readFolders(db: Db, key: string): string[] {
 /** fechar a janela deixa a app em segundo plano (desligado de origem) */
 export const CLOSE_TO_TRAY_KEY = 'close_to_tray'
 export function readCloseToTray(db: Db): boolean {
-  return repo.getSyncState(db, CLOSE_TO_TRAY_KEY) === '1'
+  // ligado de origem: fechar a janela deixa a app em segundo plano (pedido do João e do Diogo)
+  return repo.getSyncState(db, CLOSE_TO_TRAY_KEY) !== '0'
 }
 
 const NO_DISCORD: DiscordView = {
@@ -507,12 +508,19 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   /**
-   * Como lançar pela loja. EA: o id da conta (offerId) abre o jogo; o da instalação (contentID) não.
+   * Como lançar pela loja. EA: o executável instalado; sem ele, o id da conta (offerId); o da instalação (contentID) não abre.
    * Battle.net: Battle.net.exe --exec="launch <código>" abre o jogo, battlenet:// só abria a página.
    * Xbox: shell:AppsFolder\\<PFN>!<App> abre o jogo, a Microsoft Store só mostrava a página.
    */
   async function storePlayTarget(link: repo.PlatformLink, game: repo.GameWithPlatforms): Promise<LaunchTarget> {
     if (link.platform === 'ea') {
+      // instalado: o executável do installerdata.xml (a EA app valida a conta ao arrancar). Pelo id, a EA app
+      // dizia "You don't have access" a jogos que abrem bem nela (Peggle).
+      const local = game.platforms.find((p) => p.platform === 'ea' && p.installDir)?.installDir
+      const eaExe = local && game.exePath && game.exePath.toLowerCase().startsWith(local.toLowerCase() + '\\')
+        ? game.exePath
+        : null
+      if (eaExe && (!deps.fs || (await deps.fs.exists(eaExe).catch(() => false)))) return { kind: 'exe', value: eaExe }
       const offer = game.platforms.find((p) => p.platform === 'ea' && isEaOfferId(p.platformGameId))
       if (offer) return playTarget(offer, game.exePath)
     }
