@@ -231,8 +231,11 @@ export function applyPull(state: PetState, pull: TradePull, now: number): { stat
   let changed = false
   for (const o of t.out) {
     const ans = pull.respostas.find((r) => r.id === o.id && r.de === o.to)
-    // li a resposta: anuncio-o, para o amigo a poder tirar do servidor
-    if (ans && !acks.some((a) => a.id === o.id)) acks.push({ id: o.id, to: o.to, at: now })
+    // resposta aplicada: anuncia-se que foi lida, para o amigo a poder tirar do servidor.
+    // Só depois de aplicada: uma aceite com um pet que esta versão não conhece fica à espera.
+    const ack = (): void => {
+      if (!acks.some((a) => a.id === o.id)) acks.push({ id: o.id, to: o.to, at: now })
+    }
     if (ans?.resposta === 'aceite' && ans.pet) {
       const got = fromTradePet(s, ans.pet, now)
       if (!got) {
@@ -241,11 +244,13 @@ export function applyPull(state: PetState, pull: TradePull, now: number): { stat
         continue
       }
       s = got.state
+      ack()
       log.push({ at: now, text: `${o.toName} aceitou: trocaste ${tradeName(o.pet)} por ${tradeName(ans.pet)}.` })
       changed = true
       continue
     }
     if (ans?.resposta === 'recusada') {
+      ack()
       s = giveBack(s, o.pet, now)
       log.push({ at: now, text: `${o.toName} recusou a troca: ${tradeName(o.pet)} voltou.` })
       changed = true
