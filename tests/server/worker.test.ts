@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { handle, cleanPet, cleanProfile, friendKey, type Deps, type Env, type Kv } from '../../server/worker'
 
-function memKv(): Kv & { data: Map<string, string> } {
-  const data = new Map<string, string>()
+function memKv(): Kv & { data: Map<string, any> } {
+  const data = new Map<string, any>()
   return {
     data,
     get: async (k) => data.get(k) ?? null,
@@ -169,6 +169,46 @@ describe('servidor de perfis', () => {
     expect(cleanPet({ ...base, moves: ['apoio', 'xpto', 'basico', 'basico', 'cobertura', 'rapido', 'forte'] })?.moves).toEqual(['basico', 'forte', 'rapido', 'cobertura'])
     expect(cleanPet(base)).not.toHaveProperty('moves')
     expect(cleanPet({ ...base, moves: 'basico' })).not.toHaveProperty('moves')
+  })
+
+  describe('imagens inteiras (GIF que não cabem na página)', () => {
+    const V = 'a'.repeat(32)
+    const gif = (n = 500 * 1024): Uint8Array<ArrayBuffer> => { const b = new Uint8Array(n); b.set(new TextEncoder().encode('GIF89a')); return b }
+    const put = (path: string, body: Uint8Array<ArrayBuffer>): Promise<Response> =>
+      handle(new Request(`https://perfis.example${path}`, { method: 'PUT', headers: { authorization: 'Bearer token-do-joao-123' }, body }), env, deps)
+    const read = (token: string): Promise<Response> => handle(req('GET', '/v1/imagem?id=111111111111&tipo=banner', token), env, deps)
+
+    it('guarda os bytes tal como vêm e só os amigos os leem', async () => {
+      await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos: [await friendKey('111111111111', '222222222222')] }), env, deps)
+      expect((await put(`/v1/imagem?tipo=banner&v=${V}`, gif())).status).toBe(200)
+      const r = await read('token-do-amigo-456')
+      expect(r.status).toBe(200)
+      expect(new Uint8Array(await r.arrayBuffer())).toEqual(gif())
+      expect((await read('token-so-openid-789')).status).toBe(404)
+      expect(await (await handle(req('GET', '/v1/imagens', 'token-do-joao-123'), env, deps)).json()).toEqual({ imagens: { banner: V } })
+    })
+
+    it('recusa o que não é imagem, tipos estranhos, mais de 8 MB e escritas seguidas', async () => {
+      expect((await put(`/v1/imagem?tipo=banner&v=${V}`, new TextEncoder().encode('<html>olá mundo</html>') as Uint8Array<ArrayBuffer>)).status).toBe(400)
+      expect((await put(`/v1/imagem?tipo=outro&v=${V}`, gif())).status).toBe(400)
+      expect((await put('/v1/imagem?tipo=banner&v=x', gif())).status).toBe(400)
+      expect((await put(`/v1/imagem?tipo=banner&v=${V}`, gif(8 * 1024 * 1024 + 1))).status).toBe(413)
+      expect((await put(`/v1/imagem?tipo=banner&v=${V}`, gif())).status).toBe(200)
+      expect((await put(`/v1/imagem?tipo=banner&v=${V}`, gif())).status).toBe(429)
+    })
+
+    it('sai do servidor quando a página deixa de a usar ou o perfil se apaga', async () => {
+      const stored = (): string[] => [...env.PERFIS.data.keys()].filter((k) => k.startsWith('imagem'))
+      await put(`/v1/imagem?tipo=banner&v=${V}`, gif())
+      await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', { name: 'João', images: { banner: V } }), env, deps)
+      expect(stored()).toHaveLength(2)
+      now += 61_000
+      await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', { name: 'João' }), env, deps)
+      expect(stored()).toEqual([])
+      await put(`/v1/imagem?tipo=fundo&v=${V}`, gif())
+      await handle(req('DELETE', '/v1/perfil', 'token-do-joao-123'), env, deps)
+      expect(stored()).toEqual([])
+    })
   })
 
   describe('página do perfil', () => {

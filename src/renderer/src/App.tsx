@@ -69,9 +69,9 @@ export function App(): JSX.Element {
     void api().getArtPalette(art).then((p) => { if (live) setPalette(p) }).catch(() => undefined)
     return () => { live = false }
   }, [art, ambientOn])
-  // o perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto)
+  // o perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto); o de um amigo abre no ecrã Amigos
   const [sceneRaw, setScene] = useState<ProfileScene | null>(null)
-  const scene = screen === 'profile' ? sceneRaw : null
+  const scene = screen === 'profile' || screen === 'friends' ? sceneRaw : null
   const baseTheme = makeTheme(appearance, ambientOn ? palette : null)
   const theme = scene?.accent ? withAccent(baseTheme, scene.accent) : baseTheme
   const shownArt = scene && scene.art !== undefined ? scene.art : ambientOn ? art : null

@@ -10,17 +10,23 @@
  * Além do perfil curto (lista de amigos), cada pessoa guarda a página do perfil (0.16.2): personalização,
  * imagens pequenas e secções, para o amigo ver o perfil inteiro. Lê-se uma de cada vez (/v1/pagina?id=).
  *
+ * As imagens que não cabem na página (GIF e WebP até 8 MB) guardam-se inteiras, uma por tipo, em
+ * imagem:<id>:<tipo>, com a versão em imagem-v:<id>:<tipo> (/v1/imagem e /v1/imagens). Só os amigos as leem.
+ *
  * Trocas de pets (0.19): cada pessoa guarda as suas propostas (trocas:<id>) e as suas respostas
  * (respostas:<id>). Cada chave só tem um dono a escrever; quem pergunta (/v1/trocas?ids=) recebe só
  * as propostas e as respostas que lhe dizem respeito. Aceitar só passa se a proposta ainda existir.
  */
-import { cleanFriendPage, FRIEND_PAGE_LIMITS } from '../src/shared/friendPage'
+import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, PAGE_IMAGES } from '../src/shared/friendPage'
+import { sniffImage } from '../src/shared/imageType'
+import { MAX_MEDIA_BYTES } from '../src/shared/profileLook'
 import { cleanAck, cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
 
 /** O pedaço do KV da Cloudflare que o servidor usa. */
 export interface Kv {
   get(key: string): Promise<string | null>
-  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>
+  get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>
+  put(key: string, value: string | ArrayBuffer, opts?: { expirationTtl?: number }): Promise<void>
   delete(key: string): Promise<void>
 }
 
@@ -210,6 +216,31 @@ export function cleanProfile(body: unknown, user: DiscordUser, now: number): Sha
   }
 }
 
+const imageKey = (id: string, kind: string): string => `imagem:${id}:${kind}`
+const imageVersionKey = (id: string, kind: string): string => `imagem-v:${id}:${kind}`
+
+async function storedImage(env: Env, id: string, kind: string): Promise<{ v: string; at: number } | null> {
+  const raw = await env.PERFIS.get(imageVersionKey(id, kind))
+  return raw ? (JSON.parse(raw) as { v: string; at: number }) : null
+}
+
+/** apaga as imagens inteiras que o perfil já não usa */
+async function dropImages(env: Env, id: string, keep: Partial<Record<string, string>>): Promise<void> {
+  for (const kind of PAGE_IMAGES) {
+    if (keep[kind] || !(await env.PERFIS.get(imageVersionKey(id, kind)))) continue
+    await env.PERFIS.delete(imageKey(id, kind))
+    await env.PERFIS.delete(imageVersionKey(id, kind))
+  }
+}
+
+/** só quem está na lista de amigos do dono (o próprio também vê o que é seu) */
+async function canRead(env: Env, ownerId: string, readerId: string): Promise<boolean> {
+  if (ownerId === readerId) return true
+  const friends = await env.PERFIS.get(`amigos:${ownerId}`)
+  const list = friends ? (JSON.parse(friends) as unknown) : null
+  return Array.isArray(list) && list.includes(await friendKey(ownerId, readerId))
+}
+
 export async function handle(req: Request, env: Env, deps: Deps): Promise<Response> {
   const url = new URL(req.url)
   if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'perfis-gambit' })
@@ -223,6 +254,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       await env.PERFIS.delete(key)
       await env.PERFIS.delete(`amigos:${user.id}`)
       await env.PERFIS.delete(`pagina:${user.id}`)
+      await dropImages(env, user.id, {})
       return json(200, { ok: true })
     }
     if (req.method === 'PUT') {
@@ -271,18 +303,47 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       const page = cleanFriendPage(body)
       if (!page) return json(400, { erro: 'pagina' })
       await env.PERFIS.put(key, JSON.stringify({ at: deps.now(), page }))
+      await dropImages(env, user.id, page.images ?? {})
       return json(200, { ok: true })
     }
     if (req.method === 'GET') {
       const id = url.searchParams.get('id') ?? ''
       if (!isId(id)) return json(400, { erro: 'id' })
-      // como nos perfis: só quem está na lista de amigos do dono (o próprio também vê a sua)
-      const [p, friends] = await Promise.all([env.PERFIS.get(`pagina:${id}`), env.PERFIS.get(`amigos:${id}`)])
-      if (id !== user.id) {
-        const list = friends ? (JSON.parse(friends) as unknown) : null
-        if (!Array.isArray(list) || !list.includes(await friendKey(id, user.id))) return json(200, { pagina: null })
-      }
+      const [p, allowed] = await Promise.all([env.PERFIS.get(`pagina:${id}`), canRead(env, id, user.id)])
+      if (!allowed) return json(200, { pagina: null })
       return json(200, { pagina: p ? (JSON.parse(p) as { page: unknown }).page : null })
+    }
+    return json(405, { erro: 'metodo' })
+  }
+
+  // as versões das minhas imagens inteiras, para a app só enviar o que mudou
+  if (url.pathname === '/v1/imagens' && req.method === 'GET') {
+    const list = await Promise.all(PAGE_IMAGES.map(async (kind) => [kind, (await storedImage(env, user.id, kind))?.v] as const))
+    return json(200, { imagens: Object.fromEntries(list.filter(([, v]) => v)) })
+  }
+
+  if (url.pathname === '/v1/imagem') {
+    const kind = PAGE_IMAGES.find((k) => k === url.searchParams.get('tipo'))
+    if (!kind) return json(400, { erro: 'tipo' })
+    if (req.method === 'PUT') {
+      const v = url.searchParams.get('v')
+      if (!isImageVersion(v)) return json(400, { erro: 'versao' })
+      if (Number(req.headers.get('content-length') ?? 0) > MAX_MEDIA_BYTES) return json(413, { erro: 'grande-demais' })
+      const prev = await storedImage(env, user.id, kind)
+      if (prev && deps.now() - prev.at < MIN_PAGE_GAP_MS) return json(429, { erro: 'cedo-demais' })
+      const bytes = await req.arrayBuffer()
+      if (bytes.byteLength > MAX_MEDIA_BYTES) return json(413, { erro: 'grande-demais' })
+      if (!sniffImage(new Uint8Array(bytes))) return json(400, { erro: 'imagem' })
+      await env.PERFIS.put(imageKey(user.id, kind), bytes)
+      await env.PERFIS.put(imageVersionKey(user.id, kind), JSON.stringify({ v, at: deps.now() }))
+      return json(200, { ok: true })
+    }
+    if (req.method === 'GET') {
+      const id = url.searchParams.get('id') ?? ''
+      if (!isId(id)) return json(400, { erro: 'id' })
+      const bytes = (await canRead(env, id, user.id)) ? await env.PERFIS.get(imageKey(id, kind), 'arrayBuffer') : null
+      if (!bytes) return json(404, { erro: 'nao-existe' })
+      return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
     }
     return json(405, { erro: 'metodo' })
   }

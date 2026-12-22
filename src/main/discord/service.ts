@@ -1,9 +1,10 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
-import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
+import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, MediaKind, SendMessageResult } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
-import type { FriendPage } from '../../shared/friendPage'
+import { PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
+import { imageDataUrl } from '../profileMedia'
 
 export const SETTINGS_KEY = 'discord_settings'
 const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true }
@@ -20,6 +21,8 @@ const PLAYING_REFRESH_MS = 10 * 60_000
 export const PAGE_EVERY_MS = 30 * 60_000
 /** a página de um amigo aberta há menos de 5 min não se volta a pedir */
 const FRIEND_PAGE_TTL_MS = 5 * 60_000
+/** imagens inteiras dos amigos guardadas em memória (cada uma pode ter 8 MB) */
+const MAX_IMAGES = 6
 export const MAX_MESSAGE = 2000
 
 export interface DiscordServiceDeps {
@@ -33,6 +36,8 @@ export interface DiscordServiceDeps {
   buildProfile(): ProfilePayload
   /** a página do perfil (personalização, imagens pequenas e secções), para os amigos verem o perfil inteiro */
   buildPage?(): FriendPage
+  /** os bytes de uma imagem do perfil, para as que seguem inteiras (page.images) */
+  readImage?(kind: MediaKind): Uint8Array<ArrayBuffer> | null
   log(m: string): void
   /** amigos, estado ou mensagens mudaram (o ecrã volta a ler) */
   changed?(): void
@@ -53,6 +58,8 @@ export class DiscordService {
   private lastPush = { at: 0, hash: '', friends: '' }
   private lastPage = { at: 0, hash: '' }
   private friendPages = new Map<string, { at: number; page: FriendPage | null }>()
+  /** imagens inteiras dos amigos, por "id:tipo:versão" */
+  private friendImages = new Map<string, string>()
   private playing: { name: string; since: number; state?: string } | null = null
   /** o jogo aberto mudou mas o envio ficou para depois (intervalo de 30 s): o tick seguinte envia */
   private playingPending = false
@@ -147,6 +154,7 @@ export class DiscordService {
     this.lastPush = { at: 0, hash: '', friends: '' }
     this.lastPage = { at: 0, hash: '' }
     this.friendPages.clear()
+    this.friendImages.clear()
     return this.view()
   }
 
@@ -231,6 +239,8 @@ export class DiscordService {
       this.deps.log(`Discord: página do perfil não montada (${String(e)})`)
       return
     }
+    // as imagens vão antes da página, para os amigos não a lerem sem elas
+    await this.pushImages(token, page)
     const hash = JSON.stringify(page)
     if (hash === this.lastPage.hash) {
       this.lastPage.at = now
@@ -243,6 +253,53 @@ export class DiscordService {
       this.lastPage = { ...this.lastPage, at: now }
       this.deps.log(`Discord: página do perfil não enviada (${r})`)
     }
+  }
+
+  /** envia as imagens inteiras que o servidor ainda não tem nesta versão; uma falha volta a tentar-se com a página */
+  private async pushImages(token: string, page: FriendPage): Promise<void> {
+    const kinds = PAGE_IMAGES.filter((k) => page.images?.[k])
+    if (kinds.length === 0 || !this.deps.server || !this.deps.readImage) return
+    const have = await this.deps.server.imageVersions(token)
+    if (!have) {
+      this.deps.log('Discord: imagens do perfil não enviadas (o servidor não respondeu)')
+      return
+    }
+    for (const kind of kinds) {
+      const version = page.images?.[kind]
+      const bytes = version && have[kind] !== version ? this.deps.readImage(kind) : null
+      if (!version || !bytes) continue
+      const r = await this.deps.server.putImage(token, kind, version, bytes)
+      if (r !== 'ok') this.deps.log(`Discord: imagem do perfil não enviada (${kind}, ${r})`)
+    }
+  }
+
+  /** a página com as imagens inteiras no sítio; `missing` se alguma não chegou */
+  private async withImages(token: string, id: string, page: FriendPage): Promise<{ page: FriendPage; missing: boolean }> {
+    const server = this.deps.server
+    const out = { ...page }
+    let missing = false
+    await Promise.all(PAGE_IMAGES.map(async (kind) => {
+      const version = page.images?.[kind]
+      if (!version || !server) return
+      const key = `${id}:${kind}:${version}`
+      let url = this.friendImages.get(key) ?? null
+      if (!url) {
+        const bytes = await server.getImage(token, id, kind, version)
+        url = bytes ? imageDataUrl(bytes) : null
+      }
+      if (!url) {
+        missing = true
+        return
+      }
+      // a usada há mais tempo é a primeira a sair
+      this.friendImages.delete(key)
+      this.friendImages.set(key, url)
+      if (this.friendImages.size > MAX_IMAGES) this.friendImages.delete(this.friendImages.keys().next().value as string)
+      if (kind === 'banner') out.banner = { kind: 'file', url }
+      else if (kind === 'avatar') out.avatarUrl = url
+      else out.backgroundUrl = url
+    }))
+    return { page: out, missing }
   }
 
   private async refreshFriendProfiles(force = false): Promise<void> {
@@ -267,13 +324,20 @@ export class DiscordService {
   async friendPage(id: string): Promise<FriendPage | null> {
     if (!this.isFriend(id)) return null
     const now = this.deps.now()
-    const cached = this.friendPages.get(id)
-    if (cached && now - cached.at < FRIEND_PAGE_TTL_MS) return cached.page
     const token = this.deps.social.accessToken()
-    if (!token || !this.deps.server) return null
-    const page = await this.deps.server.getPage(token, id)
-    this.friendPages.set(id, { at: now, page })
-    return page
+    const cached = this.friendPages.get(id)
+    // guarda-se sem as imagens inteiras, que têm a sua própria memória, mais pequena
+    let page = cached && now - cached.at < FRIEND_PAGE_TTL_MS ? cached.page : undefined
+    if (page === undefined) {
+      if (!token || !this.deps.server) return null
+      page = await this.deps.server.getPage(token, id)
+      this.friendPages.set(id, { at: now, page })
+    }
+    if (!page?.images || !token) return page
+    const full = await this.withImages(token, id, page)
+    // a imagem ainda não chegou ao servidor: a próxima abertura volta a pedir tudo
+    if (full.missing) this.friendPages.delete(id)
+    return full.page
   }
 
   async friendProfile(id: string): Promise<FriendProfile | null> {

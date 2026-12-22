@@ -58,6 +58,35 @@ describe('buildFriendPage', () => {
     expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))).toEqual(p)
   })
 
+  it('um GIF que não cabe segue à parte, com a versão na página', () => {
+    const db = openDatabase(':memory:')
+    repo.setSyncState(db, 'profile_banner', 'file')
+    repo.setSyncState(db, 'profile_custom', JSON.stringify({ background: 'imagem' }))
+    const v = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null }
+    const p = buildFriendPage(db, Date.now(), () => null, [], (k) => v[k])
+    expect(p.images).toEqual({ banner: v.banner, fundo: v.fundo })
+    expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))).toEqual(p)
+    // um banner predefinido não leva a imagem que ficou guardada
+    repo.setSyncState(db, 'profile_banner', 'aurora')
+    expect(buildFriendPage(db, Date.now(), () => null, [], (k) => v[k]).images).toEqual({ fundo: v.fundo })
+  })
+
+  it('toda a personalização chega igual ao amigo', () => {
+    const db = openDatabase(':memory:')
+    const custom = {
+      accent: '#12ABEF', background: 'banner', blur: 12, frame: 'metal', bannerY: 80, bannerDark: 40, displayName: 'Kellen',
+      order: ['vitrine', 'numeros', 'completos', 'destaque', 'mapa', 'rara', 'lojas', 'atividade'], hidden: ['mapa'], optIn: []
+    }
+    repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
+    repo.setSyncState(db, 'profile_banner', 'aurora')
+    repo.setSyncState(db, 'profile_emblem', 'coroa')
+    repo.setSyncState(db, 'profile_tags', JSON.stringify(['bronze-folha']))
+    repo.setSyncState(db, 'title_effect', 'halo')
+    const p = cleanFriendPage(JSON.parse(JSON.stringify(buildFriendPage(db, Date.now(), () => null, []))))!
+    expect(p.custom).toEqual(custom)
+    expect(p).toMatchObject({ name: 'Kellen', emblem: 'coroa', tags: ['bronze-folha'], titleEffect: 'halo', banner: { kind: 'preset', key: 'aurora' } })
+  })
+
   it('as secções escondidas não saem do PC e as imagens grandes saem primeiro', () => {
     const db = openDatabase(':memory:')
     repo.setSyncState(db, 'profile_custom', JSON.stringify({ hidden: ['atividade', 'mapa', 'vitrine', 'lojas'], background: 'imagem' }))

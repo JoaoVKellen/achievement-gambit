@@ -1,10 +1,17 @@
 import { createHash } from 'node:crypto'
 import type { Fetch } from '../accounts/types'
-import type { FriendProfile } from '../../shared/api'
-import { cleanFriendPage, type FriendPage } from '../../shared/friendPage'
+import type { FriendProfile, MediaKind } from '../../shared/api'
+import { cleanFriendPage, isImageVersion, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
+import { MAX_MEDIA_BYTES } from '../../shared/profileLook'
 
 /** O que se envia para o servidor; o nome e o avatar do Discord junta-os o servidor. */
 export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | 'discordAvatarUrl' | 'updatedAt'>
+
+/** Como o Fetch das lojas, mas também envia e recebe bytes (as imagens do perfil). */
+export type ProfileFetch = (
+  url: string,
+  init?: Omit<NonNullable<Parameters<Fetch>[1]>, 'body'> & { body?: string | Uint8Array<ArrayBuffer> }
+) => Promise<Awaited<ReturnType<Fetch>> & { arrayBuffer?(): Promise<ArrayBuffer> }>
 
 export type PutResult = 'ok' | 'cedo' | 'sem-sessao' | 'erro'
 
@@ -20,6 +27,9 @@ export function friendKeys(meId: string, friendIds: string[]): string[] {
   return [...new Set(keys)].sort().slice(0, MAX_FRIENDS)
 }
 
+/** Versão de uma imagem do perfil: muda quando os bytes mudam. */
+export const imageVersion = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex').slice(0, 32)
+
 export interface ProfileServer {
   /** friends: as chaves de friendKeys; só quem lá está vê o perfil */
   put(token: string, profile: ProfilePayload, friends: string[]): Promise<PutResult>
@@ -29,10 +39,16 @@ export interface ProfileServer {
   putPage(token: string, page: FriendPage): Promise<PutResult>
   /** a página do perfil de um amigo; null se não houver ou não for amigo */
   getPage(token: string, id: string): Promise<FriendPage | null>
+  /** as versões das minhas imagens inteiras que já estão no servidor; null se não respondeu */
+  imageVersions(token: string): Promise<Partial<Record<MediaKind, string>> | null>
+  /** guarda uma imagem inteira do perfil (GIF e WebP que não cabem na página) */
+  putImage(token: string, kind: MediaKind, version: string, bytes: Uint8Array<ArrayBuffer>): Promise<PutResult>
+  /** uma imagem inteira de um amigo; null se não houver, não for amigo ou ainda for outra versão */
+  getImage(token: string, id: string, kind: MediaKind, version: string): Promise<Uint8Array | null>
 }
 
 /** Cliente do servidor de perfis (server/worker.ts). */
-export function createProfileServer(baseUrl: string, http: Fetch): ProfileServer {
+export function createProfileServer(baseUrl: string, http: ProfileFetch): ProfileServer {
   const base = baseUrl.replace(/\/+$/, '')
   const auth = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}`, 'content-type': 'application/json' })
   return {
@@ -91,6 +107,39 @@ export function createProfileServer(baseUrl: string, http: Fetch): ProfileServer
         const body = (await r.json()) as { pagina?: unknown }
         // vem de outra pessoa: volta a limpar-se aqui
         return body.pagina ? cleanFriendPage(body.pagina) : null
+      } catch {
+        return null
+      }
+    },
+    async imageVersions(token) {
+      try {
+        const r = await http(`${base}/v1/imagens`, { headers: auth(token) })
+        if (!r.ok) return null
+        const list = ((await r.json()) as { imagens?: Record<string, unknown> }).imagens ?? {}
+        return Object.fromEntries(PAGE_IMAGES.flatMap((k) => (isImageVersion(list[k]) ? [[k, list[k]]] : [])))
+      } catch {
+        return null
+      }
+    },
+    async putImage(token, kind, version, bytes) {
+      try {
+        const r = await http(`${base}/v1/imagem?tipo=${kind}&v=${version}`, { method: 'PUT', headers: { ...auth(token), 'content-type': 'application/octet-stream' }, body: bytes })
+        if (r.ok) return 'ok'
+        if (r.status === 429) return 'cedo'
+        if (r.status === 401) return 'sem-sessao'
+        return 'erro'
+      } catch {
+        return 'erro'
+      }
+    },
+    async getImage(token, id, kind, version) {
+      if (!/^\d{5,25}$/.test(id)) return null
+      try {
+        const r = await http(`${base}/v1/imagem?id=${id}&tipo=${kind}`, { headers: auth(token) })
+        if (!r.ok || !r.arrayBuffer) return null
+        const bytes = new Uint8Array(await r.arrayBuffer())
+        // o KV pode demorar até um minuto a mostrar a imagem nova: a antiga não serve
+        return bytes.length <= MAX_MEDIA_BYTES && imageVersion(bytes) === version ? bytes : null
       } catch {
         return null
       }

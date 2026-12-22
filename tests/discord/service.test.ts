@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
 import { DiscordService, PUSH_EVERY_MS } from '../../src/main/discord/service'
 import { unavailableSocial, type DiscordSocial, type SocialActivity, type SocialFriend } from '../../src/main/discord/social'
-import { createProfileServer, friendKeys, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
+import { createProfileServer, friendKeys, imageVersion, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
 import { friendKey } from '../../server/worker'
 import type { FriendProfile } from '../../src/shared/api'
 import { cleanFriendPage, type FriendPage } from '../../src/shared/friendPage'
@@ -55,6 +55,9 @@ function fakeServer(): ProfileServer & { puts: ProfilePayload[]; friends: string
       srv.pageGets++
       return srv.storedPages[id] ?? null
     },
+    imageVersions: async () => ({}),
+    putImage: async () => 'ok' as const,
+    getImage: async () => null,
     puts: [] as ProfilePayload[],
     friends: [] as string[][],
     removed: 0,
@@ -211,8 +214,8 @@ describe('Discord: perfil só para amigos', () => {
 
   it('o cliente manda a lista no corpo do pedido', async () => {
     let sent = ''
-    const http = async (_url: string, init?: { body?: string }) => {
-      sent = init?.body ?? ''
+    const http = async (_url: string, init?: { body?: string | Uint8Array }) => {
+      sent = String(init?.body ?? '')
       return { ok: true, status: 200, json: async () => ({}) }
     }
     const c = createProfileServer('https://perfis.example', http)
@@ -237,6 +240,13 @@ describe('cliente do servidor de perfis', () => {
       ['https://perfis.example/v1/perfil', 'PUT'],
       ['https://perfis.example/v1/perfis?ids=222222222222', undefined]
     ])
+  })
+  it('imagens inteiras: uma versão antiga ainda no servidor não serve', async () => {
+    const bytes = new TextEncoder().encode('GIF89a-goku')
+    const http = async () => ({ ok: true, status: 200, json: async () => ({}), arrayBuffer: async () => bytes.slice().buffer })
+    const c = createProfileServer('https://perfis.example', http)
+    expect(await c.getImage('t', '222222222222', 'banner', imageVersion(bytes))).toEqual(bytes)
+    expect(await c.getImage('t', '222222222222', 'banner', 'f'.repeat(32))).toBeNull()
   })
   it('os pets saíram (0.19.4): o pet que amigos com versões antigas ainda mandam é ignorado', async () => {
     const old = { ...profile(), pet: { speciesId: 'ouro', nickname: null, level: 30, phase: 'adulto' } }
@@ -358,6 +368,40 @@ describe('Discord: jogo aberto no perfil', () => {
       now += PAGE_EVERY_MS
       await paged.tick()
       expect(server.pages).toHaveLength(1)
+    })
+
+    it('GIF grande: segue inteiro uma vez, e o amigo vê-o no banner', async () => {
+      const gif = new Uint8Array(500 * 1024)
+      gif.set(new TextEncoder().encode('GIF89a'))
+      const v = imageVersion(gif)
+      const stored: Record<string, Uint8Array> = {}
+      let puts = 0
+      let gets = 0
+      server.imageVersions = async () => (stored.banner ? { banner: imageVersion(stored.banner) } : {})
+      server.putImage = async (_t, kind, _v, bytes) => { puts++; stored[kind] = bytes; return 'ok' }
+      server.getImage = async (_t, _id, kind) => { gets++; return stored[kind] ?? null }
+      const withGif = { ...page('com GIF'), images: { banner: v } }
+      const svc = new DiscordService({
+        db, social, server, now: () => now, log: () => undefined,
+        buildProfile: () => ({}) as ProfilePayload, buildPage: () => withGif, readImage: () => gif
+      })
+      server.storedPages['222222222222'] = withGif
+      await svc.connect()
+      expect(puts).toBe(1)
+      now += PAGE_EVERY_MS
+      await svc.tick()
+      expect(puts).toBe(1)
+      const banner = (await svc.friendPage('222222222222'))?.banner
+      expect(banner?.kind === 'file' && banner.url.startsWith('data:image/gif;base64,R0lGODlh')).toBe(true)
+      expect((await svc.friendPage('222222222222'))?.banner).toEqual(banner)
+      expect([gets, server.pageGets]).toEqual([1, 1])
+      // imagem por chegar: fica o banner de reserva e a abertura seguinte volta a pedir
+      server.storedPages['222222222222'] = { ...withGif, images: { banner: 'f'.repeat(32) } }
+      delete stored.banner
+      now += PAGE_EVERY_MS
+      expect((await svc.friendPage('222222222222'))?.banner.kind).toBe('preset')
+      stored.banner = gif
+      expect((await svc.friendPage('222222222222'))?.banner.kind).toBe('file')
     })
 
     it('a página de um amigo pede-se uma vez em 5 min; quem não é amigo não', async () => {

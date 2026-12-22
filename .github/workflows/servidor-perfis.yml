@@ -9,6 +9,7 @@ on:
     paths:
       - 'server/**'
       - 'src/shared/friendPage.ts'
+      - 'src/shared/imageType.ts'
       - 'src/shared/petTrade.ts'
       - 'src/shared/profileCustom.ts'
       - 'src/shared/profileLook.ts'

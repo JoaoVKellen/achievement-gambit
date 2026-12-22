@@ -53,14 +53,13 @@ import { openLoginWindow } from './accounts/loginWindow'
 import { STEAM_STORE_PARTITION, STEAM_TOKEN_URL, parseToken, steamFamilyLogin } from './steam/family'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
-import type { Fetch } from './accounts/types'
-import { DATA_CHANGED_CHANNEL, type Appearance, type ToastPayload } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, type Appearance, type MediaKind, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
-import { createProfileServer } from './discord/profileServer'
+import { createProfileServer, imageVersion, type ProfileFetch } from './discord/profileServer'
 import { buildFriendPage, buildProfilePayload } from './discord/profilePayload'
-import { loadMedia } from './profileMedia'
+import { loadMedia, readMedia } from './profileMedia'
 import { loadCredentials } from './accounts/credentials'
 import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
@@ -99,7 +98,7 @@ const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, 
 let db: Db
 
 /** Pedidos às lojas: só aos servidores da própria loja, com um identificador de cliente genérico. */
-const storeFetch: Fetch = (url, init) =>
+const storeFetch: ProfileFetch = (url, init) =>
   fetch(url, { ...init, headers: { 'User-Agent': 'AchievementGambit', ...(init?.headers ?? {}) } })
 /** Arte do jogo em píxeis pequenos (48 px de largura) para tirar as cores; imagens até 8 MB, 10 s. */
 async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra' } | null> {
@@ -114,7 +113,7 @@ async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra'
 }
 /**
  * Imagem do perfil reduzida para os amigos (data: URL JPEG). GIF e WebP o Electron não lê: seguem
- * como estão se forem pequenos; senão ficam de fora (o banner volta ao pré-definido).
+ * como estão se forem pequenos; senão vão inteiros à parte (page.images, /v1/imagem).
  */
 const THUMB_SIZE = { banner: { width: 1200, limit: FRIEND_PAGE_LIMITS.banner }, fundo: { width: 800, limit: FRIEND_PAGE_LIMITS.background }, avatar: { width: 192, limit: FRIEND_PAGE_LIMITS.avatar } } as const
 function profileThumb(kind: 'banner' | 'avatar' | 'fundo'): string | null {
@@ -129,6 +128,11 @@ function profileThumb(kind: 'banner' | 'avatar' | 'fundo'): string | null {
     if (out.length <= limit) return out
   }
   return null
+}
+const profileImage = (kind: MediaKind): Buffer<ArrayBuffer> | null => readMedia(join(app.getPath('userData'), 'perfil'), kind) as Buffer<ArrayBuffer> | null
+const profileImageVersion = (kind: MediaKind): string | null => {
+  const bytes = profileImage(kind)
+  return bytes ? imageVersion(bytes) : null
 }
 /** lojas ligadas à conta (os símbolos ao lado do nome no perfil) */
 function linkedStores(store: SecretStore): string[] {
@@ -161,7 +165,8 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     server: PROFILE_SERVER_URL ? createProfileServer(PROFILE_SERVER_URL, storeFetch) : null,
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now()),
-    buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store)),
+    buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion),
+    readImage: profileImage,
     log: console.warn,
     changed: () => notifyDataChanged(),
     // mensagem nova: os fixos mostram-na por cima do jogo durante uns segundos

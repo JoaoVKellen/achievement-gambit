@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { App } from '../../src/renderer/src/App'
 import { Friends } from '../../src/renderer/src/screens/Friends'
 import { DiscordSection } from '../../src/renderer/src/screens/Settings'
 import { discordView, installFakeApi } from './fakeApi'
@@ -108,6 +109,24 @@ describe('Amigos', () => {
     expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '← Amigos' }))
     expect(await screen.findByRole('region', { name: 'Online' })).toBeTruthy()
+  })
+
+  it('na app, o fundo e a cor do perfil são os do amigo, e saem ao voltar', async () => {
+    const gif = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
+    const page = cleanFriendPage({
+      name: 'Dikatra', custom: { accent: '#FF0000', background: 'banner', blur: 7, frame: 'cor' }, banner: { kind: 'file', url: gif }, page: {}
+    })
+    installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)), getFriendPage: vi.fn(async () => page) })
+    render(<App />)
+    const nav = await screen.findByRole('navigation', { name: 'Navegação principal' })
+    fireEvent.click(within(nav).getByRole('button', { name: /Amigos/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Diogo' }))
+    await screen.findByRole('region', { name: 'Perfil de Dikatra' })
+    await waitFor(() => expect(screen.getByTestId('ambient-art').style.backgroundImage).toContain(gif))
+    expect(screen.getByTestId('ambient-art').style.filter).toContain('7px')
+    expect(screen.getByTestId('profile-banner').querySelector('img')?.src).toBe(gif)
+    fireEvent.click(screen.getByRole('button', { name: '← Amigos' }))
+    await waitFor(() => expect(screen.queryByTestId('ambient-art')?.style.backgroundImage ?? '').not.toContain(gif))
   })
 
   it('amigo com uma versão antiga: o resumo e o aviso', async () => {
