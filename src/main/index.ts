@@ -555,9 +555,11 @@ let ipcDeps: IpcDeps | null = null
 let quitting = false
 /** argumento do arranque com o Windows (Definições › Geral) */
 const STARTUP_FLAG = '--com-o-windows'
+// na versão portátil o process.execPath é uma cópia temporária: o Windows tem de abrir o .exe portátil
+const loginPath = process.env['PORTABLE_EXECUTABLE_FILE'] || process.execPath
 const loginItem = {
-  get: (): boolean => app.getLoginItemSettings({ args: [STARTUP_FLAG] }).openAtLogin,
-  set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, args: [STARTUP_FLAG] })
+  get: (): boolean => app.getLoginItemSettings({ path: loginPath, args: [STARTUP_FLAG] }).openAtLogin,
+  set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, path: loginPath, args: [STARTUP_FLAG] })
 }
 let tray: Tray | null = null
 function showMainWindow(): void {

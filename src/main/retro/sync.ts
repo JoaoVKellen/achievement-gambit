@@ -166,6 +166,8 @@ export async function syncRetro(deps: RetroSyncDeps): Promise<RetroStatus> {
     repo.setSyncState(db, K.status, 'ligado')
     return 'ligado'
   } catch (e) {
+    // falhou: só volta a tentar no próximo intervalo de 30 min (a API tem limite de pedidos)
+    repo.setSyncState(db, K.last, String(nowSec))
     if (e instanceof AccountExpiredError) {
       repo.setSyncState(db, K.status, 'expirada')
       return 'expirada'

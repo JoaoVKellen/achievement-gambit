@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.18.4
+
+- As secções que escondes no teu perfil já não seguem para os amigos, nem os dados delas (atividade, mapa, vitrine, horas por plataforma…).
+- Com imagens muito grandes no perfil, o perfil continua a chegar aos amigos: a imagem de fundo e depois o banner ficam de fora em vez de tudo falhar.
+- Quando o envio do perfil ou a leitura do RetroAchievements falha, a app espera pelo próximo intervalo em vez de tentar a cada minuto.
+- Iniciar com o Windows passa a funcionar também na versão portátil.
+
 ## 0.18.3
 
 - Jogos da Battle.net (WoW, Diablo, Overwatch…) passam a abrir o jogo pela Battle.net, em vez de só abrirem a página dele.
