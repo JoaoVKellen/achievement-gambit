@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
@@ -14,6 +14,7 @@ import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
+import { createSceneReader } from './overlay/scene'
 import { chatHotkey, createPinned } from './overlay/pinned'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
 import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
@@ -344,6 +345,12 @@ const overlay = createOverlay({
 })
 // widgets fixos por cima do jogo: aparecem com um jogo aberto e o overlay fechado
 const pinned = createPinned({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
+// luz do jogo para o vidro dos widgets: o ecrã em 32x18 pontos, só na memória
+const sceneReader = createSceneReader({
+  sources: (thumbnailSize) => desktopCapturer.getSources({ types: ['screen'], thumbnailSize }),
+  displayId: () => overlay.displayId() ?? pinned.displayId(),
+  enabled: () => readOverlayLayout(db).followLight
+})
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
 let chatKey: ReturnType<typeof chatHotkey> | null = null
 /** o atalho do chat escreve no overlay, se estiver aberto; senão, nos fixos por cima do jogo */
@@ -729,6 +736,7 @@ if (!app.requestSingleInstanceLock()) {
             media: () => mediaBridge.state(),
             control: (cmd) => mediaBridge.control(cmd),
             close: () => overlay.hide(),
+            scene: () => sceneReader.read(),
             setHotkey: (accel) => hotkey?.set(accel) ?? false,
             setChatHotkey: (accel) => chatKey?.set(accel) ?? false,
             layoutChanged: () => {

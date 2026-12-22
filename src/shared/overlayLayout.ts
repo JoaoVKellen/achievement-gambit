@@ -33,6 +33,8 @@ export interface OverlayLayout {
   collapse: boolean
   /** fixos minimizados para uma lingueta na borda do ecrã; voltam ao abrir o overlay */
   minimized: OverlayWidgetId[]
+  /** o vidro segue a luz do jogo (lê o ecrã em miniatura); desligado, usa só as cores da capa */
+  followLight: boolean
 }
 
 export const DEFAULT_CHAT_HOTKEY = 'CommandOrControl+Shift+Enter'
@@ -71,7 +73,7 @@ const DEFAULT_WIDGETS: Record<OverlayWidgetId, OverlayWidgetConfig> = {
 
 export function defaultOverlayLayout(): OverlayLayout {
   const widgets = Object.fromEntries(OVERLAY_WIDGETS.map((id) => [id, { ...DEFAULT_WIDGETS[id] }])) as OverlayLayout['widgets']
-  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [] }
+  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [], followLight: true }
 }
 
 /** só as posições de origem (o botão "Repor posições") */
@@ -109,7 +111,8 @@ export function sanitizeOverlayLayout(raw: unknown, base: OverlayLayout = defaul
     collapse: typeof r.collapse === 'boolean' ? r.collapse : base.collapse,
     minimized: Array.isArray(r.minimized)
       ? [...new Set(r.minimized.filter((id): id is OverlayWidgetId => OVERLAY_WIDGETS.includes(id as OverlayWidgetId)))]
-      : base.minimized
+      : base.minimized,
+    followLight: typeof r.followLight === 'boolean' ? r.followLight : base.followLight
   }
 }
 

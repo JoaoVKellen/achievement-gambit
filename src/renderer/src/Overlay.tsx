@@ -5,6 +5,7 @@ import '@fontsource/inter/700.css'
 import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { OVERLAY_WIDGETS, WIDGET_LABELS, clampPct, defaultPosition, type OverlayLayout, type OverlayWidgetId } from '../../shared/overlayLayout'
 import { api } from './data'
+import { SCENE_CSS, useSceneLook, type LitProps } from './sceneLook'
 import { fmtLongDate } from './format'
 import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, ON_DARK, useMedia } from './components/MusicIsland'
 import { PlaylistBrowser, canBrowse, useMusicLibrary } from './components/Playlists'
@@ -34,8 +35,8 @@ html,body{margin:0;background:transparent;overflow:hidden}
 `
 
 /** Um widget no sítio guardado; a arrumar, arrasta-se com o rato ou com as setas. */
-function Slot({ id, layout, arranging, onMove, onMoved, delay, children }: {
-  id: OverlayWidgetId; layout: OverlayLayout; arranging: boolean; delay: number
+function Slot({ id, layout, arranging, onMove, onMoved, delay, lit, children }: {
+  id: OverlayWidgetId; layout: OverlayLayout; arranging: boolean; delay: number; lit: LitProps
   onMove(id: OverlayWidgetId, x: number, y: number): void
   onMoved(): void
   children: ReactNode
@@ -43,10 +44,10 @@ function Slot({ id, layout, arranging, onMove, onMoved, delay, children }: {
   const w = layout.widgets[id]
   const drag = useRef<{ cx: number; cy: number; x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const base: CSSProperties = { ...slotStyle(id, w.x, w.y), pointerEvents: 'auto' }
+  const base: CSSProperties = { ...lit.style, ...slotStyle(id, w.x, w.y), pointerEvents: 'auto' }
   if (!arranging) {
     return (
-      <div className={`ov-slot ov-in d${delay}`} data-widget={id} onClick={(e: MouseEvent) => e.stopPropagation()} style={base}>
+      <div className={`ov-slot ov-in d${delay}`} data-widget={id} data-lit={lit['data-lit']} onClick={(e: MouseEvent) => e.stopPropagation()} style={base}>
         {children}
       </div>
     )
@@ -79,7 +80,7 @@ function Slot({ id, layout, arranging, onMove, onMoved, delay, children }: {
   const tag = `${WIDGET_LABELS[id]}${w.pinned ? ' · fixo no jogo' : ''}`
   return (
     <div
-      className={`ov-slot arr${dragging ? ' drag' : ''}`} data-widget={id} role="button" tabIndex={0}
+      className={`ov-slot arr${dragging ? ' drag' : ''}`} data-widget={id} data-lit={lit['data-lit']} role="button" tabIndex={0}
       aria-label={`Mover ${WIDGET_LABELS[id]}`} aria-roledescription="widget que se arrasta"
       onClick={(e) => e.stopPropagation()}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onKeyDown={keys}
@@ -170,7 +171,7 @@ export function OverlayView(): JSX.Element {
 
   const music = !media ? (
     <div onMouseLeave={() => { if (lists) closeIsland() }} onBlur={leaveIsland} style={{ position: 'relative' }}>
-      <IdleIsland height={40} wide={198} fontSize={13} color="#FFFFFF" sub="rgba(255,255,255,0.72)"
+      <IdleIsland height={40} wide={198} fontSize={13} color="var(--ink, #FFFFFF)" sub="var(--sub, rgba(255,255,255,0.72))"
         className="ov-w" style={{ borderRadius: 20 }} expanded={lists}
         onOpen={browse ? () => { if (lists) closeIsland(); else { setLists(true); reloadLib() } } : undefined} />
       {playlistsPane}
@@ -189,8 +190,8 @@ export function OverlayView(): JSX.Element {
         {!open ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
             <Cover src={media.cover} size={26} radius={13} />
-            <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#fff' }}>
-              {media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}
+            <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--ink, #fff)' }}>
+              {media.title}{media.artist && <span style={{ color: 'var(--sub, rgba(255,255,255,0.6))', fontWeight: 500 }}> · {media.artist}</span>}
             </div>
             <Eq height={16} />
           </div>
@@ -215,26 +216,29 @@ export function OverlayView(): JSX.Element {
     if (arranging) return w.overlay || w.pinned
     return w.overlay || (id === 'chat' && chatNow)
   }
+  // o vidro e o texto seguem a luz do que está no ecrã; sem leitura, ficam as cores da capa
+  const root = useRef<HTMLDivElement>(null)
+  const { light, lit } = useSceneLook(root, palette, { enabled: layout.followLight, trigger: `${round}|${arranging}` })
   const btn: CSSProperties = { height: 40, padding: '0 16px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }
 
   return (
     <div
-      key={round} data-testid="overlay" onClick={arranging ? undefined : close}
+      key={round} ref={root} data-testid="overlay" onClick={arranging ? undefined : close}
       style={{ ...vars, position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none',
-        background: `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }}
+        background: light ? 'transparent' : `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }}
     >
-      <style>{WIDGET_CSS + CSS + ISLAND_CSS}</style>
+      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS}</style>
 
       <div data-testid="overlay-widgets" style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {OVERLAY_WIDGETS.filter(shown).map((id, i) => (
-          <Slot key={id} id={id} layout={layout} arranging={arranging} onMove={move} onMoved={() => save()} delay={Math.min(3, i)}>
+          <Slot key={id} id={id} layout={layout} arranging={arranging} onMove={move} onMoved={() => save()} delay={Math.min(3, i)} lit={lit(id)}>
             {content[id]()}
           </Slot>
         ))}
       </div>
 
       {/* Arrumar e fechar ficam sempre no canto, por cima dos widgets */}
-      <div style={{ position: 'absolute', top: 'clamp(20px,4vh,44px)', right: 'clamp(24px,3.2vw,56px)', display: 'flex', gap: 10, zIndex: 10 }}>
+      <div data-peca="botoes" {...lit('botoes')} style={{ ...lit('botoes').style, position: 'absolute', top: 'clamp(20px,4vh,44px)', right: 'clamp(24px,3.2vw,56px)', display: 'flex', gap: 10, zIndex: 10 }}>
         {!arranging && (
           <button type="button" className="ov-btn ov-w ov-in" onClick={(e) => { stop(e); setArranging(true) }} style={btn}>Arrumar widgets</button>
         )}
@@ -246,11 +250,11 @@ export function OverlayView(): JSX.Element {
       {arranging && (
         // centrado por fora: a animação de entrada mexe no transform da barra
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'clamp(20px,4vh,44px)', display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 10 }}>
-          <div role="toolbar" aria-label="Arrumar widgets" className="ov-w ov-fade" onClick={stop}
-            style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 8px 8px 20px', borderRadius: 999, pointerEvents: 'auto', whiteSpace: 'nowrap' }}>
-            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.86)' }}>Arrasta cada widget para onde quiseres. Fica no mesmo sítio por cima do jogo.</span>
-            <button type="button" className="ov-btn" onClick={reset} style={{ ...btn, height: 36, background: 'rgba(255,255,255,0.10)' }}>Repor posições</button>
-            <button type="button" className="ov-btn" onClick={() => setArranging(false)} style={{ ...btn, height: 36, background: 'var(--btn)', color: '#fff' }}>Feito</button>
+          <div role="toolbar" aria-label="Arrumar widgets" className="ov-w ov-fade" onClick={stop} data-peca="arrumar" {...lit('arrumar')}
+            style={{ ...lit('arrumar').style, display: 'flex', alignItems: 'center', gap: 14, padding: '8px 8px 8px 20px', borderRadius: 999, pointerEvents: 'auto', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.86))' }}>Arrasta cada widget para onde quiseres. Fica no mesmo sítio por cima do jogo.</span>
+            <button type="button" className="ov-btn" onClick={reset} style={{ ...btn, height: 36, background: 'var(--track, rgba(255,255,255,0.10))' }}>Repor posições</button>
+            <button type="button" className="ov-btn" onClick={() => setArranging(false)} style={{ ...btn, height: 36, background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #fff)' }}>Feito</button>
           </div>
         </div>
       )}

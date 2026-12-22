@@ -2,6 +2,7 @@
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
 import type { OverlayLayout } from './overlayLayout'
+import type { SceneLight } from './sceneLight'
 import type { ProfileCustom } from './profileCustom'
 import type { FriendPage } from './friendPage'
 import type { ConnectRetroResult, RetroView } from './retro'
@@ -998,6 +999,8 @@ export interface GambitApi {
   playMusic(playlistUri: string | null, trackUri?: string | null): Promise<PlayResult>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
+  /** a luz do jogo: o ecrã em 32x18 pontos, só na memória; null desligado ou se não der */
+  readScene(): Promise<SceneLight | null>
   /** o que aparece no overlay, o que fica fixo no jogo e onde */
   getOverlayLayout(): Promise<OverlayLayout>
   /** guarda a disposição (o atalho do chat muda-se com setChatHotkey) */
@@ -1299,6 +1302,7 @@ export const INVOKE_METHODS = [
   'searchMusic',
   'playMusic',
   'closeOverlay',
+  'readScene',
   'setOverlayHotkey',
   'getOverlayLayout',
   'setOverlayLayout',

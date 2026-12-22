@@ -707,6 +707,14 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
           </button>
           <span style={{ fontSize: 13, color: t.sub }}>Abre o overlay para arrastares cada widget para onde quiseres.</span>
         </div>
+        <label style={check}>
+          <input type="checkbox" checked={l.followLight} onChange={(e) => save({ ...l, followLight: e.target.checked })} />
+          Seguir a luz do jogo
+        </label>
+        <p style={sub}>
+          O vidro fica claro ou escuro conforme o que está no ecrã. A app reduz o ecrã a 32 por 18 pontos, só na memória: nada é guardado nem enviado.
+          Desligado, usa as cores da capa do jogo.
+        </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span style={{ fontSize: 14, fontWeight: 600 }}>Widgets fixos no jogo</span>

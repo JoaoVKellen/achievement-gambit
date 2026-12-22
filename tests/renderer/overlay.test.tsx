@@ -477,3 +477,40 @@ describe('Definições › Overlay', () => {
     expect(screen.getByTestId('chat-hotkey').textContent).toBe('Ctrl+Alt+Enter')
   })
 })
+
+describe('overlay vivo: luz do jogo', () => {
+  const scene = (v: number): { width: number; height: number; rgb: number[] } => ({ width: 32, height: 18, rgb: Array.from({ length: 32 * 18 * 3 }, () => v) })
+
+  it('num jogo claro o vidro fica claro; sem leitura fica como estava', async () => {
+    let now: ReturnType<typeof scene> | null = scene(240)
+    installFakeApi({ readScene: async () => now })
+    render(<OverlayView />)
+    const slot = (await screen.findByRole('region', { name: 'Esta sessão' })).closest('[data-widget]') as HTMLElement
+    await waitFor(() => expect(slot.getAttribute('data-lit')).toBe('claro'))
+    expect(slot.style.getPropertyValue('--ink')).not.toBe('')
+    // continua no sítio dela
+    expect(slot.style.left).toContain('3%')
+    now = null
+    await waitFor(() => expect(slot.getAttribute('data-lit')).toBeNull(), { timeout: 2000 })
+    expect(slot.style.getPropertyValue('--ink')).toBe('')
+  })
+
+  it('desligado nas Definições, não lê o ecrã', async () => {
+    const api = installFakeApi({ getOverlayLayout: async () => ({ ...defaultOverlayLayout(), followLight: false }) })
+    render(<OverlayView />)
+    await screen.findByRole('region', { name: 'Esta sessão' })
+    await waitFor(() => expect(document.querySelector('[data-lit]')).toBeNull())
+    const before = (api.readScene as unknown as { mock: { calls: unknown[] } }).mock.calls.length
+    await act(async () => { await new Promise((r) => setTimeout(r, 900)) })
+    expect((api.readScene as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(before)
+  })
+
+  it('nos fixos, a opacidade passa para o vidro e o texto fica inteiro', async () => {
+    installFakeApi({ readScene: async () => scene(20), getOverlayLayout: async () => ({ ...defaultOverlayLayout(), opacity: 70 }) })
+    render(<PinnedView />)
+    await waitFor(() => expect(document.querySelector('[data-widget="chat"]')?.getAttribute('data-lit')).toBe('escuro'))
+    const el = document.querySelector('[data-widget="chat"]') as HTMLElement
+    expect(el.style.opacity).toBe('1')
+    expect(el.style.getPropertyValue('--s')).toContain('0.7')
+  })
+})

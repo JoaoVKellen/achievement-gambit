@@ -5,9 +5,11 @@ import '@fontsource/inter/700.css'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { hotkeyLabel } from '../../shared/hotkey'
 import { NEWS_MS, OVERLAY_WIDGETS, WIDGET_LABELS, type OverlayLayout, type OverlayWidgetId } from '../../shared/overlayLayout'
+import { SCENE_PINNED_MS } from '../../shared/sceneLight'
 import { api } from './data'
 import { fmtLongDate, fmtNum } from './format'
 import { Avatar } from './look'
+import { SCENE_CSS, useSceneLook } from './sceneLook'
 import { IconChat, IconTrophy } from './components/Icons'
 import { Cover, Eq, ISLAND_CSS, IslandPanel, useMedia } from './components/MusicIsland'
 import {
@@ -17,7 +19,7 @@ import {
 const CSS = `html,body{margin:0;background:transparent;overflow:hidden}
 .pn-bub{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap;box-sizing:border-box;cursor:default}
 .pn-card{width:290px;border-radius:22px;box-sizing:border-box;overflow:hidden}
-.pn-min{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.10)}
+.pn-min{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;background:var(--track,rgba(255,255,255,0.10))}
 .pn-min:hover{background:rgba(255,255,255,0.2)}
 .pn-tab{position:fixed;width:8px;height:46px;padding:0;border:0;cursor:pointer;background:linear-gradient(180deg,var(--acc),rgba(255,255,255,0.55));box-shadow:0 4px 14px rgba(0,0,0,0.35);transition:width .15s ease}
 .pn-tab:hover,.pn-tab:focus-visible{width:16px}
@@ -33,7 +35,7 @@ const CLOSE_MS = 300
  * cliques. Mensagens novas do Discord aparecem uns segundos; o atalho do chat abre a caixa de escrever.
  */
 export function PinnedView(): JSX.Element {
-  const { view, vars } = useOverlayData()
+  const { view, vars, palette } = useOverlayData()
   const [layout, setLayout] = useOverlayLayout()
   const chat = useDiscordChat()
   const now = useNow()
@@ -130,13 +132,13 @@ export function PinnedView(): JSX.Element {
 
   const pills: Record<OverlayWidgetId, () => ReactNode> = {
     hora: () => (
-      <div role="group" aria-label="Hora" style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em', textShadow: '0 2px 14px rgba(0,0,0,0.5)' }}>{clock(now)}</div>
+      <div role="group" aria-label="Hora" style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em', textShadow: 'var(--halo, 0 2px 14px rgba(0,0,0,0.5))' }}>{clock(now)}</div>
     ),
     musica: () => media && (
       <Pill label={`Música: ${media.title}`} style={{ paddingLeft: 8 }}>
         <Cover src={media.cover} size={26} radius={13} />
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {media.title}{media.artist && <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 500 }}> · {media.artist}</span>}
+          {media.title}{media.artist && <span style={{ color: 'var(--sub, rgba(255,255,255,0.6))', fontWeight: 500 }}> · {media.artist}</span>}
         </span>
         {media.playing && <Eq height={14} />}
       </Pill>
@@ -178,7 +180,7 @@ export function PinnedView(): JSX.Element {
     musica: () => media && (
       <div className="ov-w pn-bub" role="group" aria-label={`Música: ${media.title}`} style={{ padding: '0 10px 0 7px' }}>
         <Cover src={media.cover} size={28} radius={14} />
-        {media.playing ? <Eq height={14} /> : <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.7)' }}>Pausa</span>}
+        {media.playing ? <Eq height={14} /> : <span style={{ fontSize: 11, color: 'var(--sub, rgba(255,255,255,0.7))' }}>Pausa</span>}
       </div>
     ),
     sessao: () => view?.running && view.sessionStartedAt !== null && (
@@ -214,7 +216,7 @@ export function PinnedView(): JSX.Element {
   const card = (id: OverlayWidgetId, body: ReactNode): ReactNode => (
     <section className="ov-w pn-card" aria-label={WIDGET_LABELS[id]}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px 0 16px' }}>
-        <span style={{ ...LABEL, fontSize: 11, flex: 1 }}>{WIDGET_LABELS[id].toUpperCase()}</span>
+        <span style={{ ...LABEL, flex: 1 }}>{WIDGET_LABELS[id]}</span>
         <button type="button" className="ov-btn pn-min" aria-label={`Minimizar ${WIDGET_LABELS[id]}`} title="Minimizar" onClick={() => minimize(id)}>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
         </button>
@@ -227,14 +229,14 @@ export function PinnedView(): JSX.Element {
     hora: () => card('hora', (
       <div style={{ padding: '4px 16px 16px' }}>
         <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{clock(now)}</div>
-        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>{fmtLongDate(now)}</div>
+        <div style={{ fontSize: 13, color: 'var(--sub, rgba(255,255,255,0.75))' }}>{fmtLongDate(now)}</div>
       </div>
     )),
     musica: () => card('musica', <IslandPanel media={media} onControl={control} />),
     sessao: () => card('sessao', (
       <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{duration(secs)}</div>
-        <div style={{ display: 'flex', gap: 14, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
+        <div style={{ display: 'flex', gap: 14, fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.85))' }}>
           {view?.game && <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{view.game.name}</span>}
           <span style={{ color: 'var(--acc)', whiteSpace: 'nowrap' }}>+{fmtNum(view?.sessionXp ?? 0)} XP</span>
           <span style={{ whiteSpace: 'nowrap' }}>{view?.sessionUnlocks === 1 ? '1 conquista' : `${fmtNum(view?.sessionUnlocks ?? 0)} conquistas`}</span>
@@ -244,10 +246,10 @@ export function PinnedView(): JSX.Element {
     conquista: () => card('conquista', view?.next && (
       <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>{view.next.name}</div>
-        {view.next.description && <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 1.4 }}>{view.next.description}</div>}
+        {view.next.description && <div style={{ fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.4 }}>{view.next.description}</div>}
         {view.next.progress && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-            <div style={{ flex: 1, height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.15)' }}>
+            <div style={{ flex: 1, height: 4, borderRadius: 4, background: 'var(--track, rgba(255,255,255,0.15))' }}>
               <div style={{ width: `${Math.min(100, (view.next.progress.current / view.next.progress.total) * 100)}%`, height: '100%', borderRadius: 4, background: 'var(--acc)' }} />
             </div>
             <span>{fmtNum(view.next.progress.current)} / {fmtNum(view.next.progress.total)}</span>
@@ -259,26 +261,26 @@ export function PinnedView(): JSX.Element {
       <div style={{ padding: '6px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 13, fontWeight: 600 }}>{chat.friend ? chat.friend.name : 'Discord'}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-          {chat.msgs.length === 0 && <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.66)' }}>Ainda não há mensagens.</span>}
+          {chat.msgs.length === 0 && <span style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.66))' }}>Ainda não há mensagens.</span>}
           {chat.msgs.slice(-3).map((m) => (
-            <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '5px 10px', borderRadius: 12, fontSize: 12, lineHeight: 1.35, background: m.mine ? '#5865F2' : 'rgba(255,255,255,0.12)', overflowWrap: 'anywhere' }}>{m.text}</div>
+            <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '5px 10px', borderRadius: 12, fontSize: 12, lineHeight: 1.35, background: m.mine ? 'var(--cta, var(--btn))' : 'var(--track, rgba(255,255,255,0.12))', color: m.mine ? 'var(--on-cta, #FFFFFF)' : 'var(--ink, #FFFFFF)', overflowWrap: 'anywhere' }}>{m.text}</div>
           ))}
         </div>
         <button type="button" className="ov-btn" onClick={() => { setOpen(null); setInteractive(false); setUnread(0); void api().startPinnedChat() }}
-          style={{ height: 32, borderRadius: 10, background: '#5865F2', color: '#FFFFFF', fontSize: 13, fontWeight: 600 }}>
+          style={{ height: 32, borderRadius: 10, background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)', fontSize: 13, fontWeight: 600 }}>
           Responder · {hotkeyLabel(layout.chatHotkey)}
         </button>
       </div>
     )),
     amigos: () => card('amigos', (
       <ul style={{ listStyle: 'none', margin: 0, padding: '6px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {friendsOnline.length === 0 && <li style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>Ninguém online agora.</li>}
+        {friendsOnline.length === 0 && <li style={{ fontSize: 13, color: 'var(--sub, rgba(255,255,255,0.75))' }}>Ninguém online agora.</li>}
         {friendsOnline.slice(0, 5).map((f) => (
           <li key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={26} />
             <span style={{ minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{f.name}</span>
-              <span style={{ display: 'block', fontSize: 11, color: 'rgba(255,255,255,0.62)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.playing ? `A jogar ${f.playing.name}` : 'Online'}</span>
+              <span style={{ display: 'block', fontSize: 11, color: 'var(--sub, rgba(255,255,255,0.62))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.playing ? `A jogar ${f.playing.name}` : 'Online'}</span>
             </span>
           </li>
         ))}
@@ -286,10 +288,16 @@ export function PinnedView(): JSX.Element {
     ))
   }
 
+  // o vidro segue a luz do jogo; aos fixos basta ler de vez em quando, e logo que algo abre ou chega
+  const root = useRef<HTMLDivElement>(null)
+  const { lit } = useSceneLook(root, palette, { enabled: layout.followLight, every: SCENE_PINNED_MS, opacity: layout.opacity, trigger: `${open}|${toast?.at ?? 0}|${chatting}|${showPinned}` })
+  // com a luz do jogo, a opacidade escolhida fica no vidro e o texto mantém-se inteiro
+  const fade = (id: string): number => (lit(id)['data-lit'] ? 1 : layout.opacity / 100)
+
   const visible = (id: OverlayWidgetId): boolean => layout.widgets[id].pinned && !(id === 'chat' && toast)
   return (
-    <div data-testid="pinned" style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
-      <style>{WIDGET_CSS + CSS + ISLAND_CSS}</style>
+    <div ref={root} data-testid="pinned" style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
+      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS}</style>
       <div style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {/* com uma mensagem à vista, ela ocupa o lugar da pílula do chat */}
         {showPinned && !chatting && OVERLAY_WIDGETS.filter((id) => visible(id) && !layout.minimized.includes(id)).map((id) => {
@@ -297,7 +305,7 @@ export function PinnedView(): JSX.Element {
             // como antes: pílulas que nunca apanham o rato
             const body = pills[id]()
             if (!body) return null
-            return <div key={id} className="ov-fade" data-widget={id} style={{ ...pos(id), opacity: layout.opacity / 100 }}>{body}</div>
+            return <div key={id} className="ov-fade" data-widget={id} {...lit(id)} style={{ ...lit(id).style, ...pos(id), opacity: fade(id) }}>{body}</div>
           }
           const isOpen = open === id
           const body = isOpen ? cards[id]() : bubbles[id]()
@@ -306,7 +314,7 @@ export function PinnedView(): JSX.Element {
           // abre para dentro do ecrã: os da direita crescem para a esquerda, os de baixo para cima
           const anchor: CSSProperties = { position: 'absolute', [w.x > 50 ? 'right' : 'left']: 0, [w.y > 55 ? 'bottom' : 'top']: 0 }
           return (
-            <div key={id} className="ov-fade" data-widget={id} data-open={isOpen ? '1' : undefined} style={{ ...pos(id), height: 40, opacity: isOpen ? 1 : layout.opacity / 100, zIndex: isOpen ? 2 : 1 }}>
+            <div key={id} className="ov-fade" data-widget={id} data-open={isOpen ? '1' : undefined} {...lit(id)} style={{ ...lit(id).style, ...pos(id), height: 40, opacity: isOpen ? 1 : fade(id), zIndex: isOpen ? 2 : 1 }}>
               <div data-hit="" style={{ ...anchor, pointerEvents: 'auto' }} onPointerEnter={() => enter(id)} onPointerLeave={leave}>{body}</div>
             </div>
           )
@@ -324,22 +332,22 @@ export function PinnedView(): JSX.Element {
 
         {/* mensagem nova: aparece no sítio do chat, sem transparência */}
         {toast && !chatting && (
-          <div role="status" aria-label="Mensagem nova" className="ov-w ov-fade"
-            style={{ ...pos('chat'), width: 320, padding: 12, borderRadius: 20, display: 'flex', gap: 10, alignItems: 'flex-start', boxSizing: 'border-box' }}>
+          <div role="status" aria-label="Mensagem nova" className="ov-w ov-fade" data-peca="mensagem" {...lit('mensagem')}
+            style={{ ...lit('mensagem').style, ...pos('chat'), width: 320, padding: 12, borderRadius: 20, display: 'flex', gap: 10, alignItems: 'flex-start', boxSizing: 'border-box' }}>
             <Avatar url={toastFriend?.avatarUrl ?? null} name={toastFriend?.name ?? '?'} emblem={null} size={32} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{toastFriend?.name ?? 'Discord'}</div>
-              <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.88)', lineHeight: 1.4, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{toast.text}</div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 4 }}>{hotkeyLabel(layout.chatHotkey)} para responder</div>
+              <div style={{ fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.88))', lineHeight: 1.4, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{toast.text}</div>
+              <div style={{ fontSize: 11, color: 'var(--sub, rgba(255,255,255,0.55))', marginTop: 4 }}>{hotkeyLabel(layout.chatHotkey)} para responder</div>
             </div>
           </div>
         )}
 
         {/* a escrever (atalho do chat): a caixa apanha o teclado até enviar, Esc ou voltar ao jogo */}
         {chatting && (
-          <div className="ov-fade" style={{ ...slotStyle('chat', layout.widgets.chat.x, layout.widgets.chat.y), pointerEvents: 'auto' }}>
+          <div className="ov-fade" data-peca="escrever" {...lit('escrever')} style={{ ...lit('escrever').style, ...slotStyle('chat', layout.widgets.chat.x, layout.widgets.chat.y), pointerEvents: 'auto' }}>
             <ChatWidget chat={chat} inputRef={input} autoFocus maxMsgs={5} onSent={() => { void api().endPinnedChat() }} />
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 8, textAlign: 'right', textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>Enter envia · Esc volta ao jogo</div>
+            <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.75))', marginTop: 8, textAlign: 'right', textShadow: 'var(--halo, 0 1px 8px rgba(0,0,0,0.6))' }}>Enter envia · Esc volta ao jogo</div>
           </div>
         )}
       </div>

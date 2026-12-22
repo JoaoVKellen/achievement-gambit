@@ -28,6 +28,8 @@ export interface Pinned {
   setInteractive(on: boolean): void
   isVisible(): boolean
   destroy(): void
+  /** o ecrã onde está à vista, ou null */
+  displayId(): number | null
 }
 
 /**
@@ -153,7 +155,8 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
       if (on) { interactive = true; win.setIgnoreMouseEvents(false) } else passThrough(win)
     },
     isVisible: () => !!win && !win.isDestroyed() && win.isVisible(),
-    destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null }
+    destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null },
+    displayId: () => (win && !win.isDestroyed() && win.isVisible() ? screen.getDisplayMatching(win.getBounds()).id : null)
   }
 }
 

@@ -58,6 +58,7 @@ import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
 import { SPOTIFY_REDIRECT, isContextUri, isItemUri, isSpotifyClientId, isSpotifyId, type Spotify } from './music/spotify'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
+import type { SceneLight } from '../shared/sceneLight'
 import { OVERLAY_LAYOUT_KEY, defaultOverlayLayout, sanitizeOverlayLayout, type OverlayLayout } from '../shared/overlayLayout'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
@@ -197,6 +198,8 @@ export interface IpcDeps {
     media(): MediaState | null
     control(cmd: MediaCommand): void
     close(): void
+    /** a luz do jogo, para o vidro dos widgets */
+    scene?(): Promise<SceneLight | null>
     setHotkey?(accel: string): boolean
     /** muda o atalho do chat; false se estiver ocupado */
     setChatHotkey?(accel: string): boolean
@@ -885,6 +888,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.spotify?.disconnect()
       repo.setSyncState(db, 'music_source', 'windows')
       deps.onChanged?.()
+    },
+    async readScene() {
+      return (await deps.overlay?.scene?.()) ?? null
     },
     async closeOverlay() {
       deps.overlay?.close()

@@ -157,6 +157,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     mediaControl: vi.fn(async () => undefined),
     openMusicApp: vi.fn(async () => undefined),
     closeOverlay: vi.fn(async () => undefined),
+    readScene: vi.fn(async () => null),
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     getOverlayLayout: vi.fn(async () => defaultOverlayLayout()),
     setOverlayLayout: vi.fn(async (l: OverlayLayout) => l),

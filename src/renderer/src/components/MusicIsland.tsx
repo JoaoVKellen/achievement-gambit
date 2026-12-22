@@ -106,9 +106,12 @@ export function IdleIsland({ height, wide, fontSize, className, style, color, su
   )
 }
 
-/** Cores do painel: claras sobre o vidro escuro por defeito (overlay); a barra de cima passa as do tema. */
+/** Cores do painel: as do vidro do overlay por defeito, que seguem a luz do jogo; a barra de cima passa as do tema. */
 export interface IslandColors { text: string; sub: string; track: string; ctl: string; play: string; onPlay: string }
-export const ON_DARK: IslandColors = { text: '#F2F4F8', sub: '#A3A8B5', track: 'rgba(255,255,255,0.15)', ctl: 'rgba(255,255,255,0.08)', play: '#FFFFFF', onPlay: '#06070A' }
+export const ON_DARK: IslandColors = {
+  text: 'var(--ink, #F2F4F8)', sub: 'var(--sub, #A3A8B5)', track: 'var(--track, rgba(255,255,255,0.15))', ctl: 'var(--track, rgba(255,255,255,0.08))',
+  play: 'var(--cta, #FFFFFF)', onPlay: 'var(--on-cta, #06070A)'
+}
 
 /**
  * Ilha aberta (proposta v7 B): capa à esquerda; título, artista, progresso e comandos à direita.

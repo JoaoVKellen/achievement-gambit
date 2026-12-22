@@ -38,7 +38,7 @@ export const WIDGET_CSS = `
 @media (prefers-reduced-motion: reduce){.ov-in,.ov-fade{animation:none}}
 `
 
-export const LABEL: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.66)' }
+export const LABEL: CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--sub, rgba(255,255,255,0.66))' }
 export const BOX: CSSProperties = { padding: 22, minHeight: 150, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }
 
 /** Sessão, jogo e cores do jogo; voltam a ler quando os dados mudam. */
@@ -199,7 +199,7 @@ export function ChatInput({ chat, inputRef, onSent, autoFocus = false }: { chat:
       >
         <input ref={inputRef} className="ov-input" aria-label="Mensagem" value={text} maxLength={2000} autoFocus={autoFocus}
           onChange={(e) => setText(e.target.value)} placeholder={name ? `Mensagem para ${name}` : 'Mensagem'} />
-        <button type="submit" className="ov-btn" style={{ height: 36, padding: '0 14px', background: '#5865F2', color: '#FFFFFF', fontSize: 13, fontWeight: 600 }}>Enviar</button>
+        <button type="submit" className="ov-btn" style={{ height: 36, padding: '0 14px', background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)', fontSize: 13, fontWeight: 600 }}>Enviar</button>
       </form>
       {err && <div role="status" style={{ fontSize: 12, color: '#FFB4A8' }}>{err}</div>}
     </>
@@ -208,7 +208,7 @@ export function ChatInput({ chat, inputRef, onSent, autoFocus = false }: { chat:
 
 function Bubble({ m }: { m: ChatMessage }): JSX.Element {
   return (
-    <div style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '80%', padding: '6px 11px', borderRadius: 14, background: m.mine ? '#5865F2' : 'rgba(255,255,255,0.12)', color: '#FFFFFF', fontSize: 13, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+    <div style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '80%', padding: '6px 11px', borderRadius: 14, background: m.mine ? 'var(--cta, var(--btn))' : 'var(--track, rgba(255,255,255,0.12))', color: m.mine ? 'var(--on-cta, #FFFFFF)' : 'var(--ink, #FFFFFF)', fontSize: 13, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
       {m.text}
     </div>
   )
@@ -241,9 +241,9 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
   }, [chat.friend?.id])
   return (
     <section className="ov-w" aria-label="Chat do Discord" style={{ ...BOX, gap: 10, height: WIDGET_SIZE.chat.h }}>
-      <div style={{ ...LABEL, display: 'flex', alignItems: 'center', gap: 8 }}><IconChat size={14} /> DISCORD</div>
+      <div style={{ ...LABEL, display: 'flex', alignItems: 'center', gap: 8 }}><IconChat size={14} /> Discord</div>
       {empty ? (
-        <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5 }}>{empty}</div>
+        <div style={{ fontSize: 14, color: 'var(--ink, rgba(255,255,255,0.82))', lineHeight: 1.5 }}>{empty}</div>
       ) : (
         <>
           <div ref={row} role="radiogroup" aria-label="Com quem falar" className="ov-friends"
@@ -257,14 +257,14 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
                   title={`${f.name} · ${STATUS_TEXT[f.status]}`} className="ov-btn"
                   onClick={() => chat.pick(f.id)} style={{ position: 'relative', flexShrink: 0, padding: 2, borderRadius: '50%', boxShadow: on ? '0 0 0 2px var(--acc)' : 'none', opacity: on ? 1 : f.status === 'offline' ? 0.45 : 0.85 }}>
                   <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={28} />
-                  {dot && <span aria-hidden="true" style={{ position: 'absolute', right: 1, bottom: 1, width: 9, height: 9, borderRadius: '50%', background: dot, boxShadow: '0 0 0 2px rgba(20,22,28,0.9)' }} />}
+                  {dot && <span aria-hidden="true" style={{ position: 'absolute', right: 1, bottom: 1, width: 9, height: 9, borderRadius: '50%', background: dot, boxShadow: '0 0 0 2px var(--s, rgba(20,22,28,0.9))' }} />}
                 </button>
               )
             })}
           </div>
           <div ref={list} role="log" aria-label={chat.friend ? `Conversa com ${chat.friend.name}` : 'Conversa'}
             style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {chat.msgs.length === 0 && <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.66)' }}>Ainda não há mensagens. O que escreveres aparece também no Discord.</div>}
+            {chat.msgs.length === 0 && <div style={{ fontSize: 13, color: 'var(--sub, rgba(255,255,255,0.66))' }}>Ainda não há mensagens. O que escreveres aparece também no Discord.</div>}
             {chat.msgs.slice(-maxMsgs).map((m) => <Bubble key={m.id} m={m} />)}
           </div>
           <ChatInput chat={chat} inputRef={inputRef} onSent={onSent} autoFocus={autoFocus} />
@@ -280,11 +280,11 @@ export function FriendsWidget({ chat, onPick }: { chat: DiscordChat; onPick?: (i
   const on = (chat.discord?.friends ?? []).filter(online)
   return (
     <section className="ov-w" aria-label="Amigos online" style={{ ...BOX, minHeight: WIDGET_SIZE.amigos.h, padding: 18, gap: 10 }}>
-      <div style={LABEL}>AMIGOS ONLINE{!empty && ` · ${on.length}`}</div>
+      <div style={LABEL}>Amigos online{!empty && ` · ${on.length}`}</div>
       {empty ? (
-        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5 }}>{empty}</div>
+        <div style={{ fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.82))', lineHeight: 1.5 }}>{empty}</div>
       ) : on.length === 0 ? (
-        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)' }}>Ninguém online agora.</div>
+        <div style={{ fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.82))' }}>Ninguém online agora.</div>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {on.slice(0, 4).map((f) => (
@@ -293,7 +293,7 @@ export function FriendsWidget({ chat, onPick }: { chat: DiscordChat; onPick?: (i
                 <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={28} />
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{f.name}</span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'rgba(255,255,255,0.62)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.playing ? `A jogar ${f.playing.name}` : 'Online'}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.62))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.playing ? `A jogar ${f.playing.name}` : 'Online'}</span>
                 </span>
               </button>
             </li>
@@ -308,8 +308,8 @@ export function FriendsWidget({ chat, onPick }: { chat: DiscordChat; onPick?: (i
 
 export function TimeWidget({ now, date }: { now: Date; date: string }): JSX.Element {
   return (
-    <div aria-label="Hora" role="group" style={{ textShadow: '0 2px 18px rgba(0,0,0,0.35)' }}>
-      <div style={{ fontSize: 'clamp(15px, 1.4vw, 20px)', fontWeight: 500, color: 'rgba(255,255,255,0.88)', lineHeight: '34px', whiteSpace: 'nowrap' }}>{date}</div>
+    <div aria-label="Hora" role="group" style={{ textShadow: 'var(--halo, 0 2px 18px rgba(0,0,0,0.35))' }}>
+      <div style={{ fontSize: 'clamp(15px, 1.4vw, 20px)', fontWeight: 500, color: 'var(--ink, rgba(255,255,255,0.88))', lineHeight: '34px', whiteSpace: 'nowrap' }}>{date}</div>
       <div data-testid="overlay-time" style={{ fontSize: 'clamp(56px, 6.6vw, 96px)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{clock(now)}</div>
     </div>
   )
@@ -319,19 +319,19 @@ export function SessionWidget({ view, now }: { view: OverlayView | null; now: Da
   const secs = view?.sessionStartedAt ? Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt) : 0
   return (
     <section className="ov-w" aria-label="Esta sessão" style={BOX}>
-      <div style={LABEL}>ESTA SESSÃO</div>
+      <div style={LABEL}>Esta sessão</div>
       {view?.running ? (
         <>
           <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 6 }}>{duration(secs)}</div>
-          <div style={{ display: 'flex', gap: 18, marginTop: 10, fontSize: 14, color: 'rgba(255,255,255,0.88)' }}>
+          <div style={{ display: 'flex', gap: 18, marginTop: 10, fontSize: 14, color: 'var(--ink, rgba(255,255,255,0.88))' }}>
             <span>{view.sessionUnlocks === 1 ? '1 conquista' : `${fmtNum(view.sessionUnlocks)} conquistas`}</span>
             <span style={{ color: 'var(--acc)', fontWeight: 600 }}>+{fmtNum(view.sessionXp)} XP</span>
           </div>
         </>
       ) : (
-        <div style={{ fontSize: 15, marginTop: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}>Nenhum jogo aberto.{view?.game ? ' A mostrar o último que jogaste.' : ''}</div>
+        <div style={{ fontSize: 15, marginTop: 10, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.45 }}>Nenhum jogo aberto.{view?.game ? ' A mostrar o último que jogaste.' : ''}</div>
       )}
-      {view?.game && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 10 }}>{view.game.name}</div>}
+      {view?.game && <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.6))', marginTop: 10 }}>{view.game.name}</div>}
     </section>
   )
 }
@@ -348,29 +348,29 @@ export function NextAchievementWidget({ view }: { view: OverlayView | null }): J
   const next = view?.next
   return (
     <section className="ov-w" aria-label="Próxima conquista" style={BOX}>
-      <div style={LABEL}>PRÓXIMA CONQUISTA</div>
+      <div style={LABEL}>Próxima conquista</div>
       {next ? (
         <>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 12 }}>
             {next.iconUrl
               ? <img src={next.iconUrl} alt="" width={52} height={52} style={{ borderRadius: 14, flex: '0 0 auto' }} />
-              : <div style={{ width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg, var(--btn), var(--acc))', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}><IconTrophy size={24} /></div>}
+              : <div style={{ width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg, var(--btn), var(--cta, var(--acc)))', color: '#FFFFFF', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}><IconTrophy size={24} /></div>}
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 16, fontWeight: 700 }}>{next.name}</div>
               {next.rarityPct !== null && <div style={{ fontSize: 12, color: 'var(--acc)', fontWeight: 600 }}>{fmtPct(next.rarityPct)} dos jogadores têm</div>}
-              {ach.total > 0 && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{fmtNum(ach.unlocked)} de {fmtNum(ach.total)} feitas</div>}
+              {ach.total > 0 && <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.6))' }}>{fmtNum(ach.unlocked)} de {fmtNum(ach.total)} feitas</div>}
             </div>
           </div>
           {next.progress ? (
-            <div style={{ marginTop: 14, height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
+            <div style={{ marginTop: 14, height: 6, borderRadius: 6, background: 'var(--track, rgba(255,255,255,0.15))' }}>
               <div style={{ width: `${Math.min(100, Math.round((next.progress.current / next.progress.total) * 100))}%`, height: '100%', borderRadius: 6, background: 'var(--acc)' }} />
             </div>
           ) : next.description && (
-            <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 12, lineHeight: 1.45 }}>{next.description}</div>
+            <div style={{ fontSize: 13, color: 'var(--sub, rgba(255,255,255,0.75))', marginTop: 12, lineHeight: 1.45 }}>{next.description}</div>
           )}
         </>
       ) : (
-        <div style={{ fontSize: 15, marginTop: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}>{noNext}</div>
+        <div style={{ fontSize: 15, marginTop: 10, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.45 }}>{noNext}</div>
       )}
     </section>
   )
