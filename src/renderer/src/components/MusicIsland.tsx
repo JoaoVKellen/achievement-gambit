@@ -64,6 +64,8 @@ export const ISLAND_CSS = `
 .ag-vol::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:var(--ag-vol-thumb)}
 .ag-vol:focus-visible{outline:2px solid var(--ag-eq,#8CA9FF);outline-offset:2px;border-radius:8px}
 .ag-vol:disabled{opacity:.4;cursor:default}
+/* no cartão fixo (estreito) o volume passa para uma linha só dele */
+@container (max-width:220px){.ag-volbox{width:100%}.ag-vol{flex:1;min-width:0}}
 .ag-drop{animation:agDrop .32s cubic-bezier(.34,1.3,.64,1) both;transform-origin:top center}
 .ag-fade{animation:agFade .25s ease .08s both}
 @keyframes agFade{from{opacity:0}to{opacity:1}}
@@ -115,7 +117,7 @@ function VolumeControl({ value, onChange, disabled, colors }: { value: number; o
   const before = useRef(value || 50)
   if (value > 0) before.current = value
   return (
-    <div onClick={(e) => e.stopPropagation()} style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 2 }}>
+    <div className="ag-volbox" onClick={(e) => e.stopPropagation()} style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 2 }}>
       <button type="button" className="ag-island-btn" aria-label={value === 0 ? 'Repor o som' : 'Cortar o som'} disabled={disabled}
         onClick={() => onChange(value === 0 ? before.current : 0)}
         style={{ width: 28, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><VolumeIcon level={value} /></button>
@@ -183,7 +185,7 @@ export function IslandPanel({ media, onControl, colors = ON_DARK, playlistsOn, o
   return (
     <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: 14, color: colors.text }}>
       <Cover src={media?.cover ?? null} size={84} radius={14} shadow />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, containerType: 'inline-size' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
           <span style={{ fontSize: 15, fontWeight: 700, ...ellipsis }}>{media?.title ?? 'Nada a tocar'}</span>
           <span style={{ fontSize: 12, color: colors.sub, ...ellipsis }}
@@ -200,7 +202,7 @@ export function IslandPanel({ media, onControl, colors = ON_DARK, playlistsOn, o
           </div>
           <span>{media && media.duration ? `-${mmss(Math.max(0, media.duration - pos))}` : ''}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, rowGap: 4 }}>
           <button type="button" className="ag-island-btn" aria-label="Anterior" disabled={!media} onClick={click('previous')} style={ctl}><MediaIcon name="previous" /></button>
           <button type="button" className="ag-island-btn" aria-label={media?.playing ? 'Pausa' : 'Tocar'} disabled={!media} onClick={click('toggle')}
             style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: colors.play, color: colors.onPlay }}>
