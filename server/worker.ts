@@ -9,8 +9,13 @@
  *
  * Além do perfil curto (lista de amigos), cada pessoa guarda a página do perfil (0.16.2): personalização,
  * imagens pequenas e secções, para o amigo ver o perfil inteiro. Lê-se uma de cada vez (/v1/pagina?id=).
+ *
+ * Trocas de pets (0.19): cada pessoa guarda as suas propostas (trocas:<id>) e as suas respostas
+ * (respostas:<id>). Cada chave só tem um dono a escrever; quem pergunta (/v1/trocas?ids=) recebe só
+ * as propostas e as respostas que lhe dizem respeito. Aceitar só passa se a proposta ainda existir.
  */
 import { cleanFriendPage, FRIEND_PAGE_LIMITS } from '../src/shared/friendPage'
+import { cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
 
 /** O pedaço do KV da Cloudflare que o servidor usa. */
 export interface Kv {
@@ -89,6 +94,16 @@ const TOKEN_TTL = 600
 const MIN_WRITE_GAP_MS = 30_000
 /** escritas da página do perfil: no mínimo 60 s entre elas (a app envia no máximo a cada 30 min) */
 const MIN_PAGE_GAP_MS = 60_000
+/** propostas e respostas esquecidas apagam-se sozinhas ao fim de 30 dias */
+const TRADE_TTL = 30 * 86400
+
+interface StoredProposals {
+  deNome: string
+  propostas: TradeProposal[]
+}
+interface StoredAnswers {
+  respostas: TradeAnswer[]
+}
 
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
@@ -264,6 +279,78 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       return json(200, { pagina: p ? (JSON.parse(p) as { page: unknown }).page : null })
     }
     return json(405, { erro: 'metodo' })
+  }
+
+  if (url.pathname === '/v1/trocas' && req.method === 'GET') {
+    const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').filter(isId))].filter((id) => id !== user.id).slice(0, MAX_IDS)
+    const pull: TradePull = { recebidas: [], respostas: [] }
+    await Promise.all(
+      ids.map(async (id) => {
+        const [t, r] = await Promise.all([env.PERFIS.get(`trocas:${id}`), env.PERFIS.get(`respostas:${id}`)])
+        if (t) {
+          const box = JSON.parse(t) as StoredProposals
+          for (const p of box.propostas) if (p.para === user.id) pull.recebidas.push({ ...p, de: id, deNome: box.deNome })
+        }
+        if (r) {
+          for (const a of (JSON.parse(r) as StoredAnswers).respostas) if (a.para === user.id) pull.respostas.push({ ...a, de: id })
+        }
+      })
+    )
+    return json(200, pull)
+  }
+
+  if ((url.pathname === '/v1/trocas' || url.pathname === '/v1/respostas') && req.method === 'PUT') {
+    const text = await req.text()
+    if (text.length > TRADE_LIMITS.body) return json(413, { erro: 'grande-demais' })
+    let body: Record<string, unknown>
+    try {
+      body = JSON.parse(text) as Record<string, unknown>
+    } catch {
+      return json(400, { erro: 'json' })
+    }
+    const proposals = url.pathname === '/v1/trocas'
+    const raw = body && typeof body === 'object' ? (proposals ? body.propostas : body.respostas) : null
+    if (!Array.isArray(raw)) return json(400, { erro: 'lista' })
+    if (raw.length > (proposals ? TRADE_LIMITS.proposals : TRADE_LIMITS.answers)) return json(400, { erro: 'demasiadas' })
+    const key = `${proposals ? 'trocas' : 'respostas'}:${user.id}`
+    const prev = await env.PERFIS.get(key)
+    let next: string | null
+    if (proposals) {
+      const list = raw.map(cleanProposal)
+      if (list.some((p) => !p)) return json(400, { erro: 'proposta' })
+      const clean = list as TradeProposal[]
+      if (new Set(clean.map((p) => p.id)).size !== clean.length) return json(400, { erro: 'repetida' })
+      // só se propõe a quem está na lista de amigos que veio com o perfil
+      if (clean.length > 0) {
+        const friends = await env.PERFIS.get(`amigos:${user.id}`)
+        const mine = friends ? (JSON.parse(friends) as unknown) : null
+        for (const p of clean) {
+          if (!Array.isArray(mine) || !mine.includes(await friendKey(user.id, p.para))) return json(403, { erro: 'nao-amigo', id: p.id })
+        }
+      }
+      next = clean.length > 0 ? JSON.stringify({ deNome: user.name, propostas: clean } satisfies StoredProposals) : null
+    } else {
+      const list = raw.map(cleanAnswer)
+      if (list.some((a) => !a)) return json(400, { erro: 'resposta' })
+      const clean = list as TradeAnswer[]
+      if (new Set(clean.map((a) => a.id)).size !== clean.length) return json(400, { erro: 'repetida' })
+      const before = new Set(prev ? (JSON.parse(prev) as StoredAnswers).respostas.filter((a) => a.resposta === 'aceite').map((a) => a.id) : [])
+      // aceitar uma proposta nova: ela tem de existir ainda (quem propôs pode tê-la cancelado)
+      for (const a of clean) {
+        if (a.resposta !== 'aceite' || before.has(a.id)) continue
+        const t = await env.PERFIS.get(`trocas:${a.para}`)
+        const open = t ? (JSON.parse(t) as StoredProposals).propostas.some((p) => p.id === a.id && p.para === user.id) : false
+        if (!open) return json(409, { erro: 'troca-acabou', id: a.id })
+      }
+      next = clean.length > 0 ? JSON.stringify({ respostas: clean } satisfies StoredAnswers) : null
+    }
+    // só se escreve quando muda (o KV conta as escritas)
+    if (next === null) {
+      if (prev !== null) await env.PERFIS.delete(key)
+    } else if (next !== prev) {
+      await env.PERFIS.put(key, next, { expirationTtl: TRADE_TTL })
+    }
+    return json(200, { ok: true })
   }
 
   if (url.pathname === '/v1/perfis' && req.method === 'GET') {
