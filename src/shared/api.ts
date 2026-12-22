@@ -969,6 +969,11 @@ export interface GambitApi {
   setPetHome(petId: string, home: string): Promise<PetsView>
   renamePet(petId: string, name: string | null): Promise<PetsView>
   breedPets(aId: string, bId: string): Promise<PetsView>
+  /** propõe dar petId ao amigo em troca de um pet dele */
+  proposePetTrade(petId: string, friendId: string): Promise<PetsView>
+  /** aceitar (dando petId) ou recusar uma proposta de um amigo */
+  answerPetTrade(tradeId: string, accept: boolean, petId?: string): Promise<PetsView>
+  cancelPetTrade(tradeId: string): Promise<PetsView>
   /** golpes que o pet leva para a luta (1 a 4, dos que já sabe) */
   setPetMoves(petId: string, moves: PetMoveKind[]): Promise<PetsView>
   startPetBattle(opponent: PetOpponent): Promise<PetBattleView>
@@ -1285,6 +1290,9 @@ export const INVOKE_METHODS = [
   'setPetHome',
   'renamePet',
   'breedPets',
+  'proposePetTrade',
+  'answerPetTrade',
+  'cancelPetTrade',
   'startPetBattle',
   'petBattleMove',
   'leavePetBattle',
@@ -1507,6 +1515,21 @@ export interface PetsView {
   battlesWithXpLeft: number
   friends: FriendPetView[]
   battle: PetBattleView | null
+  trades: PetTradesView
+}
+
+/** Trocas de pets com amigos (0.19). */
+export interface PetTradesView {
+  /** Discord ligado e servidor de perfis configurado */
+  available: boolean
+  /** propostas dos amigos a que ainda não respondi */
+  incoming: { id: string; fromName: string; pet: PetCardView; at: number }[]
+  /** as minhas propostas; o pet fica de parte até haver resposta */
+  outgoing: { id: string; toName: string; pet: PetCardView; cancelling: boolean; at: number }[]
+  /** respostas minhas à espera de ficar guardadas no servidor */
+  pending: { id: string; fromName: string }[]
+  /** as últimas trocas acabadas */
+  log: { at: number; text: string }[]
 }
 
 export type PetOpponent = { kind: 'treino' } | { kind: 'amigo'; friendId: string }

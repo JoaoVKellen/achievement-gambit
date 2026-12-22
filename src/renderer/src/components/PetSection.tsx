@@ -11,7 +11,7 @@ import { PETS_CSS, PetSprite, homeSrc, type PetAction, type PetPhase } from '../
 import { useTheme } from '../theme'
 import { IconLock } from './Icons'
 
-type Tab = 'golpes' | 'casinhas' | 'colecao' | 'criacao' | 'lutas'
+type Tab = 'golpes' | 'casinhas' | 'colecao' | 'criacao' | 'trocas' | 'lutas'
 
 const MAX_MOVES = 4
 const STAGE_LABEL = { atk: 'Ataque', def: 'Defesa', spd: 'Velocidade' } as const
@@ -39,7 +39,8 @@ const PANEL_TABS: { key: PanelTab; name: string }[] = [
   { key: 'golpes', name: 'Golpes' },
   { key: 'casinhas', name: 'Casinhas' },
   { key: 'colecao', name: 'Coleção' },
-  { key: 'criacao', name: 'Criação' }
+  { key: 'criacao', name: 'Criação' },
+  { key: 'trocas', name: 'Trocas' }
 ]
 
 /**
@@ -323,7 +324,7 @@ function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; on
                     tabIndex={on ? 0 : -1} onClick={() => onTab(x.key)} onKeyDown={(e) => onTabKey(e, i)}
                     style={{ height: 30, padding: '0 12px', border: 0, borderRadius: 9, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.sub }}
                   >
-                    {x.name === 'Coleção' ? `Coleção (${view.pets.length})` : x.name}
+                    {x.key === 'colecao' ? `Coleção (${view.pets.length})` : x.key === 'trocas' && view.trades.incoming.length > 0 ? `Trocas (${view.trades.incoming.length})` : x.name}
                   </button>
                 )
               })}
@@ -344,6 +345,7 @@ function PetPanel({ ctx, tab, onTab, onClose }: { ctx: PetCtx; tab: PanelTab; on
             : tab === 'casinhas' ? <Homes view={view} pet={pet} busy={busy} onPick={(h) => act(api().setPetHome(pet.id, h), 'feliz')} />
               : tab === 'colecao' ? <Collection view={view} busy={busy} onPick={(id) => act(api().setActivePet(id), 'feliz')} />
                 : tab === 'criacao' ? <Breeding view={view} busy={busy} onBreed={(a, b) => act(api().breedPets(a, b))} />
+                  : tab === 'trocas' ? <Trades view={view} busy={busy} act={act} />
                   : <Fights view={view} pet={pet} busy={busy} onStart={(o) => fight(api().startPetBattle(o))} />}
         </div>
       </div>
@@ -667,7 +669,123 @@ function Breeding({ view, busy, onBreed }: { view: PetsView; busy: boolean; onBr
           </Btn>
         </div>
       )}
-      <span style={{ fontSize: 12, color: t.sub }}>Trocas com amigos chegam numa próxima versão.</span>
+      <span style={{ fontSize: 12, color: t.sub }}>Para trocar um pet ou um ovo com um amigo, vai a Trocas.</span>
+    </div>
+  )
+}
+
+function TradePetLine({ pet, label }: { pet: PetCardView; label: string }): JSX.Element {
+  const t = useTheme()
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+      <PetSprite speciesId={pet.speciesId} phase={pet.phase as PetPhase} rare={pet.rare} size={64} />
+      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <strong style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pet.hatched ? pet.name : 'Ovo'}</strong>
+        <span style={{ fontSize: 11, color: t.sub, display: 'flex', alignItems: 'center', gap: 5 }}>
+          {pet.hatched && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 4, background: elColor(pet.element) }} />}
+          {pet.hatched ? `${pet.speciesName} · Nv. ${pet.level}` : 'Só se sabe o que é ao chocar'}
+        </span>
+        <span style={{ fontSize: 11, color: t.sub }}>{label}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Trocar pets e ovos com amigos: o pet ativo não se troca. */
+function Trades({ view, busy, act }: { view: PetsView; busy: boolean; act: PetCtx['act'] }): JSX.Element {
+  const t = useTheme()
+  const tr = view.trades
+  const tradeable = view.pets.filter((p) => p.id !== view.active?.id)
+  const [friend, setFriend] = useState('')
+  const [mine, setMine] = useState('')
+  const [give, setGive] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!view.friends.some((f) => f.friendId === friend)) setFriend(view.friends[0]?.friendId ?? '')
+    if (!tradeable.some((p) => p.id === mine)) setMine(tradeable[0]?.id ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view])
+  const label = (p: PetCardView): string => (p.hatched ? `${p.name} · Nv. ${p.level}` : 'Ovo por chocar')
+  const select: CSSProperties = { height: 36, padding: '0 10px', borderRadius: 10, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, maxWidth: 220 }
+  const box: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, border: `1px solid ${t.sep}`, flexWrap: 'wrap' }
+  const h3: CSSProperties = { margin: '6px 0 0', fontSize: 14, fontWeight: 700 }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+        Troca um pet ou um ovo com um amigo do Discord. Tu escolhes o que dás e o amigo escolhe o que te dá em troca; só acontece se os dois aceitarem. O pet leva o nível, os golpes e o nome. O teu pet ativo não se troca.
+      </p>
+      {!tr.available && <p style={{ margin: 0, fontSize: 13, color: t.warn }}>Liga o Discord em Definições, com o perfil partilhado, para trocar pets com amigos.</p>}
+
+      {tr.incoming.length > 0 && (
+        <section aria-labelledby="pet-tr-in" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <h3 id="pet-tr-in" style={h3}>Propostas para ti</h3>
+          {tr.incoming.map((r) => {
+            const chosen = give[r.id] && tradeable.some((p) => p.id === give[r.id]) ? give[r.id] : tradeable[0]?.id ?? ''
+            return (
+              <div key={r.id} style={box}>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}><TradePetLine pet={r.pet} label={`${r.fromName} propõe-te`} /></div>
+                {tradeable.length === 0 ? (
+                  <span style={{ fontSize: 12, color: t.sub }}>Precisas de outro pet além do ativo para dar em troca.</span>
+                ) : (
+                  <select aria-label={`O pet que dás a ${r.fromName}`} value={chosen} onChange={(e) => setGive({ ...give, [r.id]: e.target.value })} style={select}>
+                    {tradeable.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
+                  </select>
+                )}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Btn primary disabled={busy || !tr.available || !chosen} onClick={() => act(api().answerPetTrade(r.id, true, chosen))}>Aceitar</Btn>
+                  <Btn disabled={busy || !tr.available} onClick={() => act(api().answerPetTrade(r.id, false))}>Recusar</Btn>
+                </div>
+              </div>
+            )
+          })}
+        </section>
+      )}
+
+      <section aria-labelledby="pet-tr-new" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <h3 id="pet-tr-new" style={h3}>Propor uma troca</h3>
+        {view.friends.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Quando os teus amigos do Discord tiverem um pet no Gambit, aparecem aqui.</p>
+        ) : tradeable.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Precisas de outro pet além do ativo: o ativo não se troca.</p>
+        ) : (
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <select aria-label="O pet que propões" value={mine} onChange={(e) => setMine(e.target.value)} style={select}>
+              {tradeable.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
+            </select>
+            <span style={{ color: t.sub, fontSize: 13 }}>para</span>
+            <select aria-label="O amigo" value={friend} onChange={(e) => setFriend(e.target.value)} style={select}>
+              {view.friends.map((f) => <option key={f.friendId} value={f.friendId}>{f.friendName}</option>)}
+            </select>
+            <Btn primary disabled={busy || !tr.available || !mine || !friend} onClick={() => act(api().proposePetTrade(mine, friend))}>Propor troca</Btn>
+          </div>
+        )}
+      </section>
+
+      {(tr.outgoing.length > 0 || tr.pending.length > 0) && (
+        <section aria-labelledby="pet-tr-out" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <h3 id="pet-tr-out" style={h3}>À espera</h3>
+          {tr.outgoing.map((o) => (
+            <div key={o.id} style={box}>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <TradePetLine pet={o.pet} label={o.cancelling ? `A cancelar a proposta a ${o.toName}…` : `Proposto a ${o.toName}, à espera de resposta`} />
+              </div>
+              <Btn disabled={busy || o.cancelling} onClick={() => act(api().cancelPetTrade(o.id))}>Cancelar</Btn>
+            </div>
+          ))}
+          {tr.pending.map((p) => (
+            <span key={p.id} style={{ fontSize: 12, color: t.sub }}>A guardar a tua resposta a {p.fromName}: segue quando houver ligação.</span>
+          ))}
+          <span style={{ fontSize: 12, color: t.sub }}>Enquanto espera, o pet proposto fica de parte. Se cancelares, volta daqui a 2 minutos.</span>
+        </section>
+      )}
+
+      {tr.log.length > 0 && (
+        <section aria-labelledby="pet-tr-log" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h3 id="pet-tr-log" style={h3}>Últimas trocas</h3>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: t.sub }}>
+            {tr.log.map((l, i) => <li key={`${l.at}-${i}`}>{l.text}</li>)}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { SPECIES, STAT_KEYS, speciesById, type Species, type Stats } from './species'
 import { pick, randInt, type Rng } from './rng'
 import type { MoveKind } from './battle'
+import type { PetTrades } from './trade'
 
 /**
  * Regras do pet: reserva de XP, nível e fases, cuidados (fome, sede, higiene, energia), ovos e criação.
@@ -92,6 +93,8 @@ export interface PetState {
   battleDay: string | null
   battleCount: number
   nextId: number
+  /** trocas com amigos: propostas minhas, respostas minhas e as últimas acabadas (0.19) */
+  trades?: PetTrades
 }
 
 // ---------- nível e fases ----------
@@ -294,7 +297,9 @@ export function canBreed(state: PetState, aId: string, bId: string, playerXp: nu
   const a = state.pets.find((p) => p.id === aId)
   const b = state.pets.find((p) => p.id === bId)
   if (!a || !b) return { ok: false, reason: 'Pet não encontrado.' }
-  if (state.pets.length >= MAX_PETS) return { ok: false, reason: `Já tens ${MAX_PETS} pets.` }
+  // os pets de parte numa troca também contam: voltam ou são trocados por outro
+  const held = (state.trades?.out.length ?? 0) + (state.trades?.answers.filter((x) => x.escrow).length ?? 0)
+  if (state.pets.length + held >= MAX_PETS) return { ok: false, reason: `Já tens ${MAX_PETS} pets.` }
   for (const p of [a, b]) {
     if (!p.hatched || levelOf(p.xp) < BREED_MIN_LEVEL) return { ok: false, reason: `Os dois têm de estar no nível ${BREED_MIN_LEVEL} ou acima.` }
     if (p.lastBredAt !== null && now - p.lastBredAt < BREED_COOLDOWN_SEC) return { ok: false, reason: `${nameOf(p)} ainda está a descansar da última criação.` }
@@ -363,7 +368,9 @@ export function parseState(raw: string | null): PetState {
       // guardados antes da escolha de golpes: levam os de omissão
       .map((p) => (Array.isArray(p.moves) ? p : { ...p, moves: null }))
     const offer = Array.isArray(v.eggOffer) && v.eggOffer.every((id) => typeof id === 'string' && speciesById(id)) ? v.eggOffer : null
-    return { ...emptyState(), ...v, eggOffer: offer, pets }
+    const t = v.trades
+    const trades = t && Array.isArray(t.out) && Array.isArray(t.answers) ? { out: t.out, answers: t.answers, log: Array.isArray(t.log) ? t.log : [] } : undefined
+    return { ...emptyState(), ...v, eggOffer: offer, pets, trades }
   } catch {
     return emptyState()
   }
