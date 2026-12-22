@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.19.5
+
+- A ilha da música tem controlo de volume, na barra de cima, no overlay e no widget fixo. O altifalante corta e repõe o som.
+- Com o Spotify, muda o volume do aparelho onde está a tocar. Com a música do Windows, muda só o da app que toca, não o do PC.
+
 ## 0.19.4
 
 - Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.
