@@ -16,6 +16,10 @@ lendo o save do próprio jogo: quando a regra passa, a conquista fica desbloquea
 | Jogo | AppID | O que confirma | De onde vem a certeza |
 | --- | --- | --- | --- |
 | VVVVVV | 70300 | 19 conquistas (final, modos especiais, mortes, contra-relógio, Super Gravitron) | As regras são as do código público do jogo, que ao arrancar dá as conquistas a partir do mesmo save. Os saves de teste foram gravados por esse código. |
+| FTL: Faster Than Light | 212680 | As 51 conquistas | O perfil guarda a lista das conquistas ganhas, com os mesmos nomes da Steam. Formato lido do código do ftl-profile-editor, que também gravou os saves de teste. |
+| Plants vs. Zombies GOTY | 3590 | 20 de 21 ("Disco is Undead" não fica no ficheiro) | Formato da tabela da wiki do jogo, igual ao do código do PvZ-Portable. Os saves de teste são montados a partir dessa tabela. |
+
+Nenhum destes saves de teste vem de uma partida jogada: falta confirmar cada pacote num PC com o jogo.
 
 ## Pacotes
 

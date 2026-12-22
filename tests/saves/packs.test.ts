@@ -60,3 +60,62 @@ describe('VVVVVV', () => {
     expect(confirmed(p, 'fim.vvv')).toEqual(Object.keys(p.rules).sort())
   })
 })
+
+describe('FTL: Faster Than Light', () => {
+  it('num perfil novo não confirma nada', () => {
+    expect(confirmed(pack('ftl'), 'inicio.sav')).toEqual([])
+  })
+
+  it('só confirma as conquistas que estão na lista do perfil', () => {
+    expect(confirmed(pack('ftl'), 'meio.sav')).toEqual(['ACH_NO_DRONES', 'ACH_SCRAP', 'ACH_SECTOR_5', 'ACH_WIN_EASY'])
+  })
+
+  it('lê também o perfil antigo, anterior à Advanced Edition', () => {
+    expect(confirmed(pack('ftl'), 'antigo.sav')).toEqual(['ACH_SECTOR_5', 'ACH_SECTOR_8'])
+  })
+
+  it('com o perfil completo confirma as 51 conquistas', () => {
+    const p = pack('ftl')
+    expect(Object.keys(p.rules)).toHaveLength(51)
+    expect(confirmed(p, 'fim.sav')).toEqual(Object.keys(p.rules).sort())
+  })
+})
+
+describe('Plants vs. Zombies GOTY', () => {
+  // Montado pela tabela publicada do formato: não há um save real no repositório
+  const PLANTS_AT = 0x334
+  function user(earned: number[], plants = 0, version = 12): Parsed {
+    const b = Buffer.alloc(PLANTS_AT + plants * 88 + 40 + 26)
+    b.writeUInt32LE(version, 0)
+    b.writeUInt32LE(plants, PLANTS_AT - 4)
+    // as plantas vão cheias de 0x01, para se notar se a regra lesse no sítio errado
+    b.fill(1, PLANTS_AT, PLANTS_AT + plants * 88)
+    for (const i of earned) b.writeUInt16LE(0x0101, PLANTS_AT + plants * 88 + i * 2)
+    return parseSave('binary', b.toString('latin1')) as Parsed
+  }
+  const got = (s: Parsed): string[] => Object.entries(pack('plants-vs-zombies').rules).filter(([, r]) => satisfied(s, r)).map(([k]) => k).sort()
+
+  it('num perfil sem conquistas não confirma nada, com ou sem plantas no Zen Garden', () => {
+    expect(got(user([]))).toEqual([])
+    expect(got(user([], 37))).toEqual([])
+    expect(got(user([], 200))).toEqual([])
+  })
+
+  it('encontra as conquistas a seguir às plantas do Zen Garden', () => {
+    for (const plants of [0, 1, 10, 37, 200]) {
+      expect(got(user([0, 4, 19], plants)), `${plants} plantas`).toEqual(['finished_adventure', 'mustache_mode', 'potato_mine'])
+    }
+  })
+
+  it('com tudo feito confirma 20; a que o ficheiro não guarda fica de fora', () => {
+    const p = pack('plants-vs-zombies')
+    expect(got(user([...Array(20).keys()], 5))).toHaveLength(20)
+    expect(p.rules.hypnotize_dancer).toBeUndefined()
+    expect(p.unverifiable).toEqual(['hypnotize_dancer'])
+  })
+
+  it('ignora ficheiros de outra versão e ficheiros sem a parte das conquistas', () => {
+    expect(got(user([0, 1], 0, 14))).toEqual([])
+    expect(got(parseSave('binary', '\x0c\0\0\0'.padEnd(PLANTS_AT, '\0')) as Parsed)).toEqual([])
+  })
+})
