@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.21.1
+
+- O perfil dos teus amigos aparece com o aspeto que eles escolheram: cor, fundo e desfoque, e os banners, fotos e fundos em GIF, inteiros e animados. Os dois precisam desta versão.
+
 ## 0.21.0
 
 - A app chama-se agora Ourox. Os teus jogos, conquistas, contas e definições ficam como estavam.

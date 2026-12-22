@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.21.1',
+    items: [
+      'O perfil dos teus amigos aparece com o aspeto que eles escolheram: cor, fundo e desfoque, e os banners, fotos e fundos em GIF, inteiros e animados. Os dois precisam desta versão.'
+    ]
+  },
+  {
     version: '0.21.0',
     items: [
       'A app chama-se agora Ourox. Os teus jogos, conquistas, contas e definições ficam como estavam.',
