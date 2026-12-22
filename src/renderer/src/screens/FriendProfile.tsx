@@ -2,18 +2,18 @@ import { useEffect, useState } from 'react'
 import type { AccountId, FriendProfile, FriendView } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { accentPalette, sectionLayout, type SectionKey } from '../../../shared/profileCustom'
-import { recentMedals } from '../../../shared/profileLook'
-import { ProgressBar } from '../components/ProgressBar'
 import { Panel, Screen } from '../components/ui'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Rarest, RecentFeed, Showcase, StoreHours, artOf
 } from '../components/ProfileSections'
-import { EDITOR_CSS, frameLook } from '../components/ProfileEditor'
-import { FrameRing } from '../components/ProfileEffects'
+import { EDITOR_CSS } from '../components/ProfileEditor'
+import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
+import { EntranceFx, HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
+import { PlayerCard } from '../components/PlayerCard'
 import { IconChat } from '../components/Icons'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { pane, rad } from '../glass'
-import { Avatar, Tag, TitleText, medalSrc } from '../look'
+import { Avatar } from '../look'
 import { api } from '../data'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
@@ -114,14 +114,12 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
   })
   const level = profile.level
   const name = fp.name ?? friend.name
-  const medals = recentMedals(level)
-  const frame = frameLook(c.frame, t, level)
-  const gap = t.flow ? 0 : 18
+  const avatarUrl = fp.avatarUrl ?? profile.discordAvatarUrl ?? friend.avatarUrl
+  const gap = t.flow && c.material === 'atual' ? 0 : 18
   const now = Date.now()
   // o jogo aberto vem do perfil curto (atualizado mais vezes) e só enquanto o amigo está online
   const playing = friend.playing
   const statusText = playing ? `A jogar ${playing.name} · ${since(playing.since, now)}` : pd.status === 'ocupado' ? 'Ocupado' : friend.status === 'offline' ? 'Offline' : 'Disponível'
-  const dot = pd.status === 'ocupado' ? t.warn : friend.status === 'offline' ? t.sub : t.green
   const linked = (id: 'steam' | AccountId): boolean => fp.linked.includes(id)
 
   const section = (k: SectionKey): JSX.Element | null => {
@@ -134,56 +132,29 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
       case 'lojas': return <StoreHours stores={pd.stores} />
       case 'atividade': return <RecentFeed items={pd.recent} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} />
+      case 'estante': return <TrophyShelf level={level} items={pd.completed} shelf={c.shelf} />
+      case 'cartao': return <PlayerCard name={name} title={profile.title} level={level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={fp.banner} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
+      case 'linha': return <LifeLine items={pd.timeline} />
+      case 'som': return <Soundtrack song={c.song} />
+      case 'adn': return <GenreDna genres={pd.genres} />
+      case 'cinco': return <TopFiveList value={c.topFive} />
     }
   }
 
   return (
     <Screen gap={gap} top={24}>
-      <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
+      <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS + HEAD_CSS}</style>
       {back}
-      <section aria-label={`Perfil de ${name}`} style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t) }}>
-        <div style={{ position: 'relative' }}>
-          <Banner banner={fp.banner} y={c.bannerY} dark={c.bannerDark} fx={c.bannerFx} editing={false} onFrame={() => undefined} />
-          {medals.length > 0 && (
-            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: rad(999), background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
-              {medals.map((m) => (
-                <img key={m.level} src={medalSrc(m.medal as string)} alt={`Medalha de nível ${m.level}, ${m.material}`} title={`${m.title} · nível ${m.level}`} width={30} height={30} style={{ display: 'block', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))' }} />
-              ))}
-            </div>
-          )}
-        </div>
-        <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-          <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', boxShadow: frame.glow }}>
-            <FrameRing frame={c.frame} look={frame} size={102} />
-            <div style={{ position: 'relative' }}>
-              <Avatar url={fp.avatarUrl ?? profile.discordAvatarUrl ?? friend.avatarUrl} name={name} emblem={fp.emblem} size={96} />
-            </div>
-          </div>
-          <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
-              {profile.title && <TitleText text={profile.title} effect={fp.titleEffect ?? profile.titleEffect ?? ''} size={15} align="baseline" />}
-              <span style={{ fontSize: 13, color: t.sub }}>Nível {level}</span>
-            </div>
-            {fp.tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{fp.tags.map((k) => <Tag key={k} k={k} />)}</div>}
-            {pd.bio && <p style={{ margin: 0, fontSize: 14, color: t.text, opacity: 0.85, lineHeight: 1.45 }}>{pd.bio}</p>}
-            <div>
-              <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: rad(999), background: t.fill, fontSize: 12, fontWeight: 600 }}>
-                {playing ? <span className="ag-live" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: dot }} />}
-                {statusText}
-              </span>
-            </div>
-          </div>
-          <div style={{ paddingTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, marginLeft: 'auto' }}>
-            <button type="button" onClick={onChat} style={btn(t)} aria-label={`Conversar com ${friend.name}`}><IconChat size={14} />Conversar</button>
-            <PlatformChips linked={linked} />
-          </div>
-        </div>
-        <div style={{ padding: '0 22px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <ProgressBar value={fp.xpIntoLevel} max={fp.xpForNext} height={6} />
-          <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{fmtNum(fp.xpIntoLevel)} / {fmtNum(fp.xpForNext)} XP para o nível {level + 1}</span>
-        </div>
-      </section>
+      <EntranceFx key={friend.id} kind={c.entrance} />
+      <Material kind={c.material}>
+      <ProfileHead
+        label={`Perfil de ${name}`} custom={c} name={name} title={profile.title} titleEffect={fp.titleEffect ?? profile.titleEffect ?? ''} level={level}
+        xpIntoLevel={fp.xpIntoLevel} xpForNext={fp.xpForNext} avatarUrl={avatarUrl} emblem={fp.emblem} tags={fp.tags}
+        banner={<Banner banner={fp.banner} custom={c} />}
+        actions={<ChatAndPlatforms name={friend.name} linked={linked} onChat={onChat} />}
+      >
+        <BioLine bio={pd.bio} status={statusText} dot={playing ? null : pd.status === 'ocupado' ? 'warn' : friend.status === 'offline' ? 'sub' : 'green'} />
+      </ProfileHead>
 
       <div className="pf-wrap">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
@@ -192,6 +163,33 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
           ))}
         </div>
       </div>
+      </Material>
     </Screen>
+  )
+}
+
+function ChatAndPlatforms({ name, linked, onChat }: { name: string; linked: (id: 'steam' | AccountId) => boolean; onChat: () => void }): JSX.Element {
+  const t = useTheme()
+  return (
+    <>
+      <button type="button" onClick={onChat} style={btn(t)} aria-label={`Conversar com ${name}`}><IconChat size={14} />Conversar</button>
+      <PlatformChips linked={linked} />
+    </>
+  )
+}
+
+/** Bio e estado do amigo; dot null = a jogar agora. */
+function BioLine({ bio, status, dot }: { bio: string; status: string; dot: 'warn' | 'sub' | 'green' | null }): JSX.Element {
+  const t = useTheme()
+  return (
+    <>
+      {bio && <p style={{ margin: 0, fontSize: 14, color: t.text, opacity: 0.85, lineHeight: 1.45 }}>{bio}</p>}
+      <div>
+        <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: rad(999), background: t.fill, fontSize: 12, fontWeight: 600 }}>
+          {dot === null ? <span className="ag-live" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: t[dot] }} />}
+          {status}
+        </span>
+      </div>
+    </>
   )
 }

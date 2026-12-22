@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { cleanFriendPage, imageUrl } from '../src/shared/friendPage'
+import { OPT_IN_SECTIONS } from '../src/shared/profileCustom'
 import { openDatabase } from '../src/main/db/database'
 import * as repo from '../src/main/db/repo'
 import { buildFriendPage } from '../src/main/discord/profilePayload'
@@ -22,7 +23,7 @@ describe('cleanFriendPage', () => {
     expect(p.name).toHaveLength(40)
     expect(p.emblem).toBe('coroa')
     expect(p.tags).toEqual(['bronze-folha', 'coruja'])
-    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa'] })
+    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa', ...OPT_IN_SECTIONS] })
     // amigos com versões até à 0.19.3 ainda mandam a secção do pet: ignora-se
     expect(p.custom.order).not.toContain('pet')
     expect(p.banner.kind).toBe('preset')
@@ -75,7 +76,10 @@ describe('buildFriendPage', () => {
     const db = openDatabase(':memory:')
     const custom = {
       accent: '#12ABEF', background: 'banner', blur: 12, frame: 'metal', bannerY: 80, bannerDark: 40, bannerFx: 'brasas', displayName: 'Kellen',
-      order: ['vitrine', 'numeros', 'completos', 'destaque', 'mapa', 'rara', 'lojas', 'atividade'], hidden: ['mapa'], optIn: []
+      order: ['vitrine', 'numeros', 'completos', 'destaque', 'mapa', 'rara', 'lojas', 'atividade', 'estante', 'cartao', 'linha', 'som', 'adn', 'cinco'],
+      hidden: ['mapa'], optIn: ['estante', 'cartao', 'linha', 'som', 'adn', 'cinco'],
+      header: 'cartaz', nameFont: 'brasao', material: 'holo', stickers: [{ key: 'coroa', x: 70, y: 30 }], entrance: 'portal',
+      song: { title: 'A', artist: 'B', cover: null, uri: null }, topFive: { title: 'finais', items: ['Celeste'] }, shelf: [3, 1]
     }
     repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
     repo.setSyncState(db, 'profile_banner', 'aurora')
@@ -101,5 +105,23 @@ describe('buildFriendPage', () => {
     expect(p.backgroundUrl).toBeNull()
     expect(p.banner.kind).toBe('file')
     expect(p.avatarUrl).toBe('data:image/jpeg;base64,BBBB')
+  })
+
+  it('música, cinco, estante, géneros e marcos só seguem com a secção ligada', () => {
+    const db = openDatabase(':memory:')
+    const c = { song: { title: 'A', artist: 'B', cover: null, uri: null }, topFive: { title: 'x', items: ['y'] }, shelf: [1] }
+    repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...c, optIn: ['som'] }))
+    const p = buildFriendPage(db, Date.now(), () => null, [])
+    expect(p.custom).toMatchObject({ song: c.song, topFive: { title: '', items: [] }, shelf: [] })
+    expect(p.page).toMatchObject({ genres: [], timeline: [] })
+  })
+
+  it('géneros e marcos de um amigo passam pela limpeza', () => {
+    const page = cleanFriendPage({ page: {
+      genres: [{ key: 'rpg', pct: 400 }, { key: 'toString', pct: 1 }],
+      timeline: [{ kind: 'first', at: 5, gameName: 'Hades', n: 1 }, { kind: 'mau', at: 5 }, { kind: 'count', at: 'x' }]
+    } })!.page
+    expect(page.genres).toEqual([{ key: 'rpg', pct: 100 }])
+    expect(page.timeline).toEqual([{ kind: 'first', at: 5, gameName: 'Hades', n: 1 }])
   })
 })

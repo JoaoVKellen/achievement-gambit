@@ -87,7 +87,9 @@ export const profilePage: ProfilePageView = {
   nearComplete: [
     { game: card({ id: 4, name: 'Celeste', achievementsUnlocked: 30, achievementsTotal: 32 }), left: 2 },
     { game: card({ id: 1, name: 'Dark Souls', steamAppId: 570, hoursPlayed: 46, achievementsUnlocked: 30, achievementsTotal: 41 }), left: 11 }
-  ]
+  ],
+  genres: [{ key: 'rpg', pct: 60 }, { key: 'acao', pct: 40 }],
+  timeline: [{ kind: 'first', at: 1_466_000_000, gameName: 'Portal 2', n: 1 }, { kind: 'complete', at: 1_560_000_000, gameName: 'Hades', n: 1 }]
 }
 
 export const settings: SettingsView = {
@@ -150,6 +152,8 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     getMusicLibrary: vi.fn(async (): Promise<MusicLibrary> => ({ state: 'windows' })),
     getPlaylistTracks: vi.fn(async (): Promise<MusicTracks> => ({ state: 'ok', tracks: [] })),
     playMusic: vi.fn(async (): Promise<PlayResult> => 'ok'),
+    playProfileSong: vi.fn(async () => 'opened' as const),
+    readAvatar: vi.fn(async () => null),
     searchMusic: vi.fn(async (): Promise<MusicSearch> => ({ state: 'ok', tracks: [], playlists: [] })),
     connectSpotify: vi.fn(async () => ({ ok: true })),
     disconnectSpotify: vi.fn(async () => undefined),

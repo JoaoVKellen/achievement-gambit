@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BannerEffect } from '../../../shared/profileCustom'
 import type { AccountId, BannerView, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
 import { MAX_BIO } from '../../../shared/api'
-import { ProgressBar } from '../components/ProgressBar'
 import { Screen } from '../components/ui'
 import type { ScreenName } from '../components/Sidebar'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
 } from '../components/ProfileSections'
-import { BANNER_GRADIENTS, EDITOR_CSS, ProfileEditor, frameLook, readAsBase64, type EditorTab } from '../components/ProfileEditor'
-import { BannerFx, FrameRing } from '../components/ProfileEffects'
+import { BANNER_GRADIENTS, EDITOR_CSS, ProfileEditor, readAsBase64, type EditorTab } from '../components/ProfileEditor'
+import { BannerFx } from '../components/ProfileEffects'
+import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
+import { BANNER_HEIGHT, HEAD_CSS, Material, ProfileHead, Stickers } from '../components/ProfileHead'
+import { PlayerCard } from '../components/PlayerCard'
 import { useAmbientArt, useProfileScene } from '../ambient'
-import { MAX_MEDIA_BYTES, MAX_TAGS, recentMedals } from '../../../shared/profileLook'
-import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
+import { MAX_MEDIA_BYTES, MAX_TAGS } from '../../../shared/profileLook'
+import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey, type Sticker } from '../../../shared/profileCustom'
 import { pane, rad } from '../glass'
-import { Avatar, Tag, TitleText, bannerSrc, medalSrc } from '../look'
+import { Tag, bannerSrc } from '../look'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
@@ -133,10 +134,9 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   }
 
   const name = data.name ?? 'Jogador'
-  const medals = recentMedals(data.level)
+  const avatarUrl = data.customAvatarUrl ?? data.avatarUrl
   const shownTitle = data.title ?? ''
-  const gap = t.flow ? 0 : 18
-  const frame = frameLook(c.frame, t, data.level)
+  const gap = t.flow && c.material === 'atual' ? 0 : 18
 
   const section = (k: SectionKey): JSX.Element | null => {
     const pd = page.data
@@ -150,13 +150,19 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       case 'lojas': return <StoreHours stores={pd.stores} />
       case 'atividade': return <RecentFeed items={pd.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} onOpenGame={onOpenGame} />
+      case 'estante': return <TrophyShelf level={data.level} items={pd.completed} shelf={c.shelf} onChange={editing ? (shelf) => saveCustom({ ...c, shelf }) : undefined} />
+      case 'cartao': return <PlayerCard name={name} title={shownTitle} level={data.level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={data.banner} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
+      case 'linha': return <LifeLine items={pd.timeline} />
+      case 'som': return <Soundtrack song={c.song} onChange={editing ? (song) => saveCustom({ ...c, song }) : undefined} />
+      case 'adn': return <GenreDna genres={pd.genres} />
+      case 'cinco': return <TopFiveList value={c.topFive} onChange={editing ? (topFive) => saveCustom({ ...c, topFive }) : undefined} />
     }
   }
 
   return (
     <>
     <Screen gap={gap} top={24}>
-      <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
+      <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS + HEAD_CSS}</style>
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
       {data.newTags.length > 0 && !editing && (
         <NewTags
@@ -171,50 +177,15 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           onClose={() => void api().markTagsSeen().catch(() => undefined)}
         />
       )}
-      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t) }}>
-        <div style={{ position: 'relative' }}>
-          <Banner banner={data.banner} y={c.bannerY} dark={c.bannerDark} fx={c.bannerFx} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
-          {medals.length > 0 && (
-            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: rad(999), background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
-              {medals.map((m) => (
-                <img key={m.level} className="ag-pop" src={medalSrc(m.medal as string)} alt={`Medalha de nível ${m.level}, ${m.material}`} title={`${m.title} · nível ${m.level}`} width={30} height={30} style={{ display: 'block', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))' }} />
-              ))}
-            </div>
-          )}
-        </div>
-        <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-          <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', boxShadow: frame.glow }}>
-            <FrameRing frame={c.frame} look={frame} size={102} />
-            <div style={{ position: 'relative' }}>
-              <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={96} />
-            </div>
-          </div>
-          <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {/* nome, título e nível na mesma linha de texto */}
-            <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
-              {shownTitle && <TitleText text={shownTitle} effect={data.titleEffect} size={15} align="baseline" />}
-              <span style={{ fontSize: 13, color: t.sub }}>Nível {data.level}</span>
-            </div>
-            {tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map((k) => <Tag key={k} k={k} />)}</div>}
-            {page.data && <BioAndStatus page={page.data} editing={editing} />}
-          </div>
-          <div style={{ paddingTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, marginLeft: 'auto' }}>
-            <button
-              type="button" aria-expanded={editing} aria-controls="personalizar"
-              onClick={() => { setStartTab('aspeto'); setEditing((e) => !e); setMessage(null) }}
-              style={{ height: 36, padding: '0 16px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? t.onAccent : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
-            >
-              {editing ? 'Concluir' : 'Editar perfil'}
-            </button>
-            <Platforms settings={settings.data} />
-          </div>
-        </div>
-        <div style={{ padding: '0 22px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <ProgressBar value={data.xpIntoLevel} max={data.xpForNext} height={6} />
-          <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{fmtNum(data.xpIntoLevel)} / {fmtNum(data.xpForNext)} XP para o nível {data.level + 1}</span>
-        </div>
-      </section>
+      <Material kind={c.material}>
+      <ProfileHead
+        label="Cabeçalho do perfil" custom={c} name={name} title={shownTitle} titleEffect={data.titleEffect} level={data.level}
+        xpIntoLevel={data.xpIntoLevel} xpForNext={data.xpForNext} avatarUrl={avatarUrl} emblem={emblem} tags={tags}
+        banner={<Banner banner={data.banner} custom={c} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} onStickers={(stickers) => saveCustom({ ...c, stickers })} />}
+        actions={<EditAndPlatforms editing={editing} settings={settings.data} onToggle={() => { setStartTab('aspeto'); setEditing((e) => !e); setMessage(null) }} />}
+      >
+        {page.data && <BioAndStatus page={page.data} editing={editing} />}
+      </ProfileHead>
 
       {page.data && (
         <div className="pf-wrap">
@@ -226,6 +197,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
         </div>
       )}
       {page.error && !page.data && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Não foi possível carregar as estatísticas do perfil.</p>}
+      </Material>
     </Screen>
     {editing && (
       <ProfileEditor
@@ -303,8 +275,27 @@ function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boole
   )
 }
 
+/** À direita do cabeçalho: editar e as lojas ligadas. */
+function EditAndPlatforms({ editing, settings, onToggle }: { editing: boolean; settings: SettingsView | null; onToggle: () => void }): JSX.Element {
+  const t = useTheme()
+  return (
+    <>
+      <button
+        type="button" aria-expanded={editing} aria-controls="personalizar" onClick={onToggle}
+        style={{ height: 36, padding: '0 16px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? t.onAccent : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+      >
+        {editing ? 'Concluir' : 'Editar perfil'}
+      </button>
+      <Platforms settings={settings} />
+    </>
+  )
+}
+
 /** Banner com enquadramento e escurecer; a editar, arrasta-se para cima e para baixo para enquadrar. */
-export function Banner({ banner, y, dark, fx = 'nada', editing, onFrame }: { banner: BannerView; y: number; dark: number; fx?: BannerEffect; editing: boolean; onFrame: (y: number) => void }): JSX.Element {
+export function Banner({ banner, custom, editing = false, onFrame, onStickers }: {
+  banner: BannerView; custom: ProfileCustom; editing?: boolean; onFrame?: (y: number) => void; onStickers?: (s: Sticker[]) => void
+}): JSX.Element {
+  const { bannerY: y, bannerDark: dark, bannerFx: fx, header } = custom
   const t = useTheme()
   const key = banner.kind === 'preset' ? banner.key : null
   const img = bannerImage(banner)
@@ -315,21 +306,25 @@ export function Banner({ banner, y, dark, fx = 'nada', editing, onFrame }: { ban
   return (
     <div
       data-testid="profile-banner"
-      onPointerDown={editing && img ? (e) => { grab.current = { startY: e.clientY, from: y, h: e.currentTarget.clientHeight || 170 }; e.currentTarget.setPointerCapture?.(e.pointerId) } : undefined}
+      onPointerDown={editing && img ? (e) => { grab.current = { startY: e.clientY, from: y, h: e.currentTarget.clientHeight || BANNER_HEIGHT[header] }; e.currentTarget.setPointerCapture?.(e.pointerId) } : undefined}
       onPointerMove={(e) => {
         const g = grab.current
         if (!g) return
         // arrastar a imagem para baixo mostra mais do topo
         setLive(Math.round(Math.min(100, Math.max(0, g.from - ((e.clientY - g.startY) / g.h) * 100))))
       }}
-      onPointerUp={() => { if (grab.current && live !== null && live !== y) onFrame(live); grab.current = null; setLive(null) }}
+      onPointerUp={() => { if (grab.current && live !== null && live !== y) onFrame?.(live); grab.current = null; setLive(null) }}
       onPointerCancel={() => { grab.current = null; setLive(null) }}
-      style={{ position: 'relative', height: 170, background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A', cursor: editing && img ? (live !== null ? 'grabbing' : 'grab') : undefined, touchAction: editing ? 'none' : undefined }}
+      style={{ position: 'relative', minHeight: BANNER_HEIGHT[header], height: '100%', overflow: 'hidden', background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A', cursor: editing && img ? (live !== null ? 'grabbing' : 'grab') : undefined, touchAction: editing ? 'none' : undefined }}
     >
       {img && <img src={img} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${shownY}%`, display: 'block', userSelect: 'none' }} />}
       {dark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${dark / 100})` }} />}
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: header === 'cartaz' ? 'linear-gradient(0deg, rgba(10,8,14,0.92) 0%, rgba(10,8,14,0.72) 45%, rgba(10,8,14,0.05) 85%)' : `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
       <BannerFx fx={fx} />
+      {/* no Cartaz o nome fica por cima da metade de baixo: os autocolantes ficam na de cima */}
+      <div style={{ position: 'absolute', inset: header === 'cartaz' ? '0 0 46% 0' : 0, pointerEvents: 'none' }}>
+        <Stickers items={custom.stickers} size={header === 'classico' ? 58 : 76} onChange={editing ? onStickers : undefined} />
+      </div>
       {editing && img && (
         <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 14, height: 28, padding: '0 12px', display: 'inline-flex', alignItems: 'center', borderRadius: rad(999), background: 'rgba(8,9,12,0.55)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', fontSize: 12, fontWeight: 600, pointerEvents: 'none' }}>
           Arrasta para enquadrar

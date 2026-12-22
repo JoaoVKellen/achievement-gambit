@@ -4,7 +4,7 @@ import type { SoundChoice } from './sounds'
 import type { AppStyle } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
-import type { ProfileCustom } from './profileCustom'
+import type { ProfileCustom, ProfileSong } from './profileCustom'
 import type { FriendPage } from './friendPage'
 import type { ConnectRetroResult, RetroView } from './retro'
 export type { AvatarFrame, PageBackground, ProfileCustom, SectionKey } from './profileCustom'
@@ -338,7 +338,20 @@ export interface ProfilePageView {
   completed: { game: GameCard; at: number | null }[]
   /** os mais perto dos 100% (com pelo menos uma conquista feita), da maior percentagem para a menor */
   nearComplete: { game: GameCard; left: number }[]
+  /** ADN de jogador: géneros por horas jogadas, do maior para o menor (percentagens do total) */
+  genres: { key: GenreKey; pct: number }[]
+  /** Linha da vida: marcos do mais antigo para o mais recente */
+  timeline: LifeMark[]
 }
+
+export const GENRE_NAMES = {
+  acao: 'Ação', aventura: 'Aventura', rpg: 'RPG', estrategia: 'Estratégia', simulacao: 'Simulação', corridas: 'Corridas', desporto: 'Desporto',
+  puzzle: 'Puzzle', plataformas: 'Plataformas', tiros: 'Tiros', terror: 'Terror', luta: 'Luta', roguelike: 'Roguelike', sobrevivencia: 'Sobrevivência'
+} as const
+export type GenreKey = keyof typeof GENRE_NAMES
+
+/** first: a primeira conquista; complete: o primeiro jogo a 100%; count: a conquista número n; perfect: o n-ésimo jogo a 100% */
+export interface LifeMark { kind: 'first' | 'complete' | 'count' | 'perfect'; at: number; gameName: string; n: number }
 
 /** Quick overlay (Ctrl+Shift+G por cima do jogo). */
 export interface OverlayView {
@@ -1021,6 +1034,10 @@ export interface GambitApi {
    * música. Abre o Spotify se estiver fechado.
    */
   playMusic(playlistUri: string | null, trackUri?: string | null): Promise<PlayResult>
+  /** Banda sonora de um perfil: toca no Spotify ligado ou, se não der, abre a música no Spotify do navegador */
+  playProfileSong(song: ProfileSong): Promise<'playing' | 'opened'>
+  /** foto da Steam ou do Discord em data:, para o cartão de jogador se poder guardar; null se não der */
+  readAvatar(url: string): Promise<string | null>
   /** esconde o quick overlay */
   closeOverlay(): Promise<void>
   /** a luz do jogo: o ecrã em 32x18 pontos, só na memória; null desligado ou se não der */
@@ -1334,6 +1351,8 @@ export const INVOKE_METHODS = [
   'getPlaylistTracks',
   'searchMusic',
   'playMusic',
+  'playProfileSong',
+  'readAvatar',
   'closeOverlay',
   'readScene',
   'setOverlayHotkey',

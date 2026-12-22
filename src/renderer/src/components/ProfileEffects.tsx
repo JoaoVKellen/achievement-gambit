@@ -3,18 +3,18 @@ import type { AvatarFrame, BannerEffect } from '../../../shared/profileCustom'
 /** Efeitos do perfil: o que cai no banner e o que anda à volta da foto. Só CSS, para não pesar. */
 
 export const EFFECTS_CSS = `
-.pfx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.pfx{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}
 .pfx i{position:absolute;display:block;width:var(--s);height:var(--s);left:var(--x)}
 .pfx-neve i{top:-8px;border-radius:50%;background:#fff;opacity:.9;animation:pfxNeve linear infinite}
-@keyframes pfxNeve{to{transform:translate(26px,190px)}}
+@keyframes pfxNeve{to{transform:translate(26px,calc(100cqh + 20px))}}
 .pfx-brasas i{bottom:-8px;border-radius:50%;background:#FFB443;box-shadow:0 0 8px 2px #FF6A2B;animation:pfxBrasas linear infinite}
-@keyframes pfxBrasas{to{transform:translate(-22px,-190px);opacity:0}}
+@keyframes pfxBrasas{to{transform:translate(-22px,calc(-100cqh - 20px));opacity:0}}
 .pfx-estrelas i{top:var(--y);border-radius:50%;background:#fff;box-shadow:0 0 6px 1px #BFD0FF;animation:pfxEstrelas ease-in-out infinite alternate}
 @keyframes pfxEstrelas{from{opacity:.05}to{opacity:1}}
 .pfx-chuva i{top:-30px;width:1px;height:22px;background:linear-gradient(transparent,#CFE3FF);animation:pfxChuva linear infinite}
-@keyframes pfxChuva{to{transform:translate(-30px,220px)}}
+@keyframes pfxChuva{to{transform:translate(-30px,calc(100cqh + 50px))}}
 .pfx-ouro i{top:-10px;background:linear-gradient(135deg,#FFF7DA,#D9A845);animation:pfxOuro linear infinite}
-@keyframes pfxOuro{to{transform:translateY(190px) rotate(540deg)}}
+@keyframes pfxOuro{to{transform:translateY(calc(100cqh + 20px)) rotate(540deg)}}
 .pfx i{animation-duration:var(--d);animation-delay:var(--o)}
 .pf-orb{position:absolute;inset:-7%;border-radius:50%;animation:pf-spin var(--d) linear infinite}
 .pf-orb::before{content:"";position:absolute;left:50%;top:0;width:var(--s);height:var(--s);margin-left:calc(var(--s)/-2);border-radius:50%;background:radial-gradient(circle,#fff 0 35%,var(--c) 60%);box-shadow:0 0 8px var(--c)}

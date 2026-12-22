@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MediaKind, ProfileView } from '../../../shared/api'
 import {
-  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, DEFAULT_PROFILE_CUSTOM, MAX_DISPLAY_NAME, MAX_PAGE_BLUR, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
-  type AvatarFrame, type ProfileCustom, type SectionKey
+  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, ENTRANCES, HEADER_LAYOUTS, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
+  MAX_STICKERS, NAME_FONTS, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
+  type AvatarFrame, type Entrance, type ProfileCustom, type SectionKey
 } from '../../../shared/profileCustom'
 import { BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
 import { EARNED_TAGS, TAG_GROUPS, isOpen, needText, type EarnedTag, type Unlockable } from '../../../shared/profileTags'
@@ -15,6 +16,7 @@ import { useTheme, type Theme } from '../theme'
 import { IconImage, IconLock } from './Icons'
 import { Slider as SlidingPill } from './motion'
 import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
+import { EntranceFx, NAME_STYLE } from './ProfileHead'
 import { TITLE_BAR_HEIGHT } from './TitleBar'
 
 /** Gradientes dos banners pré-definidos (o "montanhas" é uma imagem). */
@@ -100,6 +102,53 @@ function Need({ x, locked, text }: { x: Unlockable; locked: boolean; text?: stri
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>
       {locked && <IconLock size={11} />}{!locked && text ? text : x.tag || x.level > 1 ? needText(x) : 'Sempre'}
     </span>
+  )
+}
+
+/** Escolha única em botões, duas por linha. */
+function Choices<T extends string>({ label, value, options, onPick }: {
+  label: string; value: T; options: { key: T; name: string; how?: string; style?: CSSProperties }[]; onPick: (v: T) => void
+}): JSX.Element {
+  const t = useTheme()
+  return (
+    <div role="radiogroup" aria-label={label} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      {options.map((o) => (
+        <button key={o.key} type="button" role="radio" aria-checked={value === o.key} aria-label={o.name} onClick={() => onPick(o.key)}
+          style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minHeight: 40, padding: '6px 12px', borderRadius: rad(12), ...selected(t, value === o.key), color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, ...o.style }}>{o.name}</span>
+          {o.how && <span style={{ fontSize: 11, color: t.sub }}>{o.how}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Emblemas já ganhos, para colar no banner: carregar cola ou tira. */
+function StickerPicker({ data, custom, onCustom }: Pick<EditorProps, 'data' | 'custom' | 'onCustom'>): JSX.Element {
+  const t = useTheme()
+  const full = custom.stickers.length >= MAX_STICKERS
+  const toggle = (key: string, i: number): void => onCustom({
+    ...custom,
+    stickers: custom.stickers.some((s) => s.key === key)
+      ? custom.stickers.filter((s) => s.key !== key)
+      // cada um nasce num sítio diferente, à direita, longe do nome
+      : [...custom.stickers, { key, x: 40 + ((i * 13) % 48), y: i % 2 ? 34 : 60 }]
+  })
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+      {EMBLEMS.map((e, i) => {
+        const locked = e.level > data.level
+        const on = custom.stickers.some((s) => s.key === e.key)
+        const off = locked || (full && !on)
+        return (
+          <button key={e.key} type="button" aria-pressed={on} disabled={off} onClick={() => toggle(e.key, i)}
+            aria-label={locked ? `Autocolante ${e.name}: abre no nível ${e.level}` : `Autocolante ${e.name}`} title={locked ? `${e.name} · nível ${e.level}` : e.name}
+            style={{ aspectRatio: '1', padding: 0, border: 0, borderRadius: rad(12), background: 'none', cursor: off ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}` : 'none' }}>
+            <img src={emblemSrc(e.key)} alt="" style={{ width: '100%', height: '100%', borderRadius: rad(12), display: 'block', opacity: off ? 0.35 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -220,7 +269,7 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${t.sep}` }}>
           <button type="button" onClick={() => p.onCustom({ ...DEFAULT_PROFILE_CUSTOM })}
-            title="Volta a cor, o fundo, a moldura, o banner, o nome e as secções ao de origem"
+            title="Volta tudo o que está neste painel, menos o título e as etiquetas, ao de origem"
             style={{ height: 36, padding: '0 14px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Repor tudo
           </button>
@@ -240,6 +289,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const isHex = custom.accent.startsWith('#')
+  const [preview, setPreview] = useState<{ kind: Entrance; n: number }>({ kind: 'nenhuma', n: 0 })
   const swatch = (on: boolean): CSSProperties => ({
     width: 34, height: 34, padding: 0, borderRadius: '50%', cursor: 'pointer', border: 0,
     boxShadow: on ? `0 0 0 2px ${t.bg}, 0 0 0 4px ${t.ring}` : `inset 0 0 0 1px ${t.edge}`
@@ -260,6 +310,14 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
               style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
           </label>
         </div>
+      </Block>
+
+      <Block title="Cabeçalho">
+        <Choices label="Cabeçalho" value={custom.header} options={HEADER_LAYOUTS} onPick={(header) => set({ header })} />
+      </Block>
+
+      <Block title="Cartões" hint="O material do cabeçalho e das secções.">
+        <Choices label="Material dos cartões" value={custom.material} options={CARD_MATERIALS} onPick={(material) => set({ material })} />
       </Block>
 
       <Block title="Fundo da página" hint="A imagem por trás do perfil, desfocada.">
@@ -336,6 +394,15 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
         </div>
       </Block>
 
+      <Block title="Autocolantes" hint={`Os emblemas que já ganhaste, até ${MAX_STICKERS}. Depois arrasta-os no banner, ou usa as setas.`}>
+        <StickerPicker data={data} custom={custom} onCustom={onCustom} />
+      </Block>
+
+      <Block title="Entrada" hint="O que os amigos veem ao abrir o teu perfil. Carrega outra vez para repetir.">
+        <Choices label="Entrada" value={custom.entrance} options={ENTRANCES} onPick={(entrance) => { set({ entrance }); setPreview((p) => ({ kind: entrance, n: p.n + 1 })) }} />
+        <EntranceFx key={preview.n} kind={preview.kind} />
+      </Block>
+
       <Block title="Foto">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" aria-pressed={!data.customAvatarUrl} onClick={() => removeMedia('avatar')}
@@ -395,6 +462,10 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
           onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') saveName() }}
           style={{ height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: rad(12), border: `1px solid ${custom.displayName ? t.ring : t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }}
         />
+      </Block>
+
+      <Block title="Letra do nome">
+        <Choices label="Letra do nome" value={custom.nameFont} options={NAME_FONTS.map((f) => ({ ...f, style: { ...NAME_STYLE[f.key], fontSize: 16, fontSynthesis: 'none' } }))} onPick={(nameFont) => onCustom({ ...custom, nameFont })} />
       </Block>
 
       <Block title="Título" hint="Um título novo a cada 10 níveis, ou escreve o teu.">
@@ -556,7 +627,7 @@ function SectionsTab({ custom, onCustom }: EditorProps): JSX.Element {
     onCustom({ ...custom, hidden: custom.hidden.includes(k) ? custom.hidden.filter((x) => x !== k) : [...custom.hidden, k] })
   const small: CSSProperties = { width: 30, height: 30, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: `1px solid ${t.sep}`, borderRadius: rad(8), background: 'transparent', color: t.text, cursor: 'pointer', font: 'inherit' }
   return (
-    <Block title="Secções do perfil" hint="Arrasta pela pega ou usa as setas. Duas secções pequenas seguidas ficam lado a lado.">
+    <Block title="Secções do perfil" hint="Arrasta pela pega ou usa as setas. Duas secções pequenas seguidas ficam lado a lado. A música, os cinco e a ordem da estante escolhem-se na própria secção.">
       <ol aria-label="Ordem das secções" onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)}
         style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, userSelect: drag ? 'none' : undefined }}>
         {custom.order.map((k, i) => {

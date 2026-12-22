@@ -26,6 +26,8 @@ export const PROFILE_CSS = `
 @keyframes ag-live{to{box-shadow:0 0 0 8px rgba(126,224,168,0)}}
 .ag-card{transition:transform .25s ease}
 .ag-card:hover{transform:translateY(-3px)}
+.pf-case{border-left:6px solid rgba(0,0,0,.45);border-radius:3px 6px 6px 3px;overflow:hidden;box-shadow:4px 0 8px rgba(0,0,0,.3)}
+.pf-case [data-testid=card-art-name]{font-size:11px!important;padding:6px!important}
 @media (prefers-reduced-motion: reduce){.ag-live{animation:none}.ag-card{transition:none}.ag-card:hover{transform:none}}
 `
 
@@ -48,7 +50,7 @@ function useNowSeconds(every = 30_000): number {
   return now
 }
 
-function SectionHead({ id, title, children }: { id: string; title: string; children?: ReactNode }): JSX.Element {
+export function SectionHead({ id, title, children }: { id: string; title: string; children?: ReactNode }): JSX.Element {
   const t = useTheme()
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
@@ -58,7 +60,7 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
   )
 }
 
-const box = (t: Theme, extra?: CSSProperties): CSSProperties => ({
+export const box = (t: Theme, extra?: CSSProperties): CSSProperties => ({
   borderRadius: rad(20), padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, ...pane(t), ...extra
 })
 

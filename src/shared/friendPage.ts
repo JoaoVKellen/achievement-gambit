@@ -6,8 +6,9 @@
  * no servidor (server/worker.ts) e outra vez na app de quem abre o perfil: só campos conhecidos,
  * textos cortados, listas curtas, imagens só https ou data: de imagem.
  */
+import { GENRE_NAMES } from './api'
 import type {
-  AchievementView, BannerView, GameCard, MediaKind, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry
+  AchievementView, BannerView, GameCard, GenreKey, MediaKind, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry, LifeMark
 } from './api'
 import { parseProfileCustom, type ProfileCustom } from './profileCustom'
 import { BANNER_PRESETS, EMBLEMS, isTag } from './profileLook'
@@ -53,12 +54,15 @@ export const FRIEND_PAGE_LIMITS = {
   completed: 24,
   near: 6,
   days: 380,
-  stores: 12
+  stores: 12,
+  genres: 5,
+  timeline: 8
 } as const
 
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native', 'emulacao']
 const ORIGINS: Origin[] = ['platform', 'save', 'app']
 const TIERS: RarityTier[] = ['lendaria', 'epica', 'rara', 'incomum', 'comum', 'sem-dados']
+const TIMELINE: LifeMark['kind'][] = ['first', 'complete', 'count', 'perfect']
 const LINKABLE = ['steam', 'epic', 'gog', 'xbox', 'ubisoft', 'ea', 'psn', 'nintendo']
 
 type Obj = Record<string, unknown>
@@ -212,6 +216,16 @@ export function cleanProfilePage(v: unknown): ProfilePageView {
       const o = obj(c)
       const game = cleanGame(o.game)
       return game ? [{ game, left: int(o.left, 1e5) }] : []
+    }),
+    // só existem nas versões com ADN de jogador e Linha da vida
+    genres: arr(p.genres, L.genres).flatMap((g) => {
+      const o = obj(g)
+      return typeof o.key === 'string' && Object.hasOwn(GENRE_NAMES, o.key) ? [{ key: o.key as GenreKey, pct: int(o.pct, 100) }] : []
+    }),
+    timeline: arr(p.timeline, L.timeline).flatMap((x) => {
+      const o = obj(x)
+      const at = int(o.at, 1e11)
+      return at > 0 && TIMELINE.includes(o.kind as LifeMark['kind']) ? [{ kind: o.kind as LifeMark['kind'], at, gameName: str(o.gameName, 120) ?? '', n: int(o.n, 1e7) }] : []
     })
   }
 }

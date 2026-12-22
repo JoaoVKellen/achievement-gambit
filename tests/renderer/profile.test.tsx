@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { completedLayout } from '../../src/renderer/src/components/ProfileSections'
+import { OPT_IN_SECTIONS } from '../../src/shared/profileCustom'
 import { installFakeApi, profile } from './fakeApi'
 
 /** A personalização só aparece depois de carregar em "Editar perfil". */
@@ -305,7 +306,7 @@ describe('Perfil à medida (v14)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Descer Números' }))
     expect(order()).toEqual(['destaque', 'numeros', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
     expect((screen.getByRole('button', { name: 'Subir Jogo favorito' }) as HTMLButtonElement).disabled).toBe(true)
-    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ hidden: ['vitrine'] })))
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ hidden: [...OPT_IN_SECTIONS, 'vitrine'] })))
     fireEvent.click(screen.getByRole('button', { name: 'Repor a ordem original' }))
     expect(order()).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
   })

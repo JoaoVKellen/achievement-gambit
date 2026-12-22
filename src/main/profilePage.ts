@@ -1,9 +1,10 @@
 import type { Db } from './db/database'
 import * as repo from './db/repo'
 import { achievements, cards } from './views'
+import { genreShare } from './genres'
 import {
   MAX_BIO, MAX_SHOWCASE, PROFILE_STATUSES,
-  type GameCard, type Platform, type ProfilePageView, type ProfileStatus, type RecentActivity, type ShowcaseEntry, type ShowcaseRef
+  type GameCard, type Platform, type ProfilePageView, type ProfileStatus, type RecentActivity, type ShowcaseEntry, type ShowcaseRef, type LifeMark
 } from '../shared/api'
 
 /** Dia local AAAA-MM-DD de um instante em segundos. */
@@ -84,6 +85,33 @@ export function pickRecent(groups: RecentActivity[][], max: number): RecentActiv
     .sort(byDate).slice(0, max)
   const rest = groups.flat().filter((x) => !firsts.includes(x)).sort(byDate)
   return [...firsts, ...rest.slice(0, Math.max(0, max - firsts.length))].sort(byDate)
+}
+
+const COUNT_MARKS = [100, 500, 1000, 2500, 5000, 10_000]
+const PERFECT_MARKS = [10, 25, 50, 100]
+const TIMELINE_MAX = 8
+
+/** Linha da vida: a primeira conquista, o primeiro jogo a 100% e os números redondos, com a data de cada um. */
+export function timeline(db: Db, completed: ProfilePageView['completed']): LifeMark[] {
+  const nth = db.prepare(
+    `SELECT u.unlocked_at AS at, g.name AS gameName FROM unlocks u JOIN achievements a ON a.id = u.achievement_id JOIN games g ON g.id = a.game_id
+     WHERE a.origin <> 'app' AND u.unlocked_at > 0 ORDER BY u.unlocked_at, a.id LIMIT 1 OFFSET ?`
+  )
+  const out: LifeMark[] = []
+  const mark = (kind: 'first' | 'count', n: number): void => {
+    const r = nth.get(n - 1) as { at: number; gameName: string } | undefined
+    if (r) out.push({ kind, at: r.at, gameName: r.gameName, n })
+  }
+  mark('first', 1)
+  COUNT_MARKS.forEach((n) => mark('count', n))
+  const perfect = completed.filter((c): c is { game: GameCard; at: number } => !!c.at).sort((a, b) => a.at - b.at)
+  for (const n of [1, ...PERFECT_MARKS]) {
+    const c = perfect[n - 1]
+    if (c) out.push({ kind: n === 1 ? 'complete' : 'perfect', at: c.at, gameName: c.game.name, n })
+  }
+  out.sort((a, b) => a.at - b.at)
+  // com marcos a mais ficam os dois primeiros e os mais recentes
+  return out.length <= TIMELINE_MAX ? out : [...out.slice(0, 2), ...out.slice(-(TIMELINE_MAX - 2))]
 }
 
 /** Quantos jogos "quase a 100%" a página recebe (o ecrã mostra os que couberem). */
@@ -235,6 +263,8 @@ export function profilePageView(db: Db, { now, running }: ProfilePageInput): Pro
       .sort((a, b) => b.hours - a.hours || b.achievements - a.achievements),
     recent,
     completed,
-    nearComplete
+    nearComplete,
+    genres: genreShare(db, all),
+    timeline: timeline(db, completed)
   }
 }

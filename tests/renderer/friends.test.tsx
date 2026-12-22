@@ -92,7 +92,7 @@ describe('Amigos', () => {
   it('Ver perfil abre o perfil inteiro do amigo, com o aspeto dele', async () => {
     const page = cleanFriendPage({
       name: 'Dikatra', emblem: 'coroa', tags: ['bronze-folha'], xpIntoLevel: 770, xpForNext: 5500, linked: ['steam', 'epic'],
-      custom: { accent: 'verde', background: 'liso', hidden: ['mapa'] },
+      custom: { accent: 'verde', background: 'liso', hidden: ['mapa'], optIn: ['cinco'], entrance: 'portal', material: 'metal', topFive: { title: '', items: ['Peggle'] }, stickers: [{ key: 'coroa', x: 50, y: 50 }] },
       page: { bio: 'Só jogos antigos', numbers: { games: 12, achievements: 410 }, favorite: { id: 1, name: 'Peggle', steamAppId: 3480 } }
     })
     installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)), getFriendPage: vi.fn(async () => page) })
@@ -105,6 +105,11 @@ describe('Amigos', () => {
     expect(within(prof).getByText(/770 \/ 5\.500 XP/)).toBeTruthy()
     expect(container.querySelector('[data-section="numeros"]')).toBeTruthy()
     expect(container.querySelector('[data-section="mapa"]')).toBeNull()
+    // o que o amigo escolheu também se vê: entrada, material, autocolantes e secções novas
+    expect(screen.getByTestId('entrada').dataset.kind).toBe('portal')
+    expect(container.querySelector('[data-material=metal]')).toBeTruthy()
+    expect(within(prof).getByRole('img', { name: 'Autocolante Coroa' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Os meus cinco' })).getByText('Peggle')).toBeTruthy()
     // só para ver: nada de editar
     expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '← Amigos' }))

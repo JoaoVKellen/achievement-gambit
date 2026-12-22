@@ -3,7 +3,7 @@
  * do banner, nome a mostrar e ordem das secções. Guardado no PC (sync_state profile_custom).
  */
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
-import type { LookItem } from './profileLook'
+import { EMBLEMS, type LookItem } from './profileLook'
 import { isOpen, needText } from './profileTags'
 
 export interface AccentSwatch { key: string; name: string; text: string; button: string }
@@ -51,7 +51,59 @@ export const BANNER_EFFECTS: (LookItem & { key: BannerEffect })[] = [
   { key: 'ouro', name: 'Chuva de ouro', level: 1, tag: 'coroado' }
 ]
 
-export type SectionKey = 'numeros' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
+/** Disposição do cabeçalho do perfil. */
+export type HeaderLayout = 'classico' | 'cartaz' | 'dividido'
+export const HEADER_LAYOUTS: { key: HeaderLayout; name: string; how: string }[] = [
+  { key: 'classico', name: 'Clássico', how: 'O de sempre' },
+  { key: 'cartaz', name: 'Cartaz', how: 'Nome por cima do banner' },
+  { key: 'dividido', name: 'Dividido', how: 'Banner ao lado do nome' }
+]
+
+export type NameFont = 'atual' | 'brasao' | 'marcador' | 'pixel' | 'tecnica'
+export const NAME_FONTS: { key: NameFont; name: string }[] = [
+  { key: 'atual', name: 'Atual' },
+  { key: 'brasao', name: 'Brasão' },
+  { key: 'marcador', name: 'Marcador' },
+  { key: 'pixel', name: 'Píxel' },
+  { key: 'tecnica', name: 'Técnica' }
+]
+
+/** Material dos cartões do perfil. */
+export type CardMaterial = 'atual' | 'metal' | 'papel' | 'holo'
+export const CARD_MATERIALS: { key: CardMaterial; name: string }[] = [
+  { key: 'atual', name: 'Atual' },
+  { key: 'metal', name: 'Metal' },
+  { key: 'papel', name: 'Papel' },
+  { key: 'holo', name: 'Holograma' }
+]
+
+/** O que se vê quando alguém abre o perfil (menos de 1,5 s). */
+export type Entrance = 'nenhuma' | 'cortina' | 'clarao' | 'portal'
+export const ENTRANCES: { key: Entrance; name: string }[] = [
+  { key: 'nenhuma', name: 'Nenhuma' },
+  { key: 'cortina', name: 'Cortina' },
+  { key: 'clarao', name: 'Clarão' },
+  { key: 'portal', name: 'Portal' }
+]
+
+/** Autocolante no banner: um emblema já ganho, com o centro em percentagem da largura e da altura. */
+export interface Sticker { key: string; x: number; y: number }
+export const MAX_STICKERS = 8
+/** Margem para um autocolante nunca sair do banner, em percentagem. */
+export const STICKER_EDGE = 6
+
+/** Banda sonora: a música que o jogador escolheu. uri vazio = não veio do Spotify (procura-se pelo nome). */
+export interface ProfileSong { title: string; artist: string; cover: string | null; uri: string | null }
+/** Os meus cinco: um tema escrito pelo jogador e até cinco nomes. */
+export interface TopFive { title: string; items: string[] }
+export const MAX_TOP_TITLE = 40
+export const MAX_TOP_ITEM = 60
+/** Jogos com lugar escolhido na estante; os outros a 100% vêm a seguir, do mais recente para o mais antigo. */
+export const MAX_SHELF = 24
+
+export type SectionKey =
+  | 'numeros' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
+  | 'estante' | 'cartao' | 'linha' | 'som' | 'adn' | 'cinco'
 /** full: linha inteira; half: metade; small: ao lado de outra, fica com um terço */
 export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | 'half' | 'small' }[] = [
   { key: 'numeros', name: 'Números', size: 'full' },
@@ -61,14 +113,20 @@ export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | '
   { key: 'rara', name: 'Conquista mais rara', size: 'small' },
   { key: 'lojas', name: 'Horas por plataforma', size: 'half' },
   { key: 'atividade', name: 'Atividade recente', size: 'half' },
-  { key: 'completos', name: 'Jogos a 100%', size: 'full' }
+  { key: 'completos', name: 'Jogos a 100%', size: 'full' },
+  { key: 'estante', name: 'Estante de troféus', size: 'full' },
+  { key: 'cartao', name: 'Cartão de jogador', size: 'half' },
+  { key: 'linha', name: 'Linha da vida', size: 'half' },
+  { key: 'som', name: 'Banda sonora', size: 'half' },
+  { key: 'adn', name: 'ADN de jogador', size: 'half' },
+  { key: 'cinco', name: 'Os meus cinco', size: 'half' }
 ]
 const SECTION_KEYS = PROFILE_SECTIONS.map((s) => s.key)
 /**
- * Secções que só aparecem se o jogador as ligar. Nenhuma de momento: o Companheiro (pet) era a única
- * e saiu na 0.19.4. Um 'pet' guardado em order, hidden ou optIn ignora-se ao ler (chave desconhecida).
+ * Secções que só aparecem se o jogador as ligar. Um 'pet' guardado em order, hidden ou optIn (o Companheiro,
+ * que saiu na 0.19.4) ignora-se ao ler, como qualquer chave desconhecida.
  */
-export const OPT_IN_SECTIONS: readonly SectionKey[] = []
+export const OPT_IN_SECTIONS: readonly SectionKey[] = ['estante', 'cartao', 'linha', 'som', 'adn', 'cinco']
 const isOptIn = (k: SectionKey): boolean => OPT_IN_SECTIONS.includes(k)
 
 export const MAX_DISPLAY_NAME = 24
@@ -92,10 +150,20 @@ export interface ProfileCustom {
   hidden: SectionKey[]
   /** secções opcionais que o jogador ligou; as outras opcionais ficam em hidden */
   optIn: SectionKey[]
+  header: HeaderLayout
+  nameFont: NameFont
+  material: CardMaterial
+  stickers: Sticker[]
+  entrance: Entrance
+  song: ProfileSong | null
+  topFive: TopFive
+  /** ids dos jogos com lugar escolhido na estante, da esquerda para a direita */
+  shelf: number[]
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
-  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: []
+  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: [],
+  header: 'classico', nameFont: 'atual', material: 'atual', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: []
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -104,9 +172,48 @@ const isAccent = (a: unknown): a is string =>
 const clamp = (n: unknown, lo: number, hi: number, d: number): number =>
   typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : d
 
-export function cleanDisplayName(s: unknown): string {
-  return typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_DISPLAY_NAME) : ''
+const line = (s: unknown, max: number): string =>
+  typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : ''
+export const cleanDisplayName = (s: unknown): string => line(s, MAX_DISPLAY_NAME)
+
+const keyOr = <T extends string>(list: { key: T }[], v: unknown, d: T): T => list.find((x) => x.key === v)?.key ?? d
+
+/** Autocolantes conhecidos, sem repetidos e dentro do banner. */
+function cleanStickers(v: unknown): Sticker[] {
+  const out: Sticker[] = []
+  for (const raw of Array.isArray(v) ? v : []) {
+    const s = (raw ?? {}) as Partial<Sticker>
+    if (out.length === MAX_STICKERS) break
+    if (!EMBLEMS.some((e) => e.key === s.key) || out.some((o) => o.key === s.key)) continue
+    out.push({ key: s.key as string, x: clamp(s.x, STICKER_EDGE, 100 - STICKER_EDGE, 50), y: clamp(s.y, STICKER_EDGE, 100 - STICKER_EDGE, 50) })
+  }
+  return out
 }
+
+const SONG_URI = /^spotify:track:[0-9A-Za-z]{22}$/
+/** Só capas dos servidores do Spotify (as únicas que a página deixa carregar). */
+const SONG_COVER = /^https:\/\/(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[a-z]+\.spotifycdn\.com)\/[\w\-/.]{1,300}$/
+export function cleanSong(v: unknown): ProfileSong | null {
+  const s = (v && typeof v === 'object' ? v : {}) as Partial<ProfileSong>
+  const title = line(s.title, 120)
+  if (!title) return null
+  return {
+    title,
+    artist: line(s.artist, 120),
+    cover: typeof s.cover === 'string' && SONG_COVER.test(s.cover) ? s.cover : null,
+    uri: typeof s.uri === 'string' && SONG_URI.test(s.uri) ? s.uri : null
+  }
+}
+
+function cleanTopFive(v: unknown): TopFive {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<TopFive>
+  const items = (Array.isArray(o.items) ? o.items : []).slice(0, 5).map((x) => line(x, MAX_TOP_ITEM))
+  while (items.length > 0 && items[items.length - 1] === '') items.pop()
+  return { title: line(o.title, MAX_TOP_TITLE), items }
+}
+
+const cleanShelf = (v: unknown): number[] =>
+  [...new Set((Array.isArray(v) ? v : []).filter((n): n is number => Number.isSafeInteger(n) && n > 0))].slice(0, MAX_SHELF)
 
 /**
  * A ordem guardada, sem repetidos nem chaves desconhecidas. Uma secção que falta entra logo a seguir
@@ -148,7 +255,15 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     displayName: cleanDisplayName(o.displayName),
     order: cleanOrder(o.order),
     hidden: [...new Set([...hiddenSaved, ...OPT_IN_SECTIONS.filter((k) => !optIn.includes(k))])],
-    optIn
+    optIn,
+    header: keyOr(HEADER_LAYOUTS, o.header, d.header),
+    nameFont: keyOr(NAME_FONTS, o.nameFont, d.nameFont),
+    material: keyOr(CARD_MATERIALS, o.material, d.material),
+    stickers: cleanStickers(o.stickers),
+    entrance: keyOr(ENTRANCES, o.entrance, d.entrance),
+    song: cleanSong(o.song),
+    topFive: cleanTopFive(o.topFive),
+    shelf: cleanShelf(o.shelf)
   }
 }
 
@@ -165,6 +280,8 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   if (!fx) throw new Error('Efeito do banner inválido')
   if (!isOpen(fx, level, earned)) throw new Error(`O efeito ${fx.name} abre com: ${needText(fx)}`)
   if (typeof o.displayName === 'string' && o.displayName.trim().length > MAX_DISPLAY_NAME) throw new Error(`O nome tem no máximo ${MAX_DISPLAY_NAME} caracteres`)
+  const closed = cleanStickers(o.stickers).map((x) => EMBLEMS.find((e) => e.key === x.key)).find((e) => e && e.level > level)
+  if (closed) throw new Error(`O autocolante ${closed.name} abre no nível ${closed.level}`)
   // o ecrã liga e desliga as secções só por hidden: as opcionais que não estão lá ficam ligadas
   const hidden = Array.isArray(o.hidden) ? o.hidden : []
   return parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
@@ -230,4 +347,10 @@ export function sectionLayout(order: SectionKey[], hidden: SectionKey[]): { key:
     }
   }
   return out
+}
+
+/** Jogos da estante: primeiro os que têm lugar escolhido, depois os outros pela ordem em que vieram. */
+export function shelfOrder<T extends { game: { id: number } }>(items: T[], shelf: number[]): T[] {
+  const place = (x: T): number => { const i = shelf.indexOf(x.game.id); return i < 0 ? shelf.length : i }
+  return [...items].sort((a, b) => place(a) - place(b))
 }

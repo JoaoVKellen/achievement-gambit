@@ -291,8 +291,10 @@ describe('perfil v2', () => {
     expect((await h.getHome()).profile.name).toBe('Kellen')
     expect(p.custom.accent).toBe('#12AB34')
     expect(p.custom.order.slice(0, 2)).toEqual(['vitrine', 'mapa'])
-    expect(p.custom.order).toHaveLength(8)
+    expect(p.custom.order).toHaveLength(14)
     expect(p.custom.hidden).toEqual(['mapa'])
+    // o ecrã não as escondeu: ficam ligadas
+    expect(p.custom.optIn).toHaveLength(6)
     await expect(h.setProfileCustom({ ...base, frame: 'aura' })).rejects.toThrow('abre no nível 50')
     await expect(h.setProfileCustom({ ...base, accent: 'roxo' })).rejects.toThrow('Cor inválida')
     await expect(h.setProfileCustom({ ...base, displayName: 'x'.repeat(25) })).rejects.toThrow()
@@ -442,6 +444,23 @@ describe('quick overlay (ipc)', () => {
     expect(opened).toBe(3)
     expect(await hh.searchMusic('vida loka')).toMatchObject({ state: 'ok', tracks: [{ name: 'vida loka' }] })
     await expect(hh.searchMusic('x'.repeat(201))).rejects.toThrow('Pesquisa inválida')
+    // banda sonora de um perfil: toca no Spotify ligado; sem ligação da música, abre a pesquisa no navegador
+    const song = { title: 'Vida Loka', artist: 'Racionais & Cia', cover: null, uri: `spotify:track:${TR}` }
+    expect(await hh.playProfileSong(song)).toBe('playing')
+    const urls: string[] = []
+    const web = createHandlers({ ...deps, opener: { ...deps.opener, openExternal: async (u: string) => { urls.push(u) } } })
+    await web.setMusicSource('windows')
+    expect(await web.playProfileSong(song)).toBe('opened')
+    expect(await web.playProfileSong({ ...song, uri: 'https://evil.example' })).toBe('opened')
+    expect(urls).toEqual([`https://open.spotify.com/track/${TR}`, 'https://open.spotify.com/search/Vida%20Loka%20Racionais%20%26%20Cia'])
+    await expect(web.playProfileSong({ ...song, title: '' })).rejects.toThrow('Música inválida')
+    // fotos para o cartão: só da Steam e do Discord
+    const asked: string[] = []
+    const img = createHandlers({ ...deps, readImage: async (u: string) => { asked.push(u); return 'data:image/png;base64,AAAA' } })
+    expect(await img.readAvatar('https://avatars.steamstatic.com/abc_full.jpg')).toBe('data:image/png;base64,AAAA')
+    expect(await img.readAvatar('https://evil.example/avatars.steamstatic.com/a.jpg')).toBeNull()
+    expect(await img.readAvatar('http://127.0.0.1/a.png')).toBeNull()
+    expect(asked).toHaveLength(1)
     await expect(hh.playMusic(null, null)).rejects.toThrow('Música inválida')
     await expect(hh.getPlaylistTracks('../me/player')).rejects.toThrow('Playlist inválida')
     await expect(hh.playMusic('https://evil.example')).rejects.toThrow('Playlist inválida')

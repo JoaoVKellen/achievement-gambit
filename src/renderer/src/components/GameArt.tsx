@@ -36,7 +36,7 @@ function useFirstWorking(urls: (string | null)[]): [string | null, () => void] {
 }
 
 /** Capa vertical (2:3). Sem imagem ao alto usa a larga recortada, e sem nenhuma o nome sobre a cor do jogo. */
-function Cover({ g, style }: { g: GameCard; style?: CSSProperties }): JSX.Element {
+export function Cover({ g, style }: { g: GameCard; style?: CSSProperties }): JSX.Element {
   const [src, fail] = useFirstWorking([tallArt(g), wideArt(g)])
   return (
     <div style={{ position: 'relative', aspectRatio: '2 / 3', overflow: 'hidden', background: solidFor(g.id), ...style }}>

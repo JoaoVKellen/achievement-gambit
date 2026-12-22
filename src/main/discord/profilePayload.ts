@@ -5,7 +5,7 @@ import type { ProfilePayload } from './profileServer'
 import * as repo from '../db/repo'
 import type { AchievementView, GameCard, MediaKind } from '../../shared/api'
 import { FRIEND_PAGE_LIMITS, type FriendPage } from '../../shared/friendPage'
-import { parseProfileCustom } from '../../shared/profileCustom'
+import { parseProfileCustom, shelfOrder } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
 
 /** O perfil Gambit que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
@@ -89,7 +89,7 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
       showcase: page.showcase.slice(0, L.showcase).map((e) => (e.kind === 'game' ? { kind: 'game', game: shareGame(e.game) } : { kind: 'achievement', achievement: shareAch(e.achievement) })),
       activity: { today: page.activity.today, days: page.activity.days.slice(-L.days) },
       recent: page.recent.slice(0, L.recent).map((r) => (r.kind === 'unlock' ? { ...r, achievement: shareAch(r.achievement) } : r)),
-      completed: page.completed.slice(0, L.completed).map((c) => ({ ...c, game: shareGame(c.game) })),
+      completed: shelfOrder(page.completed, hidden.has('estante') ? [] : custom.shelf).slice(0, L.completed).map((c) => ({ ...c, game: shareGame(c.game) })),
       nearComplete: page.nearComplete.slice(0, L.near).map((c) => ({ ...c, game: shareGame(c.game) }))
     }
   }
@@ -100,9 +100,18 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   if (hidden.has('mapa')) pg.activity = { today: pg.activity.today, days: [] }
   if (hidden.has('atividade')) pg.recent = []
   if (hidden.has('lojas')) pg.stores = []
+  // a estante também usa os jogos a 100%
   if (hidden.has('completos')) {
-    pg.completed = []
+    if (hidden.has('estante')) pg.completed = []
     pg.nearComplete = []
+  }
+  if (hidden.has('adn')) pg.genres = []
+  if (hidden.has('linha')) pg.timeline = []
+  out.custom = {
+    ...custom,
+    song: hidden.has('som') ? null : custom.song,
+    topFive: hidden.has('cinco') ? { title: '', items: [] } : custom.topFive,
+    shelf: hidden.has('estante') ? [] : custom.shelf
   }
   // acima do limite do servidor (413), as imagens maiores passam a seguir à parte, para o resto caber
   const size = (): number => JSON.stringify(out).length

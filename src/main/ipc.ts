@@ -46,14 +46,15 @@ import {
   type SecretStore
 } from './secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from './steam/api'
-import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
+import { refreshGenres } from './genres'
+import { allAchievementsView, cards, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
 import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected, syncSteamFamily } from './steam/family'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
 import { isOpen } from '../shared/profileTags'
 import { earnedTags, markTagsSeen } from './xp/tags'
-import { checkProfileCustom, parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
+import { checkProfileCustom, cleanSong, parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
@@ -136,6 +137,11 @@ import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
 
 /** a personalização do perfil guardada (o que não se perceber volta ao de origem) */
+/** De onde vêm as fotos dos perfis: Steam e Discord. */
+const AVATAR_URL = /^https:\/\/(avatars\.(steamstatic|akamai\.steamstatic|cloudflare\.steamstatic|fastly\.steamstatic)\.com|steamcdn-a\.akamaihd\.net|cdn\.discordapp\.com)\/[\w\-/.]+(\?[\w=&]*)?$/
+/** Entre pedidos de géneros à Steam, para um erro não os repetir a cada abertura do perfil. */
+const GENRES_GAP_MS = 10 * 60_000
+
 function profileCustomOf(db: Db): ProfileCustom {
   return parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
 }
@@ -164,6 +170,8 @@ export interface IpcDeps {
   now(): number
   /** pedidos às lojas (fetch) */
   http?: Fetch
+  /** uma imagem da internet em data: (até 2 MB), ou null */
+  readImage?: (url: string) => Promise<string | null>
   /** abre a janela de login oficial e devolve o código, ou null se fechada */
   openLogin?(provider: AccountProvider): Promise<string | null>
   /** apaga a sessão de navegador guardada de uma loja (Rockstar) */
@@ -656,6 +664,17 @@ export function createHandlers(deps: IpcDeps): Handlers {
     void deps.discover.refresh(force).catch((e) => console.warn('Descobrir: atualização falhou', e))
   }
 
+  /** ADN de jogador: com a secção ligada, pede em segundo plano os géneros que faltam */
+  let lastGenres = 0
+  function loadGenres(): void {
+    if (!deps.http || deps.now() - lastGenres < GENRES_GAP_MS || profileCustomOf(db).hidden.includes('adn')) return
+    lastGenres = deps.now()
+    const ids = cards(db).flatMap((g) => (g.steamAppId !== null ? [g.steamAppId] : []))
+    void refreshGenres(db, deps.http, ids)
+      .then((changed) => { if (changed) deps.onChanged?.() })
+      .catch((e) => console.warn('Géneros: pedido falhou', e))
+  }
+
   /** appids vistos nas últimas pesquisas (só esses, as promoções e a lista abrem na loja) */
   const searched = new Set<number>()
   let explore: ExploreService | null = null
@@ -883,6 +902,21 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const launch = deps.musicApp ? () => deps.musicApp!.open() : undefined
       return deps.spotify.play({ playlistUri, trackUri: trackUri ?? null }, launch)
     },
+    async playProfileSong(raw) {
+      const song = cleanSong(raw)
+      if (!song) throw new Error('Música inválida')
+      if (song.uri && useSpotify() && deps.spotify?.play) {
+        const launch = deps.musicApp ? () => deps.musicApp!.open() : undefined
+        if (await deps.spotify.play({ playlistUri: null, trackUri: song.uri }, launch) === 'ok') return 'playing'
+      }
+      const path = song.uri ? `track/${song.uri.slice('spotify:track:'.length)}` : `search/${encodeURIComponent(`${song.title} ${song.artist}`.trim())}`
+      await deps.opener.openExternal(`https://open.spotify.com/${path}`)
+      return 'opened'
+    },
+    async readAvatar(url) {
+      if (typeof url !== 'string' || !AVATAR_URL.test(url) || !deps.readImage) return null
+      return deps.readImage(url).catch(() => null)
+    },
     async setMusicSource(source) {
       if (source !== 'windows' && source !== 'spotify') throw new Error('Fonte inválida')
       repo.setSyncState(db, 'music_source', source)
@@ -1015,6 +1049,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getProfilePage() {
       const ov = deps.overlay?.data()
       const running = ov?.running && ov.game && ov.sessionStartedAt !== null ? { gameId: ov.game.id, startedAt: ov.sessionStartedAt } : null
+      loadGenres()
       return profilePageView(db, { now: Math.floor(deps.now() / 1000), running })
     },
     async setProfileBio(bio) {
