@@ -42,12 +42,21 @@ export interface TradeAnswer {
   em: number
 }
 
+/** "Já li a tua resposta a esta proposta": quem respondeu pode tirá-la do servidor. */
+export interface TradeAck {
+  id: string
+  /** ID do Discord de quem respondeu */
+  para: string
+}
+
 /** O que o servidor devolve a quem pergunta pelas trocas. */
 export interface TradePull {
   /** propostas que os amigos me fizeram */
   recebidas: (TradeProposal & { de: string; deNome: string })[]
   /** respostas dos amigos às minhas propostas */
   respostas: (TradeAnswer & { de: string })[]
+  /** respostas minhas que os amigos já leram (de versões antigas pode não vir) */
+  lidas: (TradeAck & { de: string })[]
 }
 
 export const TRADE_LIMITS = {
@@ -55,6 +64,8 @@ export const TRADE_LIMITS = {
   proposals: 5,
   /** respostas guardadas de cada pessoa */
   answers: 20,
+  /** respostas lidas que cada pessoa ainda anuncia */
+  acks: 20,
   body: 32 * 1024
 } as const
 
@@ -111,6 +122,12 @@ export function cleanAnswer(raw: unknown): TradeAnswer | null {
   return { id: r.id, para: r.para, resposta: r.resposta, pet, em: int(r.em, 0, 1e11) }
 }
 
+export function cleanAck(raw: unknown): TradeAck | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  return isTradeId(r.id) && isDiscordId(r.para) ? { id: r.id, para: r.para } : null
+}
+
 /** O que vem do servidor também se limpa do lado da app (vem de outra pessoa). */
 export function cleanPull(raw: unknown): TradePull | null {
   if (!raw || typeof raw !== 'object') return null
@@ -128,5 +145,10 @@ export function cleanPull(raw: unknown): TradePull | null {
     const o = x as Record<string, unknown>
     return a && isDiscordId(o.de) ? [{ ...a, de: o.de }] : []
   })
-  return { recebidas, respostas }
+  const lidas = (Array.isArray(r.lidas) ? r.lidas : []).flatMap((x) => {
+    const a = cleanAck(x)
+    const o = x as Record<string, unknown>
+    return a && isDiscordId(o.de) ? [{ ...a, de: o.de }] : []
+  })
+  return { recebidas, respostas, lidas }
 }

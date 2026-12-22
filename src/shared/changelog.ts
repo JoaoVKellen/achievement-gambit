@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.19.1',
+    items: [
+      'Trocas de pets mais seguras: cancelar uma troca que o amigo acabou de aceitar já não duplica o pet, mesmo que feches a app logo a seguir ou estejas sem rede.'
+    ]
+  },
+  {
     version: '0.19.0',
     items: [
       'Trocas de pets: no painel do pet, em Trocas, podes propor um pet ou um ovo a um amigo do Discord e ele escolhe o que te dá em troca. Só acontece se os dois aceitarem, e o pet leva o nível, os golpes e o nome.',
