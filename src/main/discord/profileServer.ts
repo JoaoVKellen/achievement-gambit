@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Fetch } from '../accounts/types'
 import type { FriendProfile } from '../../shared/api'
 import { cleanFriendPage, type FriendPage } from '../../shared/friendPage'
-import { cleanPull, type TradeAnswer, type TradeProposal, type TradePull } from '../../shared/petTrade'
+import { cleanPull, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../../shared/petTrade'
 
 /** O que se envia para o servidor; o nome e o avatar do Discord junta-os o servidor. */
 export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | 'discordAvatarUrl' | 'updatedAt'>
@@ -35,8 +35,8 @@ export interface ProfileServer {
   getPage(token: string, id: string): Promise<FriendPage | null>
   /** trocas de pets: as propostas dos amigos para mim e as respostas deles às minhas; null se falhar */
   getTrades(token: string, ids: string[]): Promise<TradePull | null>
-  /** as minhas propostas abertas (substitui as que lá estavam) */
-  putProposals(token: string, list: TradeProposal[]): Promise<TradePutResult>
+  /** as minhas propostas abertas e as respostas que já li (substitui o que lá estava) */
+  putProposals(token: string, list: TradeProposal[], acks?: TradeAck[]): Promise<TradePutResult>
   /** as minhas respostas (substitui as que lá estavam) */
   putAnswers(token: string, list: TradeAnswer[]): Promise<TradePutResult>
 }
@@ -103,7 +103,7 @@ export function createProfileServer(baseUrl: string, http: Fetch): ProfileServer
     },
     async getTrades(token, ids) {
       const clean = [...new Set(ids.filter((id) => /^\d{5,25}$/.test(id)))].slice(0, 100)
-      if (clean.length === 0) return { recebidas: [], respostas: [] }
+      if (clean.length === 0) return { recebidas: [], respostas: [], lidas: [] }
       try {
         const r = await http(`${base}/v1/trocas?ids=${clean.join(',')}`, { headers: auth(token) })
         if (!r.ok) return null
@@ -113,8 +113,8 @@ export function createProfileServer(baseUrl: string, http: Fetch): ProfileServer
         return null
       }
     },
-    async putProposals(token, list) {
-      return putTrades(token, '/v1/trocas', { propostas: list })
+    async putProposals(token, list, acks = []) {
+      return putTrades(token, '/v1/trocas', { propostas: list, lidas: acks })
     },
     async putAnswers(token, list) {
       return putTrades(token, '/v1/respostas', { respostas: list })

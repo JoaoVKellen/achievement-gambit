@@ -6,7 +6,7 @@
  * propôs lê a resposta e recebe o pet do amigo. Cancelar tira a proposta do servidor, mas o pet só
  * volta passados 2 minutos sem resposta: se o amigo tiver aceitado mesmo antes, a troca conta.
  */
-import type { TradeAnswer, TradePet, TradeProposal, TradePull } from '../petTrade'
+import type { TradeAck, TradeAnswer, TradePet, TradeProposal, TradePull } from '../petTrade'
 import { TRADE_LIMITS } from '../petTrade'
 import type { MoveKind } from './battle'
 import { MOVE_KINDS } from './battle'
@@ -21,8 +21,13 @@ export interface OutTrade {
   /** o pet proposto, de parte enquanto a troca está aberta */
   pet: Pet
   at: number
-  /** quando se pediu para cancelar (o pet volta 2 min depois, se o amigo não tiver aceitado) */
+  /** quando se pediu para cancelar */
   cancelAt: number | null
+  /**
+   * quando o servidor ficou sem a proposta: o pet só volta 2 min depois disto, sem resposta.
+   * Contar só a partir do pedido deixava o pet voltar com a proposta ainda no servidor (sem rede).
+   */
+  cancelPushedAt?: number | null
 }
 
 export interface MyAnswer {
@@ -46,6 +51,8 @@ export interface PetTrades {
   answers: MyAnswer[]
   /** as últimas trocas acabadas, para mostrar no painel */
   log: { at: number; text: string }[]
+  /** respostas dos amigos que já li: anunciam-se para eles as poderem tirar do servidor */
+  acks: { id: string; to: string; at: number }[]
 }
 
 export type IncomingTrade = TradePull['recebidas'][number]
@@ -55,13 +62,19 @@ export const MAX_OPEN_TRADES = TRADE_LIMITS.proposals
 export const TRADE_EXPIRE_SEC = 7 * 86400
 /** depois de cancelar, quanto tempo se espera por uma resposta que já vinha a caminho */
 export const CANCEL_SETTLE_SEC = 120
-/** uma resposta guardada sai do servidor quando a proposta desaparece e passaram 10 min */
+/**
+ * Uma resposta guardada sai do servidor quando a proposta desaparece e passaram 10 min; se for
+ * "aceite", só quando quem propôs anunciar que a leu. Sem isso, quem propôs e cancelou podia
+ * voltar depois de a resposta sair e ficar com o pet de volta (pet duplicado).
+ */
 export const ANSWER_KEEP_SEC = 600
+/** o servidor apaga tudo ao fim de 30 dias: uma resposta aceite sem confirmação sai um dia antes */
+export const ACCEPT_KEEP_MAX_SEC = 29 * 86400
 const LOG_SIZE = 5
 
 export function tradesOf(state: PetState): PetTrades {
   const t = state.trades
-  return t ? { out: t.out ?? [], answers: t.answers ?? [], log: t.log ?? [] } : { out: [], answers: [], log: [] }
+  return t ? { out: t.out ?? [], answers: t.answers ?? [], log: t.log ?? [], acks: t.acks ?? [] } : { out: [], answers: [], log: [], acks: [] }
 }
 
 function withTrades(state: PetState, t: PetTrades): PetState {
@@ -131,7 +144,7 @@ export function proposeTrade(state: PetState, petId: string, to: string, toName:
   if (t.out.filter((o) => o.cancelAt === null).length >= MAX_OPEN_TRADES) throw new PetError(`Já tens ${MAX_OPEN_TRADES} trocas à espera de resposta.`)
   if (t.out.some((o) => o.id === id)) throw new PetError('Esta troca já existe.')
   const taken = takeAway(state, petId)
-  return withTrades(taken.state, { ...t, out: [...t.out, { id, to, toName, pet: taken.pet, at: now, cancelAt: null }] })
+  return withTrades(taken.state, { ...t, out: [...t.out, { id, to, toName, pet: taken.pet, at: now, cancelAt: null, cancelPushedAt: null }] })
 }
 
 /** Pede para cancelar: a proposta sai do servidor e o pet volta quando não houver resposta a caminho. */
@@ -198,6 +211,13 @@ export function dropProposal(state: PetState, id: string, now: number): PetState
   return withTrades(giveBack(state, o.pet, now), { ...t, out: t.out.filter((x) => x.id !== id) })
 }
 
+/** O servidor já ficou sem estas propostas canceladas: conta-se daqui o tempo para o pet voltar. */
+export function markCancelsPushed(state: PetState, ids: string[], now: number): PetState {
+  const t = tradesOf(state)
+  if (!t.out.some((o) => ids.includes(o.id) && o.cancelAt !== null && !o.cancelPushedAt)) return state
+  return withTrades(state, { ...t, out: t.out.map((o) => (ids.includes(o.id) && o.cancelAt !== null && !o.cancelPushedAt ? { ...o, cancelPushedAt: now } : o)) })
+}
+
 /**
  * Lê o que veio do servidor: respostas às minhas propostas (fecham-nas), cancelamentos que já
  * assentaram, propostas antigas que expiram e respostas minhas que já não fazem falta.
@@ -207,9 +227,12 @@ export function applyPull(state: PetState, pull: TradePull, now: number): { stat
   const t = tradesOf(state)
   const log = [...t.log]
   const out: OutTrade[] = []
+  const acks = [...t.acks]
   let changed = false
   for (const o of t.out) {
     const ans = pull.respostas.find((r) => r.id === o.id && r.de === o.to)
+    // li a resposta: anuncio-o, para o amigo a poder tirar do servidor
+    if (ans && !acks.some((a) => a.id === o.id)) acks.push({ id: o.id, to: o.to, at: now })
     if (ans?.resposta === 'aceite' && ans.pet) {
       const got = fromTradePet(s, ans.pet, now)
       if (!got) {
@@ -228,23 +251,37 @@ export function applyPull(state: PetState, pull: TradePull, now: number): { stat
       changed = true
       continue
     }
-    if (o.cancelAt !== null && now - o.cancelAt >= CANCEL_SETTLE_SEC) {
+    if (o.cancelAt !== null && o.cancelPushedAt && now - o.cancelPushedAt >= CANCEL_SETTLE_SEC) {
       s = giveBack(s, o.pet, now)
       changed = true
       continue
     }
     if (o.cancelAt === null && now - o.at >= TRADE_EXPIRE_SEC) {
-      out.push({ ...o, cancelAt: now })
+      out.push({ ...o, cancelAt: now, cancelPushedAt: null })
       changed = true
       continue
     }
     out.push(o)
   }
-  // as minhas respostas saem quando a proposta já não está no servidor (quem propôs já as leu)
+  // as minhas respostas saem quando a proposta já não está no servidor; as aceites, só quando
+  // quem propôs anunciar que as leu (ou ao fim de 29 dias, antes de o servidor as apagar)
   const open = new Set(pull.recebidas.map((r) => r.id))
-  const answers = t.answers.filter((a) => !a.sent || open.has(a.id) || now - a.at < ANSWER_KEEP_SEC)
+  const read = new Set(pull.lidas.map((l) => `${l.de}:${l.id}`))
+  const answers = t.answers.filter((a) => {
+    if (!a.sent || open.has(a.id) || now - a.at < ANSWER_KEEP_SEC) return true
+    return a.accept && !read.has(`${a.from}:${a.id}`) && now - a.at < ACCEPT_KEEP_MAX_SEC
+  })
   if (answers.length !== t.answers.length) changed = true
-  return { state: changed ? withTrades(s, { out, answers, log }) : state, changed }
+  // o anúncio de "li" sai quando a resposta do amigo já saiu do servidor
+  const answered = new Set(pull.respostas.map((r) => `${r.de}:${r.id}`))
+  const keptAcks = acks.filter((a) => (answered.has(`${a.to}:${a.id}`) || now - a.at < ANSWER_KEEP_SEC) && now - a.at < ACCEPT_KEEP_MAX_SEC)
+  if (keptAcks.length !== t.acks.length) changed = true
+  return { state: changed ? withTrades(s, { out, answers, log, acks: keptAcks }) : state, changed }
+}
+
+/** As respostas dos amigos que já li, como seguem para o servidor. */
+export function acksWire(state: PetState): TradeAck[] {
+  return tradesOf(state).acks.slice(-TRADE_LIMITS.acks).map((a) => ({ id: a.id, para: a.to }))
 }
 
 /** As minhas propostas abertas, como seguem para o servidor (as que estão a cancelar já não vão). */

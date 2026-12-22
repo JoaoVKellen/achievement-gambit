@@ -30,8 +30,10 @@ function server() {
       delete: async (k: string) => void kv.delete(k)
     } satisfies Kv
   }
+  // o relógio do servidor anda 4 s a cada pedido (o servidor recusa escritas a menos de 3 s umas das outras)
+  let ticks = 0
   const workerDeps = {
-    now: () => clock * 1000,
+    now: () => clock * 1000 + 4000 * ++ticks,
     fetch: async (_url: string, init?: { headers?: Record<string, string> }) => {
       const u = TOKENS[(init?.headers?.authorization ?? '').replace('Bearer ', '')]
       return u ? { ok: true, status: 200, json: async () => u } : { ok: false, status: 401, json: async () => ({}) }
@@ -127,11 +129,14 @@ describe('trocas de pets entre amigos', () => {
     expect(j.trades.log[0].text).toBe('Diogo aceitou: trocaste Brasa por Kitsu.')
     expect(joao.changes).toBeGreaterThan(0)
 
-    // a proposta sai do servidor e, passados 10 min, a resposta também
-    expect(kv.has(`trocas:${JOAO}`)).toBe(false)
+    // a proposta sai do servidor, fica só o "li a resposta"; passados 10 min, a resposta sai
+    expect(JSON.parse(kv.get(`trocas:${JOAO}`) as string)).toMatchObject({ propostas: [], lidas: [{ para: DIOGO }] })
     clock += 700
     await diogo.pets.syncTrades()
     expect(kv.has(`respostas:${DIOGO}`)).toBe(false)
+    // e o anúncio também
+    await joao.pets.syncTrades()
+    expect(kv.has(`trocas:${JOAO}`)).toBe(false)
   })
 
   it('recusada: o pet volta a quem propôs', async () => {
@@ -168,6 +173,52 @@ describe('trocas de pets entre amigos', () => {
     expect(v.trades.outgoing).toEqual([])
     expect(species(joao)).toContain('kitsu')
     expect(loadPets(joao.db).pets.map((p) => p.id)).not.toContain('p2')
+  })
+
+  it('cancelar sem ler a resposta e voltar muito depois: a troca aceite conta na mesma', async () => {
+    await joao.pets.proposeTrade('p2', DIOGO)
+    const d = await diogo.pets.syncTrades()
+    await diogo.pets.answerTrade(d.trades.incoming[0].id, true, 'p2')
+    // o João cancela, a proposta sai do servidor, mas a app fecha antes de ler a resposta
+    const link = joao.link as TradeLink
+    joao.link = { ...link, server: { ...link.server, getTrades: async () => null } }
+    await joao.pets.cancelTrade('troca-joao-1')
+    expect(kv.has(`trocas:${JOAO}`)).toBe(false)
+    joao.link = null
+    // 11 minutos depois, o Diogo não tira a resposta aceite: o João ainda não a leu
+    clock += 660
+    await diogo.pets.syncTrades()
+    expect(kv.get(`respostas:${DIOGO}`)).toContain('troca-joao-1')
+    // o João volta: recebe o Kitsu e o Brasa não volta (nada duplicado)
+    clock += 60
+    joao.link = link
+    const j = await joao.pets.syncTrades()
+    expect(j.trades.outgoing).toEqual([])
+    expect(species(joao)).toContain('kitsu')
+    expect(loadPets(joao.db).pets.some((p) => p.speciesId === 'brasa' && p.xp === xpForLevel(12))).toBe(false)
+    // o João anunciou que leu: o Diogo tira a resposta, e o anúncio sai depois
+    expect(kv.get(`trocas:${JOAO}`)).toContain('troca-joao-1')
+    clock += 60
+    await diogo.pets.syncTrades()
+    expect(kv.has(`respostas:${DIOGO}`)).toBe(false)
+    clock += 700
+    await joao.pets.syncTrades()
+    expect(kv.has(`trocas:${JOAO}`)).toBe(false)
+  })
+
+  it('cancelar sem rede: o pet só volta depois de a proposta sair do servidor', async () => {
+    await joao.pets.proposeTrade('p2', DIOGO)
+    const link = joao.link as TradeLink
+    joao.link = null
+    await joao.pets.cancelTrade('troca-joao-1')
+    clock += 600
+    expect(joao.pets.view().pets.map((p) => p.id)).not.toContain('p2')
+    joao.link = link
+    await joao.pets.syncTrades()
+    expect(kv.has(`trocas:${JOAO}`)).toBe(false)
+    expect(loadPets(joao.db).pets.map((p) => p.id)).not.toContain('p2')
+    clock += 121
+    expect((await joao.pets.syncTrades()).pets.map((p) => p.id)).toContain('p2')
   })
 
   it('o pet ativo não se troca, e sem Discord não há trocas', async () => {

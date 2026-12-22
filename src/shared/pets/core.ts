@@ -369,7 +369,9 @@ export function parseState(raw: string | null): PetState {
       .map((p) => (Array.isArray(p.moves) ? p : { ...p, moves: null }))
     const offer = Array.isArray(v.eggOffer) && v.eggOffer.every((id) => typeof id === 'string' && speciesById(id)) ? v.eggOffer : null
     const t = v.trades
-    const trades = t && Array.isArray(t.out) && Array.isArray(t.answers) ? { out: t.out, answers: t.answers, log: Array.isArray(t.log) ? t.log : [] } : undefined
+    const trades = t && Array.isArray(t.out) && Array.isArray(t.answers)
+      ? { out: t.out, answers: t.answers, log: Array.isArray(t.log) ? t.log : [], acks: Array.isArray(t.acks) ? t.acks : [] }
+      : undefined
     return { ...emptyState(), ...v, eggOffer: offer, pets, trades }
   } catch {
     return emptyState()

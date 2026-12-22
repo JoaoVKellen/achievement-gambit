@@ -15,10 +15,10 @@ import { SPECIES, speciesById } from '../shared/pets/species'
 import { pick, randInt, type Rng } from '../shared/pets/rng'
 import { parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
 import {
-  answerTrade, answersWire, applyPull, cancelTrade, dropProposal, markAnswersSent, openIncoming, petFromTrade, proposalsWire, proposeTrade,
+  acksWire, answerTrade, answersWire, applyPull, cancelTrade, dropProposal, markAnswersSent, markCancelsPushed, openIncoming, petFromTrade, proposalsWire, proposeTrade,
   rejectAnswer, tradesOf, type IncomingTrade
 } from '../shared/pets/trade'
-import type { TradeAnswer, TradePull, TradeProposal } from '../shared/petTrade'
+import type { TradeAck, TradeAnswer, TradePull, TradeProposal } from '../shared/petTrade'
 import type { FriendPetView, PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetTradesView, PetsView, SharedPet } from '../shared/api'
 
 /** Estado dos pets no sync_state (um só JSON) e a luta em curso (só em memória). */
@@ -46,7 +46,7 @@ export interface TradeLink {
   friendIds: string[]
   server: {
     getTrades(token: string, ids: string[]): Promise<TradePull | null>
-    putProposals(token: string, list: TradeProposal[]): Promise<TradePutResultLike>
+    putProposals(token: string, list: TradeProposal[], acks?: TradeAck[]): Promise<TradePutResultLike>
     putAnswers(token: string, list: TradeAnswer[]): Promise<TradePutResultLike>
   }
 }
@@ -286,13 +286,19 @@ export function createPets(deps: PetsDeps) {
           return 'outra'
         } else return 'falhou'
       }
-      // 2) propostas abertas (as que estão a cancelar saem daqui)
-      const proposals = proposalsWire(load())
-      const pJson = JSON.stringify(proposals)
-      if (pJson !== pushedProposals) {
-        const r = await link.server.putProposals(link.token, proposals)
-        if (r.ok) pushedProposals = pJson
-        else if (r.error === 'nao-amigo' && r.id) {
+      // 2) propostas abertas (as que estão a cancelar saem daqui) e as respostas que já li
+      const st = load()
+      const proposals = proposalsWire(st)
+      const acks = acksWire(st)
+      const cancelling = tradesOf(st).out.filter((o) => o.cancelAt !== null && !o.cancelPushedAt).map((o) => o.id)
+      const pJson = JSON.stringify([proposals, acks])
+      if (pJson !== pushedProposals || cancelling.length > 0) {
+        const r = await link.server.putProposals(link.token, proposals, acks)
+        if (r.ok) {
+          pushedProposals = pJson
+          // o servidor já não tem estas propostas: o tempo para o pet voltar conta daqui
+          if (cancelling.length > 0) savePets(db, markCancelsPushed(load(), cancelling, now()))
+        } else if (r.error === 'nao-amigo' && r.id) {
           savePets(db, dropProposal(load(), r.id, now()))
           message = 'Essa pessoa já não está na tua lista de amigos do Discord.'
           notify = true
