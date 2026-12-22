@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import type { BacklogItem, GameCard } from '../../../shared/api'
-import { api, useData } from '../data'
+import { api, useData, libraryKey } from '../data'
 import { fmtAgo, fmtNum } from '../format'
 import { glass } from '../glass'
 import { useLauncherOptional } from '../launch'
@@ -87,8 +87,8 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
 export function Backlog({ onOpenGame }: { onOpenGame: (id: number) => void }): JSX.Element {
   const t = useTheme()
   const [sort, setSort] = useState<Sort>('quase')
-  const { data } = useData((a) => a.getBacklog(), [])
-  const library = useData((a) => a.getLibrary({}), [])
+  const { data } = useData((a) => a.getBacklog(), [], 'backlog')
+  const library = useData((a) => a.getLibrary({}), [], libraryKey({}))
   const games = new Map((library.data ?? []).map((g) => [g.id, g]))
   if (!data) return <Panel>{null}</Panel>
   const items = sortBacklog(data.items, sort)

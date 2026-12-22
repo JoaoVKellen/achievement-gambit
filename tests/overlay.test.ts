@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream'
 import { openDatabase, type Db } from '../src/main/db/database'
 import * as repo from '../src/main/db/repo'
 import { overlayView } from '../src/main/overlay/data'
-import { appName, createMediaBridge, parseMediaLine } from '../src/main/overlay/media'
+import { MEDIA_SCRIPT, appName, createMediaBridge, parseMediaLine } from '../src/main/overlay/media'
 
 describe('quick overlay: dados da sessão', () => {
   let db: Db
@@ -122,6 +122,36 @@ describe('quick overlay: música do Windows', () => {
     expect(spawned[0]).toContain('-EncodedCommand')
     bridge.stop()
     expect(f.written).toContain('quit\n')
+  })
+
+  it('volume da app: lê, muda e não volta atrás com uma linha antiga', async () => {
+    const f = fakeChild()
+    const clock = { v: 1000 }
+    const bridge = createMediaBridge({ platform: 'win32', now: () => clock.v, spawn: () => f.child })
+    const line = async (volume?: number) => {
+      f.out.write(JSON.stringify({ app: 'chrome', title: 'Song', artist: 'Band', playing: true, position: 1, duration: 200, volume }) + '\n')
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    bridge.state()
+    await line()
+    // enquanto não se sabe o volume, não se muda
+    expect(bridge.state()).not.toHaveProperty('volume')
+    bridge.control({ volume: 10 })
+    expect(f.written).toEqual([])
+    await line(80)
+    expect(bridge.state()?.volume).toBe(80)
+    bridge.control({ volume: 30 })
+    expect(f.written).toEqual(['volume 30\n'])
+    await line(80)
+    expect(bridge.state()?.volume).toBe(30)
+    clock.v += 2000
+    await line(55)
+    expect(bridge.state()?.volume).toBe(55)
+    bridge.stop()
+  })
+
+  it('o script cabe na linha de comandos do Windows (32 767 caracteres)', () => {
+    expect(Buffer.from(MEDIA_SCRIPT, 'utf16le').toString('base64').length).toBeLessThan(32_000)
   })
 
   it('fora do Windows não abre nada', () => {

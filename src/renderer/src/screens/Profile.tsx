@@ -3,7 +3,6 @@ import type { AccountId, BannerView, MediaKind, ProfilePageView, ProfileStatus, 
 import { MAX_BIO } from '../../../shared/api'
 import { ProgressBar } from '../components/ProgressBar'
 import { Screen } from '../components/ui'
-import { PetSection } from '../components/PetSection'
 import type { ScreenName } from '../components/Sidebar'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
@@ -46,9 +45,9 @@ export function bannerImage(banner: BannerView): string | null {
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getProfile(), [])
-  const page = useData((a) => a.getProfilePage(), [])
-  const settings = useData((a) => a.getSettings(), [])
+  const { data } = useData((a) => a.getProfile(), [], 'profile')
+  const page = useData((a) => a.getProfilePage(), [], 'profilePage')
+  const settings = useData((a) => a.getSettings(), [], 'settings')
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)
@@ -141,7 +140,6 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     if (!pd) return null
     switch (k) {
       case 'numeros': return <NumbersRow n={pd.numbers} />
-      case 'pet': return <PetSection />
       case 'destaque': return <Featured page={pd} editing={editing} onOpenGame={onOpenGame} />
       case 'rara': return <Rarest a={pd.rarest} />
       case 'vitrine': return <Showcase page={pd} editing={editing} onOpenGame={onOpenGame} />

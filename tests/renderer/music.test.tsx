@@ -22,6 +22,31 @@ describe('dynamic island da barra de cima', () => {
     expect(api.mediaControl).toHaveBeenCalledWith('previous')
   })
 
+  it('volume: a barra mostra-o, envia o último valor ao arrastar e o altifalante corta e repõe o som', async () => {
+    const m = { source: 'spotify' as const, app: 'Spotify', title: 'Midnight Drive', artist: 'Neon Coast', album: '', playing: true, position: 1, duration: 216, updatedAt: Date.now(), cover: null, volume: 65 }
+    const api = installFakeApi({ getMedia: async () => m })
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
+    const bar = screen.getByRole<HTMLInputElement>('slider', { name: 'Volume da música' })
+    expect(bar.value).toBe('65')
+    fireEvent.change(bar, { target: { value: '50' } })
+    fireEvent.change(bar, { target: { value: '30' } })
+    expect(bar.value).toBe('30')
+    await waitFor(() => expect(api.mediaControl).toHaveBeenCalledTimes(1))
+    expect(api.mediaControl).toHaveBeenLastCalledWith({ volume: 30 })
+    fireEvent.click(screen.getByRole('button', { name: 'Cortar o som' }))
+    expect(bar.value).toBe('0')
+    fireEvent.click(screen.getByRole('button', { name: 'Repor o som' }))
+    expect(bar.value).toBe('30')
+  })
+
+  it('sem volume para mudar, a ilha não mostra a barra', async () => {
+    installFakeApi()
+    render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Midnight Drive, Neon Coast' }))
+    expect(screen.queryByRole('slider')).toBeNull()
+  })
+
   it('abre ao passar o rato e fecha quando o rato sai (pílula e painel contam como um só)', async () => {
     installFakeApi()
     render(<TitleBarIsland accent="#A9BEFF" button="#3D63D6" />)

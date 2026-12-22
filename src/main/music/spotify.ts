@@ -127,6 +127,10 @@ const LOGIN_TIMEOUT_MS = 5 * 60_000
 const POLL_PLAYING_MS = 5000
 const POLL_IDLE_MS = 15_000
 const POLL_SOON_MS = 1500
+/** a arrastar o volume só segue o último valor, passado este tempo sem mexer: cada pedido conta para a quota */
+const VOLUME_SETTLE_MS = 300
+/** o Spotify ainda devolve o volume antigo logo a seguir a mudar: até aqui vale o que o utilizador escolheu */
+const VOLUME_HOLD_MS = 4000
 
 export function createSpotify(deps: SpotifyDeps): Spotify {
   let tokens = loadSpotifyTokens(deps.store, deps.cipher)
@@ -136,6 +140,8 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
   let current: MediaState | null = null
   let lastPoll = Number.NEGATIVE_INFINITY
   let polling = false
+  let volumeSeq = 0
+  let volumeSet: { value: number; until: number } | null = null
   /** 429: até esta hora não se pede nada ao Spotify (ms desde epoch) */
   let blockedUntil = 0
   let pending: Promise<{ ok: boolean; error?: string }> | null = null
@@ -265,12 +271,14 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
     if (polling || blocked()) return
     polling = true
     try {
-      const got = await apiGet(`${API}/me/player/currently-playing`)
+      // /me/player e não /currently-playing: é o mesmo pedido, mas traz também o volume do aparelho
+      const got = await apiGet(`${API}/me/player`)
       if (got === 'reconnect') { current = null; return }
       // limite de pedidos (429), falha do Spotify ou sem rede: fica o último estado, em vez de a ilha piscar
       if (!isResp(got)) { if (got.status === 403) current = null; return }
       if (got.status === 204) { current = null; return }
-      current = parseCurrentlyPlaying(await got.json(), deps.now())
+      const next = parseCurrentlyPlaying(await got.json(), deps.now())
+      current = next?.volume !== undefined && volumeSet && deps.now() < volumeSet.until ? { ...next, volume: volumeSet.value } : next
     } catch {
       // resposta estragada: fica o último estado
     } finally {
@@ -283,6 +291,30 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
     if (!current?.playing) return POLL_IDLE_MS
     const ends = current.updatedAt + Math.max(0, current.duration - current.position) * 1000
     return current.duration > 0 && deps.now() >= ends ? POLL_SOON_MS : POLL_PLAYING_MS
+  }
+
+  /** Muda o volume do aparelho onde o Spotify toca; vários seguidos contam como um. */
+  async function setVolume(volume: number): Promise<void> {
+    if (blocked() || current?.volume === undefined) return
+    current = { ...current, volume }
+    volumeSet = { value: volume, until: deps.now() + VOLUME_HOLD_MS }
+    const seq = ++volumeSeq
+    await wait(VOLUME_SETTLE_MS)
+    if (seq !== volumeSeq || blocked()) return
+    const a = await access()
+    if (!a || seq !== volumeSeq) return
+    let ok = false
+    try {
+      const r = await call(`${API}/me/player/volume?volume_percent=${volume}`, { method: 'PUT', headers: auth(a) })
+      ok = r.ok
+      if (!ok) await failure(r)
+    } catch {
+      // sem resposta: trata-se como recusado
+    }
+    if (ok || seq !== volumeSeq) return
+    // não mudou: a ilha volta a mostrar o volume verdadeiro na próxima leitura, daqui a pouco
+    volumeSet = null
+    lastPoll = deps.now() - pollEvery() + POLL_SOON_MS
   }
 
   return {
@@ -354,6 +386,7 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
       return current
     },
     async control(cmd) {
+      if (typeof cmd === 'object') return setVolume(cmd.volume)
       if (blocked()) return
       const a = await access()
       if (!a) return
@@ -583,10 +616,10 @@ export function chooseDevice(j: unknown): string | null {
   return pick ? pick.id : null
 }
 
-/** Resposta de /me/player/currently-playing → estado da ilha (só músicas e episódios com nome). */
+/** Resposta de /me/player → estado da ilha (só músicas e episódios com nome). */
 export function parseCurrentlyPlaying(j: unknown, now: number): MediaState | null {
   if (!j || typeof j !== 'object') return null
-  const o = j as { is_playing?: unknown; progress_ms?: unknown; context?: { uri?: unknown } | null; item?: { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; album?: { name?: unknown; images?: { url?: unknown; width?: unknown }[] }; show?: { name?: unknown; images?: { url?: unknown }[] } } | null }
+  const o = j as { device?: { volume_percent?: unknown; supports_volume?: unknown; is_restricted?: unknown } | null; is_playing?: unknown; progress_ms?: unknown; context?: { uri?: unknown } | null; item?: { uri?: unknown; name?: unknown; duration_ms?: unknown; artists?: { name?: unknown }[]; album?: { name?: unknown; images?: { url?: unknown; width?: unknown }[] }; show?: { name?: unknown; images?: { url?: unknown }[] } } | null }
   const it = o.item
   if (!it || typeof it.name !== 'string' || !it.name) return null
   const artists = Array.isArray(it.artists) ? it.artists.map((a) => (typeof a?.name === 'string' ? a.name : '')).filter(Boolean).join(', ') : ''
@@ -594,6 +627,9 @@ export function parseCurrentlyPlaying(j: unknown, now: number): MediaState | nul
   // a imagem mais pequena chega para a ilha
   const img = [...imgs].reverse().find((i) => typeof i?.url === 'string' && /^https:\/\/i\.scdn\.co\//.test(i.url as string))
   const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
+  // telemóveis e algumas colunas não deixam mudar o volume daqui
+  const d = o.device
+  const volume = d && d.supports_volume !== false && d.is_restricted !== true && typeof d.volume_percent === 'number' ? Math.min(100, Math.round(n(d.volume_percent))) : null
   return {
     source: 'spotify',
     app: 'Spotify',
@@ -604,6 +640,7 @@ export function parseCurrentlyPlaying(j: unknown, now: number): MediaState | nul
     position: Math.floor(n(o.progress_ms) / 1000),
     duration: Math.floor(n(it.duration_ms) / 1000),
     updatedAt: now,
+    ...(volume === null ? {} : { volume }),
     cover: img ? (img.url as string) : null,
     contextUri: isContextUri(o.context?.uri) ? o.context.uri : null,
     itemUri: isItemUri(it.uri) ? it.uri : null

@@ -8,7 +8,7 @@ describe('cleanFriendPage', () => {
   it('fica só com o que se conhece, com limites', () => {
     const p = cleanFriendPage({
       name: 'x'.repeat(100), emblem: 'coroa', tags: ['bronze-folha', 'nao-existe', 'bronze-folha'],
-      custom: { accent: 'violeta', background: 'imagem', order: ['vitrine'], hidden: ['mapa', 'qualquer'] },
+      custom: { accent: 'violeta', background: 'imagem', order: ['vitrine', 'pet'], hidden: ['mapa', 'qualquer', 'pet'] },
       banner: { kind: 'file', url: 'javascript:alert(1)' }, avatarUrl: 'https://avatars.steamstatic.com/a.jpg',
       backgroundUrl: 'data:image/svg+xml;base64,PHN2Zz4=', linked: ['steam', 'caixa'], steamKey: 'nunca',
       page: {
@@ -22,7 +22,9 @@ describe('cleanFriendPage', () => {
     expect(p.name).toHaveLength(40)
     expect(p.emblem).toBe('coroa')
     expect(p.tags).toEqual(['bronze-folha'])
-    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa', 'pet'] })
+    expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa'] })
+    // amigos com versões até à 0.19.3 ainda mandam a secção do pet: ignora-se
+    expect(p.custom.order).not.toContain('pet')
     expect(p.banner.kind).toBe('preset')
     expect(p.avatarUrl).toBe('https://avatars.steamstatic.com/a.jpg')
     expect(p.backgroundUrl).toBeNull()

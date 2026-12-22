@@ -1,6 +1,43 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.19.5',
+    items: [
+      'A ilha da música tem controlo de volume, na barra de cima, no overlay e no widget fixo. O altifalante corta e repõe o som.',
+      'Com o Spotify, muda o volume do aparelho onde está a tocar. Com a música do Windows, muda só o da app que toca, não o do PC.'
+    ]
+  },
+  {
+    version: '0.19.4',
+    items: [
+      'Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.'
+    ]
+  },
+  {
+    version: '0.19.3',
+    items: [
+      'O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.',
+      'Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.',
+      'Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.'
+    ]
+  },
+  {
+    version: '0.19.2',
+    items: [
+      'As barras de progresso voltam a ver-se nos cartões da Biblioteca, no teu cartão de perfil da barra lateral e no perfil.',
+      'Abrir e fechar um jogo ficou sem cortes: a arte cresce do cartão até à página do jogo e volta ao mesmo cartão, com a lista no mesmo sítio.',
+      'Os ecrãs passam de um para o outro com uma transição curta e abrem já preenchidos. Com "reduzir movimento" no Windows, trocam sem animação.',
+      'Esc volta atrás na página do jogo. Com um painel aberto (galeria, escolher loja, música), fecha só o painel.',
+      'Trocas de pets: se receberes um pet de uma espécie que a tua versão ainda não conhece, a troca espera por uma versão mais recente da app em vez de se perder.'
+    ]
+  },
+  {
+    version: '0.19.1',
+    items: [
+      'Trocas de pets mais seguras: cancelar uma troca que o amigo acabou de aceitar já não duplica o pet, mesmo que feches a app logo a seguir ou estejas sem rede.'
+    ]
+  },
+  {
     version: '0.19.0',
     items: [
       'Trocas de pets: no painel do pet, em Trocas, podes propor um pet ou um ovo a um amigo do Discord e ele escolhe o que te dá em troca. Só acontece se os dois aceitarem, e o pet leva o nível, os golpes e o nome.',

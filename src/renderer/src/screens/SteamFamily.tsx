@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ConnectSteamFamilyResult, SteamFamilyView } from '../../../shared/api'
 import { api } from '../data'
 import { pane } from '../glass'
@@ -15,7 +15,7 @@ export function familyStatusText(f: SteamFamilyView): string {
     case 'desligado':
       return 'Não ligada'
     case 'sem-familia':
-      return 'Ligada, mas esta conta não está em nenhuma família da Steam'
+      return 'Ligada, mas esta conta não está em nenhuma família da Steam. Vê o passo 1 do Guia.'
     case 'expirada':
       return 'A sessão da Steam acabou. Liga outra vez.'
     case 'erro':
@@ -25,6 +25,55 @@ export function familyStatusText(f: SteamFamilyView): string {
       return f.gameCount === null ? `${who} · a ler os jogos…` : `${who} · ${f.gameCount} ${f.gameCount === 1 ? 'jogo partilhado' : 'jogos partilhados'}`
     }
   }
+}
+
+/** O guia, por ordem: primeiro a família na Steam, depois a ligação na app, e o que fazer se correr mal. */
+function FamilyGuide({ f }: { f: SteamFamilyView }): JSX.Element {
+  const t = useTheme()
+  const link = (href: string, label: string): ReactNode => (
+    <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
+  )
+  const list = { margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 } as const
+  const title = { margin: '6px 0 0', fontSize: 14, fontWeight: 700 } as const
+  const connect = f.status === 'expirada' ? 'Ligar outra vez' : 'Ligar'
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, lineHeight: 1.55 }}>
+      <p style={{ margin: 0 }}>Os jogos que a tua família da Steam partilha contigo aparecem na Biblioteca, ao lado dos teus. Primeiro precisas de uma família na Steam, depois ligas a tua conta aqui.</p>
+
+      <h3 style={title}>1. Na Steam: ter uma família</h3>
+      <p style={{ margin: 0, color: t.sub }}>Se já estás numa família da Steam, salta para o passo 2.</p>
+      <ul style={list}>
+        <li><strong>Para criar:</strong> abre a {link('https://store.steampowered.com/account/familymanagement', 'gestão da família na Steam')} (na Steam: o teu nome, em cima à direita › Detalhes da conta › gestão da família). Cria a família, dá-lhe um nome e convida as outras pessoas, como adulto ou criança. Se alguém não aparecer para convidar, adiciona primeiro essa pessoa aos teus amigos na Steam.</li>
+        <li><strong>Para entrar numa:</strong> pede que te convidem. Abre o convite no sino das notificações da Steam, aceita e confirma no email que a Steam te envia. Confirma que o convite é para adulto: uma conta de criança não consegue sair sozinha.</li>
+        <li>A família tem no máximo 6 pessoas, contigo, e é para quem vive na mesma casa. Escolhe bem: um adulto que saia só pode criar ou entrar noutra um ano depois de ter entrado nesta.</li>
+      </ul>
+
+      <h3 style={title}>2. Aqui: ligar a tua conta</h3>
+      {f.status === 'ligado' || f.status === 'sem-familia' || f.status === 'erro' ? (
+        <p style={{ margin: 0 }}>Já está feito: a tua conta está ligada.</p>
+      ) : (
+        <ol style={list}>
+          <li>Carrega em <strong>{connect}</strong>, aqui em cima, e depois em <strong>Continuar</strong>.</li>
+          <li>Abre-se uma janela com a página oficial da Steam. Entra com a tua conta, a que está na família, e confirma no Steam Guard se a Steam pedir.</li>
+          <li>Espera que a janela feche sozinha. Se a fechares antes, a ligação não fica feita.</li>
+        </ol>
+      )}
+
+      <h3 style={title}>3. Ver os jogos</h3>
+      <p style={{ margin: 0 }}>Abre a Biblioteca: os jogos da família têm a etiqueta <strong>Família</strong>. Jogar e Instalar abrem a Steam, como nos teus.</p>
+
+      <h3 style={title}>Se correr mal</h3>
+      <ul style={{ ...list, color: t.sub }}>
+        <li><strong>Diz que a conta não está em nenhuma família:</strong> faz o passo 1 com a mesma conta e carrega em <strong>Atualizar</strong>, em cima, no cartão da Steam. Se entraste com a conta errada, carrega em Desligar e liga outra vez.</li>
+        <li><strong>A Steam não te deixa entrar na família:</strong> ou não reconhece que vivem na mesma casa, ou ainda falta tempo de espera, teu ou do lugar que alguém deixou vago. A Steam diz quanto falta.</li>
+        <li><strong>Falta um jogo:</strong> nem todos os jogos permitem partilha. Os grátis e os que tu também tens não levam a etiqueta.</li>
+        <li><strong>O jogo está bloqueado:</strong> alguém da família está a jogá-lo. Espera que acabe, ou joga outro.</li>
+        <li><strong>Já tens a chave da Steam na app:</strong> não chega para a família. A Steam só mostra estes jogos a quem entra na conta.</li>
+        <li><strong>Aparece "Ligar outra vez":</strong> a sessão da Steam acabou. Repete o passo 2.</li>
+        <li><strong>Queres retirar o acesso:</strong> carrega em Desligar. A sessão guardada é apagada e os jogos da família que nunca jogaste nem instalaste saem da Biblioteca.</li>
+      </ul>
+    </div>
+  )
 }
 
 /** Definições › Lojas e contas › Steam Family: os jogos que a família partilha contigo, na Biblioteca. */
@@ -80,14 +129,7 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
           </div>
         )}
         {feedback && <p role={feedback.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 13, color: feedback.ok ? t.green : t.warn }}>{feedback.text}</p>}
-        {open && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, lineHeight: 1.55 }}>
-            <p style={{ margin: 0 }}><strong>O que dá:</strong> os jogos que as outras pessoas da tua família Steam partilham contigo aparecem na Biblioteca, com a etiqueta Família. Jogar e Instalar abrem a Steam, como nos teus.</p>
-            <p style={{ margin: 0, color: t.sub }}><strong>O que fica de fora:</strong> os jogos que a família excluiu da partilha e os grátis. Os teus jogos continuam a vir da tua conta.</p>
-            <p style={{ margin: 0, color: t.sub }}>A chave da Steam não chega para isto: a Steam só mostra a biblioteca da família a quem tem sessão iniciada no site. Por isso é preciso entrar uma vez. A sessão costuma durar semanas; quando acabar, aparece "Ligar outra vez".</p>
-            <p style={{ margin: 0 }}><strong>Retirar o acesso:</strong> carrega em Desligar. A sessão da Steam guardada na app é apagada e os jogos da família que nunca jogaste saem da Biblioteca.</p>
-          </div>
-        )}
+        {open && <FamilyGuide f={f} />}
       </div>
     </section>
   )

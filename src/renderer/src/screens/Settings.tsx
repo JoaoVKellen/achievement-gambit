@@ -77,7 +77,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   initialTab?: SettingsTab
 }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getSettings(), [])
+  const { data } = useData((a) => a.getSettings(), [], 'settings')
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)

@@ -8,7 +8,8 @@ export function ProgressBar({
   return (
     <div
       role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)}
-      style={{ height, borderRadius: height / 2, background: t.fill, overflow: 'hidden', flex: 1 }}
+      // a altura mínima e máxima valem também dentro de uma coluna, onde flex: 1 a deixava com 0 px
+      style={{ height, minHeight: height, maxHeight: height, borderRadius: height / 2, background: t.fill, overflow: 'hidden', flex: 1 }}
     >
       <div style={{ width: `${pct}%`, height: '100%', borderRadius: height / 2, background: color ?? t.accentBtn }} />
     </div>
