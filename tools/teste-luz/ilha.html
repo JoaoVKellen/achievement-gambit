@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><style>
+@property --s{syntax:'<color>';inherits:true;initial-value:#14201c}
+html,body{margin:0;background:transparent;overflow:hidden;height:100%;font:600 14px 'Segoe UI',system-ui,sans-serif}
+#p{position:absolute;top:16px;left:50%;transform:translateX(-50%);height:44px;padding:0 20px;border-radius:22px;display:flex;align-items:center;gap:10px;color:#f5f8f8;background:var(--s);border:1px solid #ffffff2b;transition:--s .9s,color .5s;white-space:nowrap}
+#p.claro{color:#13212c;border-color:#0000002b}
+i{width:8px;height:8px;border-radius:50%;background:currentColor;animation:r 1.6s ease-in-out infinite alternate}@keyframes r{from{opacity:.35}to{opacity:1}}
+#a{position:absolute;left:35%;top:35%;width:30%;height:30%;background:#f0f;display:none}
+</style><div id="a"></div><div id="p"><i></i><span id="t">Teste de luz</span></div><script>
+const quadros=[];let u=0;function q(t){if(u)quadros.push(t-u);u=t;requestAnimationFrame(q)}requestAnimationFrame(q)
+const alvo=(on)=>{a.style.display=on?'block':'none'}
+teste.on('fase',(n)=>{t.textContent=n})
+teste.on('cor',([r,g,b])=>{const l=(r*.3+g*.59+b*.11)/255,m=l>.6?[255,.75]:[12,.72],f=(v)=>Math.round(v*(1-m[1])+m[0]*m[1]);p.classList.toggle('claro',l>.6);p.style.setProperty('--s',`rgba(${f(r)},${f(g)},${f(b)},.85)`)})
+</script>
