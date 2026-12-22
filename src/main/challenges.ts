@@ -445,7 +445,7 @@ function texts(kind: ChallengeKind, target: number, hint: string | null): { titl
         unit: 'h'
       }
     case 'mes-backlog':
-      return { title: 'Mestre do Gambit', description: `Desbloqueia ${target} conquistas em jogos do teu backlog.`, unit: null }
+      return { title: 'Mestre do Ourox', description: `Desbloqueia ${target} conquistas em jogos do teu backlog.`, unit: null }
     case 'mes-conquistas':
       return { title: 'Maratona do mês', description: `Desbloqueia ${target} conquistas este mês.`, unit: null }
   }

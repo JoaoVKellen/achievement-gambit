@@ -125,7 +125,7 @@ function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; 
   )
 }
 
-/** Amigos do Discord: quem está a jogar no Gambit, online e offline, com chat e perfil Gambit. */
+/** Amigos do Discord: quem está a jogar no Ourox, online e offline, com chat e perfil Ourox. */
 export function Friends(): JSX.Element {
   const t = useTheme()
   const { data: view, reload } = useData((a) => a.getDiscord(), [], 'discord')
@@ -146,7 +146,7 @@ export function Friends(): JSX.Element {
     return <FriendProfileScreen friend={friend} onBack={() => setOpen(null)} onChat={(text) => setOpen({ kind: 'chat', id: friend.id, text })} />
   }
   const groups: [string, FriendView[]][] = [
-    ['A jogar no Gambit', view.friends.filter((f) => f.playing)],
+    ['A jogar no Ourox', view.friends.filter((f) => f.playing)],
     ['Online', view.friends.filter((f) => !f.playing && f.status !== 'offline')],
     ['Offline', view.friends.filter((f) => !f.playing && f.status === 'offline')]
   ]
@@ -155,7 +155,7 @@ export function Friends(): JSX.Element {
       <PageTitle>Amigos</PageTitle>
       {view.status !== 'ligado' ? (
         <Panel style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 15, color: t.text }}>Entra com o Discord para veres os teus amigos, falares com eles e abrires o perfil Gambit de quem também usa a app.</p>
+          <p style={{ margin: 0, fontSize: 15, color: t.text }}>Entra com o Discord para veres os teus amigos, falares com eles e abrires o perfil Ourox de quem também usa a app.</p>
           <DiscordConnect view={view} />
         </Panel>
       ) : (
@@ -172,7 +172,7 @@ export function Friends(): JSX.Element {
               </ul>
             </section>
           ))}
-          <p style={{ margin: 0, fontSize: 12, color: t.sub }}>O Discord só mostra o jogo dos amigos que também usam o Gambit. Dos outros vês se estão online.</p>
+          <p style={{ margin: 0, fontSize: 12, color: t.sub }}>O Discord só mostra o jogo dos amigos que também usam o Ourox. Dos outros vês se estão online.</p>
         </>
       )}
     </Screen>

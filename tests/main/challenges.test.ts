@@ -58,7 +58,7 @@ describe('desafios', () => {
     expect(v.week).toHaveLength(3)
     expect(new Set(v.week.map((c) => c.kind)).size).toBe(3)
     expect(v.week.every((c) => c.xp === WEEK_XP && c.canSwap)).toBe(true)
-    expect(v.month).toMatchObject({ kind: 'mes-backlog', title: 'Mestre do Gambit', xp: MONTH_XP, rewardTitle: 'Grão-Mestre', target: 10 })
+    expect(v.month).toMatchObject({ kind: 'mes-backlog', title: 'Mestre do Ourox', xp: MONTH_XP, rewardTitle: 'Grão-Mestre', target: 10 })
     expect((db.prepare('SELECT COUNT(*) AS n FROM challenges').get() as { n: number }).n).toBe(4)
   })
 
@@ -126,8 +126,8 @@ describe('desafios', () => {
     expect(earnedTitles(db)).toEqual(['Grão-Mestre'])
     // os pop-ups saem uma só vez
     const shown = takeNewlyCompleted(db)
-    expect(shown.map((c) => c.title)).toContain('Mestre do Gambit')
-    expect(shown.find((c) => c.title === 'Mestre do Gambit')?.rewardTitle).toBe('Grão-Mestre')
+    expect(shown.map((c) => c.title)).toContain('Mestre do Ourox')
+    expect(shown.find((c) => c.title === 'Mestre do Ourox')?.rewardTitle).toBe('Grão-Mestre')
     expect(takeNewlyCompleted(db)).toEqual([])
   })
 

@@ -1,4 +1,4 @@
-# Ligar o Gambit ao Discord: configuração (uma vez, só o João)
+# Ligar o Ourox ao Discord: configuração (uma vez, só o João)
 
 Isto faz-se uma vez e demora uns 15 minutos. Quem só usa a app (como o teu amigo) não faz nada disto: carrega em "Entrar com o Discord" em Contas.
 

@@ -342,7 +342,7 @@ export function PinnedView(): JSX.Element {
           onPointerEnter={() => { cancelClose(); setOverIsland(true); setInteractive(true) }}
           onPointerLeave={leave}>
           {panel ? cards.musica() : (
-            <div className="ov-w is-box" role="group" aria-label={media ? `Música: ${media.title}` : 'Ilha do Gambit'}
+            <div className="ov-w is-box" role="group" aria-label={media ? `Música: ${media.title}` : 'Ilha do Ourox'}
               style={{ width: size.w, height: size.h, borderRadius: size.h > 60 ? 28 : size.h / 2 }}>
               {islandNews ? (
                 <IslandNewsFace news={islandNews} view={view} hint={hotkeyLabel(layout.chatHotkey)} onDone={done}

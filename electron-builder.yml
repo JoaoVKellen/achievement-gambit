@@ -1,5 +1,8 @@
+# A app chama-se Ourox desde dezembro de 2026. O appId, o executableName e o "name" do package.json ficam
+# com o nome antigo de propósito: é por eles que o instalador encontra a versão já instalada (mesma pasta,
+# mesmo .exe, atalhos e arranque com o Windows) e que a app encontra os dados em %APPDATA%\achievement-gambit.
 appId: pt.gambit.app
-productName: Achievement Gambit
+productName: Ourox
 npmRebuild: false
 directories:
   buildResources: build
@@ -17,6 +20,7 @@ extraResources:
   - from: build/icon.ico
     to: tray.ico
 win:
+  executableName: Achievement Gambit
   icon: build/icon.ico
   target:
     - target: nsis
@@ -25,7 +29,8 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  artifactName: "Achievement Gambit Setup ${version}.${ext}"
+  shortcutName: Ourox
+  artifactName: "Ourox Setup ${version}.${ext}"
 publish:
   provider: github
   owner: JoaoVKellen
@@ -33,4 +38,4 @@ publish:
   # a release nasce em rascunho e o workflow torna-a pública no fim
   releaseType: draft
 portable:
-  artifactName: "Achievement Gambit Portatil ${version}.${ext}"
+  artifactName: "Ourox Portatil ${version}.${ext}"

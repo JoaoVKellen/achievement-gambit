@@ -201,7 +201,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
         Preços da Steam, da {sourceLink('https://www.allkeyshop.com/', 'Allkeyshop')}
         {v.keys.ggdeals ? <> e do {sourceLink('https://gg.deals/', 'GG.deals')}</> : null}. Nas lojas de keys o preço pode não incluir a taxa de pagamento.
         Comprar abre a página da loja no browser (a Steam abre na app); nas outras lojas abre a Allkeyshop, com o link de cada loja.
-        A Gambit não ganha nada com as compras.
+        O Ourox não ganha nada com as compras.
         {!v.keys.ggdeals && onOpenSettings && (
           <>
             {' '}Para uma segunda opinião, junta a chave gratuita do GG.deals em{' '}

@@ -129,7 +129,7 @@ export function toastBounds(position: ToastPosition, work: Rect, size: { width: 
 export function testToast(dark: boolean): ToastPayload {
   return {
     kind: 'unlock',
-    gameName: 'Achievement Gambit',
+    gameName: 'Ourox',
     name: 'Tudo a postos',
     description: 'É assim que vais ver cada conquista desbloqueada.',
     iconUrl: null,

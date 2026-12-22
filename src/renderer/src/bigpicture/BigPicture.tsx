@@ -458,7 +458,7 @@ function TopBar({ g, pad, tab, showTabs, tabsFocused, onPick, media, avatar, nam
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 40, height: 64, padding: '0 64px', display: 'flex', alignItems: 'center', zIndex: 5 }}>
       <div style={{ width: 460, display: 'flex', alignItems: 'center', gap: 22 }}>
-        <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em' }}>Gambit</span>
+        <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em' }}>Ourox</span>
         {/* saída sempre à vista, para quem está com o rato ou o teclado */}
         <button
           type="button" className="bp-btn bp-glass" onClick={onExit} aria-label="Sair do Big Picture" title="Sair do Big Picture (Esc)"

@@ -18,8 +18,8 @@ import { fmtNum } from '../format'
 import { useTheme } from '../theme'
 import { Banner, GRID_CSS, PlatformChips, bannerImage } from './Profile'
 
-/** Texto do convite, para o amigo que ainda não tem o Gambit (abre na conversa, para enviar ou mudar). */
-export const INVITE_TEXT = 'Experimenta o Gambit: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/achievement-gambit/releases/latest'
+/** Texto do convite, para o amigo que ainda não tem o Ourox (abre na conversa, para enviar ou mudar). */
+export const INVITE_TEXT = 'Experimenta o Ourox: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/achievement-gambit/releases/latest'
 
 const btn = (t: ReturnType<typeof useTheme>, strong = false): React.CSSProperties => ({
   height: 36, padding: '0 16px', borderRadius: 10, border: strong ? 0 : `1px solid ${t.edge}`, background: strong ? '#5865F2' : t.fill,
@@ -66,12 +66,12 @@ export function FriendProfileScreen({ friend, onBack, onChat }: { friend: Friend
         {state.profile ? (
           <>
             <ShortStats p={state.profile} />
-            <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{friend.name} tem uma versão antiga do Gambit: o perfil inteiro aparece quando atualizar.</p>
+            <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{friend.name} tem uma versão antiga do Ourox: o perfil inteiro aparece quando atualizar.</p>
           </>
         ) : (
           <>
-            <p style={{ margin: 0, fontSize: 14, color: t.sub }}>{friend.name} ainda não tem o Gambit, ou não partilha o perfil (Definições › Discord).</p>
-            <button type="button" onClick={() => onChat(INVITE_TEXT)} style={{ ...btn(t, true), alignSelf: 'flex-start' }}>Convidar para o Gambit</button>
+            <p style={{ margin: 0, fontSize: 14, color: t.sub }}>{friend.name} ainda não tem o Ourox, ou não partilha o perfil (Definições › Discord).</p>
+            <button type="button" onClick={() => onChat(INVITE_TEXT)} style={{ ...btn(t, true), alignSelf: 'flex-start' }}>Convidar para o Ourox</button>
           </>
         )}
       </Panel>

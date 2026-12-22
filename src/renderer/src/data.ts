@@ -86,7 +86,7 @@ const NATIVE_EXE_ERRORS: Record<NativeExeError, string | null> = {
   cancelado: null,
   'nao-exe': 'Escolhe o ficheiro .exe do jogo.',
   'nao-encontrado': 'Não foi possível encontrar esse ficheiro.',
-  proibido: 'Esta pasta tem ficheiros de cracks ou de emuladores da Steam: o Gambit não junta jogos assim.',
+  proibido: 'Esta pasta tem ficheiros de cracks ou de emuladores da Steam: o Ourox não junta jogos assim.',
   loja: 'Este jogo abre pela loja onde o tens.'
 }
 

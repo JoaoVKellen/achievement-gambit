@@ -182,7 +182,7 @@ export function useDiscordChat(): DiscordChat {
 }
 
 /** Limite do Social SDK: 72 horas, 200 mensagens, e só se os dois já tiverem usado a app. */
-export const CHAT_LIMIT = 'O Discord só deixa ver aqui as últimas 72 horas, com amigos que também já usaram o Gambit. O resto está no Discord.'
+export const CHAT_LIMIT = 'O Discord só deixa ver aqui as últimas 72 horas, com amigos que também já usaram o Ourox. O resto está no Discord.'
 
 /** Escrever ao amigo escolhido; Enter envia. */
 export function ChatInput({ chat, inputRef, autoFocus = false }: { chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; autoFocus?: boolean }): JSX.Element {

@@ -10,7 +10,7 @@ describe('Game', () => {
     installFakeApi()
     render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
     expect(await screen.findByText('Conquistas oficiais', { selector: 'h2' })).toBeTruthy()
-    expect(screen.getByText('Conquistas Achievement Gambit', { selector: 'h2' })).toBeTruthy()
+    expect(screen.getByText('Conquistas Ourox', { selector: 'h2' })).toBeTruthy()
     expect(screen.getByText('Fim da saga')).toBeTruthy()
     expect(screen.getByText('Lenda nórdica')).toBeTruthy()
 

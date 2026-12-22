@@ -209,7 +209,7 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
-    title: 'Achievement Gambit',
+    title: 'Ourox',
     // sem a moldura nem o menu do Windows: a app desenha a sua barra e o Windows só os botões
     titleBarStyle: 'hidden',
     titleBarOverlay: overlayFor(look),
@@ -595,9 +595,9 @@ function ensureTray(): void {
   if (tray) return
   const icon = app.isPackaged ? join(process.resourcesPath, 'tray.ico') : join(process.cwd(), 'build', 'icon.ico')
   tray = new Tray(icon)
-  tray.setToolTip('Achievement Gambit')
+  tray.setToolTip('Ourox')
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir o Gambit', click: showMainWindow },
+    { label: 'Abrir o Ourox', click: showMainWindow },
     { type: 'separator' },
     { label: 'Sair', click: () => { quitting = true; app.quit() } }
   ]))
@@ -639,7 +639,7 @@ process.on('uncaughtException', (e) => {
     return
   }
   console.error(e)
-  dialog.showErrorBox('Achievement Gambit', `Ocorreu um erro inesperado.\n\n${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)
+  dialog.showErrorBox('Ourox', `Ocorreu um erro inesperado.\n\n${e instanceof Error ? (e.stack ?? e.message) : String(e)}`)
 })
 
 protocol.registerSchemesAsPrivileged([{ scheme: COVER_SCHEME, privileges: { standard: true, secure: true } }])
@@ -803,7 +803,7 @@ if (!app.requestSingleInstanceLock()) {
       void startUpdates(app.isPackaged, () => notifyDataChanged())
     })
     .catch((e) => {
-      dialog.showErrorBox('Achievement Gambit', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)
+      dialog.showErrorBox('Ourox', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)
       app.quit()
     })
   // com um jogo a ser vigiado a app fica viva sem janela e sai quando a recolha final acabar

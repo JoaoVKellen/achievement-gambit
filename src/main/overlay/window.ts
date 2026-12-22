@@ -50,7 +50,7 @@ export function createOverlay(opts: {
       // sem moldura invisível do Windows: a janela tem exatamente o tamanho do ecrã
       thickFrame: false,
       show: false,
-      title: 'Achievement Gambit',
+      title: 'Ourox',
       webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' }
     })
     w.setAlwaysOnTop(true, 'screen-saver')

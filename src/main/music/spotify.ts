@@ -48,7 +48,7 @@ export function pkcePair(): { verifier: string; challenge: string } {
 }
 
 const page = (msg: string): string =>
-  `<!doctype html><meta charset="utf-8"><title>Achievement Gambit</title><body style="font-family:system-ui;background:#1A1C22;color:#E6E8EE;display:grid;place-items:center;height:100vh;margin:0"><p style="font-size:18px">${msg}</p></body>`
+  `<!doctype html><meta charset="utf-8"><title>Ourox</title><body style="font-family:system-ui;background:#1A1C22;color:#E6E8EE;display:grid;place-items:center;height:100vh;margin:0"><p style="font-size:18px">${msg}</p></body>`
 
 function defaultListen(onRequest: (path: string, query: URLSearchParams) => { status: number; html: string }): Promise<{ port: number; close(): void }> {
   const tryPort = (port: number): Promise<{ port: number; close(): void }> =>
@@ -356,7 +356,7 @@ export function createSpotify(deps: SpotifyDeps): Spotify {
               finish({ ok: true })
             })
             .catch(() => finish({ ok: false, error: 'Sem ligação ao Spotify.' }))
-          return { status: 200, html: page('Spotify ligado ao Achievement Gambit. Podes fechar esta janela.') }
+          return { status: 200, html: page('Spotify ligado ao Ourox. Podes fechar esta janela.') }
         })
           .then((srv) => {
             server = srv

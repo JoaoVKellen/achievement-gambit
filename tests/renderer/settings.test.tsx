@@ -182,16 +182,16 @@ describe('Notificações', () => {
   it('Geral: iniciar com o Windows', async () => {
     const api = installFakeApi()
     render(<Settings initialTab="geral" />)
-    const box = (await screen.findByRole('checkbox', { name: 'Iniciar o Gambit com o Windows' })) as HTMLInputElement
+    const box = (await screen.findByRole('checkbox', { name: 'Iniciar o Ourox com o Windows' })) as HTMLInputElement
     expect(box.checked).toBe(false)
     fireEvent.click(box)
     await waitFor(() => expect(api.setOpenAtLogin).toHaveBeenCalledWith(true))
   })
 
-  it('Geral: fechar a janela deixa o Gambit em segundo plano', async () => {
+  it('Geral: fechar a janela deixa o Ourox em segundo plano', async () => {
     const api = installFakeApi()
     render(<Settings initialTab="geral" />)
-    const box = (await screen.findByRole('checkbox', { name: 'Fechar a janela deixa o Gambit em segundo plano' })) as HTMLInputElement
+    const box = (await screen.findByRole('checkbox', { name: 'Fechar a janela deixa o Ourox em segundo plano' })) as HTMLInputElement
     expect(box.checked).toBe(true)
     fireEvent.click(box)
     await waitFor(() => expect(api.setCloseToTray).toHaveBeenCalledWith(false))

@@ -63,7 +63,7 @@ export const LEVEL_MILESTONES: LevelMilestone[] = [
   { level: 70, title: 'Lenda Viva', medal: 'n70', material: 'Esmeralda' },
   { level: 80, title: 'Mítico', medal: 'n80', material: 'Safira' },
   { level: 90, title: 'Imortal', medal: 'n90', material: 'Ametista' },
-  { level: 100, title: 'Gambit Supremo', medal: 'n100', material: 'Obsidiana' }
+  { level: 100, title: 'Ourox Supremo', medal: 'n100', material: 'Obsidiana' }
 ]
 
 export const levelTitlesFor = (level: number): string[] =>

@@ -67,6 +67,8 @@ export function openDatabase(path: string): Db {
   if (!unlockCols.includes('hardcore')) {
     db.exec('ALTER TABLE unlocks ADD COLUMN hardcore INTEGER NOT NULL DEFAULT 0')
   }
+  // migração: a app passou a chamar-se Ourox, e o título do nível 100 mudou com ela
+  db.exec("UPDATE profile SET title = 'Ourox Supremo' WHERE title = 'Gambit Supremo'")
   cacheStatements(db)
   return db
 }

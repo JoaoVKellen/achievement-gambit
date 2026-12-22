@@ -328,7 +328,7 @@ describe('Início › Desafios', () => {
       { id: 2, period: 'semana', kind: 'dias-seguidos', title: '5 dias seguidos', description: 'Joga pelo menos 30 min em 5 dias seguidos.', progress: 5, target: 5, unit: null, xp: 150, rewardTitle: null, completedAt: 10, hintGameId: null, canSwap: false },
       { id: 3, period: 'semana', kind: 'acabar-backlog', title: 'Acaba um jogo do backlog', description: 'O Neon está a 4 conquistas dos 100%.', progress: 0, target: 1, unit: null, xp: 150, rewardTitle: null, completedAt: null, hintGameId: 9, canSwap: true }
     ],
-    month: { id: 4, period: 'mes', kind: 'mes-backlog', title: 'Mestre do Gambit', description: 'Desbloqueia 20 conquistas em jogos do teu backlog.', progress: 9, target: 20, unit: null, xp: 1000, rewardTitle: 'Grão-Mestre', completedAt: null, hintGameId: null, canSwap: false },
+    month: { id: 4, period: 'mes', kind: 'mes-backlog', title: 'Mestre do Ourox', description: 'Desbloqueia 20 conquistas em jogos do teu backlog.', progress: 9, target: 20, unit: null, xp: 1000, rewardTitle: 'Grão-Mestre', completedAt: null, hintGameId: null, canSwap: false },
     weekEndsAt: ends,
     monthEndsAt: Math.floor(new Date(2026, 11, 31, 23, 59, 59).getTime() / 1000),
     swapUsed: false

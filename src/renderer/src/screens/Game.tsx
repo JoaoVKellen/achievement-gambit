@@ -236,7 +236,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         </section>
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Conquistas Achievement Gambit</h2>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Conquistas Ourox</h2>
             <OriginBadge origin="app" platform={null} />
           </div>
           <Panel>

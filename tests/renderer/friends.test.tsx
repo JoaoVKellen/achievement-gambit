@@ -8,10 +8,10 @@ import { cleanFriendPage } from '../../src/shared/friendPage'
 import { INVITE_TEXT } from '../../src/renderer/src/screens/FriendProfile'
 
 describe('Amigos', () => {
-  it('arruma os amigos em A jogar no Gambit, Online e Offline', async () => {
+  it('arruma os amigos em A jogar no Ourox, Online e Offline', async () => {
     installFakeApi()
     render(<Friends />)
-    const playing = await screen.findByRole('region', { name: 'A jogar no Gambit' })
+    const playing = await screen.findByRole('region', { name: 'A jogar no Ourox' })
     expect(within(playing).getByText('Diogo')).toBeTruthy()
     expect(within(playing).getByText(/A jogar Peggle/)).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Online' })).getByText('Rita')).toBeTruthy()
@@ -116,15 +116,15 @@ describe('Amigos', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Diogo' }))
     expect(await screen.findByText('Nível 9 · Caçador')).toBeTruthy()
     expect(screen.getByText('410')).toBeTruthy()
-    expect(screen.getByText(/versão antiga do Gambit/)).toBeTruthy()
+    expect(screen.getByText(/versão antiga do Ourox/)).toBeTruthy()
   })
 
-  it('amigo sem o Gambit: Convidar abre a conversa com o convite escrito', async () => {
+  it('amigo sem o Ourox: Convidar abre a conversa com o convite escrito', async () => {
     installFakeApi()
     render(<Friends />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Rita' }))
-    expect(await screen.findByText(/ainda não tem o Gambit/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Convidar para o Gambit' }))
+    expect(await screen.findByText(/ainda não tem o Ourox/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Convidar para o Ourox' }))
     const box = (await screen.findByLabelText('Mensagem')) as HTMLInputElement
     expect(box.value).toBe(INVITE_TEXT)
   })
@@ -134,7 +134,7 @@ describe('Definições › Discord', () => {
   it('os interruptores guardam-se', async () => {
     const api = installFakeApi()
     render(<DiscordSection />)
-    const box = await screen.findByRole('checkbox', { name: 'Partilhar o meu perfil Gambit com amigos' })
+    const box = await screen.findByRole('checkbox', { name: 'Partilhar o meu perfil Ourox com amigos' })
     expect((box as HTMLInputElement).checked).toBe(true)
     fireEvent.click(box)
     await waitFor(() => expect(api.setDiscordSettings).toHaveBeenCalledWith({ shareProfile: false }))

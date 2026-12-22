@@ -1,6 +1,6 @@
 # Como obter a tua chave da Steam
 
-A Achievement Gambit precisa de uma chave pessoal da Steam Web API para ler as tuas conquistas. É gratuita e demora um minuto.
+O Ourox precisa de uma chave pessoal da Steam Web API para ler as tuas conquistas. É gratuita e demora um minuto.
 
 1. Abre https://steamcommunity.com/dev/apikey com a tua conta Steam.
 2. Em "Domain Name", escreve `localhost`, aceita os termos e carrega em "Register".

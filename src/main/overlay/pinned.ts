@@ -61,7 +61,7 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
       hasShadow: false,
       thickFrame: false,
       show: false,
-      title: 'Achievement Gambit',
+      title: 'Ourox',
       webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' }
     })
     w.setAlwaysOnTop(true, 'screen-saver')

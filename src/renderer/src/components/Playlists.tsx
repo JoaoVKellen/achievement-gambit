@@ -53,7 +53,7 @@ const songs = (n: number | null): string => (n === null ? '' : n === 1 ? '1 mús
 
 const PLAY_ERRORS: Record<Exclude<PlayResult, 'ok'>, string> = {
   'no-device': 'Não encontrámos o Spotify aberto. Abre-o e tenta outra vez.',
-  premium: 'Pôr a tocar a partir do Gambit pede Spotify Premium.',
+  premium: 'Pôr a tocar a partir do Ourox pede Spotify Premium.',
   reconnect: 'Liga outra vez o Spotify em Definições › Música e Discord.',
   limited: 'O Spotify está a limitar os pedidos desta app. Tenta daqui a pouco.',
   failed: 'O Spotify não respondeu. Tenta outra vez.'
@@ -145,7 +145,7 @@ const SEARCH_DELAY_MS = 500
 
 /**
  * As tuas playlists (clicar abre as músicas, o ▶ toca) e uma pesquisa no Spotify inteiro: músicas
- * e playlists, mais as tuas playlists com esse nome. Com o Spotify fechado, o Gambit abre-o primeiro.
+ * e playlists, mais as tuas playlists com esse nome. Com o Spotify fechado, o Ourox abre-o primeiro.
  */
 export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }: {
   lib: MusicLibrary | null; media: MediaState | null; colors: IslandColors; onRetry: () => void; maxHeight?: number
@@ -155,7 +155,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
   const [view, setView] = useState<MusicPlaylist | null>(null)
   const [tracks, setTracks] = useState<MusicTracks | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  // passados 2 s ainda à espera: o Spotify estava fechado e o Gambit está a abri-lo
+  // passados 2 s ainda à espera: o Spotify estava fechado e o Ourox está a abri-lo
   const [slow, setSlow] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const live = useRef(true)

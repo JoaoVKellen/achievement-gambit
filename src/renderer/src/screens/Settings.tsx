@@ -329,10 +329,10 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
       <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...pane(t) }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
           <input type="checkbox" checked={on} onChange={(e) => save(e.target.checked)} />
-          Fechar a janela deixa o Gambit em segundo plano
+          Fechar a janela deixa o Ourox em segundo plano
         </label>
         <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-          Vem ligado. O ícone do Gambit fica sempre junto ao relógio e a app continua a contar as sessões, as conquistas e o atalho do overlay.
+          Vem ligado. O ícone do Ourox fica sempre junto ao relógio e a app continua a contar as sessões, as conquistas e o atalho do overlay.
           Clica no ícone para voltar a abrir; para sair de vez, clica com o botão direito e escolhe Sair.
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
@@ -349,10 +349,10 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
           <>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer', marginTop: 6 }}>
               <input type="checkbox" checked={login} onChange={(e) => saveLogin(e.target.checked)} />
-              Iniciar o Gambit com o Windows
+              Iniciar o Ourox com o Windows
             </label>
             <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-              Ao ligar o PC, o Gambit abre sozinho já em segundo plano, com o ícone junto ao relógio, para contar as sessões desde o primeiro jogo.
+              Ao ligar o PC, o Ourox abre sozinho já em segundo plano, com o ícone junto ao relógio, para contar as sessões desde o primeiro jogo.
             </p>
           </>
         )}
@@ -561,7 +561,7 @@ function NotificationSound({ n, customSound, save }: { n: NotificationSettings; 
       </fieldset>
       {error && <span role="alert" style={{ fontSize: 13, color: t.warn }}>{error}</span>}
       <span style={{ fontSize: 12, color: t.sub, lineHeight: 1.5 }}>
-        Bolha, Blip 8 bits, Arcada e Sino são sons retro feitos para o Gambit. Em Ficheiro meu podes usar um som teu (MP3, WAV ou OGG, até 1 MB), que fica guardado só neste PC.
+        Bolha, Blip 8 bits, Arcada e Sino são sons retro feitos para o Ourox. Em Ficheiro meu podes usar um som teu (MP3, WAV ou OGG, até 1 MB), que fica guardado só neste PC.
       </span>
     </div>
   )
@@ -629,7 +629,7 @@ function HotkeyField({ label, value, fallback, buttonLabel, testId, onSave }: {
     setListening(false)
     void onSave(accel).then((r) => {
       setCurrent(r.hotkey)
-      setMsg(r.ok ? { kind: 'ok', text: `Guardado: ${hotkeyLabel(r.hotkey)}.` } : { kind: 'erro', text: `${hotkeyLabel(accel)} já está a ser usado por outra app ou por outro atalho do Gambit. Fica ${hotkeyLabel(r.hotkey)}.` })
+      setMsg(r.ok ? { kind: 'ok', text: `Guardado: ${hotkeyLabel(r.hotkey)}.` } : { kind: 'erro', text: `${hotkeyLabel(accel)} já está a ser usado por outra app ou por outro atalho do Ourox. Fica ${hotkeyLabel(r.hotkey)}.` })
     }).catch(() => setMsg({ kind: 'erro', text: 'Não foi possível guardar este atalho.' }))
   }
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -786,7 +786,7 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
               setL((cur) => ({ ...cur, chatHotkey: r.hotkey }))
               return r
             }} />
-          <p style={sub}>Abre só a caixa do chat por cima do jogo. Enter envia e Esc volta ao jogo. O Gambit só envia o que escreveres.</p>
+          <p style={sub}>Abre só a caixa do chat por cima do jogo. Enter envia e Esc volta ao jogo. O Ourox só envia o que escreveres.</p>
         </div>
       </Panel>
     </section>
@@ -947,7 +947,7 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
     <section id="atualizacoes" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Atualizações</SectionTitle>
       <p style={{ margin: 0, fontSize: 14, color: t.sub }}>
-        Achievement Gambit {appVersion ? `versão ${appVersion}` : '(versão de desenvolvimento)'}
+        Ourox {appVersion ? `versão ${appVersion}` : '(versão de desenvolvimento)'}
       </p>
       <div>
         <button
@@ -994,7 +994,7 @@ function ToneSwatches({ label, tones, value, onChange }: { label: string; tones:
 
 const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string }[] = [
   { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
-  { key: 'shareProfile', label: 'Partilhar o meu perfil Gambit com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
+  { key: 'shareProfile', label: 'Partilhar o meu perfil Ourox com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
   { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' }
 ]
 

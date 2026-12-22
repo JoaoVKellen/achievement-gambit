@@ -35,7 +35,7 @@ describe('aparência', () => {
     installFakeApi()
     render(<App />)
     const nav = await screen.findByRole('navigation', { name: 'Navegação principal' })
-    expect(nav.textContent).not.toContain('Achievement Gambit')
+    expect(nav.textContent).not.toContain('Ourox')
   })
   it('em Definições escolhe-se o tom do escuro e do claro; o claro passa a ativo', async () => {
     const api = installFakeApi()
