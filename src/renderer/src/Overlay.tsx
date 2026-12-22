@@ -274,6 +274,9 @@ export function OverlayView(): JSX.Element {
 
       {/* Arrumar e fechar ficam sempre no canto, por cima dos widgets */}
       <div className="ov-side" data-peca="botoes" {...lit('botoes')} style={{ ...lit('botoes').style, position: 'absolute', top: 'clamp(20px,4vh,44px)', right: 'clamp(24px,3.2vw,56px)', display: 'flex', gap: 10, zIndex: 10 }}>
+        {!arranging && view?.game && (
+          <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); if (view.game) void api().openGameInApp(view.game.id).catch(() => undefined) }} style={btn}>Abrir no Ourox</button>
+        )}
         {!arranging && (
           <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); setArranging(true) }} style={btn}>Arrumar widgets</button>
         )}

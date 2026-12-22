@@ -1,0 +1,67 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ActivityView } from '../../../shared/api'
+import { solidFor } from '../theme'
+import { clipFrom, type OriginRect } from '../origin'
+import { calm } from './motion'
+
+const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
+
+/** a loja pode demorar minutos (uma atualização): passado isto, a app volta e fica só o pop-up */
+export const STAGE_MAX_MS = 25_000
+export const STAGE_OUT_MS = 450
+
+/**
+ * Ecrã de partida: ao carregar em Jogar, a arte cresce do cartão até encher a janela e fica até o jogo abrir.
+ * Esc ou um clique mostram a app outra vez; o jogo continua a abrir.
+ */
+export function LaunchStage({ activity, title, origin, leaving, onClose }: {
+  activity: ActivityView; title: string; origin: OriginRect | null; leaving: boolean; onClose: () => void
+}): JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const { gameId, steamAppId, coverUrl } = activity
+  const list = [...(steamAppId !== null ? [steamArt(steamAppId, 'library_hero.jpg'), steamArt(steamAppId, 'header.jpg')] : []), ...(coverUrl ? [coverUrl] : [])]
+  const [bad, setBad] = useState(0)
+  const art = list[bad] ?? null
+
+  useLayoutEffect(() => {
+    if (!origin || calm()) return
+    box.current?.animate?.(
+      [{ clipPath: clipFrom(origin) }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }],
+      { duration: 420, easing: 'cubic-bezier(.22,.8,.24,1)' }
+    )
+    // só ao abrir
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const h = setTimeout(() => close.current(), STAGE_MAX_MS)
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return
+      // o Esc é só para este ecrã: não sai também do Big Picture nem da página do jogo
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      close.current()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => { clearTimeout(h); window.removeEventListener('keydown', onKey, true) }
+  }, [])
+
+  return (
+    <div
+      ref={box} role="dialog" aria-modal="true" aria-label={`${title} ${activity.gameName}`} data-testid="launch-stage" onClick={onClose}
+      className={`ag-stage${origin ? '' : ' ag-stage-fade'}${leaving ? ' ag-stage-out' : ''}`}
+      style={{ position: 'fixed', inset: 0, zIndex: 90, overflow: 'hidden', background: solidFor(gameId), color: '#FFFFFF', cursor: 'default' }}
+    >
+      {art && <img key={art} src={art} alt="" onError={() => setBad((n) => n + 1)} className="ag-stage-art" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0.15) 100%)' }} />
+      <div className="ag-stage-text" style={{ position: 'absolute', left: 'clamp(28px,5vw,96px)', right: 'clamp(28px,5vw,96px)', bottom: 'clamp(32px,8vh,96px)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <span role="status" style={{ fontSize: 16, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{title}</span>
+        <span style={{ fontSize: 'clamp(32px,5vw,72px)', lineHeight: 1.05, fontWeight: 700, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{activity.gameName}</span>
+        <div className="ag-stage-line" aria-hidden="true" style={{ width: 'min(320px, 60%)', height: 4, borderRadius: 4 }} />
+        <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>Esc para voltar ao Ourox. O jogo continua a abrir.</span>
+      </div>
+    </div>
+  )
+}

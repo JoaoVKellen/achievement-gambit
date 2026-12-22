@@ -358,6 +358,8 @@ export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'cha
   | { kind: 'closing' } | { kind: 'opening' }
   /** conquistas e desafios para a ilha mostrar */
   | { kind: 'news'; items: ToastPayload[] }
+  /** à janela da app: abre a página deste jogo (botão do overlay) */
+  | { kind: 'open-game'; gameId: number }
 
 /** Botões da ilha, ou { volume } de 0 a 100 */
 export type MediaCommand = 'toggle' | 'next' | 'previous' | { volume: number }
@@ -1098,6 +1100,11 @@ export interface GambitApi {
   /** instalações e arranques em curso (pop-up discreto) */
   getActivities(): Promise<ActivityView[]>
   dismissActivity(id: number): Promise<void>
+  /** resumo do jogo que acabou de fechar, até ser fechado; null se não há */
+  getSessionRecap(): Promise<SessionRecap | null>
+  dismissSessionRecap(): Promise<void>
+  /** overlay: fecha-o e mostra a página do jogo na janela da app */
+  openGameInApp(gameId: number): Promise<void>
   refresh(): Promise<void>
   getSettings(): Promise<SettingsView>
   setSteamKey(key: string): Promise<SetSteamKeyResult>
@@ -1173,6 +1180,22 @@ export interface ActivityView {
   percent: number | null
   bytesDone: number | null
   bytesTotal: number | null
+}
+
+/** Resumo da sessão que acabou de fechar */
+export interface SessionRecap {
+  id: number
+  gameId: number
+  gameName: string
+  steamAppId: number | null
+  coverUrl: string | null
+  seconds: number
+  /** segundos desde epoch */
+  endedAt: number
+  unlocks: number
+  xp: number
+  /** as mais raras, no máximo 3 */
+  top: { name: string; iconUrl: string | null; rarityPct: number | null }[]
 }
 
 /** Métodos que passam por ipcRenderer.invoke (todos menos onDataChanged). */
@@ -1350,6 +1373,9 @@ export const INVOKE_METHODS = [
   'setChosenPlatform',
   'getActivities',
   'dismissActivity',
+  'getSessionRecap',
+  'dismissSessionRecap',
+  'openGameInApp',
   'refresh',
   'getSettings',
   'setSteamKey',

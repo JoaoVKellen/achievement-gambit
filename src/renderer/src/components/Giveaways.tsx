@@ -20,7 +20,7 @@ function GiveawayCard({ g, nowSec }: { g: Giveaway; nowSec: number }): JSX.Eleme
   const t = useTheme()
   const [err, setErr] = useState(false)
   return (
-    <article className="ag-lift" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t, false, false) }}>
+    <article style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t, false, false) }}>
       <div style={{ position: 'relative', aspectRatio: '16 / 9', background: t.fill }}>
         {g.imageUrl && <img src={g.imageUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
         <span style={{ position: 'absolute', top: 10, left: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.6)', color: '#fff', fontSize: 11, fontWeight: 700 }}>{GIVEAWAY_STORE_NAMES[g.store]}</span>

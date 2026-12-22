@@ -31,7 +31,22 @@ export function pane(t: Theme): CSSProperties {
  */
 export const GLASS_CSS = `
 .ag-ambient{transition:opacity .8s ease;will-change:opacity}
-@media (prefers-reduced-motion: reduce){.ag-ambient{transition:none}}
+.ag-hero-art{transition:opacity .7s ease}
+.ag-hero-text{animation:agHeroText .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes agHeroText{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ag-stage-fade{animation:agFade .3s ease both}
+.ag-stage-out{opacity:0;transition:opacity .4s ease;pointer-events:none;animation:none}
+.ag-stage-art{animation:agStageArt 9s cubic-bezier(.2,.6,.3,1) both}
+@keyframes agStageArt{from{transform:scale(1.07)}to{transform:none}}
+.ag-stage-text{animation:agHeroText .5s cubic-bezier(.2,.8,.2,1) .18s both}
+.ag-stage-line{position:relative;overflow:hidden;background:rgba(255,255,255,.22)}
+.ag-stage-line::after{content:"";position:absolute;inset:0 auto 0 0;width:35%;border-radius:4px;background:#FFFFFF;animation:agIndet 1.4s ease-in-out infinite}
+@keyframes agFade{from{opacity:0}to{opacity:1}}
+.ag-recap{animation:agRecap .5s cubic-bezier(.3,1.25,.5,1) both}
+@keyframes agRecap{from{opacity:0;transform:translateY(40px) scale(.96)}to{opacity:1;transform:none}}
+.ag-recap-item{animation:agHeroText .35s cubic-bezier(.2,.8,.2,1) both}
+.ag-slider{transition:transform .2s cubic-bezier(.2,.8,.2,1),width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1),opacity .15s ease,background-color .2s ease}
+@media (prefers-reduced-motion: reduce){.ag-ambient,.ag-hero-art,.ag-slider{transition:none}.ag-hero-text,.ag-stage-fade,.ag-stage-art,.ag-stage-text,.ag-stage-line::after,.ag-recap,.ag-recap-item{animation:none}.ag-stage-out{transition:none}}
 
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}

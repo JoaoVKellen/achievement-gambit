@@ -3,6 +3,7 @@ import type { AchievementView, GameCard, PadKind } from '../../../shared/api'
 import { glyphsFor, moveInGrid, type PadGlyphs, type SwitchConfirm } from '../../../shared/gamepad'
 import { useData } from '../data'
 import { fmtAgo, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
+import { Slider, useFade } from '../components/motion'
 import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
@@ -83,6 +84,20 @@ function Art({ src, id, pos = 'center', style }: { src: string | null; id: numbe
   useEffect(() => setBad(false), [src])
   if (!src || bad) return <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: solidFor(id), ...style }} />
   return <img src={src} alt="" onError={() => setBad(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos, display: 'block', ...style }} />
+}
+
+const BG_FADE_MS = 800
+
+/** Fundo do Big Picture: a arte do jogo em foco aparece por cima da anterior, nítida ou desfocada. */
+function Backdrop({ src, id, sharp }: { src: string | null; id: number | null; sharp: boolean }): JSX.Element {
+  const { shown, under } = useFade(src, BG_FADE_MS)
+  const look = { position: 'absolute', inset: 0, filter: sharp ? 'none' : 'blur(50px) saturate(150%)', transform: sharp ? 'none' : 'scale(1.15)' } as const
+  return (
+    <>
+      {under && <div key={under} data-testid="bp-bg-old" style={look}><Art src={under} id={0} /></div>}
+      {id !== null && <div key={src ?? 'none'} data-testid="bp-bg" className="bp-bg" style={{ ...look, opacity: shown ? 1 : 0 }}><Art src={src} id={id} /></div>}
+    </>
+  )
 }
 
 /** Escala o palco de 1920×1080 para caber na janela (TV a 4K, monitor, janela pequena). */
@@ -287,8 +302,8 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
         style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2, transform: `scale(${scale})`, transformOrigin: 'center', isolation: 'isolate', overflow: 'hidden', background: '#0E0F13' }}
       >
         {/* fundo: arte do jogo em foco */}
-        <div key={bgSrc ?? 'none'} className="bp-bg" aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -2, filter: sharp ? 'none' : 'blur(50px) saturate(150%)', transform: sharp ? 'none' : 'scale(1.15)' }}>
-          {bgGame && <Art src={bgSrc} id={bgGame.id} />}
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -2 }}>
+          <Backdrop src={bgSrc} id={bgGame?.id ?? null} sharp={sharp} />
         </div>
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: gameId !== null ? 'linear-gradient(90deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.7) 40%, rgba(8,9,12,0.1) 75%)' : tab === 0 ? 'linear-gradient(90deg, rgba(8,9,12,0.78) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0) 70%)' : 'rgba(8,9,12,0.5)' }} />
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(0deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.55) 26%, rgba(8,9,12,0) 52%)' }} />
@@ -472,14 +487,15 @@ function TopBar({ g, pad, tab, showTabs, tabsFocused, onPick, media, avatar, nam
         {showTabs && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             {pad && <Shoulder label={g.lb} />}
-            <nav className="bp-glass" aria-label="Separadores" style={{ display: 'flex', gap: 4, padding: 6, borderRadius: 999 }}>
+            <nav className="bp-glass" aria-label="Separadores" style={{ position: 'relative', display: 'flex', gap: 4, padding: 6, borderRadius: 999 }}>
+              <Slider style={{ borderRadius: 999, background: tabsFocused ? '#fff' : 'rgba(255,255,255,0.20)', boxShadow: tabsFocused ? '0 12px 30px rgba(0,0,0,0.4)' : 'none' }} />
               {TABS.map((label, i) => {
                 const sel = i === tab
                 const foc = sel && tabsFocused
                 return (
                   <button
                     key={label} type="button" className="bp-btn bp-fx" aria-current={sel ? 'page' : undefined} onClick={() => onPick(i)}
-                    style={{ padding: '12px 30px', borderRadius: 999, fontSize: 24, fontWeight: 600, background: foc ? '#fff' : sel ? 'rgba(255,255,255,0.20)' : 'transparent', color: foc ? '#0B0C10' : sel ? '#fff' : 'rgba(255,255,255,0.72)', transform: foc ? 'scale(1.08)' : 'none', boxShadow: foc ? '0 12px 30px rgba(0,0,0,0.4)' : 'none' }}
+                    style={{ position: 'relative', padding: '12px 30px', borderRadius: 999, fontSize: 24, fontWeight: 600, color: foc ? '#0B0C10' : sel ? '#fff' : 'rgba(255,255,255,0.72)' }}
                   >{label}</button>
                 )
               })}

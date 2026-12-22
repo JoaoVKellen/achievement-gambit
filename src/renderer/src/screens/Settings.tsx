@@ -11,6 +11,7 @@ import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { SteamFamilySection } from './SteamFamily'
 import { AccountRow, AutoDetectRow } from './Accounts'
 import { ImageKeySection, PriceKeysSection } from './PriceKeys'
+import { Slider } from '../components/motion'
 import { glass, pane } from '../glass'
 import { DiscordConnect } from './Friends'
 import { EmulationSection } from './EmulationSettings'
@@ -230,7 +231,8 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
   }
   return (
     <div role="tablist" aria-label="Partes das definições" onKeyDown={move}
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignSelf: 'flex-start', padding: 4, borderRadius: 16, ...glass(t) }}>
+      style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 4, alignSelf: 'flex-start', padding: 4, borderRadius: 16, ...glass(t) }}>
+      <Slider style={{ borderRadius: 12, background: t.accentBtn }} />
       {SETTINGS_TABS.map((x, i) => {
         const on = x.key === value
         const warn = attention.includes(x.key)
@@ -241,7 +243,7 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
             {...(warn ? { 'aria-description': 'Precisa de atenção' } : {})}
             style={{
               position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 16px', border: 0, borderRadius: 12,
-              background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
+              background: 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
             }}
           >
             {x.label}

@@ -22,6 +22,7 @@ import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
 import { PlatformLabelContext } from './components/PlatformLabel'
 import { TitleBar } from './components/TitleBar'
+import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
 import { BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
@@ -182,19 +183,31 @@ export function App(): JSX.Element {
       setScreen(gameFrom)
     }, gameId)
   }, [gameFrom, gameId, show])
-  // Esc na página do jogo volta atrás, a não ser que haja um painel aberto (é ele que fecha) ou se esteja a escrever
+  // Esc, Alt+seta esquerda e o botão lateral do rato, na página do jogo, voltam atrás, a não ser que haja um painel aberto (é ele que fecha) ou se esteja a escrever
   useEffect(() => {
     if (screen !== 'game' || bigPicture || prompt) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.fullscreenElement) return
+      if (!(e.key === 'Escape' || (e.key === 'ArrowLeft' && e.altKey)) || e.repeat || e.defaultPrevented || document.fullscreenElement) return
       if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
       backFromGame()
     }
     // na captura: corre antes de o painel aberto ouvir o Esc e desaparecer
+    const onMouse = (e: MouseEvent): void => {
+      if (e.button !== 3 || document.fullscreenElement || document.querySelector('[role="dialog"], [role="menu"]')) return
+      e.preventDefault()
+      backFromGame()
+    }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    window.addEventListener('mouseup', onMouse)
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('mouseup', onMouse) }
   }, [screen, bigPicture, prompt, backFromGame])
+  // botão "Abrir no Ourox" do overlay
+  useEffect(() => api().onOverlayEvent((e) => {
+    if (e.kind !== 'open-game') return
+    if (bpRef.current.bigPicture) exitBigPicture()
+    openGame(e.gameId)
+  }), [openGame, exitBigPicture])
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
   // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
   const [lojaKey, setLojaKey] = useState(0)
@@ -301,6 +314,7 @@ export function App(): JSX.Element {
             onYes={() => answerPrompt(true, promptAlways)} onNo={() => answerPrompt(false, false)}
           />
         )}
+        <SessionRecap profile={profile.data} auto={bigPicture} onOpenGame={(id) => { if (bigPicture) exitBigPicture(); openGame(id) }} />
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>

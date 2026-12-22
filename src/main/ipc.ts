@@ -1,4 +1,5 @@
 import type { Db } from './db/database'
+import type { RecapHolder } from './launch/recap'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
 import { battleNetExe, isEaOfferId, PC_STORES, xboxAppId } from './launch/storeLaunch'
@@ -229,6 +230,10 @@ export interface IpcDeps {
   bigPicture?: { set(on: boolean): void }
   /** pop-up discreto de Instalar e Jogar */
   activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
+  /** resumo da última sessão */
+  recap?: Pick<RecapHolder, 'get' | 'clear'>
+  /** mostra a janela da app na página de um jogo */
+  openInApp?(gameId: number): void
 }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged' | 'onOverlayEvent'>
@@ -1171,6 +1176,16 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async dismissActivity(id) {
       deps.activities?.dismiss(requireId(id))
+    },
+
+    getSessionRecap: async () => deps.recap?.get() ?? null,
+
+    async dismissSessionRecap() {
+      deps.recap?.clear()
+    },
+
+    async openGameInApp(gameId) {
+      deps.openInApp?.(requireId(gameId))
     },
 
     async setChosenPlatform(gameId, platform) {

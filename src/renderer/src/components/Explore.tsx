@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ExploreGenre, ExploreItem, ExplorePage, ExplorePreset, ExploreQuery, ExploreSort, ExploreStore } from '../../../shared/api'
 import { IconHeart } from './Icons'
 import { usePlatformNode } from './PlatformLabel'
+import { Slider } from './motion'
 import { Empty, SectionTitle } from './ui'
 import { api } from '../data'
 import { fmtNum, fmtPrice } from '../format'
@@ -181,14 +182,15 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
 function Seg<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string; node?: ReactNode }[]; value: T; onChange: (v: T) => void }): JSX.Element {
   const t = useTheme()
   return (
-    <div role="group" aria-label={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: 3, borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill }}>
+    <div role="group" aria-label={label} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3, padding: 3, borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill }}>
+      <Slider style={{ borderRadius: 999, background: t.accentSoft }} />
       {options.map((o) => {
         const on = o.value === value
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
             {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
-            style={{ height: 26, padding: '0 11px', borderRadius: 999, border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+            style={{ position: 'relative', height: 26, padding: '0 11px', borderRadius: 999, border: 0, background: 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
             {o.node ?? o.label}
           </button>
@@ -354,7 +356,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
   ]
   const chip = (on: boolean) => ({
     display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 13px', borderRadius: 999, border: `1px solid ${t.edge}`,
-    background: on ? t.accentSoft : t.glass, color: on ? t.accentText : t.text, WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)',
+    position: 'relative' as const, background: on ? 'transparent' : t.glass, color: on ? t.accentText : t.text, ...(on ? {} : { WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)' }),
     font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' as const
   })
 
@@ -368,6 +370,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
         </span>
       </div>
       <div role="group" aria-label="Predefinições" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, position: 'relative' }}>
+        <Slider style={{ borderRadius: 999, background: t.accentSoft }} />
         {CHIPS.map((p) => (
           <button key={p} type="button" aria-pressed={f.preset === p} onClick={() => set({ preset: p })} className="ag-chip" style={chip(f.preset === p)}>
             <PresetIcon p={p} />
@@ -375,7 +378,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
           </button>
         ))}
         <span style={{ position: 'relative', display: 'inline-flex' }}>
-          <button type="button" data-more-toggle="" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)} className="ag-chip" style={chip(more || extra > 0)}>
+          <button type="button" data-more-toggle="" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)} className="ag-chip" style={{ ...chip(more || extra > 0), ...(more || extra > 0 ? { background: t.accentSoft } : {}) }}>
             <svg {...SV}><path d="M12 5v14M5 12h14" /></svg>
             Mais
             {extra > 0 && <span style={{ minWidth: 16, height: 16, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', fontSize: 10, fontWeight: 800, lineHeight: '16px', textAlign: 'center' }}>{extra}</span>}

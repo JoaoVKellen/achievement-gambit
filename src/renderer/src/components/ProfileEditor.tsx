@@ -11,6 +11,7 @@ import { glass } from '../glass'
 import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc } from '../look'
 import { useTheme, type Theme } from '../theme'
 import { IconImage, IconLock } from './Icons'
+import { Slider as SlidingPill } from './motion'
 import { TITLE_BAR_HEIGHT } from './TitleBar'
 
 /** Gradientes dos banners pré-definidos (o "montanhas" é uma imagem). */
@@ -169,14 +170,15 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
           <h2 id="pers-h" style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
           <span style={{ fontSize: 12, color: t.sub }}>Vês cada mudança logo no perfil. O que estiver bloqueado abre com o nível.</span>
         </div>
-        <div role="tablist" aria-label="Partes do perfil" style={{ display: 'flex', gap: 4, margin: '0 18px', padding: 3, borderRadius: 12, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
+        <div role="tablist" aria-label="Partes do perfil" style={{ position: 'relative', display: 'flex', gap: 4, margin: '0 18px', padding: 3, borderRadius: 12, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
+          <SlidingPill style={{ borderRadius: 9, background: t.accentBtn }} />
           {TABS.map((x, i) => {
             const on = tab === x.key
             return (
               <button
                 key={x.key} ref={(el) => { tabs.current[i] = el }} type="button" role="tab" id={`pf-tab-${x.key}`} aria-selected={on} aria-controls="pf-tabpanel"
                 tabIndex={on ? 0 : -1} onClick={() => setTab(x.key)} onKeyDown={(e) => onTabKey(e, i)}
-                style={{ flex: 1, height: 30, border: 0, borderRadius: 9, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.sub }}
+                style={{ position: 'relative', flex: 1, height: 30, border: 0, borderRadius: 9, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? '#FFFFFF' : t.sub }}
               >
                 {x.name}
               </button>

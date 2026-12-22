@@ -4,6 +4,7 @@ import { fmtDay, fmtHours } from '../format'
 import { actionLabel, mainPlatform } from '../launch'
 import { useAmbientArt } from '../ambient'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
+import { useFade } from './motion'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
 
@@ -22,6 +23,20 @@ export function heroSlides(recent: GameCard[], news: NewsItem[]): HeroSlide[] {
 
 const ROTATE_MS = 8000
 
+const ART_FADE_MS = 700
+const ART_STYLE = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 40%' } as const
+
+/** A arte do destaque: a nova aparece por cima da anterior, sem passar pela cor lisa. */
+function HeroArt({ art, onFail }: { art: string | null; onFail: () => void }): JSX.Element {
+  const { shown, under } = useFade(art, ART_FADE_MS, onFail)
+  return (
+    <>
+      {under && <img key={under} src={under} alt="" data-testid="hero-art-old" className="ag-hero-art" style={ART_STYLE} />}
+      {art && <img key={art} src={art} alt="" data-testid="hero-art" className="ag-hero-art" onError={onFail} style={{ ...ART_STYLE, opacity: shown ? 1 : 0 }} />}
+    </>
+  )
+}
+
 /** Banner grande do Início: roda sozinho, para com o rato ou o foco por cima, e muda pelas setas ou pelos traços. */
 export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
   slides: HeroSlide[]
@@ -33,6 +48,9 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
   const [idx, setIdx] = useState(0)
   const [hold, setHold] = useState(false)
   const [failed, setFailed] = useState<Record<string, boolean>>({})
+  /** o primeiro destaque já nasce no sítio; os seguintes entram a deslizar */
+  const first = useRef<string | null>(null)
+  const fail = (k: string): void => setFailed((f) => (f[k] ? f : { ...f, [k]: true }))
   const reduce = useRef(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   const n = slides.length
   useEffect(() => { if (idx >= n) setIdx(0) }, [n, idx])
@@ -55,6 +73,8 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
     : appId !== null ? steamArt(appId, 'header.jpg')
       : s.kind === 'game' ? s.game.coverUrl : null
   const go = (i: number): void => setIdx((i + n) % n)
+  if (first.current === null) first.current = key
+  if (first.current !== key) first.current = ''
 
   let tag: string, title: string, line: string, pct: number | null = null
   if (s.kind === 'game') {
@@ -80,10 +100,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
       onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       style={{ position: 'relative', height: 340, borderRadius: 22, overflow: 'hidden', border: `1px solid ${t.edge}`, boxShadow: '0 18px 40px rgba(0,0,0,0.30)', background: solidFor(gameId), color: '#FFFFFF' }}
     >
-      {art && (
-        <img key={key} src={art} alt="" className="ag-hero-art" onError={() => setFailed((f) => ({ ...f, [key]: true }))}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 40%' }} />
-      )}
+      <HeroArt art={art} onFail={() => fail(key)} />
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(12,13,18,0.92) 0%, rgba(12,13,18,0.74) 36%, rgba(12,13,18,0.12) 70%, rgba(12,13,18,0) 100%), linear-gradient(0deg, rgba(12,13,18,0.55) 0%, rgba(12,13,18,0) 45%)' }} />
 
       {n > 1 && (
@@ -104,6 +121,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
       )}
 
       <div style={{ position: 'absolute', left: 28, bottom: 26, width: 'min(500px, 56%)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div key={key} className={first.current === key ? undefined : 'ag-hero-text'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: s.kind === 'game' ? t.accentBright : '#8FE3B4' }}>{tag}</span>
         <h2 style={{ margin: 0, fontSize: 36, lineHeight: 1.08, fontWeight: 800, letterSpacing: '-0.02em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{title}</h2>
         {line && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: '#D3D7E0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{line}</p>}
@@ -112,6 +130,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
             <div style={{ width: `${pct}%`, height: 5, borderRadius: 5, background: t.accentBright }} />
           </div>
         )}
+        </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
           {s.kind === 'game' ? (
             <>

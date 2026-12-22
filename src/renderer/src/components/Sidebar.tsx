@@ -5,6 +5,7 @@ import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconFriends, IconGear, IconGrid, IconHome, IconTag, IconTrophy, IconUser } from './Icons'
 import { ProgressBar } from './ProgressBar'
+import { Slider } from './motion'
 
 export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'discover' | 'friends' | 'profile' | 'settings'
 
@@ -36,16 +37,16 @@ export function Sidebar({
         aria-label="Navegação principal"
         style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', padding: '6px 0 12px 0', display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Slider style={{ borderRadius: 12, background: t.accentSoft, boxShadow: `inset 0 0 0 1px ${t.edge}` }} />
           {ITEMS.map((i) => {
             const on = active === i.key || active === i.also
             return (
               <button
                 key={i.key} type="button" onClick={() => onNavigate(i.key)} aria-current={on ? 'page' : undefined} className="ag-nav"
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 12, minHeight: 42, padding: '0 12px', border: 0, borderRadius: 12, font: 'inherit', fontSize: 14,
-                  cursor: 'pointer', textAlign: 'left', color: on ? t.accentText : t.text, background: on ? t.accentSoft : 'transparent', fontWeight: on ? 600 : 400,
-                  boxShadow: on ? `inset 0 0 0 1px ${t.edge}` : 'none'
+                  position: 'relative', display: 'flex', alignItems: 'center', gap: 12, minHeight: 42, padding: '0 12px', border: 0, borderRadius: 12, font: 'inherit', fontSize: 14,
+                  cursor: 'pointer', textAlign: 'left', color: on ? t.accentText : t.text, background: 'transparent', fontWeight: on ? 600 : 400
                 }}
               >
                 {i.icon}{i.label}
@@ -82,13 +83,14 @@ function SidebarRail({ profile, active, onNavigate }: { profile: ProfileView | n
   return (
     <div style={{ width: '100%', boxSizing: 'border-box', padding: '16px 6px 16px 16px', display: 'flex', minHeight: '100%' }}>
       <nav aria-label="Navegação principal" style={{ flex: 1, padding: '6px 0 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, color: t.text }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Slider style={{ borderRadius: 12, background: t.accentSoft, boxShadow: `inset 0 0 0 1px ${t.edge}` }} />
           {ITEMS.map((i) => {
             const on = active === i.key || active === i.also
             return (
               <button
                 key={i.key} type="button" onClick={() => onNavigate(i.key)} aria-current={on ? 'page' : undefined} aria-label={i.label} title={i.label} className="ag-nav"
-                style={{ width: 44, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 12, cursor: 'pointer', color: on ? t.accentText : t.text, background: on ? t.accentSoft : 'transparent', boxShadow: on ? `inset 0 0 0 1px ${t.edge}` : 'none' }}
+                style={{ position: 'relative', width: 44, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 12, cursor: 'pointer', color: on ? t.accentText : t.text, background: 'transparent' }}
               >
                 {i.icon}
               </button>

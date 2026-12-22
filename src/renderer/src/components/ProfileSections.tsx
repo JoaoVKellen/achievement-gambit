@@ -11,6 +11,7 @@ import { actionLabel, useLauncherOptional } from '../launch'
 import { bannerSources } from '../screens/Game'
 import { PLATFORM_NAMES, solidFor, useTheme, type Theme } from '../theme'
 import { IconCheck, IconTrophy } from './Icons'
+import { Slider } from './motion'
 import { RarityPill } from './RarityPill'
 
 /** Dicas ao passar o rato, pulsar do "a jogar" e cartões que sobem. Param com "reduzir movimento". */
@@ -66,12 +67,13 @@ export function Pills<T extends string>({ label, value, options, onChange }: {
 }): JSX.Element {
   const t = useTheme()
   return (
-    <div role="group" aria-label={label} style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 999, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
+    <div role="group" aria-label={label} style={{ position: 'relative', display: 'flex', gap: 2, padding: 3, borderRadius: 999, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
+      <Slider style={{ borderRadius: 999, background: t.accentBtn }} />
       {options.map((o) => {
         const on = o.value === value
         return (
           <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
-            style={{ height: 24, padding: '0 10px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.sub }}>
+            style={{ position: 'relative', height: 24, padding: '0 10px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? '#FFFFFF' : t.sub }}>
             {o.label}
           </button>
         )

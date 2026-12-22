@@ -50,7 +50,7 @@ function WeekCard({ c, onSwap, busy, onOpenBacklog }: { c: ChallengeView; onSwap
   const done = c.completedAt !== null
   return (
     <div
-      data-testid="challenge" className="ag-lift"
+      data-testid="challenge"
       style={{ flex: '1 1 260px', minWidth: 0, borderRadius: 20, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, ...glass(t) }}
     >
       <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>

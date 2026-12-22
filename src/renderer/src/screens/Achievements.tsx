@@ -102,7 +102,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
       {tab === 'backlog' ? <Backlog onOpenGame={onOpenGame ?? (() => undefined)} /> : (<>
 
       <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: 20, ...pane(t) }}>
-        <div className="ag-pop" style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
+        <div style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
           <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={`Nível ${p?.level ?? 1}, ${Math.round(pct * 100)}% do caminho para o nível seguinte`}>
             <circle cx="64" cy="64" r={R} fill="none" stroke={t.fill} strokeWidth="12" />
             <circle cx="64" cy="64" r={R} fill="none" stroke={t.ring} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 64 64)" />
@@ -191,11 +191,11 @@ function RecentCard({ a }: { a: AchievementView }): JSX.Element {
   const t = useTheme()
   const c = rarityIconColors(a.rarityTier, t)
   return (
-    <div className="ag-lift ag-shine" tabIndex={0} style={{ borderRadius: 22, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...glass(t) }}>
+    <div style={{ borderRadius: 22, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...glass(t) }}>
       {a.iconUrl ? (
-        <img className="ag-pop" src={a.iconUrl} alt="" width={64} height={64} style={{ borderRadius: 16 }} />
+        <img src={a.iconUrl} alt="" width={64} height={64} style={{ borderRadius: 16 }} />
       ) : (
-        <div aria-hidden="true" className="ag-pop" style={{ width: 64, height: 64, borderRadius: 16, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconTrophy size={30} /></div>
+        <div aria-hidden="true" style={{ width: 64, height: 64, borderRadius: 16, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconTrophy size={30} /></div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ fontSize: 15, fontWeight: 700 }}>{a.name}</span>

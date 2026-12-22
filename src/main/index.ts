@@ -25,6 +25,7 @@ import { createNativeDetector } from './platform/native'
 import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses, closeProcessShell } from './launch/sessions'
+import { RecapHolder, sessionRecap } from './launch/recap'
 import { ExeIndex } from './launch/exeIndex'
 import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
@@ -54,7 +55,7 @@ import { STEAM_STORE_PARTITION, STEAM_TOKEN_URL, parseToken, steamFamilyLogin } 
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import type { Fetch } from './accounts/types'
-import { DATA_CHANGED_CHANNEL, type Appearance, type ToastPayload } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, OVERLAY_EVENT_CHANNEL, type Appearance, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
@@ -437,6 +438,8 @@ const cycleRunner = createCoalescingRunner(
 )
 const runCycle = (): Promise<void> => cycleRunner.run()
 
+const recap = new RecapHolder(() => Math.floor(Date.now() / 1000))
+
 /** Recolhas ao fechar um jogo ainda a decorrer (a app não sai antes de acabarem). */
 let pendingCloseSyncs = 0
 
@@ -466,6 +469,7 @@ function startBackground(): void {
     // sem caminho legível (anti-batota) ou por outro caminho, o jogo reconhece-se pelos executáveis da pasta
     exesOf: (dir) => exeIndex.get(dir),
     onSessionStarted: (gameId) => {
+      recap.clear()
       notifyDataChanged()
       discordPlaying(gameId)
     },
@@ -483,6 +487,12 @@ function startBackground(): void {
           console.warn('Recolha ao fechar o jogo falhou', e)
         } finally {
           pendingCloseSyncs--
+          try {
+            // só depois da recolha, para as conquistas da sessão já contarem; com outro jogo aberto não se interrompe
+            if (watcher.runningGames().length === 0) recap.set(sessionRecap(db, gameId))
+          } catch (e) {
+            console.warn('Resumo da sessão falhou', e)
+          }
           flushNotifications()
           notifyDataChanged()
           quitIfIdle()
@@ -590,6 +600,18 @@ function showMainWindow(): void {
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
+}
+/** Botão do overlay: a janela da app na página do jogo. */
+function openInApp(gameId: number): void {
+  overlay.hide()
+  const fresh = !mainWindow || mainWindow.isDestroyed()
+  showMainWindow()
+  const w = mainWindow
+  if (!w) return
+  const tell = (): void => { if (!w.isDestroyed()) w.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'open-game', gameId }) }
+  // uma janela acabada de criar ainda não está a ouvir
+  if (fresh) w.webContents.once('did-finish-load', () => setTimeout(tell, 300))
+  else tell()
 }
 function ensureTray(): void {
   if (tray) return
@@ -751,6 +773,8 @@ if (!app.requestSingleInstanceLock()) {
           },
           notifications: { test: () => toaster.show([testToast(readAppearance(db).mode !== 'claro')]) },
           activities: { start: (a) => activities.start(a), list: () => activities.list(), dismiss: (id) => activities.dismiss(id), wake: () => void activities.tick() },
+          recap,
+          openInApp,
           overlay: {
             data: () => overlayView(db, watcher.runningGames()),
             media: () => mediaBridge.state(),

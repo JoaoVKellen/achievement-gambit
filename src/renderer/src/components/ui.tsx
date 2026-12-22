@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { glass, pane } from '../glass'
 import { useTheme } from '../theme'
+import { Slider } from './motion'
 
 export function Segmented<T extends string>({
   options, value, onChange, label
@@ -10,14 +11,15 @@ export function Segmented<T extends string>({
 }): JSX.Element {
   const t = useTheme()
   return (
-    <div role="group" aria-label={label} style={{ display: 'flex', alignSelf: 'flex-start', padding: 4, borderRadius: 999, flexWrap: 'wrap', ...glass(t) }}>
+    <div role="group" aria-label={label} style={{ position: 'relative', display: 'flex', alignSelf: 'flex-start', padding: 4, borderRadius: 999, flexWrap: 'wrap', ...glass(t) }}>
+      <Slider style={{ borderRadius: 999, background: t.accentBtn }} />
       {options.map((o) => {
         const on = o.value === value
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)} className="ag-chip"
             {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
-            style={{ height: 34, padding: '0 16px', border: 0, borderRadius: 999, background: on ? t.accentBtn : 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+            style={{ position: 'relative', height: 34, padding: '0 16px', border: 0, borderRadius: 999, background: 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
             {o.node ?? o.label}
           </button>
@@ -35,7 +37,7 @@ export function Panel({ children, style }: { children: ReactNode; style?: CSSPro
 export function StatTile({ label, value, color }: { label: string; value: string; color?: string }): JSX.Element {
   const t = useTheme()
   return (
-    <div className="ag-lift" style={{ borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...pane(t) }}>
+    <div style={{ borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...pane(t) }}>
       <span style={{ fontSize: 12, color: t.sub }}>{label}</span>
       <span style={{ fontSize: 22, fontWeight: 700, color }}>{value}</span>
     </div>
@@ -94,14 +96,15 @@ export function Chips<T extends string>({
 }): JSX.Element {
   const t = useTheme()
   return (
-    <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+    <div role="group" aria-label={label} style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <Slider style={{ borderRadius: 999, background: t.accentSoft }} />
       {options.map((o) => {
         const on = o.value === value
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)} className="ag-chip"
             {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
-            style={{ height: 32, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: on ? t.accentSoft : t.glass, color: on ? t.accentText : t.text, WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+            style={{ position: 'relative', height: 32, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: on ? 'transparent' : t.glass, color: on ? t.accentText : t.text, ...(on ? {} : { WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)' }), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
             {o.node ?? o.label}
           </button>

@@ -4,6 +4,8 @@ import type { EmulatorId } from '../../shared/emulation'
 import { systemInfo } from '../../shared/emulation'
 import { ProgressBar } from './components/ProgressBar'
 import { PlatformLabel } from './components/PlatformLabel'
+import { LaunchStage, STAGE_OUT_MS } from './components/LaunchStage'
+import { artOrigin, trackOrigin, type OriginRect } from './origin'
 import { api, launchMessage, nativeExeMessage } from './data'
 import { glass } from './glass'
 import { PLATFORM_SHORT, solidFor, useTheme } from './theme'
@@ -98,6 +100,11 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
   const [emuPending, setEmuPending] = useState<EmuPending | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [poke, setPoke] = useState(0)
+  /** jogo em que se carregou em Jogar, e de onde: o ecrã de partida espera pela atividade dele */
+  const [armed, setArmed] = useState<{ gameId: number; origin: OriginRect | null } | null>(null)
+  const [items, setItems] = useState<ActivityView[]>([])
+  useEffect(trackOrigin, [])
+  const arm = useCallback((gameId: number, origin: OriginRect | null) => setArmed({ gameId, origin }), [])
 
   useEffect(() => {
     if (!error) return
@@ -107,6 +114,8 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   const run = useCallback(async (g: LaunchGame, kind: LaunchKind, p?: Platform): Promise<void> => {
     setError(null)
+    // agora: a loja pode demorar a responder e a lista pode entretanto mexer-se
+    const origin = artOrigin(g.id)
     try {
       const r: LaunchResult = kind === 'play' ? await api().play(g.id, p) : await api().install(g.id, p as Platform)
       if (r.error === 'escolher-emulador' && r.emulators && r.emulators.length > 0) {
@@ -114,11 +123,12 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
         return
       }
       setError(launchMessage(r))
+      if (r.ok && kind === 'play') arm(g.id, origin)
     } catch {
       setError('Não foi possível abrir o jogo.')
     }
     setPoke((n) => n + 1)
-  }, [])
+  }, [arm])
 
   const start = useCallback(
     async (g: LaunchGame, kind: LaunchKind = g.installed ? 'play' : 'install', platform?: Platform): Promise<void> => {
@@ -173,17 +183,38 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
           onCancel={() => setEmuPending(null)}
           onChoose={(id, remember) => {
             const { game } = emuPending
+            const origin = artOrigin(game.id)
             setEmuPending(null)
             setError(null)
             void api().playEmulated(game.id, id, remember)
-              .then((r) => setError(launchMessage(r)), () => setError('Não foi possível abrir o jogo.'))
+              .then((r) => { setError(launchMessage(r)); if (r.ok) arm(game.id, origin) }, () => setError('Não foi possível abrir o jogo.'))
               .finally(() => setPoke((n) => n + 1))
           }}
         />
       )}
-      <ActivityToasts poke={poke} error={error} onCloseError={() => setError(null)} />
+      <Stage armed={armed} items={items} onDone={() => setArmed(null)} />
+      <ActivityToasts poke={poke} error={error} onCloseError={() => setError(null)} onItems={setItems} quiet={armed?.gameId ?? null} />
     </LaunchContext.Provider>
   )
+}
+
+/** Mostra o ecrã de partida enquanto o jogo escolhido está a abrir, e deixa-o sair com calma. */
+function Stage({ armed, items, onDone }: { armed: { gameId: number; origin: OriginRect | null } | null; items: ActivityView[]; onDone: () => void }): JSX.Element | null {
+  const live = armed ? items.find((a) => a.gameId === armed.gameId && a.kind === 'play') ?? null : null
+  const [shown, setShown] = useState<{ activity: ActivityView; origin: OriginRect | null } | null>(null)
+  const opening = live?.phase === 'a-iniciar'
+  useEffect(() => {
+    if (live && armed && (opening || shown?.activity.id === live.id)) setShown({ activity: live, origin: armed.origin })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, armed, opening])
+  useEffect(() => {
+    if (!shown || opening) return
+    const h = setTimeout(() => { setShown(null); onDone() }, STAGE_OUT_MS)
+    return () => clearTimeout(h)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown !== null, opening])
+  if (!shown) return null
+  return <LaunchStage key={shown.activity.id} activity={shown.activity} title={activityText(shown.activity).title} origin={shown.origin} leaving={!opening} onClose={onDone} />
 }
 
 /** Pop-up a perguntar a loja quando o jogo está em várias. */
@@ -356,8 +387,14 @@ export function activityText(a: ActivityView): { title: string; detail: string |
 
 /** Pop-ups discretos no canto: instalações e arranques em curso, e erros ao abrir. */
 export function ActivityToasts({
-  poke, error, onCloseError
-}: { poke: number; error: string | null; onCloseError: () => void }): JSX.Element | null {
+  poke, error, onCloseError, onItems, quiet = null
+}: {
+  poke: number; error: string | null; onCloseError: () => void
+  /** as atividades a decorrer, a cada leitura */
+  onItems?: (items: ActivityView[]) => void
+  /** jogo cujo arranque já enche a janela: o pop-up dele não aparece por cima */
+  quiet?: number | null
+}): JSX.Element | null {
   const t = useTheme()
   const [items, setItems] = useState<ActivityView[]>([])
   const launcher = useContext(LaunchContext)
@@ -377,7 +414,11 @@ export function ActivityToasts({
     return () => clearInterval(id)
   }, [items.length, load])
 
-  if (items.length === 0 && !error) return null
+  const tell = useRef(onItems)
+  tell.current = onItems
+  useEffect(() => { tell.current?.(items) }, [items])
+  const listed = items.filter((a) => !(a.gameId === quiet && a.phase === 'a-iniciar'))
+  if (listed.length === 0 && !error) return null
   const close = (id: number): void => {
     setItems((xs) => xs.filter((x) => x.id !== id))
     void api().dismissActivity(id).catch(() => undefined)
@@ -390,7 +431,7 @@ export function ActivityToasts({
           <CloseButton onClick={onCloseError} />
         </div>
       )}
-      {items.map((a) => {
+      {listed.map((a) => {
         const { title, detail } = activityText(a)
         const art = a.steamAppId !== null ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${a.steamAppId}/header.jpg` : a.coverUrl
         const busy = a.phase === 'a-abrir' || a.phase === 'a-instalar' || a.phase === 'a-iniciar'
