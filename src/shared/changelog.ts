@@ -6,7 +6,8 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'Overlay vivo: o vidro dos widgets fica claro ou escuro conforme a luz do jogo, com o texto sempre legível. A app reduz o ecrã a 32 por 18 pontos, só na memória: nada é guardado nem enviado. Desliga-se em Definições, na secção do overlay, em "Seguir a luz do jogo".',
       'Ao abrir o overlay, os widgets saem da ilha da música, e ao fechar voltam para ela. O rato e o teclado voltam logo ao jogo.',
       'Ilha no jogo: uma pílula com a nota musical fica por cima do jogo e cresce para mostrar conquistas, mensagens do Discord (com duas respostas rápidas), o nome do jogo ao abrir e a música que começa. Passa o rato por cima para abrir o leitor.',
-      'Se a ilha te incomodar, desliga "Ilha no jogo" em Definições: as conquistas voltam a aparecer no pop-up do canto.'
+      'Se a ilha te incomodar, desliga "Ilha no jogo" em Definições: as conquistas voltam a aparecer no pop-up do canto.',
+      'Big Picture: um botão do comando carregado mal os jogos aparecem já não se perde.'
     ]
   },
   {

@@ -29,7 +29,7 @@ function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' 
     </LaunchProvider>
   )
   const press = (a: PadEvent): void => { act(() => ref.current?.(a)) }
-  return { api, press, onExit }
+  return { api, press, onExit, ref }
 }
 
 describe('Big Picture', () => {
@@ -62,6 +62,25 @@ describe('Big Picture', () => {
     expect(screen.queryByRole('button', { name: /Jogar/ })).toBeNull()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dark Souls')
     expect(game.id).toBe(1)
+  })
+
+  it('A carregado no instante em que os jogos aparecem já abre o jogo', async () => {
+    const { api, ref } = setup()
+    // o observador corre logo a seguir ao desenho, antes dos efeitos que o React deixa para depois
+    let pressed = false
+    const seen = new MutationObserver(() => {
+      if (pressed || !document.querySelector('button[aria-label="Hades"]')) return
+      pressed = true
+      ref.current?.('confirm')
+    })
+    seen.observe(document.body, { childList: true, subtree: true })
+    try {
+      await screen.findByRole('button', { name: 'Hades' })
+      expect(pressed).toBe(true)
+      await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(1))
+    } finally {
+      seen.disconnect()
+    }
   })
 
   it('os ombros mudam de separador e o terceiro botão filtra os instalados', async () => {

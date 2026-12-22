@@ -8,6 +8,7 @@ As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra d
 - Ao abrir o overlay, os widgets saem da ilha da música, e ao fechar voltam para ela. O rato e o teclado voltam logo ao jogo.
 - Ilha no jogo: uma pílula com a nota musical fica por cima do jogo e cresce para mostrar conquistas, mensagens do Discord (com duas respostas rápidas), o nome do jogo ao abrir e a música que começa. Passa o rato por cima para abrir o leitor.
 - Se a ilha te incomodar, desliga "Ilha no jogo" em Definições: as conquistas voltam a aparecer no pop-up do canto.
+- Big Picture: um botão do comando carregado mal os jogos aparecem já não se perde.
 
 ## 0.19.6
 

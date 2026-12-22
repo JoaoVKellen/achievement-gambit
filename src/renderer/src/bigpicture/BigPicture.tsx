@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
 import type { AchievementView, GameCard, PadKind } from '../../../shared/api'
 import { glyphsFor, moveInGrid, type PadGlyphs, type SwitchConfirm } from '../../../shared/gamepad'
 import { useData } from '../data'
@@ -224,7 +224,8 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cc, ccIdx, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, launcher, media, exit])
 
-  useEffect(() => {
+  // com o desenho e não depois dele: um botão carregado logo que os jogos aparecem já os encontra
+  useLayoutEffect(() => {
     actionRef.current = (a) => { setPointer(false); handle(a) }
     return () => { actionRef.current = null }
   }, [actionRef, handle])
