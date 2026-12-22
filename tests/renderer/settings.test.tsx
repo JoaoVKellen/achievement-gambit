@@ -196,5 +196,12 @@ describe('Notificações', () => {
     fireEvent.click(box)
     await waitFor(() => expect(api.setCloseToTray).toHaveBeenCalledWith(false))
   })
+
+  it('Geral: mostra o registo da app para o mandar', async () => {
+    const api = installFakeApi()
+    render(<Settings initialTab="geral" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar o registo da app' }))
+    await waitFor(() => expect(api.showLogFile).toHaveBeenCalled())
+  })
 })
 

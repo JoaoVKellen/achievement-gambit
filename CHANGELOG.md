@@ -6,6 +6,7 @@ As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra d
 
 - Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.
 - Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don't have access".
+- Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.
 
 ## 0.18.4
 

@@ -9,7 +9,10 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? 
 export const detectEpic: Detector = async ({ fs, log }) => {
   let files: string[]
   try {
-    if (!(await fs.exists(MANIFESTS))) return []
+    if (!(await fs.exists(MANIFESTS))) {
+      log(`Epic: sem pasta de manifestos (${MANIFESTS})`)
+      return []
+    }
     files = await fs.list(MANIFESTS)
   } catch (e) {
     log(`Epic: pasta de manifestos ilegível (${MANIFESTS}): ${String(e)}`)
@@ -43,5 +46,6 @@ export const detectEpic: Detector = async ({ fs, log }) => {
       log(`Epic: manifesto ignorado (${manifest}): ${String(e)}`)
     }
   }
+  log(`Epic: ${games.length} jogo(s) instalado(s) em ${MANIFESTS} (${files.length} ficheiro(s))`)
   return games
 }

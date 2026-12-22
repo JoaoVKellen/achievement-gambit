@@ -327,6 +327,16 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
           Vem ligado. O ícone do Gambit fica sempre junto ao relógio e a app continua a contar as sessões, as conquistas e o atalho do overlay.
           Clica no ícone para voltar a abrir; para sair de vez, clica com o botão direito e escolhe Sair.
         </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button" className="ag-btn"
+            onClick={() => void api().showLogFile().catch(() => undefined)}
+            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+          >
+            Mostrar o registo da app
+          </button>
+          <span style={{ fontSize: 13, color: t.sub }}>Quando um jogo não abre ou não aparece, manda-nos o ficheiro registo.txt.</span>
+        </div>
         {login !== null && (
           <>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer', marginTop: 6 }}>

@@ -246,6 +246,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setNotifications: vi.fn(async () => undefined),
     setCloseToTray: vi.fn(async () => undefined),
     setOpenAtLogin: vi.fn(async () => undefined),
+    showLogFile: vi.fn(async () => undefined),
     addGameFolder: vi.fn(async () => 'E:\\Coisas\\Jogos'),
     removeGameFolder: vi.fn(async () => undefined),
     testNotification: vi.fn(async () => undefined),

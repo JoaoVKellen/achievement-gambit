@@ -1134,6 +1134,8 @@ export interface GambitApi {
   /** fechar a janela deixa a app em segundo plano */
   setCloseToTray(on: boolean): Promise<void>
   setOpenAtLogin(on: boolean): Promise<void>
+  /** mostra o registo da app (registo.txt) no Explorador, para o mandar quando algo falha */
+  showLogFile(): Promise<void>
   /** Big Picture: ecrã inteiro ligado ou desligado */
   setBigPicture(on: boolean): Promise<void>
   setBigPictureSettings(p: Partial<BigPictureSettings>): Promise<BigPictureSettings>
@@ -1387,6 +1389,7 @@ export const INVOKE_METHODS = [
   'setNotifications',
   'setCloseToTray',
   'setOpenAtLogin',
+  'showLogFile',
   'setBigPicture',
   'setBigPictureSettings',
   'addGameFolder',

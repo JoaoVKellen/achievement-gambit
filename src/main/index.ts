@@ -64,6 +64,7 @@ import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
 import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
 import { cards } from './views'
+import { installLogFile } from './logFile'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
@@ -562,6 +563,7 @@ const loginItem = {
   set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, path: loginPath, args: [STARTUP_FLAG] })
 }
 let tray: Tray | null = null
+let logFile: string | null = null
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = openMainWindow()
@@ -640,6 +642,8 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
+      logFile = installLogFile(app.getPath('userData'))
+      console.info(`Gambit ${app.getVersion()} a arrancar (${process.platform} ${process.arch})`)
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
       repo.closeOrphanSessions(db)
       protocol.handle(COVER_SCHEME, (req) => {
@@ -713,6 +717,9 @@ if (!app.requestSingleInstanceLock()) {
           fs: nodeFileSystem,
           reg: winRegistry,
           env: process.env,
+          showLogFile: () => {
+            if (logFile) shell.showItemInFolder(logFile)
+          },
           openPath: async (dir) => {
             const err = await shell.openPath(dir)
             if (err) throw new Error(err)

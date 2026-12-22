@@ -185,6 +185,8 @@ export interface IpcDeps {
   env?: Record<string, string | undefined>
   /** abre uma pasta no Explorador do Windows */
   openPath?(dir: string): Promise<void>
+  /** mostra o registo da app no Explorador */
+  showLogFile?(): void
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
@@ -580,6 +582,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         if (uri === null) return { ok: false, error: 'sem-executavel' }
         target = { kind: 'uri' as const, value: uri }
       }
+      console.info(`Jogar: ${game.name} (${link.platform}, ${kind}) -> ${target.kind} ${target.value}${target.args?.length ? ' ' + target.args.join(' ') : ''}`)
       try {
         await launch(target, deps.opener)
       } catch (e) {
@@ -1437,6 +1440,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!deps.loginItem) throw new Error('Indisponível')
       deps.loginItem.set(on)
       deps.onChanged?.()
+    },
+
+    async showLogFile() {
+      if (!deps.showLogFile) throw new Error('Indisponível')
+      deps.showLogFile()
     },
 
     async testNotification() {
