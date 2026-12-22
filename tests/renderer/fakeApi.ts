@@ -109,7 +109,8 @@ export const settings: SettingsView = {
 
 export const petsEmpty: PetsView = {
   started: false, eggChoices: 3, pool: 0, feedCost: 50, breedCost: 500, breedMinLevel: 25, active: null, pets: [],
-  homes: [{ id: 'ninho', name: 'Ninho', level: 1, unlocked: true }], battlesWithXpLeft: 3, friends: [], battle: null
+  homes: [{ id: 'ninho', name: 'Ninho', level: 1, unlocked: true }], battlesWithXpLeft: 3, friends: [], battle: null,
+  trades: { available: true, incoming: [], outgoing: [], pending: [], log: [] }
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
@@ -143,6 +144,9 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setPetHome: vi.fn(async () => petsEmpty),
     renamePet: vi.fn(async () => petsEmpty),
     breedPets: vi.fn(async () => petsEmpty),
+    proposePetTrade: vi.fn(async () => petsEmpty),
+    answerPetTrade: vi.fn(async () => petsEmpty),
+    cancelPetTrade: vi.fn(async () => petsEmpty),
     startPetBattle: vi.fn(async () => { throw new Error('sem luta') }),
     petBattleMove: vi.fn(async () => { throw new Error('sem luta') }),
     leavePetBattle: vi.fn(async () => petsEmpty),

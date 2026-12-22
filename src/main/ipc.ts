@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
@@ -361,7 +362,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
     now: () => Math.floor(deps.now() / 1000),
     rng: Math.random,
     playerXp: () => repo.getProfile(db).xpTotal,
-    friendPets: () => deps.discord?.friendPets() ?? []
+    friendPets: () => deps.discord?.friendPets() ?? [],
+    tradeLink: () => deps.discord?.tradeLink() ?? null,
+    changed: () => deps.onChanged?.(),
+    newTradeId: () => randomUUID()
   })
   // os distintivos saíram da app: os títulos vêm só dos marcos de nível
   // mais os títulos ganhos nos desafios do mês
@@ -792,6 +796,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     setPetHome: async (id, home) => pets.setHome(id, home),
     renamePet: async (id, name) => pets.rename(id, name),
     breedPets: async (a, b) => pets.breed(a, b),
+    proposePetTrade: (petId, friendId) => pets.proposeTrade(petId, friendId),
+    answerPetTrade: (tradeId, accept, petId) => pets.answerTrade(tradeId, accept, petId),
+    cancelPetTrade: (tradeId) => pets.cancelTrade(tradeId),
     startPetBattle: async (opponent) => pets.startBattle(opponent),
     petBattleMove: async (slot) => pets.move(slot),
     leavePetBattle: async () => pets.leaveBattle(),

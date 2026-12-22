@@ -2,11 +2,21 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
-## 0.18.5
+## 0.19.2
 
 - Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.
 - Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don't have access".
 - Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.
+- A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.
+
+## 0.19.1
+
+- Trocas de pets mais seguras: cancelar uma troca que o amigo acabou de aceitar já não duplica o pet, mesmo que feches a app logo a seguir ou estejas sem rede.
+
+## 0.19.0
+
+- Trocas de pets: no painel do pet, em Trocas, podes propor um pet ou um ovo a um amigo do Discord e ele escolhe o que te dá em troca. Só acontece se os dois aceitarem, e o pet leva o nível, os golpes e o nome.
+- O pet ativo não se troca: escolhe outro como ativo antes de o propor.
 
 ## 0.18.4
 
