@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.23.0',
+    items: [
+      '28 etiquetas novas para o perfil, ganhas a jogar: jogos a 100%, conquistas raras, horas, dias seguidos, desafios e três secretas. Contam o que já fizeste. Estão em Editar perfil › Etiquetas, com o que falta para cada uma.',
+      'Quando ganhas uma etiqueta, a app avisa-te e o Perfil deixa-te pô-la logo à vista. O perfil mostra até três.',
+      'O banner do perfil pode ter neve, estrelas, chuva, brasas ou chuva de ouro. Há quatro molduras novas para a foto (Órbita, Gelo, Fogo e Chifres de ouro) e quatro efeitos para o título (Néon, Gelado, Falha e Ouro líquido). Abrem com o nível ou com uma etiqueta.',
+      'Os teus amigos precisam desta versão para verem as etiquetas e os efeitos novos.'
+    ]
+  },
+  {
     version: '0.22.1',
     items: [
       'Steam Family: corrigida a ligação da conta, em que a janela da Steam podia ficar aberta sem nunca acabar. Agora fecha sozinha um ou dois segundos depois de entrares.',
