@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.19.3
+
+- O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.
+- Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.
+- Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.
+
 ## 0.19.2
 
 - As barras de progresso voltam a ver-se nos cartões da Biblioteca, no teu cartão de perfil da barra lateral e no perfil.

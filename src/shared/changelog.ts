@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.19.3',
+    items: [
+      'O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.',
+      'Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.',
+      'Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.'
+    ]
+  },
+  {
     version: '0.19.2',
     items: [
       'As barras de progresso voltam a ver-se nos cartões da Biblioteca, no teu cartão de perfil da barra lateral e no perfil.',
