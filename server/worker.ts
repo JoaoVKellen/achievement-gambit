@@ -15,7 +15,7 @@
  * as propostas e as respostas que lhe dizem respeito. Aceitar só passa se a proposta ainda existir.
  */
 import { cleanFriendPage, FRIEND_PAGE_LIMITS } from '../src/shared/friendPage'
-import { cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
+import { cleanAck, cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
 
 /** O pedaço do KV da Cloudflare que o servidor usa. */
 export interface Kv {
@@ -96,13 +96,19 @@ const MIN_WRITE_GAP_MS = 30_000
 const MIN_PAGE_GAP_MS = 60_000
 /** propostas e respostas esquecidas apagam-se sozinhas ao fim de 30 dias */
 const TRADE_TTL = 30 * 86400
+/** escritas das trocas e das respostas de cada pessoa: no mínimo 3 s entre elas (o KV conta as escritas) */
+const MIN_TRADE_GAP_MS = 3_000
 
 interface StoredProposals {
   deNome: string
   propostas: TradeProposal[]
+  /** respostas dos amigos que já li: eles podem tirá-las do servidor */
+  lidas?: TradeAck[]
+  at?: number
 }
 interface StoredAnswers {
   respostas: TradeAnswer[]
+  at?: number
 }
 
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
@@ -283,13 +289,14 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
 
   if (url.pathname === '/v1/trocas' && req.method === 'GET') {
     const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').filter(isId))].filter((id) => id !== user.id).slice(0, MAX_IDS)
-    const pull: TradePull = { recebidas: [], respostas: [] }
+    const pull: TradePull = { recebidas: [], respostas: [], lidas: [] }
     await Promise.all(
       ids.map(async (id) => {
         const [t, r] = await Promise.all([env.PERFIS.get(`trocas:${id}`), env.PERFIS.get(`respostas:${id}`)])
         if (t) {
           const box = JSON.parse(t) as StoredProposals
           for (const p of box.propostas) if (p.para === user.id) pull.recebidas.push({ ...p, de: id, deNome: box.deNome })
+          for (const a of box.lidas ?? []) if (a.para === user.id) pull.lidas.push({ ...a, de: id })
         }
         if (r) {
           for (const a of (JSON.parse(r) as StoredAnswers).respostas) if (a.para === user.id) pull.respostas.push({ ...a, de: id })
@@ -328,7 +335,8 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
           if (!Array.isArray(mine) || !mine.includes(await friendKey(user.id, p.para))) return json(403, { erro: 'nao-amigo', id: p.id })
         }
       }
-      next = clean.length > 0 ? JSON.stringify({ deNome: user.name, propostas: clean } satisfies StoredProposals) : null
+      const acks = Array.isArray(body.lidas) ? body.lidas.slice(0, TRADE_LIMITS.acks).flatMap((x) => cleanAck(x) ?? []) : []
+      next = clean.length > 0 || acks.length > 0 ? JSON.stringify({ deNome: user.name, propostas: clean, lidas: acks } satisfies StoredProposals) : null
     } else {
       const list = raw.map(cleanAnswer)
       if (list.some((a) => !a)) return json(400, { erro: 'resposta' })
@@ -344,12 +352,13 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       }
       next = clean.length > 0 ? JSON.stringify({ respostas: clean } satisfies StoredAnswers) : null
     }
-    // só se escreve quando muda (o KV conta as escritas)
-    if (next === null) {
-      if (prev !== null) await env.PERFIS.delete(key)
-    } else if (next !== prev) {
-      await env.PERFIS.put(key, next, { expirationTtl: TRADE_TTL })
-    }
+    // só se escreve quando muda (o KV conta as escritas), e não mais do que uma vez a cada 3 s
+    const before = prev ? (JSON.parse(prev) as { at?: number }) : null
+    const same = (prev === null && next === null) || (prev !== null && next !== null && JSON.stringify({ ...before, at: undefined }) === JSON.stringify({ ...JSON.parse(next), at: undefined }))
+    if (same) return json(200, { ok: true })
+    if (before && deps.now() - (before.at ?? 0) < MIN_TRADE_GAP_MS) return json(429, { erro: 'cedo-demais' })
+    if (next === null) await env.PERFIS.delete(key)
+    else await env.PERFIS.put(key, JSON.stringify({ ...JSON.parse(next), at: deps.now() }), { expirationTtl: TRADE_TTL })
     return json(200, { ok: true })
   }
 

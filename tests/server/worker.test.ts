@@ -251,8 +251,10 @@ describe('trocas de pets', () => {
     expect(body.respostas).toMatchObject([{ id: 'troca-0001', de: AMIGO, resposta: 'aceite' }])
     expect(body.respostas[0].pet.speciesId).toBe('kitsu')
     // aceitar uma proposta que já não existe é recusado
+    now += 5000
     await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [] }), env, deps)
     expect(env.PERFIS.data.has(`trocas:${JOAO}`)).toBe(false)
+    now += 5000
     const tarde = await handle(req('PUT', '/v1/respostas', 'token-do-amigo-456', { respostas: [resposta, { ...resposta, id: 'troca-0009' }] }), env, deps)
     expect(tarde.status).toBe(409)
     expect(((await tarde.json()) as { id: string }).id).toBe('troca-0009')
@@ -271,5 +273,17 @@ describe('trocas de pets', () => {
     await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta()] }), env, deps)
     await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta()] }), env, deps)
     expect(writes).toBe(1)
+    // uma lista diferente logo a seguir espera 3 s
+    const cedo = await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [] }), env, deps)
+    expect(cedo.status).toBe(429)
+    now += 3000
+    expect((await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [] }), env, deps)).status).toBe(200)
+  })
+
+  it('quem propôs anuncia as respostas que leu, só a quem respondeu', async () => {
+    await amigos()
+    await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [], lidas: [{ id: 'troca-0001', para: AMIGO }, { id: 'troca-0002', para: '333333333333' }, { id: 'x' }] }), env, deps)
+    const r = await handle(req('GET', `/v1/trocas?ids=${JOAO}`, 'token-do-amigo-456'), env, deps)
+    expect(((await r.json()) as { lidas: unknown[] }).lidas).toEqual([{ id: 'troca-0001', para: AMIGO, de: JOAO }])
   })
 })

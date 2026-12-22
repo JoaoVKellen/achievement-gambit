@@ -192,9 +192,16 @@ describe('Notificações', () => {
     const api = installFakeApi()
     render(<Settings initialTab="geral" />)
     const box = (await screen.findByRole('checkbox', { name: 'Fechar a janela deixa o Gambit em segundo plano' })) as HTMLInputElement
-    expect(box.checked).toBe(false)
+    expect(box.checked).toBe(true)
     fireEvent.click(box)
-    await waitFor(() => expect(api.setCloseToTray).toHaveBeenCalledWith(true))
+    await waitFor(() => expect(api.setCloseToTray).toHaveBeenCalledWith(false))
+  })
+
+  it('Geral: mostra o registo da app para o mandar', async () => {
+    const api = installFakeApi()
+    render(<Settings initialTab="geral" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar o registo da app' }))
+    await waitFor(() => expect(api.showLogFile).toHaveBeenCalled())
   })
 })
 

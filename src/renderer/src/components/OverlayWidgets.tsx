@@ -4,6 +4,7 @@ import { WIDGET_SIZE, defaultOverlayLayout, type OverlayLayout, type OverlayWidg
 import { api } from '../data'
 import { fmtNum, fmtPct } from '../format'
 import { Avatar } from '../look'
+import { useSendQueue } from '../sendQueue'
 import { IconChat, IconTrophy } from './Icons'
 
 /** Peças do quick overlay e dos widgets fixos por cima do jogo (proposta v13). */
@@ -180,28 +181,29 @@ export function useDiscordChat(): DiscordChat {
   }
 }
 
+/** Limite do Social SDK: 72 horas, 200 mensagens, e só se os dois já tiverem usado a app. */
+export const CHAT_LIMIT = 'O Discord só deixa ver aqui as últimas 72 horas, com amigos que também já usaram o Gambit. O resto está no Discord.'
+
 /** Escrever ao amigo escolhido; Enter envia. */
-export function ChatInput({ chat, inputRef, onSent, autoFocus = false }: { chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; onSent?: () => void; autoFocus?: boolean }): JSX.Element {
-  const [text, setText] = useState('')
-  const [err, setErr] = useState<string | null>(null)
+export function ChatInput({ chat, inputRef, autoFocus = false }: { chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; autoFocus?: boolean }): JSX.Element {
+  const { text, setText, error, sending, submit } = useSendQueue()
   const name = chat.friend?.name ?? ''
   return (
     <>
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void chat.send(text).then((problem) => {
-            setErr(problem)
-            if (!problem) { setText(''); onSent?.() }
-          })
+          submit(chat.send)
+          // depois de carregar em "Enviar", o teclado volta à caixa para a mensagem seguinte
+          e.currentTarget.querySelector('input')?.focus()
         }}
         style={{ display: 'flex', gap: 8 }}
       >
         <input ref={inputRef} className="ov-input" aria-label="Mensagem" value={text} maxLength={2000} autoFocus={autoFocus}
-          onChange={(e) => setText(e.target.value)} placeholder={name ? `Mensagem para ${name}` : 'Mensagem'} />
+          onChange={(e) => setText(e.target.value)} placeholder={sending ? 'A enviar…' : name ? `Mensagem para ${name}` : 'Mensagem'} />
         <button type="submit" className="ov-btn" style={{ height: 36, padding: '0 14px', background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)', fontSize: 13, fontWeight: 600 }}>Enviar</button>
       </form>
-      {err && <div role="status" style={{ fontSize: 12, color: '#FFB4A8' }}>{err}</div>}
+      {error && <div role="status" style={{ fontSize: 12, color: '#FFB4A8' }}>{error}</div>}
     </>
   )
 }
@@ -224,16 +226,23 @@ export function discordEmpty(d: DiscordView | null): string | null {
 }
 
 /** Chat do Discord: amigos online em cima, a conversa e a caixa de escrever. */
-export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
-  chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; onSent?: () => void; autoFocus?: boolean; maxMsgs?: number
+export function ChatWidget({ chat, inputRef, autoFocus }: {
+  chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; autoFocus?: boolean
 }): JSX.Element {
   const list = useRef<HTMLDivElement>(null)
   const empty = discordEmpty(chat.discord)
   const people = friendsForChat(chat.discord?.friends ?? [])
   const row = useRef<HTMLDivElement>(null)
+  // a ler mensagens antigas, a que chega não puxa a conversa para baixo; as minhas e as de outro amigo, sim
+  const atEnd = useRef(true)
+  const last = chat.msgs[chat.msgs.length - 1]
+  useEffect(() => { atEnd.current = true }, [chat.friend?.id])
   useEffect(() => {
+    if (!atEnd.current && !last?.mine) return
+    atEnd.current = true
     list.current?.scrollTo?.({ top: list.current.scrollHeight })
-  }, [chat.msgs.length, chat.friend?.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last?.id, chat.friend?.id])
   useEffect(() => {
     // o amigo escolhido fica sempre à vista na fila
     const el = row.current?.querySelector<HTMLElement>('[aria-checked="true"]')
@@ -248,7 +257,7 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
         <>
           <div ref={row} role="radiogroup" aria-label="Com quem falar" className="ov-friends"
             onWheel={(e) => { if (row.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) row.current.scrollLeft += e.deltaY }}
-            style={{ display: 'flex', gap: 6, overflowX: 'auto', overflowY: 'hidden', padding: '3px 3px 6px', margin: '-3px -3px -6px', flexShrink: 0, scrollbarWidth: 'thin' }}>
+            style={{ display: 'flex', gap: 6, overflowX: 'auto', overflowY: 'hidden', padding: '3px 3px 6px', margin: '-3px -3px -6px', flexShrink: 0, scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.3) transparent' }}>
             {people.map((f) => {
               const on = f.id === chat.friend?.id
               const dot = STATUS_DOT[f.status]
@@ -263,11 +272,12 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
             })}
           </div>
           <div ref={list} role="log" aria-label={chat.friend ? `Conversa com ${chat.friend.name}` : 'Conversa'}
-            style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {chat.msgs.length === 0 && <div style={{ fontSize: 13, color: 'var(--sub, rgba(255,255,255,0.66))' }}>Ainda não há mensagens. O que escreveres aparece também no Discord.</div>}
-            {chat.msgs.slice(-maxMsgs).map((m) => <Bubble key={m.id} m={m} />)}
+            onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24 }}
+            style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, scrollbarWidth: 'thin', scrollbarColor: 'var(--track, rgba(255,255,255,0.3)) transparent' }}>
+            <div style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--sub, rgba(255,255,255,0.66))' }}>{chat.msgs.length === 0 ? `Sem mensagens para mostrar. ${CHAT_LIMIT}` : CHAT_LIMIT}</div>
+            {chat.msgs.map((m) => <Bubble key={m.id} m={m} />)}
           </div>
-          <ChatInput chat={chat} inputRef={inputRef} onSent={onSent} autoFocus={autoFocus} />
+          <ChatInput chat={chat} inputRef={inputRef} autoFocus={autoFocus} />
         </>
       )}
     </section>

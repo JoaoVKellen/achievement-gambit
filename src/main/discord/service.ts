@@ -1,6 +1,6 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
-import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult, SharedPet } from '../../shared/api'
+import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
 import type { FriendPage } from '../../shared/friendPage'
@@ -40,11 +40,16 @@ export interface DiscordServiceDeps {
   onMessage?(friendId: string): void
 }
 
+/** o máximo que o Discord dá por conversa (e só das últimas 72 horas) */
+const MAX_HISTORY = 200
+
 export class DiscordService {
   private status: DiscordStatus = 'desligado'
   private detail: string | null = null
   private friendProfiles = new Map<string, FriendProfile>()
   private friendsAt = 0
+  /** última leitura de cada conversa, só em memória */
+  private lastChats = new Map<string, ChatMessage[]>()
   private lastPush = { at: 0, hash: '', friends: '' }
   private lastPage = { at: 0, hash: '' }
   private friendPages = new Map<string, { at: number; page: FriendPage | null }>()
@@ -271,26 +276,6 @@ export class DiscordService {
     return page
   }
 
-  /**
-   * Para as trocas de pets: o acesso, os amigos que têm o Gambit e o servidor. Só com o perfil
-   * partilhado, porque o servidor só aceita propostas a quem está na lista de amigos que vai com ele.
-   */
-  tradeLink(): { token: string; friendIds: string[]; server: ProfileServer } | null {
-    const token = this.deps.social.accessToken()
-    if (this.status !== 'ligado' || !token || !this.deps.server || !this.settings().shareProfile) return null
-    const ids = this.deps.social.friends().map((f) => f.id).filter((id) => this.friendProfiles.has(id))
-    return { token, friendIds: ids, server: this.deps.server }
-  }
-
-  /** amigos com pet partilhado (dos perfis já guardados) */
-  friendPets(): { friendId: string; friendName: string; pet: SharedPet }[] {
-    if (this.status !== 'ligado') return []
-    return this.deps.social.friends().flatMap((f) => {
-      const pet = this.friendProfiles.get(f.id)?.pet
-      return pet ? [{ friendId: f.id, friendName: f.name, pet }] : []
-    })
-  }
-
   async friendProfile(id: string): Promise<FriendProfile | null> {
     if (!this.isFriend(id)) return null
     const cached = this.friendProfiles.get(id)
@@ -309,8 +294,17 @@ export class DiscordService {
   async chat(friendId: string): Promise<ChatMessage[]> {
     if (!this.isFriend(friendId)) return []
     const meId = this.deps.social.me()?.id
-    const list = await this.deps.social.messages(friendId, 50).catch(() => [])
-    return list.map((m) => ({ id: m.id, mine: m.authorId === meId, text: m.text, at: m.at })).sort((a, b) => a.at - b.at)
+    const key = `${meId}:${friendId}`
+    try {
+      const list = await this.deps.social.messages(friendId, MAX_HISTORY)
+      const chat = list.map((m) => ({ id: m.id, mine: m.authorId === meId, text: m.text, at: m.at })).sort((a, b) => a.at - b.at)
+      this.lastChats.set(key, chat)
+      return chat
+    } catch (e) {
+      // uma leitura que falha não apaga a conversa que já estava à vista
+      this.deps.log(`Discord: conversa não lida (${e instanceof Error ? e.message : String(e)})`)
+      return this.lastChats.get(key) ?? []
+    }
   }
 
   async send(friendId: string, text: unknown): Promise<SendMessageResult> {

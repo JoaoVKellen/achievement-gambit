@@ -53,19 +53,21 @@ describe('detectEpic', () => {
     )
     const games = await detectEpic({ fs, reg, log: (m) => logs.push(m) })
     expect(games.map((g) => g.name)).toEqual(['Fortnite'])
-    expect(logs).toHaveLength(1)
+    expect(logs).toHaveLength(2)
+    expect(logs[1]).toMatch(/^Epic: 1 jogo\(s\) instalado\(s\)/)
   })
 
   it('ignora .item sem campos obrigatórios', async () => {
     const logs: string[] = []
     const fs = fakeFs({ [DIR + '\\A.item']: '{"DisplayName":"X"}' }, { [DIR]: ['A.item'] })
     expect(await detectEpic({ fs, reg, log: (m) => logs.push(m) })).toEqual([])
-    expect(logs).toHaveLength(1)
+    expect(logs).toHaveLength(2)
   })
 
-  it('devolve [] sem log se a pasta não existe', async () => {
+  it('devolve [] e diz no registo que a pasta não existe', async () => {
     const logs: string[] = []
     expect(await detectEpic({ fs: fakeFs({}), reg, log: (m) => logs.push(m) })).toEqual([])
-    expect(logs).toEqual([])
+    expect(logs).toHaveLength(1)
+    expect(logs[0]).toMatch(/^Epic: sem pasta de manifestos/)
   })
 })

@@ -5,17 +5,37 @@ import { glass } from '../glass'
 import { useTheme } from '../theme'
 import { PlaylistBrowser, PlaylistsToggle, canBrowse, useMusicLibrary } from './Playlists'
 
+const VOLUME_SEND_MS = 120
+const VOLUME_HOLD_MS = 600
+
 /** Lê a música a tocar (Windows ou Spotify, conforme Definições) enquanto a janela está à vista. */
 export function useMedia(intervalMs = 1500): { media: MediaState | null; control: (cmd: MediaCommand) => void } {
   const [media, setMedia] = useState<MediaState | null>(null)
+  // a arrastar o volume: o último valor escolhido, enviado no máximo de 120 em 120 ms
+  const volume = useRef<{ value: number; at: number; timer: ReturnType<typeof setTimeout> | null }>({ value: 0, at: 0, timer: null })
   useEffect(() => {
     let live = true
-    const poll = (): void => { void api().getMedia().then((m) => { if (live) setMedia(m) }).catch(() => undefined) }
+    const poll = (): void => {
+      void api().getMedia().then((m) => {
+        if (!live) return
+        // uma leitura pedida antes de o volume chegar ao leitor não faz a barra saltar para trás
+        const v = volume.current
+        setMedia(m?.volume !== undefined && Date.now() - v.at < VOLUME_HOLD_MS ? { ...m, volume: v.value } : m)
+      }).catch(() => undefined)
+    }
     poll()
     const h = setInterval(() => { if (document.visibilityState !== 'hidden') poll() }, intervalMs)
     return () => { live = false; clearInterval(h) }
   }, [intervalMs])
   const control = useCallback((cmd: MediaCommand) => {
+    if (typeof cmd === 'object') {
+      const v = volume.current
+      v.value = cmd.volume
+      v.at = Date.now()
+      setMedia((m) => (m ? { ...m, volume: cmd.volume } : m))
+      v.timer ??= setTimeout(() => { v.timer = null; void api().mediaControl({ volume: v.value }) }, VOLUME_SEND_MS)
+      return
+    }
     if (cmd === 'toggle') setMedia((m) => (m ? { ...m, playing: !m.playing } : m))
     void api().mediaControl(cmd)
   }, [])
@@ -39,6 +59,13 @@ export const ISLAND_CSS = `
 .ag-island-btn{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:999px}
 .ag-island-btn:disabled{opacity:.4;cursor:default}
 .ag-island-btn:focus-visible{outline:2px solid var(--ag-eq,#8CA9FF);outline-offset:2px}
+.ag-vol{-webkit-appearance:none;appearance:none;width:72px;height:16px;margin:0;background:none;cursor:pointer}
+.ag-vol::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(to right,var(--ag-eq,#FFFFFF) var(--v),var(--ag-vol-track) var(--v))}
+.ag-vol::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:var(--ag-vol-thumb)}
+.ag-vol:focus-visible{outline:2px solid var(--ag-eq,#8CA9FF);outline-offset:2px;border-radius:8px}
+.ag-vol:disabled{opacity:.4;cursor:default}
+/* no cartão fixo (estreito) o volume passa para uma linha só dele */
+@container (max-width:220px){.ag-volbox{width:100%}.ag-vol{flex:1;min-width:0}}
 .ag-drop{animation:agDrop .32s cubic-bezier(.34,1.3,.64,1) both;transform-origin:top center}
 .ag-fade{animation:agFade .25s ease .08s both}
 @keyframes agFade{from{opacity:0}to{opacity:1}}
@@ -71,6 +98,35 @@ function MediaIcon({ name, size = 16 }: { name: keyof typeof ICON_PATHS; size?: 
 
 export function NoteIcon({ size = 14 }: { size?: number }): JSX.Element {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: 'block', flex: '0 0 auto' }}><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z" /></svg>
+}
+
+/** Altifalante com mais ou menos ondas, ou riscado sem som. */
+function VolumeIcon({ level }: { level: number }): JSX.Element {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" stroke="none" />
+      {level === 0 ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4.2 4.2 0 0 1 0 6" />}
+      {level > 50 && <path d="M18.2 6.3a8 8 0 0 1 0 11.4" />}
+    </svg>
+  )
+}
+
+/** Volume da app que toca (ou do aparelho do Spotify): o altifalante corta e repõe o som, a barra regula. */
+function VolumeControl({ value, onChange, disabled, colors }: { value: number; onChange: (v: number) => void; disabled: boolean; colors: IslandColors }): JSX.Element {
+  // o volume a repor depois de cortar o som
+  const before = useRef(value || 50)
+  if (value > 0) before.current = value
+  return (
+    <div className="ag-volbox" onClick={(e) => e.stopPropagation()} style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 2 }}>
+      <button type="button" className="ag-island-btn" aria-label={value === 0 ? 'Repor o som' : 'Cortar o som'} disabled={disabled}
+        onClick={() => onChange(value === 0 ? before.current : 0)}
+        style={{ width: 28, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><VolumeIcon level={value} /></button>
+      <input type="range" className="ag-vol" min={0} max={100} value={value} disabled={disabled}
+        aria-label="Volume da música" aria-valuetext={`${value}%`} title={`Volume: ${value}%`}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{ '--v': `${value}%`, '--ag-vol-track': colors.track, '--ag-vol-thumb': colors.play } as CSSProperties} />
+    </div>
+  )
 }
 
 /**
@@ -132,7 +188,7 @@ export function IslandPanel({ media, onControl, colors = ON_DARK, playlistsOn, o
   return (
     <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: 14, color: colors.text }}>
       <Cover src={media?.cover ?? null} size={84} radius={14} shadow />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, containerType: 'inline-size' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
           <span style={{ fontSize: 15, fontWeight: 700, ...ellipsis }}>{media?.title ?? 'Nada a tocar'}</span>
           <span style={{ fontSize: 12, color: colors.sub, ...ellipsis }}
@@ -149,15 +205,19 @@ export function IslandPanel({ media, onControl, colors = ON_DARK, playlistsOn, o
           </div>
           <span>{media && media.duration ? `-${mmss(Math.max(0, media.duration - pos))}` : ''}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, rowGap: 4 }}>
           <button type="button" className="ag-island-btn" aria-label="Anterior" disabled={!media} onClick={click('previous')} style={ctl}><MediaIcon name="previous" /></button>
           <button type="button" className="ag-island-btn" aria-label={media?.playing ? 'Pausa' : 'Tocar'} disabled={!media} onClick={click('toggle')}
             style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: colors.play, color: colors.onPlay }}>
             <MediaIcon name={media?.playing ? 'pause' : 'play'} />
           </button>
           <button type="button" className="ag-island-btn" aria-label="Seguinte" disabled={!media} onClick={click('next')} style={ctl}><MediaIcon name="next" /></button>
+          {media?.volume !== undefined && (
+            <VolumeControl value={media.volume} disabled={!!media.limitedUntil && media.limitedUntil > Date.now()} colors={colors}
+              onChange={(volume) => onControl({ volume })} />
+          )}
           {onTogglePlaylists && (
-            <span style={{ marginLeft: 'auto' }}><PlaylistsToggle on={!!playlistsOn} onToggle={onTogglePlaylists} colors={colors} /></span>
+            <span style={{ marginLeft: media?.volume !== undefined ? 0 : 'auto' }}><PlaylistsToggle on={!!playlistsOn} onToggle={onTogglePlaylists} colors={colors} /></span>
           )}
         </div>
       </div>

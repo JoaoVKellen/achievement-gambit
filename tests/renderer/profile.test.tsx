@@ -290,27 +290,24 @@ describe('Perfil à medida (v14)', () => {
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Kellen' })))
   })
 
-  it('secções: esconder, mudar a ordem e repor; o pet só aparece se o ligares', async () => {
+  it('secções: esconder, mudar a ordem e repor', async () => {
     const api = installFakeApi()
     const { container } = render(<Profile />)
     await screen.findByRole('region', { name: 'Vitrine' })
     const order = (): (string | null)[] => Array.from(container.querySelectorAll('[data-section]')).map((e) => e.getAttribute('data-section'))
-    // o Companheiro (pet) é opcional: desligado de origem
     expect(order()).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
     await openEditor('Secções')
-    expect(screen.getByText(/O Companheiro \(o pet\) é opcional/)).toBeTruthy()
+    // o Companheiro (pet) saiu na 0.19.4
+    expect(screen.queryByRole('button', { name: 'Mostrar Companheiro' })).toBeNull()
+    expect(screen.queryByText(/Companheiro/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar Vitrine' }))
     expect(screen.queryByRole('region', { name: 'Vitrine' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Descer Números' }))
     expect(order()).toEqual(['destaque', 'numeros', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
     expect((screen.getByRole('button', { name: 'Subir Jogo favorito' }) as HTMLButtonElement).disabled).toBe(true)
-    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ hidden: ['pet', 'vitrine'] })))
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar Companheiro' }))
-    expect(order()).toEqual(['destaque', 'numeros', 'pet', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ hidden: ['vitrine'] })))
-    // repor a ordem não volta a desligar o pet que ligaste
     fireEvent.click(screen.getByRole('button', { name: 'Repor a ordem original' }))
-    expect(order()).toEqual(['numeros', 'destaque', 'pet', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
+    expect(order()).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
   })
 
   it('enquadrar e escurecer o banner', async () => {

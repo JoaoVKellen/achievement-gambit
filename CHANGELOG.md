@@ -2,6 +2,43 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.19.6
+
+- Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.
+- Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don't have access".
+- Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.
+- A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.
+- O chat do overlay mostra a conversa das últimas 72 horas (o máximo que o Discord deixa), com scroll, em vez de só as últimas mensagens.
+- Os jogos que estavam repetidos na Biblioteca por diferenças de ™, acentos ou apóstrofos juntam-se num só ao abrir a app, com as lojas, horas e conquistas dos dois. Antes disso, a app guarda uma cópia de segurança na pasta copias, dentro da pasta de dados.
+- Jogos sem conquistas na loja: a app passa a confirmar pelo save as conquistas de VVVVVV, FTL: Faster Than Light e Plants vs. Zombies GOTY.
+
+## 0.19.5
+
+- A ilha da música tem controlo de volume, na barra de cima, no overlay e no widget fixo. O altifalante corta e repõe o som.
+- Com o Spotify, muda o volume do aparelho onde está a tocar. Com a música do Windows, muda só o da app que toca, não o do PC.
+
+## 0.19.4
+
+- Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.
+
+## 0.19.3
+
+- O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.
+- Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.
+- Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.
+
+## 0.19.2
+
+- As barras de progresso voltam a ver-se nos cartões da Biblioteca, no teu cartão de perfil da barra lateral e no perfil.
+- Abrir e fechar um jogo ficou sem cortes: a arte cresce do cartão até à página do jogo e volta ao mesmo cartão, com a lista no mesmo sítio.
+- Os ecrãs passam de um para o outro com uma transição curta e abrem já preenchidos. Com "reduzir movimento" no Windows, trocam sem animação.
+- Esc volta atrás na página do jogo. Com um painel aberto (galeria, escolher loja, música), fecha só o painel.
+- Trocas de pets: se receberes um pet de uma espécie que a tua versão ainda não conhece, a troca espera por uma versão mais recente da app em vez de se perder.
+
+## 0.19.1
+
+- Trocas de pets mais seguras: cancelar uma troca que o amigo acabou de aceitar já não duplica o pet, mesmo que feches a app logo a seguir ou estejas sem rede.
+
 ## 0.19.0
 
 - Trocas de pets: no painel do pet, em Trocas, podes propor um pet ou um ovo a um amigo do Discord e ele escolhe o que te dá em troca. Só acontece se os dois aceitarem, e o pet leva o nível, os golpes e o nome.

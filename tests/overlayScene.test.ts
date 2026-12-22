@@ -1,60 +1,57 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createSceneReader, type SceneSource } from '../src/main/overlay/scene'
+import { createSceneReader } from '../src/main/overlay/scene'
+import type { SceneLight } from '../src/shared/sceneLight'
 
-const src = (id: string, v = 90): SceneSource => ({
-  display_id: id,
-  thumbnail: { isEmpty: () => false, getSize: () => ({ width: 1, height: 1 }), toBitmap: () => [v, v, v, 255] }
-})
+const scene = (v = 90): SceneLight => ({ width: 1, height: 1, rgb: [v, v, v] })
 
 describe('ler a luz do ecrã', () => {
-  it('lê o ecrã onde está o overlay e pede só a miniatura', async () => {
-    const sources = vi.fn(async () => [src('1', 10), src('2', 200)])
-    const r = createSceneReader({ sources, displayId: () => 2, enabled: () => true })
-    expect((await r.read())?.rgb).toEqual([200, 200, 200])
-    expect(sources).toHaveBeenCalledWith({ width: 32, height: 18 })
+  it('lê o ecrã onde está o overlay', async () => {
+    const grab = vi.fn(async (id: number) => scene(id * 100))
+    expect((await createSceneReader({ grab, displayId: () => 2 }).read())?.rgb).toEqual([200, 200, 200])
+    expect(grab).toHaveBeenCalledWith(2)
   })
 
   it('desligado ou sem overlay à vista não captura nada', async () => {
-    const sources = vi.fn(async () => [src('1')])
-    expect(await createSceneReader({ sources, displayId: () => 1, enabled: () => false }).read()).toBeNull()
-    expect(await createSceneReader({ sources, displayId: () => null, enabled: () => true }).read()).toBeNull()
-    expect(sources).not.toHaveBeenCalled()
+    const grab = vi.fn(async () => scene())
+    expect(await createSceneReader({ grab, displayId: () => null }).read()).toBeNull()
+    expect(grab).not.toHaveBeenCalled()
   })
 
   it('pedidos ao mesmo tempo partilham a mesma leitura', async () => {
-    const sources = vi.fn(async () => [src('1')])
-    const r = createSceneReader({ sources, displayId: () => 1, enabled: () => true })
+    const grab = vi.fn(async () => scene())
+    const r = createSceneReader({ grab, displayId: () => 1 })
     await Promise.all([r.read(), r.read()])
-    expect(sources).toHaveBeenCalledTimes(1)
+    expect(grab).toHaveBeenCalledTimes(1)
   })
 
-  it('com vários ecrãs e nenhum igual, não adivinha', async () => {
-    const r = createSceneReader({ sources: async () => [src('', 10), src('', 20)], displayId: () => 1, enabled: () => true })
-    expect(await r.read()).toBeNull()
+  it('um ecrã preto não dá cores', async () => {
+    expect(await createSceneReader({ grab: async () => scene(0), displayId: () => 1 }).read()).toBeNull()
   })
 
   it('ao fim de 3 falhas espera um minuto', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     let t = 0
-    const sources = vi.fn(async (): Promise<SceneSource[]> => { throw new Error('sem captura') })
-    const r = createSceneReader({ sources, displayId: () => 1, enabled: () => true, now: () => t })
+    const grab = vi.fn(async (): Promise<SceneLight | null> => { throw new Error('sem captura') })
+    const r = createSceneReader({ grab, displayId: () => 1, now: () => t })
     for (let i = 0; i < 5; i++) expect(await r.read()).toBeNull()
-    expect(sources).toHaveBeenCalledTimes(3)
+    expect(grab).toHaveBeenCalledTimes(3)
     t = 61_000
     await r.read()
-    expect(sources).toHaveBeenCalledTimes(4)
+    expect(grab).toHaveBeenCalledTimes(4)
     warn.mockRestore()
   })
 
-  it('uma leitura lenta espaça as seguintes e devolve a última', async () => {
+  it('ligar a captura demora e não conta; uma leitura lenta depois disso espaça as seguintes', async () => {
     let t = 0
-    const sources = vi.fn(async () => { t += 400; return [src('1')] })
-    const r = createSceneReader({ sources, displayId: () => 1, enabled: () => true, now: () => t })
-    const a = await r.read()
-    expect(await r.read()).toBe(a)
-    expect(sources).toHaveBeenCalledTimes(1)
+    const grab = vi.fn(async () => { t += 400; return scene() })
+    const r = createSceneReader({ grab, displayId: () => 1, now: () => t })
+    await r.read()
+    const b = await r.read()
+    expect(grab).toHaveBeenCalledTimes(2)
+    expect(await r.read()).toBe(b)
+    expect(grab).toHaveBeenCalledTimes(2)
     t += 5000
     await r.read()
-    expect(sources).toHaveBeenCalledTimes(2)
+    expect(grab).toHaveBeenCalledTimes(3)
   })
 })

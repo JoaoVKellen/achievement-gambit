@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
@@ -49,10 +48,9 @@ import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamA
 import { allAchievementsView, currentBadges, gameView, homeView, libraryView, profileView, timelineView } from './views'
 import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
-import { createPets, profileCustomOf } from './pets'
 import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected, syncSteamFamily } from './steam/family'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
-import { checkProfileCustom } from '../shared/profileCustom'
+import { checkProfileCustom, parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
@@ -84,6 +82,7 @@ import {
   type Appearance,
   type MediaKind,
   type NewsItem,
+  isMediaCommand,
   type MediaCommand,
   type MediaState,
   type MusicSource,
@@ -131,6 +130,11 @@ import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sy
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
+
+/** a personalização do perfil guardada (o que não se perceber volta ao de origem) */
+function profileCustomOf(db: Db): ProfileCustom {
+  return parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+}
 
 export interface IpcDeps {
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
@@ -187,6 +191,8 @@ export interface IpcDeps {
   env?: Record<string, string | undefined>
   /** abre uma pasta no Explorador do Windows */
   openPath?(dir: string): Promise<void>
+  /** mostra o registo da app no Explorador */
+  showLogFile?(): void
   /** pop-up de conquista: mostra um exemplo na posição escolhida */
   notifications?: { test(): void }
   /** quick overlay: dados da sessão, música do Windows e fechar */
@@ -326,10 +332,11 @@ export function readFolders(db: Db, key: string): string[] {
 }
 
 /** Pastas de jogos sem loja tirados da biblioteca pelo jogador (em minúsculas). */
-/** fechar a janela deixa a app em segundo plano (desligado de origem) */
+/** fechar a janela deixa a app em segundo plano (ligado de origem) */
 export const CLOSE_TO_TRAY_KEY = 'close_to_tray'
 export function readCloseToTray(db: Db): boolean {
-  return repo.getSyncState(db, CLOSE_TO_TRAY_KEY) === '1'
+  // ligado de origem: fechar a janela deixa a app em segundo plano (pedido do João e do Diogo)
+  return repo.getSyncState(db, CLOSE_TO_TRAY_KEY) !== '0'
 }
 
 const NO_DISCORD: DiscordView = {
@@ -357,16 +364,6 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   const level = (): number => levelFromXp(repo.getProfile(db).xpTotal).level
-  const pets = createPets({
-    db,
-    now: () => Math.floor(deps.now() / 1000),
-    rng: Math.random,
-    playerXp: () => repo.getProfile(db).xpTotal,
-    friendPets: () => deps.discord?.friendPets() ?? [],
-    tradeLink: () => deps.discord?.tradeLink() ?? null,
-    changed: () => deps.onChanged?.(),
-    newTradeId: () => randomUUID()
-  })
   // os distintivos saíram da app: os títulos vêm só dos marcos de nível
   // mais os títulos ganhos nos desafios do mês
   const titlesNow = (): string[] => [...new Set([...levelTitlesFor(level()), ...earnedTitles(db)])]
@@ -514,12 +511,19 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   /**
-   * Como lançar pela loja. EA: o id da conta (offerId) abre o jogo; o da instalação (contentID) não.
+   * Como lançar pela loja. EA: o executável instalado; sem ele, o id da conta (offerId); o da instalação (contentID) não abre.
    * Battle.net: Battle.net.exe --exec="launch <código>" abre o jogo, battlenet:// só abria a página.
    * Xbox: shell:AppsFolder\\<PFN>!<App> abre o jogo, a Microsoft Store só mostrava a página.
    */
   async function storePlayTarget(link: repo.PlatformLink, game: repo.GameWithPlatforms): Promise<LaunchTarget> {
     if (link.platform === 'ea') {
+      // instalado: o executável do installerdata.xml (a EA app valida a conta ao arrancar). Pelo id, a EA app
+      // dizia "You don't have access" a jogos que abrem bem nela (Peggle).
+      const local = game.platforms.find((p) => p.platform === 'ea' && p.installDir)?.installDir
+      const eaExe = local && game.exePath && game.exePath.toLowerCase().startsWith(local.toLowerCase() + '\\')
+        ? game.exePath
+        : null
+      if (eaExe && (!deps.fs || (await deps.fs.exists(eaExe).catch(() => false)))) return { kind: 'exe', value: eaExe }
       const offer = game.platforms.find((p) => p.platform === 'ea' && isEaOfferId(p.platformGameId))
       if (offer) return playTarget(offer, game.exePath)
     }
@@ -579,6 +583,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         if (uri === null) return { ok: false, error: 'sem-executavel' }
         target = { kind: 'uri' as const, value: uri }
       }
+      console.info(`Jogar: ${game.name} (${link.platform}, ${kind}) -> ${target.kind} ${target.value}${target.args?.length ? ' ' + target.args.join(' ') : ''}`)
       try {
         await launch(target, deps.opener)
       } catch (e) {
@@ -777,23 +782,6 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.onChanged?.()
       return challengesView(db, nowSec())
     },
-    getPets: async () => pets.view(),
-    receivePetEgg: async (choice) => pets.receiveEgg(choice),
-    feedPet: async (id, all) => pets.feed(id, all),
-    bathePet: async (id) => pets.bathe(id),
-    waterPet: async (id) => pets.water(id),
-    setPetMoves: async (id, moves) => pets.setMoves(id, moves),
-    setPetSleeping: async (id, sleeping) => pets.sleep(id, sleeping),
-    setActivePet: async (id) => pets.setActive(id),
-    setPetHome: async (id, home) => pets.setHome(id, home),
-    renamePet: async (id, name) => pets.rename(id, name),
-    breedPets: async (a, b) => pets.breed(a, b),
-    proposePetTrade: (petId, friendId) => pets.proposeTrade(petId, friendId),
-    answerPetTrade: (tradeId, accept, petId) => pets.answerTrade(tradeId, accept, petId),
-    cancelPetTrade: (tradeId) => pets.cancelTrade(tradeId),
-    startPetBattle: async (opponent) => pets.startBattle(opponent),
-    petBattleMove: async (slot) => pets.move(slot),
-    leavePetBattle: async () => pets.leaveBattle(),
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
@@ -846,7 +834,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       return deps.overlay?.media() ?? null
     },
     async mediaControl(cmd) {
-      if (cmd !== 'toggle' && cmd !== 'next' && cmd !== 'previous') throw new Error('Comando inválido')
+      if (!isMediaCommand(cmd)) throw new Error('Comando inválido')
       if (useSpotify()) await deps.spotify!.control(cmd)
       else deps.overlay?.control(cmd)
     },
@@ -1442,6 +1430,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!deps.loginItem) throw new Error('Indisponível')
       deps.loginItem.set(on)
       deps.onChanged?.()
+    },
+
+    async showLogFile() {
+      if (!deps.showLogFile) throw new Error('Indisponível')
+      deps.showLogFile()
     },
 
     async testNotification() {

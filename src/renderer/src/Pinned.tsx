@@ -90,6 +90,8 @@ export function PinnedView(): JSX.Element {
   const [newsUntil, setNewsUntil] = useState(0)
   const [unread, setUnread] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  /** quem escreveu enquanto se falava com outro: passa a escolhido quando a caixa fechar */
+  const nextFriend = useRef<string | null>(null)
   const toastsOn = useRef(layout.chatToasts)
   toastsOn.current = layout.chatToasts
   // a ilha: em repouso só a nota musical; cresce quando há novidade e volta a encolher
@@ -106,9 +108,17 @@ export function PinnedView(): JSX.Element {
       setTimeout(() => input.current?.focus(), 0)
     } else if (e.kind === 'chat-end') {
       setChatting(false)
+      if (nextFriend.current) { chat.pick(nextFriend.current); nextFriend.current = null }
     } else if (e.kind === 'news') {
       for (const t of e.items) push({ kind: 'toast', toast: t })
     } else if (e.kind === 'message') {
+      if (chatting) {
+        // a escrever: a conversa aberta já mostra a mensagem, e a de outro amigo não muda o destinatário a meio
+        if (e.friendId === chat.friend?.id) return
+        nextFriend.current = e.friendId
+        setUnread((u) => u + 1)
+        return
+      }
       // a próxima resposta vai para quem escreveu
       chat.pick(e.friendId)
       setUnread((u) => u + 1)
@@ -399,10 +409,10 @@ export function PinnedView(): JSX.Element {
           </div>
         )}
 
-        {/* a escrever (atalho do chat): a caixa apanha o teclado até enviar, Esc ou voltar ao jogo */}
+        {/* a escrever (atalho do chat): a caixa apanha o teclado até Esc ou voltar ao jogo; enviar não a fecha */}
         {chatting && (
           <div className="ov-fade" data-peca="escrever" {...lit('escrever')} style={{ ...lit('escrever').style, ...slotStyle('chat', layout.widgets.chat.x, layout.widgets.chat.y), pointerEvents: 'auto' }}>
-            <ChatWidget chat={chat} inputRef={input} autoFocus maxMsgs={5} onSent={() => { void api().endPinnedChat() }} />
+            <ChatWidget chat={chat} inputRef={input} autoFocus />
             <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.75))', marginTop: 8, textAlign: 'right', textShadow: 'var(--halo, 0 1px 8px rgba(0,0,0,0.6))' }}>Enter envia · Esc volta ao jogo</div>
           </div>
         )}

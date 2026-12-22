@@ -5,6 +5,8 @@ import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconChat, IconUser } from '../components/Icons'
 import { Empty, PageTitle, Panel, Screen, SectionTitle } from '../components/ui'
+import { CHAT_LIMIT } from '../components/OverlayWidgets'
+import { useSendQueue } from '../sendQueue'
 import { FriendProfileScreen } from './FriendProfile'
 
 const STATUS_LABEL: Record<FriendStatus, string> = { online: 'Online', idle: 'Ausente', dnd: 'Não incomodar', offline: 'Offline' }
@@ -57,8 +59,7 @@ export function DiscordConnect({ view }: { view: DiscordView }): JSX.Element {
 function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClose: () => void; initialText?: string }): JSX.Element {
   const t = useTheme()
   const [msgs, setMsgs] = useState<ChatMessage[]>([])
-  const [text, setText] = useState(initialText)
-  const [err, setErr] = useState<string | null>(null)
+  const { text, setText, error, sending, submit } = useSendQueue(initialText)
   const list = useRef<HTMLDivElement>(null)
   const live = useRef(true)
   useEffect(() => () => { live.current = false }, [])
@@ -70,14 +71,12 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
   }, [friend.id])
   useEffect(() => {
     list.current?.scrollTo?.({ top: list.current.scrollHeight })
-  }, [msgs.length])
-  async function send(): Promise<void> {
-    setErr(null)
-    const r = await api().sendDiscordMessage(friend.id, text).catch(() => ({ ok: false as const, error: 'falhou' as const }))
-    if (r.ok) {
-      setText('')
-      load()
-    } else setErr(SEND_ERRORS[r.error])
+  }, [msgs[msgs.length - 1]?.id])
+  async function send(message: string): Promise<string | null> {
+    const r = await api().sendDiscordMessage(friend.id, message).catch(() => ({ ok: false as const, error: 'falhou' as const }))
+    if (!r.ok) return SEND_ERRORS[r.error]
+    load()
+    return null
   }
   return (
     <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -87,19 +86,19 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
         <button type="button" aria-label="Fechar conversa" onClick={onClose} style={{ border: 0, background: 'none', color: t.sub, fontSize: 18, cursor: 'pointer' }}>×</button>
       </div>
       <div ref={list} role="log" aria-label={`Conversa com ${friend.name}`} style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {msgs.length === 0 && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Ainda não há mensagens. O que escreveres aparece também no Discord.</p>}
+        <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{msgs.length === 0 ? `Sem mensagens para mostrar. ${CHAT_LIMIT}` : CHAT_LIMIT}</p>
         {msgs.map((m) => (
           <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '7px 12px', borderRadius: 14, background: m.mine ? '#5865F2' : t.fill, color: m.mine ? '#FFFFFF' : t.text, fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {m.text}
           </div>
         ))}
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); void send() }} style={{ display: 'flex', gap: 8 }}>
-        <input aria-label="Mensagem" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={`Mensagem para ${friend.name}`}
+      <form onSubmit={(e) => { e.preventDefault(); submit(send) }} style={{ display: 'flex', gap: 8 }}>
+        <input aria-label="Mensagem" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={sending ? 'A enviar…' : `Mensagem para ${friend.name}`}
           style={{ flex: 1, minWidth: 0, height: 38, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
         <button type="submit" style={{ height: 38, padding: '0 16px', borderRadius: 999, border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Enviar</button>
       </form>
-      {err && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{err}</p>}
+      {error && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{error}</p>}
     </Panel>
   )
 }
@@ -129,7 +128,7 @@ function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; 
 /** Amigos do Discord: quem está a jogar no Gambit, online e offline, com chat e perfil Gambit. */
 export function Friends(): JSX.Element {
   const t = useTheme()
-  const { data: view, reload } = useData((a) => a.getDiscord(), [])
+  const { data: view, reload } = useData((a) => a.getDiscord(), [], 'discord')
   const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string; text?: string } | null>(null)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {

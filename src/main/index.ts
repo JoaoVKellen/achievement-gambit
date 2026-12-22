@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
@@ -14,6 +14,7 @@ import { createMediaBridge } from './overlay/media'
 import { createSpotify } from './music/spotify'
 import { overlayView } from './overlay/data'
 import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
+import { createLightWindow } from './overlay/lightWindow'
 import { createSceneReader } from './overlay/scene'
 import { chatHotkey, createPinned } from './overlay/pinned'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
@@ -33,6 +34,7 @@ import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './pla
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
 import { createToaster } from './notify/toaster'
+import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
 import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
@@ -65,6 +67,7 @@ import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
 import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
 import { cards } from './views'
+import { installLogFile } from './logFile'
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
@@ -346,10 +349,11 @@ const overlay = createOverlay({
 // widgets fixos por cima do jogo: aparecem com um jogo aberto e o overlay fechado
 const pinned = createPinned({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
 // luz do jogo para o vidro dos widgets: o ecrã em 32x18 pontos, só na memória
+const lightDisplay = (): number | null => (readOverlayLayout(db).followLight ? overlay.displayId() ?? pinned.displayId() : null)
+const lightWindow = createLightWindow({ wanted: () => lightDisplay() !== null })
 const sceneReader = createSceneReader({
-  sources: (thumbnailSize) => desktopCapturer.getSources({ types: ['screen'], thumbnailSize }),
-  displayId: () => overlay.displayId() ?? pinned.displayId(),
-  enabled: () => readOverlayLayout(db).followLight
+  grab: (id) => lightWindow.grab(id),
+  displayId: lightDisplay
 })
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
 let chatKey: ReturnType<typeof chatHotkey> | null = null
@@ -577,6 +581,7 @@ const loginItem = {
   set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, path: loginPath, args: [STARTUP_FLAG] })
 }
 let tray: Tray | null = null
+let logFile: string | null = null
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     mainWindow = openMainWindow()
@@ -655,8 +660,12 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
+      logFile = installLogFile(app.getPath('userData'))
+      console.info(`Gambit ${app.getVersion()} a arrancar (${process.platform} ${process.arch})`)
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
       repo.closeOrphanSessions(db)
+      // antes de a app usar os ids dos jogos: repetidos de versões antigas, com cópia de segurança
+      mergeDuplicateGames(db, { backupDir: join(app.getPath('userData'), 'copias'), nowMs: Date.now(), log: console.warn })
       protocol.handle(COVER_SCHEME, (req) => {
         try {
           const img = readCustomCover(coversDir(), req.url)
@@ -728,6 +737,9 @@ if (!app.requestSingleInstanceLock()) {
           fs: nodeFileSystem,
           reg: winRegistry,
           env: process.env,
+          showLogFile: () => {
+            if (logFile) shell.showItemInFolder(logFile)
+          },
           openPath: async (dir) => {
             const err = await shell.openPath(dir)
             if (err) throw new Error(err)
@@ -775,14 +787,13 @@ if (!app.requestSingleInstanceLock()) {
         if (ipcDeps) ipcDeps.discord = svc
       }).catch((e) => console.warn('Discord falhou', e))
       mainWindow = openMainWindow()
-      // aberto pelo Windows ao ligar o PC: fica em segundo plano, com o ícone junto ao relógio
-      if (process.argv.includes(STARTUP_FLAG)) {
-        try {
-          ensureTray()
-          mainWindow.hide()
-        } catch (err) {
-          console.warn('Ícone de segundo plano falhou', err)
-        }
+      // o ícone junto ao relógio fica sempre enquanto a app corre
+      try {
+        ensureTray()
+        // aberto pelo Windows ao ligar o PC: fica em segundo plano
+        if (process.argv.includes(STARTUP_FLAG)) mainWindow.hide()
+      } catch (err) {
+        console.warn('Ícone de segundo plano falhou', err)
       }
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       hotkey = overlayHotkey(overlay, readOverlayHotkey(db))

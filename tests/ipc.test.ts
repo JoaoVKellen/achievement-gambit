@@ -271,7 +271,7 @@ describe('perfil v2', () => {
     expect((await h.getHome()).profile.name).toBe('Kellen')
     expect(p.custom.accent).toBe('#12AB34')
     expect(p.custom.order.slice(0, 2)).toEqual(['vitrine', 'mapa'])
-    expect(p.custom.order).toHaveLength(9)
+    expect(p.custom.order).toHaveLength(8)
     expect(p.custom.hidden).toEqual(['mapa'])
     await expect(h.setProfileCustom({ ...base, frame: 'aura' })).rejects.toThrow('abre no nível 50')
     await expect(h.setProfileCustom({ ...base, accent: 'roxo' })).rejects.toThrow('Cor inválida')
@@ -328,10 +328,12 @@ describe('quick overlay (ipc)', () => {
   })
   it('passa os comandos ao leitor e fecha', async () => {
     const got: string[] = []
-    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(c), close: () => void got.push('fechar') } })
+    const hh = createHandlers({ ...deps, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' }), media: () => null, control: (c) => void got.push(JSON.stringify(c)), close: () => void got.push('fechar') } })
     await hh.mediaControl('next')
+    await hh.mediaControl({ volume: 35 })
+    for (const volume of [-1, 101, 2.5, NaN, '5']) await expect(hh.mediaControl({ volume } as never)).rejects.toThrow('Comando inválido')
     await hh.closeOverlay()
-    expect(got).toEqual(['next', 'fechar'])
+    expect(got).toEqual(['"next"', '{"volume":35}', 'fechar'])
   })
   it('o atalho guarda-se, é recusado se for estranho e fica o anterior se estiver ocupado', async () => {
     const taken = new Set(['Alt+F4'])
@@ -355,7 +357,7 @@ describe('quick overlay (ipc)', () => {
       disconnect: () => { got.push('desligar'); linked = false },
       connected: () => linked,
       state: () => spMedia,
-      control: async (c: string) => void got.push(`spotify ${c}`)
+      control: async (c: unknown) => void got.push(`spotify ${c}`)
     }
     const hh = createHandlers({ ...deps, spotify, overlay: { data: () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }), media: () => winMedia, control: (c) => void got.push(`windows ${c}`), close: () => undefined } })
     expect((await hh.getSettings()).music).toEqual({ source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false })
@@ -481,7 +483,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }, closeToTray: false, openAtLogin: null })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }, closeToTray: true, openAtLogin: null })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -681,10 +683,12 @@ describe('onChanged', () => {
 })
 
 describe('segundo plano', () => {
-  it('desligado de origem; guarda e avisa a interface; recusa valores estranhos', async () => {
+  it('ligado de origem; guarda e avisa a interface; recusa valores estranhos', async () => {
+    expect((await h.getSettings()).closeToTray).toBe(true)
+    await h.setCloseToTray(false)
+    expect(changed).toBe(1)
     expect((await h.getSettings()).closeToTray).toBe(false)
     await h.setCloseToTray(true)
-    expect(changed).toBe(1)
     expect((await h.getSettings()).closeToTray).toBe(true)
     await expect(h.setCloseToTray('sim' as never)).rejects.toThrow()
   })
@@ -906,6 +910,19 @@ describe('jogos sem loja (ipc)', () => {
     opened.length = 0
     expect(await h.play(ea, 'ea')).toEqual({ ok: true })
     expect(opened).toEqual(['origin2://game/launch?offerIds=Origin.OFR.50.0000500'])
+  })
+
+  it('EA instalado com o executável do installerdata: abre o .exe (a EA app dizia "You don\'t have access")', async () => {
+    deps.fs = treeFs({ 'C:\\EA\\Peggle\\Peggle.exe': '' })
+    const ea = repo.upsertGame(db, { name: 'Peggle', coverUrl: null, preferredPlatform: 'ea', exePath: 'C:\\EA\\Peggle\\Peggle.exe', installed: true })
+    repo.addPlatformLink(db, ea, { platform: 'ea', platformGameId: '1015365', installDir: 'C:\\EA\\Peggle' })
+    repo.addPlatformLink(db, ea, { platform: 'ea', platformGameId: 'Origin.OFR.50.0000500', installDir: null })
+    const spawned: unknown[][] = []
+    deps.opener.spawnDetached = async (...a: unknown[]) => void spawned.push(a)
+    opened.length = 0
+    expect(await h.play(ea, 'ea')).toEqual({ ok: true })
+    expect(opened).toEqual([])
+    expect(spawned.map((a) => a.slice(0, 2))).toEqual([['C:\\EA\\Peggle\\Peggle.exe', 'C:\\EA\\Peggle']])
   })
 
   it('mudar o nome: vazio, repetido e jogos de loja não', async () => {

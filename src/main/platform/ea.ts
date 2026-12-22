@@ -15,7 +15,8 @@ export const detectEa: Detector = async ({ fs, reg, log }) => {
       if (!installDir) continue
       const xmlPath = win32.join(installDir, '__Installer', 'installerdata.xml')
       if (!(await fs.exists(xmlPath))) continue
-      const m = /<contentID>\s*([^<\s][^<]*?)\s*<\/contentID>/i.exec(await fs.readText(xmlPath))
+      const xml = await fs.readText(xmlPath)
+      const m = /<contentID>\s*([^<\s][^<]*?)\s*<\/contentID>/i.exec(xml)
       if (!m) throw new Error('contentID em falta')
       if (!v.DisplayName) throw new Error('DisplayName em falta')
       games.push({
@@ -23,7 +24,7 @@ export const detectEa: Detector = async ({ fs, reg, log }) => {
         platformGameId: m[1],
         name: v.DisplayName,
         installDir,
-        exePath: null,
+        exePath: await launcherExe(fs, installDir, xml),
         installed: true
       })
     } catch (e) {
@@ -31,4 +32,26 @@ export const detectEa: Detector = async ({ fs, reg, log }) => {
     }
   }
   return games
+}
+
+/**
+ * O executável que a EA app corre, tirado do installerdata.xml:
+ * <launcher><filePath>[HKEY_…\Install Dir]Peggle.exe</filePath><trial>0</trial></launcher>.
+ * O que está entre [] é a pasta de instalação; fica o primeiro que não é demo e que existe.
+ */
+export async function launcherExe(
+  fs: { exists(p: string): Promise<boolean> },
+  installDir: string,
+  xml: string
+): Promise<string | null> {
+  for (const block of xml.match(/<launcher\b[\s\S]*?<\/launcher>/gi) ?? []) {
+    if (/<trial>\s*1\s*<\/trial>/i.test(block)) continue
+    const f = /<filePath>\s*([^<]+?)\s*<\/filePath>/i.exec(block)
+    if (!f) continue
+    const rel = f[1].replace(/^\[[^\]]*\]/, '').trim().replace(/^[\\/]+/, '')
+    if (!rel || !/\.exe$/i.test(rel) || /^[a-z]:/i.test(rel) || rel.split(/[\\/]/).includes('..')) continue
+    const exe = win32.join(installDir, rel)
+    if (await fs.exists(exe).catch(() => false)) return exe
+  }
+  return null
 }

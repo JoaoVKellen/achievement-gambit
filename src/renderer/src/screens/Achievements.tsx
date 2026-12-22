@@ -32,8 +32,8 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
   const [search, setSearch] = useState('')
-  const all = useData((a) => a.getAllAchievements({}), [])
-  const profile = useData((a) => a.getProfile(), [])
+  const all = useData((a) => a.getAllAchievements({}), [], 'achievements')
+  const profile = useData((a) => a.getProfile(), [], 'profile')
   const list = useMemo(() => all.data ?? [], [all.data])
 
   // contas sobre a lista inteira (dezenas de milhares de conquistas): só quando a lista muda

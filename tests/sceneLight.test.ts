@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { luminance } from '../src/shared/ambient'
-import { colorAround, glassAlpha, glassLook, sceneFromBitmap, sceneIsLight, type SceneLight } from '../src/shared/sceneLight'
+import { colorAround, glassAlpha, glassLook, sceneUsable, sceneIsLight, type SceneLight } from '../src/shared/sceneLight'
 
 const flat = (c: number[], w = 32, h = 18): SceneLight => ({ width: w, height: h, rgb: Array.from({ length: w * h }, () => c).flat() })
 const lumRgb = (c: number[]): number => luminance('#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''))
 const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 
 describe('luz do jogo', () => {
-  it('troca BGRA por RGB e recusa imagens vazias ou pretas', () => {
-    expect(sceneFromBitmap([10, 20, 30, 255], 1, 1)).toEqual({ width: 1, height: 1, rgb: [30, 20, 10] })
-    expect(sceneFromBitmap([0, 0, 0, 255, 1, 1, 1, 255], 2, 1)).toBeNull()
-    expect(sceneFromBitmap([], 0, 0)).toBeNull()
-    expect(sceneFromBitmap([1, 2], 1, 1)).toBeNull()
+  it('recusa leituras vazias, incompletas ou pretas', () => {
+    expect(sceneUsable({ width: 1, height: 1, rgb: [30, 20, 10] })).toBe(true)
+    expect(sceneUsable({ width: 2, height: 1, rgb: [0, 0, 0, 1, 1, 1] })).toBe(false)
+    expect(sceneUsable({ width: 0, height: 0, rgb: [] })).toBe(false)
+    expect(sceneUsable({ width: 1, height: 1, rgb: [90, 90] })).toBe(false)
+    expect(sceneUsable(null)).toBe(false)
   })
 
   it('a cor vem da volta do widget, sem contar o que os widgets tapam', () => {

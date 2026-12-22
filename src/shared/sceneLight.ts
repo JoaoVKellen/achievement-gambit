@@ -16,18 +16,9 @@ type RGB = [number, number, number]
 /** retângulo em frações do ecrã (0 a 1) */
 export interface SceneRect { x: number; y: number; w: number; h: number }
 
-/** Bitmap BGRA do Electron para pontos RGB; null se vier vazio ou todo preto (ecrã inteiro exclusivo, vídeo protegido). */
-export function sceneFromBitmap(bgra: ArrayLike<number>, width: number, height: number): SceneLight | null {
-  if (width <= 0 || height <= 0 || bgra.length < width * height * 4) return null
-  const rgb: number[] = []
-  let max = 0
-  for (let i = 0; i < width * height; i++) {
-    const r = bgra[i * 4 + 2], g = bgra[i * 4 + 1], b = bgra[i * 4]
-    rgb.push(r, g, b)
-    max = Math.max(max, r, g, b)
-  }
-  return max < 4 ? null : { width, height, rgb }
-}
+/** Serve para escolher cores? Não, se vier incompleta ou toda preta (ecrã inteiro exclusivo, vídeo protegido). */
+export const sceneUsable = (s: SceneLight | null): s is SceneLight =>
+  !!s && s.width > 0 && s.height > 0 && s.rgb.length === s.width * s.height * 3 && s.rgb.some((v) => v >= 4)
 
 const hexOf = (c: RGB): string => '#' + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
 const lum = (c: RGB): number => luminance(hexOf(c))

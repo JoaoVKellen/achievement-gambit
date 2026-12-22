@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { OverlayView, isOverlay, overlayMode } from '../../src/renderer/src/Overlay'
 import { discordView, installFakeApi, settings } from './fakeApi'
@@ -267,6 +267,50 @@ describe('quick overlay: chat do Discord', () => {
     await waitFor(() => expect((input as HTMLInputElement).value).toBe(''))
   })
 
+  it('Enter repetido com o Discord lento envia uma só vez; a mensagem seguinte sai por ordem', async () => {
+    const done: (() => void)[] = []
+    const api = installFakeApi({ sendDiscordMessage: vi.fn(() => new Promise<{ ok: true }>((r) => { done.push(() => r({ ok: true })) })) })
+    render(<OverlayView />)
+    const input = (await screen.findByRole('textbox', { name: 'Mensagem' })) as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'olá' } })
+    for (let i = 0; i < 5; i++) fireEvent.submit(input.closest('form')!)
+    expect(input.value).toBe('')
+    fireEvent.change(input, { target: { value: 'segunda' } })
+    fireEvent.submit(input.closest('form')!)
+    await waitFor(() => expect(done.length).toBe(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.sendDiscordMessage).toHaveBeenCalledTimes(1)
+    done[0]()
+    await waitFor(() => expect(api.sendDiscordMessage).toHaveBeenCalledTimes(2))
+    expect(api.sendDiscordMessage).toHaveBeenLastCalledWith(expect.any(String), 'segunda')
+    done[1]()
+    await waitFor(() => expect(input.getAttribute('placeholder')).toContain('Mensagem para'))
+  })
+
+  it('mostra a conversa toda; a ler as antigas, uma mensagem nova não puxa para baixo', async () => {
+    const msgs = Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, mine: i % 2 === 0, text: `linha ${i}.`, at: i }))
+    let changed = (): void => undefined
+    installFakeApi({ getDiscordChat: async () => [...msgs], onDataChanged: (cb) => { const prev = changed; changed = () => { prev(); cb() }; return () => undefined } })
+    render(<OverlayView />)
+    expect(await screen.findByText('linha 0.')).toBeTruthy()
+    expect(screen.getByText('linha 39.')).toBeTruthy()
+    const log = screen.getByRole('log')
+    expect(log.textContent).toContain('72 horas')
+    const scrollTo = vi.fn()
+    log.scrollTo = scrollTo as never
+    Object.defineProperties(log, { scrollHeight: { value: 1000 }, clientHeight: { value: 200 } })
+    log.scrollTop = 100
+    fireEvent.scroll(log)
+    msgs.push({ id: 'n1', mine: false, text: 'nova dele', at: 50 })
+    changed()
+    await screen.findByText('nova dele')
+    expect(scrollTo).not.toHaveBeenCalled()
+    msgs.push({ id: 'n2', mine: true, text: 'nova minha', at: 51 })
+    changed()
+    await screen.findByText('nova minha')
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1000 })
+  })
+
   it('sem Discord ligado diz onde ligar', async () => {
     installFakeApi({ getDiscord: async () => ({ ...discordView, status: 'desligado', me: null, friends: [] }) })
     render(<OverlayView />)
@@ -280,6 +324,8 @@ describe('quick overlay: chat do Discord', () => {
     fireEvent.change(input, { target: { value: 'olá' } })
     fireEvent.submit(input.closest('form')!)
     expect((await screen.findByRole('status')).textContent).toContain('O Discord limita as mensagens')
+    // o texto volta à caixa, para não se perder
+    expect((input as HTMLInputElement).value).toBe('olá')
   })
 })
 
@@ -319,9 +365,31 @@ describe('widgets fixos por cima do jogo', () => {
     fireEvent.change(input, { target: { value: 'Sim!' } })
     fireEvent.submit(input.closest('form')!)
     await waitFor(() => expect(api.sendDiscordMessage).toHaveBeenCalledWith('333333333333', 'Sim!'))
-    await waitFor(() => expect(api.endPinnedChat).toHaveBeenCalledTimes(1))
+    // enviar não fecha: fica pronto para a mensagem seguinte
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.endPinnedChat).not.toHaveBeenCalled()
+    expect((input as HTMLInputElement).value).toBe('')
+    expect(document.activeElement).toBe(input)
+    fireEvent.change(input, { target: { value: 'E tu?' } })
+    fireEvent.submit(input.closest('form')!)
+    await waitFor(() => expect(api.sendDiscordMessage).toHaveBeenLastCalledWith('333333333333', 'E tu?'))
     ev.emit({ kind: 'chat-end' })
     expect(screen.queryByRole('textbox', { name: 'Mensagem' })).toBeNull()
+  })
+
+  it('a escrever, a mensagem de outro amigo não muda o destinatário; só depois de fechar', async () => {
+    const ev = withEvents()
+    installFakeApi({ ...ev.over })
+    render(<PinnedView />)
+    await screen.findByRole('group', { name: 'Chat do Discord' })
+    ev.emit({ kind: 'chat' })
+    const input = await screen.findByRole('textbox', { name: 'Mensagem' })
+    expect(input.getAttribute('placeholder')).toBe('Mensagem para Diogo')
+    ev.emit({ kind: 'message', friendId: '333333333333' })
+    expect(input.getAttribute('placeholder')).toBe('Mensagem para Diogo')
+    ev.emit({ kind: 'chat-end' })
+    ev.emit({ kind: 'chat' })
+    expect((await screen.findByRole('textbox', { name: 'Mensagem' })).getAttribute('placeholder')).toBe('Mensagem para Rita')
   })
 
   it('com "só com novidades" ficam escondidos até haver uma', async () => {
