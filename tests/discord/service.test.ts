@@ -68,7 +68,10 @@ function fakeServer(): ProfileServer & { puts: ProfilePayload[]; friends: string
       srv.removed++
       return true
     },
-    get: async (_t: string, ids: string[]) => Object.fromEntries(ids.filter((id) => srv.stored[id]).map((id) => [id, srv.stored[id]]))
+    get: async (_t: string, ids: string[]) => Object.fromEntries(ids.filter((id) => srv.stored[id]).map((id) => [id, srv.stored[id]])),
+    getTrades: async () => ({ recebidas: [], respostas: [], lidas: [] }),
+    putProposals: async () => ({ ok: true as const }),
+    putAnswers: async () => ({ ok: true as const })
   }
   return srv
 }
