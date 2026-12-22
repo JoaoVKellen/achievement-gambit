@@ -421,7 +421,7 @@ const contentEl = (): HTMLElement | null => document.querySelector<HTMLElement>(
 
 /**
  * Loja (antes Descobrir): Destaques (promoção em destaque e promoções da Steam), Catálogo (Steam, Epic e GOG com
- * filtros), Grátis para ficar (ofertas por tempo limitado) e Lista de desejos. Os jogos abrem numa página dentro da app, com o comparador de preços e
+ * filtros), Jogos grátis (ofertas por tempo limitado) e Lista de desejos. Os jogos abrem numa página dentro da app, com o comparador de preços e
  * "Adicionar à biblioteca". A Loja fica montada por baixo, para voltar ao mesmo separador, filtros e sítio.
  */
 export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: number) => void; onOpenSettings?: () => void } = {}): JSX.Element {
@@ -483,7 +483,7 @@ export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: num
               options={[
                 { value: 'destaques', label: 'Destaques' },
                 { value: 'catalogo', label: 'Catálogo' },
-                { value: 'gratis', label: 'Grátis para ficar' },
+                { value: 'gratis', label: 'Jogos grátis' },
                 { value: 'desejos', label: wishCount > 0 ? `Lista de desejos (${fmtNum(wishCount)})` : 'Lista de desejos' }
               ]}
             />

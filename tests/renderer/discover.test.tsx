@@ -364,12 +364,12 @@ describe('Início › Desafios', () => {
   })
 })
 
-describe('Loja › Grátis para ficar e mais jogos na pesquisa', () => {
+describe('Loja › Jogos grátis e mais jogos na pesquisa', () => {
   it('mostra as ofertas com a loja e a data, e abre a oferta', async () => {
     const endsAt = Math.floor(Date.now() / 1000) + 3 * 24 * 3600
     const api = installFakeApi({ getGiveaways: vi.fn(async () => ({ problem: false, items: [{ id: 7, title: 'Hades', store: 'epic' as const, worth: 24.99, imageUrl: null, endsAt, url: 'https://www.gamerpower.com/open/hades' }] })) })
     render(<Discover />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Grátis para ficar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Jogos grátis' }))
     expect(await screen.findByText('Hades')).toBeTruthy()
     expect(screen.getByText(/valia 24,99 \$/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Obter na Epic Games ↗' }))

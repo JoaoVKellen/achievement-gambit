@@ -4,7 +4,7 @@ import type { Giveaway, GiveawayStore, CatalogMatch } from '../../shared/api'
 import { aksNorm, aksPageUrl } from './allkeyshop'
 
 /**
- * Loja › Grátis para ficar: jogos de PC oferecidos por tempo limitado (Epic, Steam, GOG, Ubisoft, itch.io…),
+ * Loja › Jogos grátis: jogos de PC oferecidos por tempo limitado (Epic, Steam, GOG, Ubisoft, itch.io…),
  * da API pública da GamerPower. Só ofertas oficiais das lojas; a app abre a página da oferta, nunca descarrega nada.
  */
 export const GIVEAWAYS_URL = 'https://www.gamerpower.com/api/giveaways?platform=pc&type=game&sort-by=date'

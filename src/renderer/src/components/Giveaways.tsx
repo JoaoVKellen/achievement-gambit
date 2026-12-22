@@ -43,19 +43,19 @@ function GiveawayCard({ g, nowSec }: { g: Giveaway; nowSec: number }): JSX.Eleme
   )
 }
 
-/** Loja › Grátis para ficar: jogos de PC oferecidos por tempo limitado; ficam teus depois de os resgatares. */
+/** Loja › Jogos grátis: jogos de PC oferecidos por tempo limitado; ficam teus depois de os resgatares. */
 export function Giveaways(): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getGiveaways(), [])
   const nowSec = Math.floor(Date.now() / 1000)
   return (
-    <section aria-label="Grátis para ficar" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section aria-label="Jogos grátis" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
         Jogos oferecidos pelas lojas por tempo limitado. Resgatas na loja e ficam na tua conta para sempre. A lista vem da GamerPower e atualiza de hora a hora.
       </p>
       {data?.problem && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>A lista de ofertas não respondeu. {data.items.length > 0 ? 'Mostramos a última que lemos.' : 'Tenta daqui a pouco.'}</p>}
       {!data ? null : data.items.length === 0 ? (
-        !data.problem && <Empty>Não há jogos grátis para ficar neste momento.</Empty>
+        !data.problem && <Empty>Não há jogos grátis neste momento.</Empty>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 16 }}>
           {data.items.map((g) => <GiveawayCard key={g.id} g={g} nowSec={nowSec} />)}

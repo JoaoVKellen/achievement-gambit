@@ -815,7 +815,7 @@ export interface ExploreItem {
   wishlistId: number | null
 }
 
-/** Loja › Grátis para ficar: oferta de uma loja por tempo limitado */
+/** Loja › Jogos grátis: oferta de uma loja por tempo limitado */
 export type GiveawayStore = 'epic' | 'steam' | 'gog' | 'ubisoft' | 'itch' | 'battlenet' | 'ea' | 'prime' | 'outra'
 export interface Giveaway {
   id: number
@@ -941,7 +941,7 @@ export interface GambitApi {
   setWishlistAlert(id: number, on: boolean): Promise<void>
   /** pesquisa na loja da Steam, para juntar à lista de desejos */
   searchStore(term: string): Promise<StoreSearchResult[]>
-  /** Loja › Grátis para ficar */
+  /** Loja › Jogos grátis */
   getGiveaways(): Promise<GiveawaysView>
   openGiveaway(id: number): Promise<void>
   /** jogos do catálogo da Allkeyshop com este nome (para lá do que as lojas devolvem) */

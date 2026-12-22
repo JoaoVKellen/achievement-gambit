@@ -10,7 +10,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   open_giveaway_url: 'https://www.gamerpower.com/open/hades', platforms: 'PC, Epic Games Store', end_date: '2026-12-25 16:00:00', type: 'Game', status: 'Active', ...over
 })
 
-describe('Grátis para ficar', () => {
+describe('Jogos grátis', () => {
   it('limpa o título, percebe a loja, o valor e a data de fim', () => {
     expect(parseGiveaways([row()], now)).toEqual([{
       id: 3001, title: 'Hades', store: 'epic', worth: 24.99, imageUrl: 'https://www.gamerpower.com/offers/1b/a.jpg',
