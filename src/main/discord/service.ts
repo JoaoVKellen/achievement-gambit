@@ -271,6 +271,17 @@ export class DiscordService {
     return page
   }
 
+  /**
+   * Para as trocas de pets: o acesso, os amigos que têm o Gambit e o servidor. Só com o perfil
+   * partilhado, porque o servidor só aceita propostas a quem está na lista de amigos que vai com ele.
+   */
+  tradeLink(): { token: string; friendIds: string[]; server: ProfileServer } | null {
+    const token = this.deps.social.accessToken()
+    if (this.status !== 'ligado' || !token || !this.deps.server || !this.settings().shareProfile) return null
+    const ids = this.deps.social.friends().map((f) => f.id).filter((id) => this.friendProfiles.has(id))
+    return { token, friendIds: ids, server: this.deps.server }
+  }
+
   /** amigos com pet partilhado (dos perfis já guardados) */
   friendPets(): { friendId: string; friendName: string; pet: SharedPet }[] {
     if (this.status !== 'ligado') return []

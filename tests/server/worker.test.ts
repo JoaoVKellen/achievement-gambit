@@ -205,3 +205,71 @@ describe('servidor de perfis', () => {
     })
   })
 })
+
+describe('trocas de pets', () => {
+  const JOAO = '111111111111'
+  const AMIGO = '222222222222'
+  const PET = { speciesId: 'brasa', nickname: 'Faísca', xp: 1500, genes: { hp: 10, atk: 40, def: 3, spd: 7 }, rare: false, hatched: true, moves: ['basico', 'voar'], wins: 2, losses: 1, bornAt: 5, home: 'floresta', extra: 'x' }
+  const proposta = (id = 'troca-0001', para = AMIGO) => ({ id, para, pet: PET, em: 10 })
+
+  async function amigos(): Promise<void> {
+    await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', { ...PERFIL, amigos: [await friendKey(JOAO, AMIGO)] }), env, deps)
+    await handle(req('PUT', '/v1/perfil', 'token-do-amigo-456', { ...PERFIL, amigos: [await friendKey(AMIGO, JOAO)] }), env, deps)
+  }
+
+  it('a proposta só chega a quem ela é dirigida, com o pet limpo', async () => {
+    await amigos()
+    expect((await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta()] }), env, deps)).status).toBe(200)
+    const r = await handle(req('GET', `/v1/trocas?ids=${JOAO}`, 'token-do-amigo-456'), env, deps)
+    const body = (await r.json()) as { recebidas: { id: string; de: string; deNome: string; pet: Record<string, unknown> }[]; respostas: unknown[] }
+    expect(body.recebidas).toHaveLength(1)
+    expect(body.recebidas[0]).toMatchObject({ id: 'troca-0001', de: JOAO, deNome: 'João' })
+    expect(body.recebidas[0].pet.moves).toEqual(['basico'])
+    expect(body.recebidas[0].pet.extra).toBeUndefined()
+    // um terceiro não vê a proposta, nem o próprio a vê como recebida
+    const outro = await handle(req('GET', `/v1/trocas?ids=${JOAO}`, 'token-so-openid-789'), env, deps)
+    expect(((await outro.json()) as { recebidas: unknown[] }).recebidas).toEqual([])
+  })
+
+  it('só se propõe a amigos, até 5 de cada vez', async () => {
+    await amigos()
+    const r = await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta('troca-0002', '333333333333')] }), env, deps)
+    expect(r.status).toBe(403)
+    expect(((await r.json()) as { id: string }).id).toBe('troca-0002')
+    const seis = Array.from({ length: 6 }, (_, i) => proposta(`troca-000${i}`))
+    expect((await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: seis }), env, deps)).status).toBe(400)
+    expect((await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [{ ...proposta(), id: 'X' }] }), env, deps)).status).toBe(400)
+  })
+
+  it('aceitar só passa enquanto a proposta existe; a resposta chega a quem propôs', async () => {
+    await amigos()
+    await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta()] }), env, deps)
+    const resposta = { id: 'troca-0001', para: JOAO, resposta: 'aceite', pet: { ...PET, speciesId: 'kitsu' }, em: 20 }
+    expect((await handle(req('PUT', '/v1/respostas', 'token-do-amigo-456', { respostas: [resposta] }), env, deps)).status).toBe(200)
+    const r = await handle(req('GET', `/v1/trocas?ids=${AMIGO}`, 'token-do-joao-123'), env, deps)
+    const body = (await r.json()) as { respostas: { id: string; de: string; pet: { speciesId: string } }[] }
+    expect(body.respostas).toMatchObject([{ id: 'troca-0001', de: AMIGO, resposta: 'aceite' }])
+    expect(body.respostas[0].pet.speciesId).toBe('kitsu')
+    // aceitar uma proposta que já não existe é recusado
+    await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [] }), env, deps)
+    expect(env.PERFIS.data.has(`trocas:${JOAO}`)).toBe(false)
+    const tarde = await handle(req('PUT', '/v1/respostas', 'token-do-amigo-456', { respostas: [resposta, { ...resposta, id: 'troca-0009' }] }), env, deps)
+    expect(tarde.status).toBe(409)
+    expect(((await tarde.json()) as { id: string }).id).toBe('troca-0009')
+    // aceitar sem dar um pet não serve
+    expect((await handle(req('PUT', '/v1/respostas', 'token-do-amigo-456', { respostas: [{ ...resposta, pet: null }] }), env, deps)).status).toBe(400)
+  })
+
+  it('só se escreve no servidor quando a lista muda', async () => {
+    await amigos()
+    let writes = 0
+    const put = env.PERFIS.put
+    env.PERFIS.put = async (k, v, o) => {
+      if (k.startsWith('trocas:')) writes++
+      return put(k, v, o)
+    }
+    await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta()] }), env, deps)
+    await handle(req('PUT', '/v1/trocas', 'token-do-joao-123', { propostas: [proposta()] }), env, deps)
+    expect(writes).toBe(1)
+  })
+})

@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.19.0
+
+- Trocas de pets: no painel do pet, em Trocas, podes propor um pet ou um ovo a um amigo do Discord e ele escolhe o que te dá em troca. Só acontece se os dois aceitarem, e o pet leva o nível, os golpes e o nome.
+- O pet ativo não se troca: escolhe outro como ativo antes de o propor.
+
 ## 0.18.4
 
 - As secções que escondes no teu perfil já não seguem para os amigos, nem os dados delas (atividade, mapa, vitrine, horas por plataforma…).
