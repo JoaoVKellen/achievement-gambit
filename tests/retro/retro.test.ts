@@ -126,3 +126,16 @@ describe('RetroAchievements: leitura da conta', () => {
     expect(await syncRetro({ db, http: ra.http, creds, nowSec: now, log: () => undefined, force: true })).toBe('expirada')
   })
 })
+
+describe('RetroAchievements: falhas', () => {
+  it('com a API em erro não volta a pedir antes de 30 min', async () => {
+    markRetroConnected(db, 'Dikatra')
+    ra.status = 500
+    expect(await syncRetro({ db, http: ra.http, creds, nowSec: now, log: () => undefined })).toBe('erro')
+    const calls = ra.calls.length
+    await syncRetro({ db, http: ra.http, creds, nowSec: now + 120, log: () => undefined })
+    expect(ra.calls.length).toBe(calls)
+    ra.status = 200
+    expect(await syncRetro({ db, http: ra.http, creds, nowSec: now + 31 * 60, log: () => undefined })).toBe('ligado')
+  })
+})

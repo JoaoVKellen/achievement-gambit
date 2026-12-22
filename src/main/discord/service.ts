@@ -233,7 +233,11 @@ export class DiscordService {
     }
     const r = await this.deps.server.putPage(token, page)
     if (r === 'ok') this.lastPage = { at: now, hash }
-    else this.deps.log(`Discord: página do perfil não enviada (${r})`)
+    else {
+      // falhou: volta a tentar no próximo intervalo, não a cada minuto (a página leva imagens)
+      this.lastPage = { ...this.lastPage, at: now }
+      this.deps.log(`Discord: página do perfil não enviada (${r})`)
+    }
   }
 
   private async refreshFriendProfiles(force = false): Promise<void> {

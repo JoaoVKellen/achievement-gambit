@@ -325,6 +325,19 @@ describe('Discord: jogo aberto no perfil', () => {
       expect(server.pages).toHaveLength(2)
     })
 
+    it('se o envio falha, não volta a tentar a cada minuto', async () => {
+      let tries = 0
+      server.putPage = async () => { tries++; return 'erro' as const }
+      await paged.connect()
+      expect(tries).toBe(1)
+      now += 60_000
+      await paged.tick()
+      expect(tries).toBe(1)
+      now += PAGE_EVERY_MS
+      await paged.tick()
+      expect(tries).toBe(2)
+    })
+
     it('com a partilha desligada não segue', async () => {
       await paged.connect()
       await paged.setSettings({ shareProfile: false })

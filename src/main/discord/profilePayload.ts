@@ -54,7 +54,9 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   const preset = repo.getSyncState(db, 'profile_banner')
   const bannerFile = preset === 'file' ? thumbs('banner') : null
   const L = FRIEND_PAGE_LIMITS
-  return {
+  // secções escondidas no editor não saem do PC (nem os dados delas)
+  const hidden = new Set(custom.hidden)
+  const out: FriendPage = {
     name: p.name,
     avatarUrl: thumbs('avatar') ?? httpsOnly(p.avatarUrl),
     emblem: p.emblem,
@@ -80,4 +82,21 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
       nearComplete: page.nearComplete.slice(0, L.near).map((c) => ({ ...c, game: shareGame(c.game) }))
     }
   }
+  const pg = out.page
+  if (hidden.has('destaque')) pg.favorite = null
+  if (hidden.has('rara')) pg.rarest = null
+  if (hidden.has('vitrine')) pg.showcase = []
+  if (hidden.has('mapa')) pg.activity = { today: pg.activity.today, days: [] }
+  if (hidden.has('atividade')) pg.recent = []
+  if (hidden.has('lojas')) pg.stores = []
+  if (hidden.has('completos')) {
+    pg.completed = []
+    pg.nearComplete = []
+  }
+  // acima do limite do servidor (413), as imagens maiores saem primeiro, para o resto chegar aos amigos
+  const size = (): number => JSON.stringify(out).length
+  if (size() > L.body) out.backgroundUrl = null
+  if (size() > L.body && out.banner.kind === 'file') out.banner = { kind: 'preset', key: BANNER_PRESETS[0].key }
+  if (size() > L.body && out.avatarUrl?.startsWith('data:')) out.avatarUrl = httpsOnly(p.avatarUrl)
+  return out
 }
