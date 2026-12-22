@@ -25,6 +25,7 @@ import { TitleBar } from './components/TitleBar'
 import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
+import { stagePad } from './components/LaunchStage'
 import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
 import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
@@ -131,6 +132,7 @@ export function App(): JSX.Element {
     // "Agora não" vale até o comando ser desligado
     onDisconnect: () => { asked.current = false; setPrompt(null) },
     onAction: (a) => {
+      if (stagePad.current) { stagePad.current(a); return }
       const st = bpRef.current
       if (st.bigPicture) { bpAction.current?.(a); return }
       if (st.prompt) {
@@ -208,12 +210,12 @@ export function App(): JSX.Element {
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
       backFromGame()
     }
-    // na captura: corre antes de o painel aberto ouvir o Esc e desaparecer
     const onMouse = (e: MouseEvent): void => {
       if (e.button !== 3 || document.fullscreenElement || document.querySelector('[role="dialog"], [role="menu"]')) return
       e.preventDefault()
       backFromGame()
     }
+    // na captura: corre antes de o painel aberto ouvir o Esc e desaparecer
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('mouseup', onMouse)
     return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('mouseup', onMouse) }

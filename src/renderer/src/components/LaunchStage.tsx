@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ActivityView } from '../../../shared/api'
 import { solidFor } from '../theme'
 import { clipFrom, type OriginRect } from '../origin'
+import type { PadEvent } from '../gamepad'
 import { calm } from './motion'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -9,6 +10,9 @@ const steamArt = (appId: number, file: string): string => `https://cdn.cloudflar
 /** a loja pode demorar minutos (uma atualização): passado isto, a app volta e fica só o pop-up */
 export const STAGE_MAX_MS = 25_000
 export const STAGE_OUT_MS = 450
+
+/** O que o comando faz com o ecrã de partida aberto (só o fecha: o que está por baixo não se vê). Null sem ele. */
+export const stagePad: { current: ((a: PadEvent) => void) | null } = { current: null }
 
 /**
  * Ecrã de partida: ao carregar em Jogar, a arte cresce do cartão até encher a janela e fica até o jogo abrir.
@@ -38,15 +42,22 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
   useEffect(() => {
     const h = setTimeout(() => close.current(), STAGE_MAX_MS)
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      // o botão Jogar continua com o foco por baixo: sem isto, o Enter abria o jogo outra vez
+      if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return
       // o Esc é só para este ecrã: não sai também do Big Picture nem da página do jogo
       e.preventDefault()
       e.stopImmediatePropagation()
-      close.current()
+      if (e.key === 'Escape') close.current()
     }
     window.addEventListener('keydown', onKey, true)
     return () => { clearTimeout(h); window.removeEventListener('keydown', onKey, true) }
   }, [])
+
+  useLayoutEffect(() => {
+    if (leaving) return
+    stagePad.current = (a) => { if (a === 'back') close.current() }
+    return () => { stagePad.current = null }
+  }, [leaving])
 
   return (
     <div

@@ -8,7 +8,7 @@ import { Segmented } from '../../src/renderer/src/components/ui'
 import { LaunchProvider, useLauncher } from '../../src/renderer/src/launch'
 import { SessionRecap } from '../../src/renderer/src/components/SessionRecap'
 import { clipFrom } from '../../src/renderer/src/origin'
-import { card, game, installFakeApi } from './fakeApi'
+import { card, game, installFakeApi, profile, settings } from './fakeApi'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -72,6 +72,50 @@ describe('ecrã de partida', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('launch-stage')).toBeNull())
     expect(screen.getByRole('status', { name: /A iniciar pela Steam/ })).toBeTruthy()
+  })
+  it('com ele aberto, o Enter não abre o jogo outra vez', async () => {
+    const api = installFakeApi({ play: vi.fn(async () => ({ ok: true })), getActivities: async () => [starting] })
+    render(<PlayIt />, { wrapper: LaunchProvider })
+    const btn = await screen.findByRole('button', { name: 'vai' })
+    fireEvent.click(btn)
+    await screen.findByTestId('launch-stage')
+    // fireEvent devolve false quando alguém trava a tecla (é isso que impede o clique no botão tapado)
+    expect(fireEvent.keyDown(btn, { key: 'Enter' })).toBe(false)
+    expect(fireEvent.keyDown(btn, { key: ' ' })).toBe(false)
+    expect(api.play).toHaveBeenCalledTimes(1)
+  })
+  it('no Big Picture, com ele aberto o comando só o fecha', async () => {
+    const pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) }
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+    const press = async (i: number): Promise<void> => {
+      for (const on of [true, false]) {
+        pad.buttons[i].pressed = on
+        await act(async () => { await new Promise((r) => setTimeout(r, 60)) })
+      }
+    }
+    let items: ActivityView[] = []
+    try {
+      const api = installFakeApi({
+        getSettings: async () => ({ ...settings, bigPicture: { onController: 'nunca', switchConfirm: 'direita' } }),
+        getHome: async () => ({ recentGames: [card({ id: 1, name: 'Dark Souls', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 300 })], recentUnlocks: [], badgesInProgress: [], profile }),
+        play: vi.fn(async () => { items = [starting]; return { ok: true } }), getActivities: async () => items
+      })
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Abrir o Big Picture' }))
+      await screen.findByTestId('big-picture')
+      await waitFor(() => expect(screen.getByTestId('big-picture').textContent).toContain('Dark Souls'))
+      await press(0) // abre a página do jogo
+      await press(0) // Jogar
+      await screen.findByTestId('launch-stage')
+      await press(0)
+      expect(api.play).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('launch-stage')).toBeTruthy()
+      await press(1)
+      await waitFor(() => expect(screen.queryByTestId('launch-stage')).toBeNull())
+      expect(screen.getByTestId('big-picture')).toBeTruthy()
+    } finally {
+      delete (navigator as { getGamepads?: unknown }).getGamepads
+    }
   })
   it('um jogo que não abre não mostra o ecrã', async () => {
     const api = installFakeApi({ play: vi.fn(async () => ({ ok: false, error: 'launcher' as const })), getActivities: async () => [starting] })

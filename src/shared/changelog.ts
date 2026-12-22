@@ -1,6 +1,19 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.22.0',
+    items: [
+      'Ao carregar em Jogar, a arte do jogo cresce do cartão até encher a janela e fica até o jogo abrir. Esc, um clique ou o botão de voltar do comando mostram a app outra vez, e o jogo continua a abrir.',
+      'Ao fechares um jogo, um cartão mostra quanto tempo jogaste, as conquistas e o XP dessa sessão. Sessões com menos de 1 minuto não contam.',
+      'A barra de cima mostra, ao lado da ilha da música, o jogo aberto e a instalação em curso. Com a app à frente, as conquistas novas também aparecem na ilha.',
+      'O overlay tem o botão "Abrir no Ourox", que abre a página do jogo na app.',
+      'Alt+seta esquerda e o botão lateral do rato voltam atrás na página do jogo.',
+      'Tudo mais fluido: o destaque do Início e o fundo do Big Picture fundem-se na imagem seguinte, a marca dos separadores e filtros desliza até à opção escolhida, os painéis nascem do botão que os abriu e o Big Picture cresce da arte que está à vista.',
+      'Um só botão Jogar em toda a app, e tamanhos de letra e cantos iguais em todos os ecrãs.',
+      'Se tiveres as animações desligadas no Windows, a app respeita isso.'
+    ]
+  },
+  {
     version: '0.21.1',
     items: [
       'O perfil dos teus amigos aparece com o aspeto que eles escolheram: cor, fundo e desfoque, e os banners, fotos e fundos em GIF, inteiros e animados. Os dois precisam desta versão.'

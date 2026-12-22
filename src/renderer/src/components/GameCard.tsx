@@ -16,7 +16,7 @@ export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>)
   return `${fmtHours(g.hoursPlayed)} (${src})`
 }
 
-/** Cartão de jogo em vidro: sobe e brilha ao passar o cursor , com um só botão Jogar por baixo da arte. */
+/** Cartão de jogo em vidro: sobe e brilha ao passar o cursor, com um só botão Jogar por baixo da arte. */
 export function GameCard({
   game, onOpen, onPlay, focusPlatform, view = 'banner'
 }: {
