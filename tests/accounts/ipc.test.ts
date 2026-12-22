@@ -86,9 +86,12 @@ describe('contas pela interface', () => {
     expect(await h.connectSteamFamily()).toEqual({ ok: false, error: 'cancelado' })
     expect((await h.getSettings()).steamFamily.status).toBe('desligado')
     login = token
-    expect(await h.connectSteamFamily()).toEqual({ ok: true })
+    expect(await h.connectSteamFamily()).toEqual({ ok: true, status: 'ligado' })
     expect((await h.getSettings()).steamFamily).toEqual({ status: 'ligado', name: 'Casa', gameCount: 1, members: 2 })
     expect((await h.getLibrary({})).map((g) => [g.name, g.family])).toEqual([['Portal 2', true]])
+    // cada ligação começa com a sessão limpa
+    expect(cleared).toEqual(['persist:steam-store', 'persist:steam-store'])
+    cleared.length = 0
     await h.disconnectSteamFamily()
     expect(cleared).toEqual(['persist:steam-store'])
     expect((await h.getSettings()).steamFamily.status).toBe('desligado')

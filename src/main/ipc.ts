@@ -1565,17 +1565,20 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!deps.steamFamilyLogin || !deps.http) return { ok: false, error: 'erro' }
       let token: string | null
       try {
+        // começa sempre do zero: uma sessão antiga que a Steam já recusou fechava a janela sem ligar nada
+        await deps.clearSession?.(STEAM_STORE_PARTITION).catch(() => undefined)
         token = await deps.steamFamilyLogin()
       } catch (e) {
-        console.warn('Janela de login da Steam falhou', e)
-        return { ok: false, error: 'erro' }
+        console.warn('Janela de login da Steam falhou', e instanceof Error ? e.message : String(e))
+        return { ok: false, error: e instanceof AccountOfflineError ? 'offline' : 'erro' }
       }
       if (!token) return { ok: false, error: 'cancelado' }
       setFamilyConnected(db)
       // primeira leitura já, com o acesso que acabou de chegar
       await syncSteamFamily({ db, http: deps.http, token: async () => token, log: (m) => console.warn(m) })
       deps.onChanged?.()
-      return { ok: true }
+      const { status } = familyView(db)
+      return status === 'expirada' ? { ok: false, error: 'recusado' } : { ok: true, status }
     },
 
     async disconnectSteamFamily() {
