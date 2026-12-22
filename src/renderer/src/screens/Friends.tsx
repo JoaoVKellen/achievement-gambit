@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage, DiscordView, FriendStatus, FriendView } from '../../../shared/api'
 import { api, useData } from '../data'
@@ -27,7 +28,7 @@ function since(ms: number, now: number): string {
 export function DiscordConnect({ view }: { view: DiscordView }): JSX.Element {
   const t = useTheme()
   const [busy, setBusy] = useState(false)
-  const btn = { height: 38, padding: '0 18px', borderRadius: 999, border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer' } as const
+  const btn = { height: 38, padding: '0 18px', borderRadius: rad(999), border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer' } as const
   if (view.status === 'indisponivel') return <p style={{ margin: 0, fontSize: 14, color: t.sub }}>Em breve. {view.detail}</p>
   if (view.status === 'ligado' && view.me) {
     return (
@@ -88,15 +89,15 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
       <div ref={list} role="log" aria-label={`Conversa com ${friend.name}`} style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{msgs.length === 0 ? `Sem mensagens para mostrar. ${CHAT_LIMIT}` : CHAT_LIMIT}</p>
         {msgs.map((m) => (
-          <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '7px 12px', borderRadius: 12, background: m.mine ? '#5865F2' : t.fill, color: m.mine ? '#FFFFFF' : t.text, fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '7px 12px', borderRadius: rad(12), background: m.mine ? '#5865F2' : t.fill, color: m.mine ? '#FFFFFF' : t.text, fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {m.text}
           </div>
         ))}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); submit(send) }} style={{ display: 'flex', gap: 8 }}>
         <input aria-label="Mensagem" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={sending ? 'A enviar…' : `Mensagem para ${friend.name}`}
-          style={{ flex: 1, minWidth: 0, height: 38, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
-        <button type="submit" style={{ height: 38, padding: '0 16px', borderRadius: 999, border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Enviar</button>
+          style={{ flex: 1, minWidth: 0, height: 38, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
+        <button type="submit" style={{ height: 38, padding: '0 16px', borderRadius: rad(999), border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Enviar</button>
       </form>
       {error && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{error}</p>}
     </Panel>
@@ -106,12 +107,12 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
 function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; onChat: () => void; onProfile: () => void }): JSX.Element {
   const t = useTheme()
   const dot = f.status === 'online' ? t.green : f.status === 'idle' ? t.gold : f.status === 'dnd' ? t.warn : t.sep
-  const small = { height: 32, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 } as const
+  const small = { height: 32, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 } as const
   return (
     <li style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: `1px solid ${t.sep}` }}>
       <span style={{ position: 'relative' }}>
         <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={36} />
-        <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: dot, border: `2px solid ${t.surface}` }} />
+        <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: rad(999), background: dot, border: `2px solid ${t.surface}` }} />
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{f.name}</div>

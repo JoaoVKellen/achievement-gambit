@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { GameCard } from '../../../shared/api'
 import { CARTRIDGE_SYSTEMS, type LibraryViewKind } from '../../../shared/libraryView'
@@ -62,7 +63,7 @@ function BoxView({ g }: { g: GameCard }): JSX.Element {
         <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 26, transformOrigin: 'left center', transform: 'rotateY(90deg)', background: `linear-gradient(to right, rgba(0,0,0,0.35), rgba(0,0,0,0.1)), ${solidFor(g.id)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           <span style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: '#fff', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxHeight: '92%' }}>{g.name}</span>
         </div>
-        <Cover g={g} style={{ borderRadius: 4, boxShadow: '12px 16px 26px rgba(0,0,0,0.45)' }} />
+        <Cover g={g} style={{ borderRadius: rad(4), boxShadow: '12px 16px 26px rgba(0,0,0,0.45)' }} />
         <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(105deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 35%)', pointerEvents: 'none' }} />
       </div>
     </div>
@@ -78,8 +79,8 @@ function DiscView({ g }: { g: GameCard }): JSX.Element {
       <div style={{ padding: '18px 22px 14px', display: 'flex', justifyContent: 'center' }}>
         {src && <img src={src} alt="" onError={fail} style={{ display: 'none' }} />}
         <div data-testid="view-cartucho" style={{ position: 'relative', width: '82%', aspectRatio: '1 / 1.08', borderRadius: '10px 10px 6px 6px', background: 'linear-gradient(#5a5d66, #3b3e45)', boxShadow: '0 14px 26px rgba(0,0,0,0.45), inset 0 2px 0 rgba(255,255,255,0.15)' }}>
-          <div aria-hidden="true" style={{ position: 'absolute', top: 8, left: '12%', right: '12%', height: 10, background: 'repeating-linear-gradient(90deg, rgba(0,0,0,0.35) 0 3px, transparent 3px 7px)', borderRadius: 4 }} />
-          <div style={{ position: 'absolute', top: 26, left: '9%', right: '9%', bottom: '14%', borderRadius: 4, background: art, boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.25)' }} />
+          <div aria-hidden="true" style={{ position: 'absolute', top: 8, left: '12%', right: '12%', height: 10, background: 'repeating-linear-gradient(90deg, rgba(0,0,0,0.35) 0 3px, transparent 3px 7px)', borderRadius: rad(4) }} />
+          <div style={{ position: 'absolute', top: 26, left: '9%', right: '9%', bottom: '14%', borderRadius: rad(4), background: art, boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.25)' }} />
         </div>
       </div>
     )

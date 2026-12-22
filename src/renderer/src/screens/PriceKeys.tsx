@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useState, type ReactNode } from 'react'
 import type { PriceSourceId, SetPriceKeyResult } from '../../../shared/api'
 import { api } from '../data'
@@ -53,7 +54,7 @@ export function KeyCard({ name, feminine = false, saved, steps, onSave, onClear,
     }
   }
 
-  const btn = { height: 34, padding: '0 14px', border: 0, borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { height: 34, padding: '0 14px', border: 0, borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
   return (
     <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{name}</h3>
@@ -82,11 +83,11 @@ export function KeyCard({ name, feminine = false, saved, steps, onSave, onClear,
             <input
               type={shown ? 'text' : 'password'} value={value} onChange={(e) => setValue(e.target.value)}
               autoComplete="off" spellCheck={false} disabled={busy}
-              style={{ width: 300, maxWidth: '100%', height: 34, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.surface, color: t.text, font: 'inherit', fontSize: 14 }}
+              style={{ width: 300, maxWidth: '100%', height: 34, boxSizing: 'border-box', padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.surface, color: t.text, font: 'inherit', fontSize: 14 }}
             />
           </label>
           <button type="button" onClick={() => setShown((s) => !s)} style={{ ...btn, background: t.fill, color: t.text }}>{shown ? 'Esconder' : 'Mostrar'}</button>
-          <button type="submit" aria-label={`Guardar a chave d${art} ${name}`} disabled={busy || !value.trim()} style={{ ...btn, background: t.accentBtn, color: '#fff', opacity: busy || !value.trim() ? 0.5 : 1 }}>
+          <button type="submit" aria-label={`Guardar a chave d${art} ${name}`} disabled={busy || !value.trim()} style={{ ...btn, background: t.accentBtn, color: t.onAccent, opacity: busy || !value.trim() ? 0.5 : 1 }}>
             {busy ? 'A confirmar…' : 'Guardar'}
           </button>
         </form>

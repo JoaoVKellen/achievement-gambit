@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, useData } from '../data'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { useTheme } from '../theme'
 import { usePop } from './motion'
 import { ProgressBar } from './ProgressBar'
@@ -19,7 +19,7 @@ export function UpdateBanner(): JSX.Element | null {
       className="ag-recap"
       style={{
         ...glass(t, true),
-        position: 'fixed', right: 24, bottom: 24, zIndex: 50, width: 340, padding: 16, borderRadius: 20,
+        position: 'fixed', right: 24, bottom: 24, zIndex: 50, width: 340, padding: 16, borderRadius: rad(20),
         display: 'flex', flexDirection: 'column', gap: 10, color: t.text
       }}
     >
@@ -37,14 +37,14 @@ export function UpdateBanner(): JSX.Element | null {
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button
           type="button" onClick={() => setLater(true)}
-          style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+          style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
         >
           Mais tarde
         </button>
         {u.ready && (
           <button
             type="button" disabled={busy} onClick={() => { setBusy(true); api().installUpdate().catch(() => setBusy(false)) }}
-            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
           >
             {busy ? 'A reiniciar…' : 'Instalar agora'}
           </button>
@@ -74,7 +74,7 @@ function WhatsNewDialog({ version, items, onClose }: { version: string; items: s
     <div className="ag-scrim" style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}>
       <div
         role="dialog" aria-modal="true" aria-label={`Novidades da versão ${version}`} ref={pop}
-        style={{ ...glass(t, true), width: 440, maxWidth: 'calc(100vw - 48px)', padding: 24, borderRadius: 20, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        style={{ ...glass(t, true), width: 440, maxWidth: 'calc(100vw - 48px)', padding: 24, borderRadius: rad(20), display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div style={{ fontSize: 20, fontWeight: 700 }}>Novidades da versão {version}</div>
         <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
@@ -83,7 +83,7 @@ function WhatsNewDialog({ version, items, onClose }: { version: string; items: s
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="button" autoFocus onClick={onClose}
-            style={{ height: 36, padding: '0 18px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
+            style={{ height: 36, padding: '0 18px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
           >
             Fixe
           </button>

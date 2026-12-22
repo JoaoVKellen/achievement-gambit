@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { installFakeApi } from './fakeApi'
-import { ToastView, readToast } from '../../src/renderer/src/Toast'
+import { ToastView, readToast, readToastStyling } from '../../src/renderer/src/Toast'
 import type { ToastPayload } from '../../src/shared/api'
 
 const unlock: ToastPayload = {
@@ -93,5 +93,22 @@ describe('pop-up das etiquetas', () => {
     rerender(<ToastView toast={{ kind: 'tag', names: ['Coruja', 'Coroado'], dark: true }} />)
     expect(screen.getByRole('status').textContent).toContain('Ganhaste 2 etiquetas')
     expect(readToast(`?toast=${encodeURIComponent('{"kind":"tag","names":["Coruja"],"dark":true}')}`)).toMatchObject({ kind: 'tag' })
+  })
+})
+
+describe('avisos com estilo próprio', () => {
+  const toast = { kind: 'unlock' as const, gameName: 'Hades', name: 'Sem um arranhão', description: null, iconUrl: null, xp: 120, rarityTier: 'rara' as const, rarityPct: 4.2, dark: true }
+  it('lê o estilo do endereço; o que for estranho fica no de sempre', () => {
+    expect(readToastStyling('?estilo=epico&cor=FF7BD0&lado=esquerdo')).toEqual({ style: 'epico', color: '#FF7BD0', side: 'esquerdo' })
+    expect(readToastStyling('?estilo=xx&cor=url(x)')).toEqual({ style: 'ilha', color: '#F4C452', side: 'direito' })
+  })
+  it('cada estilo mostra o nome da conquista; o alerta de preço fica no cartão', () => {
+    for (const style of ['epico', 'cartucho', 'minimo'] as const) {
+      const { container, unmount } = render(<ToastView toast={toast} look={{ style, color: '#F4C452', side: 'direito' }} />)
+      expect(container.querySelector(`[data-style="${style}"]`)?.textContent).toContain('Sem um arranhão')
+      unmount()
+    }
+    const { container } = render(<ToastView toast={{ kind: 'price', title: 'Hades', price: 9, currency: 'EUR', shop: 'Steam', target: 10, imageUrl: null, dark: true }} look={{ style: 'epico', color: '#F4C452', side: 'direito' }} />)
+    expect(container.querySelector('[data-style]')).toBeNull()
   })
 })

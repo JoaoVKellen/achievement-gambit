@@ -9,7 +9,7 @@ import { usePop } from './components/motion'
 import { LaunchStage, STAGE_OUT_MS } from './components/LaunchStage'
 import { artOrigin, trackOrigin, type OriginRect } from './origin'
 import { api, launchMessage, nativeExeMessage } from './data'
-import { glass } from './glass'
+import { glass, rad } from './glass'
 import { PLATFORM_SHORT, solidFor, useTheme } from './theme'
 
 export type LaunchKind = 'play' | 'install'
@@ -264,7 +264,7 @@ export function StoreChoice({
     >
       <div
         ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher a loja para ${verb} ${game.name}`}
-        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 20, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: rad(20), display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>Onde queres {verb}?</div>
@@ -275,7 +275,7 @@ export function StoreChoice({
             <button
               key={p} type="button" autoFocus={i === 0} onClick={() => onChoose(p, remember)} className="ag-chip"
               style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: 12,
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: rad(12),
                 border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
               }}
             >
@@ -293,7 +293,7 @@ export function StoreChoice({
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="button" onClick={onCancel}
-            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
           >
             Cancelar
           </button>
@@ -323,7 +323,7 @@ export function EmulatorChoice({
     >
       <div
         ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher o emulador para jogar ${game.name}`}
-        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 20, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: rad(20), display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>Com que emulador?</div>
@@ -334,7 +334,7 @@ export function EmulatorChoice({
             <button
               key={e.id} type="button" autoFocus={i === 0} onClick={() => onChoose(e.id, remember)} className="ag-chip"
               style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: 12,
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: rad(12),
                 border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
               }}
             >
@@ -350,7 +350,7 @@ export function EmulatorChoice({
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="button" onClick={onCancel}
-            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
           >
             Cancelar
           </button>
@@ -463,7 +463,7 @@ export function ActivityToasts({
   return (
     <div style={{ position: 'fixed', top: 48, right: 20, zIndex: 55, display: 'flex', flexDirection: 'column', gap: 10, width: 340, maxWidth: 'calc(100vw - 40px)' }}>
       {error && (
-        <div style={{ ...glass(t, true), borderRadius: 16, padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'flex-start', color: t.text }}>
+        <div style={{ ...glass(t, true), borderRadius: rad(16), padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'flex-start', color: t.text }}>
           <span role="alert" style={{ flex: 1, fontSize: 13 }}>{error}</span>
           <CloseButton onClick={onCloseError} />
         </div>
@@ -475,12 +475,12 @@ export function ActivityToasts({
         return (
           <div
             key={a.id} role="status" aria-label={`${title} ${a.gameName}`}
-            style={{ ...glass(t, true), borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column', color: t.text }}
+            style={{ ...glass(t, true), borderRadius: rad(16), overflow: 'hidden', display: 'flex', flexDirection: 'column', color: t.text }}
           >
             <div style={{ display: 'flex', gap: 12, padding: 12, alignItems: 'center' }}>
               <div
                 aria-hidden="true"
-                style={{ flex: '0 0 auto', width: 72, height: 34, borderRadius: 8, background: art ? `center / cover url("${art}") ${solidFor(a.gameId)}` : solidFor(a.gameId) }}
+                style={{ flex: '0 0 auto', width: 72, height: 34, borderRadius: rad(8), background: art ? `center / cover url("${art}") ${solidFor(a.gameId)}` : solidFor(a.gameId) }}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>{title}</div>
@@ -516,7 +516,7 @@ function CloseButton({ onClick }: { onClick: () => void }): JSX.Element {
   return (
     <button
       type="button" aria-label="Fechar" onClick={onClick}
-      style={{ flex: '0 0 auto', width: 24, height: 24, borderRadius: 999, border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}
+      style={{ flex: '0 0 auto', width: 24, height: 24, borderRadius: rad(999), border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}
     >
       ×
     </button>

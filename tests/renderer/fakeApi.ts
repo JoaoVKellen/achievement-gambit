@@ -107,7 +107,7 @@ export const settings: SettingsView = {
 }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
-  const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], profile }
+  const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }
   const api: GambitApi = {
     getHome: vi.fn(async () => home),
     getNews: vi.fn(async () => []),

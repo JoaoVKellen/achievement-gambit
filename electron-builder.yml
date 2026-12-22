@@ -19,6 +19,9 @@ extraResources:
   # ícone junto ao relógio quando a app fica em segundo plano
   - from: build/icon.ico
     to: tray.ico
+  # o mesmo ícone noutros materiais (Definições › Aparência); feitos com scripts/icones.mjs
+  - from: build/icones
+    to: icones
 win:
   executableName: Achievement Gambit
   icon: build/icon.ico

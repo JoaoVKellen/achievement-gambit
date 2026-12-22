@@ -21,7 +21,7 @@ describe('cores do jogo', () => {
 
   it('o Início põe a arte do jogo em destaque por trás da janela e pede as cores dela', async () => {
     const api = installFakeApi({
-      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], profile }),
+      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }),
       getArtPalette: vi.fn(async () => amber)
     })
     render(<App />)
@@ -33,7 +33,7 @@ describe('cores do jogo', () => {
   it('com "Da app" não há arte por trás nem pedido de cores', async () => {
     const api = installFakeApi({
       getSettings: async () => ({ ...settings, appearance: { ...settings.appearance, colors: 'app' } }),
-      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], profile })
+      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile })
     })
     render(<App />)
     await screen.findByRole('region', { name: 'Destaques' })

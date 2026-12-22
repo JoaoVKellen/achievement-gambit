@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { ConnectSteamFamilyResult, SteamFamilyStatus, SteamFamilyView } from '../../../shared/api'
 import { api } from '../data'
-import { pane } from '../glass'
+import { pane, rad } from '../glass'
 import { useTheme } from '../theme'
 
 const ERRORS: Record<Extract<ConnectSteamFamilyResult, { ok: false }>['error'], string> = {
@@ -91,7 +91,7 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
-  const btn = { height: 36, padding: '0 16px', borderRadius: 999, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { height: 36, padding: '0 16px', borderRadius: rad(999), font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
 
   async function connect(): Promise<void> {
     setConfirming(false)
@@ -111,13 +111,13 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
   const action = f.status === 'desligado' ? 'Ligar' : f.status === 'expirada' ? 'Ligar outra vez' : null
   return (
     <section id="steam-family" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+      <div style={{ borderRadius: rad(20), padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span style={{ width: 110, fontSize: 14, fontWeight: 700 }}>Steam Family</span>
           <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 14, color: bad ? t.warn : f.status === 'ligado' ? t.text : t.sub }}>{familyStatusText(f)}</span>
           <button type="button" className="ag-chip" aria-label="Guia da Steam Family" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Guia</button>
           {action && (
-            <button type="button" className="ag-btn" disabled={busy} onClick={() => setConfirming(true)} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF', opacity: busy ? 0.6 : 1 }}>
+            <button type="button" className="ag-btn" disabled={busy} onClick={() => setConfirming(true)} style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent, opacity: busy ? 0.6 : 1 }}>
               {busy ? 'A ligar…' : action}
             </button>
           )}
@@ -126,12 +126,12 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
           )}
         </div>
         {confirming && (
-          <div role="dialog" aria-label="Ligar a Steam Family" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: t.accentSoft }}>
+          <div role="dialog" aria-label="Ligar a Steam Family" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: rad(12), background: t.accentSoft }}>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
               Vais entrar na página oficial da Steam. A sessão fica guardada só neste PC e serve apenas para ler os jogos que a tua família partilha contigo. A app nunca vê a tua palavra-passe.
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="ag-btn" onClick={() => void connect()} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF' }}>Continuar</button>
+              <button type="button" className="ag-btn" onClick={() => void connect()} style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent }}>Continuar</button>
               <button type="button" onClick={() => setConfirming(false)} style={{ ...btn, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text }}>Cancelar</button>
             </div>
           </div>

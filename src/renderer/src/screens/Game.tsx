@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useState } from 'react'
 import type { GameView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
@@ -92,7 +93,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   const choices = launchChoices(game, game.installed ? 'play' : 'install')
   // com uma loja lembrada, as outras ficam como "Jogar na X"; sem ela, o botão principal pergunta
   const others = game.installed && game.chosenPlatform ? choices.filter((p) => p !== primary) : []
-  const chip = { padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', fontSize: 12, fontWeight: 600 } as const
+  const chip = { padding: '4px 10px', borderRadius: rad(999), background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', fontSize: 12, fontWeight: 600 } as const
 
   return (
     <Screen gap={24} top={28}>
@@ -100,7 +101,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         <IconBack />{backLabel}
       </button>
 
-      <section data-game-art={game.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
+      <section data-game-art={game.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: rad(20), padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
         <Banner game={game} />
         <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {game.platforms.map((p) => <span key={p} style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
@@ -126,19 +127,19 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
                 setCoverNote(null)
                 void api().chooseGameExe(game.id).then((r) => setCoverNote(nativeExeMessage(r)), () => setCoverNote('Não foi possível escolher o executável.'))
               }}
-              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Já instalado? Escolher .exe
             </button>
           )}
           {game.installed && others.map((p) => (
             <button key={p} type="button" onClick={() => void launch.start(game, 'play', p)}
-              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Jogar na <PlatformLabel p={p} size={16} /></span>
             </button>
           ))}
           {(game.native || game.emulation) && (
             <button type="button" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}
-              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: showOptions ? 'rgba(255,255,255,0.16)' : 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: showOptions ? 'rgba(255,255,255,0.16)' : 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Opções
             </button>
           )}
@@ -148,20 +149,20 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
                 setCoverNote(null)
                 void api().setGameCover(game.id, 'escolher').then((r) => setCoverNote(r.ok ? null : COVER_ERRORS[r.error]), () => setCoverNote('Não foi possível mudar a imagem.'))
               }}
-              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Mudar imagem
             </button>
           )}
           {game.steamAppId === null && game.coverUrl?.startsWith('gambit-capa:') && (
             <button type="button"
               onClick={() => { setCoverNote(null); void api().setGameCover(game.id, 'automatica').catch(() => undefined) }}
-              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Imagem automática
             </button>
           )}
           {game.steamAppId !== null && (
             <a href={`https://steamdb.info/app/${game.steamAppId}/`} target="_blank" rel="noreferrer"
-              style={{ display: 'inline-flex', alignItems: 'center', height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', fontSize: 14, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: 'transparent', color: '#FFFFFF', fontSize: 14, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
               Ver no SteamDB
             </a>
           )}

@@ -6,7 +6,7 @@ import type {
 import { MAX_SHOWCASE } from '../../../shared/api'
 import { api, useData } from '../data'
 import { fmtAgo, fmtDay, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
-import { pane } from '../glass'
+import { pane, rad } from '../glass'
 import { actionLabel, useLauncherOptional } from '../launch'
 import { bannerSources } from '../screens/Game'
 import { PLATFORM_NAMES, solidFor, useTheme, type Theme } from '../theme'
@@ -59,7 +59,7 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
 }
 
 const box = (t: Theme, extra?: CSSProperties): CSSProperties => ({
-  borderRadius: 20, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, ...pane(t), ...extra
+  borderRadius: rad(20), padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, ...pane(t), ...extra
 })
 
 /** Botões de duas ou três opções em cápsula (Mapa/Tabela, estado). */
@@ -68,13 +68,13 @@ export function Pills<T extends string>({ label, value, options, onChange }: {
 }): JSX.Element {
   const t = useTheme()
   return (
-    <div role="group" aria-label={label} style={{ position: 'relative', display: 'flex', gap: 2, padding: 3, borderRadius: 999, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
-      <Slider style={{ borderRadius: 999, background: t.accentBtn }} />
+    <div role="group" aria-label={label} style={{ position: 'relative', display: 'flex', gap: 2, padding: 3, borderRadius: rad(999), background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
+      <Slider style={{ borderRadius: rad(999), background: t.accentBtn }} />
       {options.map((o) => {
         const on = o.value === value
         return (
           <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
-            style={{ position: 'relative', height: 24, padding: '0 10px', borderRadius: 999, border: 0, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? '#FFFFFF' : t.sub }}>
+            style={{ position: 'relative', height: 24, padding: '0 10px', borderRadius: rad(999), border: 0, font: 'inherit', fontSize: 11, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? t.onAccent : t.sub }}>
             {o.label}
           </button>
         )
@@ -96,7 +96,7 @@ export function NumbersRow({ n }: { n: ProfilePageView['numbers'] }): JSX.Elemen
   return (
     <section aria-label="Números" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: t.flow ? 0 : 14 }}>
       {tiles.map((x) => (
-        <div key={x.label} style={{ borderRadius: 16, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 2, ...pane(t) }}>
+        <div key={x.label} style={{ borderRadius: rad(16), padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 2, ...pane(t) }}>
           <span style={{ fontSize: 12, color: t.sub }}>{x.label}</span>
           <span style={{ fontSize: 24, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{x.value}</span>
           <span style={{ fontSize: 11, color: t.sub }}>{x.sub}</span>
@@ -141,7 +141,7 @@ export function Featured({ page, editing, onOpenGame }: {
   const tag = live ? `A JOGAR AGORA${g.platforms[0] ? ` · ${PLATFORM_NAMES[g.platforms[0]].toUpperCase()}` : ''}` : 'JOGO FAVORITO'
   const action = actionLabel(g)
   return (
-    <section aria-label={live ? 'A jogar agora' : 'Jogo favorito'} style={{ position: 'relative', minHeight: 270, borderRadius: 20, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 18px 40px rgba(0,0,0,0.30)', color: '#FFFFFF' }}>
+    <section aria-label={live ? 'A jogar agora' : 'Jogo favorito'} style={{ position: 'relative', minHeight: 270, borderRadius: rad(20), overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 18px 40px rgba(0,0,0,0.30)', color: '#FFFFFF' }}>
       <GameArt game={g} hero />
       <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(14,15,20,0.94) 0%, rgba(14,15,20,0.72) 45%, rgba(14,15,20,0.05) 85%)' }} />
       <div style={{ position: 'relative', padding: '22px 24px', maxWidth: 380, minHeight: 270, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -152,8 +152,8 @@ export function Featured({ page, editing, onOpenGame }: {
         <span style={{ fontSize: 13, color: '#C9CED8' }}>{line}</span>
         {pct !== null && (
           <div role="progressbar" aria-label="Conquistas desbloqueadas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
-            style={{ width: 260, maxWidth: '100%', height: 5, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
-            <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: 6, background: t.accentBright }} />
+            style={{ width: 260, maxWidth: '100%', height: 5, borderRadius: rad(6), background: 'rgba(255,255,255,0.15)' }}>
+            <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: rad(6), background: t.accentBright }} />
           </div>
         )}
         {live && <span style={{ fontSize: 13 }}>Sessão atual: <b>{fmtDuration(now - live.startedAt)}</b></span>}
@@ -164,7 +164,7 @@ export function Featured({ page, editing, onOpenGame }: {
           )}
           {onOpenGame && (
             <button type="button" onClick={() => onOpenGame(g.id)}
-              style={{ height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.16)', background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: '1px solid rgba(255,255,255,0.16)', background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               Ver conquistas
             </button>
           )}
@@ -184,10 +184,10 @@ function FavoritePicker({ current }: { current: number | null }): JSX.Element {
     api().setFavoriteGame(v === '' ? null : Number(v)).catch(() => setError(true))
   }
   return (
-    <div style={{ position: 'absolute', right: 14, bottom: 14, width: 240, padding: 12, borderRadius: 12, background: 'rgba(8,9,12,0.78)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ position: 'absolute', right: 14, bottom: 14, width: 240, padding: 12, borderRadius: rad(12), background: 'rgba(8,9,12,0.78)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <label htmlFor="jogo-favorito" style={{ fontSize: 11, fontWeight: 700, color: '#C9CED8' }}>Jogo favorito</label>
       <select id="jogo-favorito" value={current === null ? '' : String(current)} onChange={(e) => choose(e.target.value)}
-        style={{ height: 34, borderRadius: 8, border: '1px solid rgba(255,255,255,0.18)', background: '#15171D', color: '#E6E8EE', font: 'inherit', fontSize: 13, padding: '0 8px' }}>
+        style={{ height: 34, borderRadius: rad(8), border: '1px solid rgba(255,255,255,0.18)', background: '#15171D', color: '#E6E8EE', font: 'inherit', fontSize: 13, padding: '0 8px' }}>
         <option value="">Automático (o mais jogado)</option>
         {games.map((g) => <option key={g.id} value={String(g.id)}>{g.name}</option>)}
       </select>
@@ -275,7 +275,7 @@ function ShowcaseTile({ e, editing, onOpenGame, onSwap, onRemove }: {
     </span>
   )
   const frame: CSSProperties = {
-    position: 'relative', display: 'block', width: '100%', height: 150, padding: 0, borderRadius: 12, overflow: 'hidden', font: 'inherit',
+    position: 'relative', display: 'block', width: '100%', height: 150, padding: 0, borderRadius: rad(12), overflow: 'hidden', font: 'inherit',
     border: e.kind === 'game' ? '1px solid rgba(255,255,255,0.10)' : `1px solid ${t.sep}`,
     background: e.kind === 'game' ? 'transparent' : (t.dark ? 'rgba(255,255,255,0.05)' : 'rgba(20,26,40,0.04)')
   }
@@ -285,7 +285,7 @@ function ShowcaseTile({ e, editing, onOpenGame, onSwap, onRemove }: {
         <button type="button" aria-label={`Trocar ${label}`} onClick={onSwap} style={{ ...frame, cursor: 'pointer' }}>
           {body}
           <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'rgba(10,11,14,0.30)' }} />
-          <span aria-hidden="true" style={{ position: 'absolute', left: 6, top: 6, height: 24, padding: '0 10px', borderRadius: 999, display: 'flex', alignItems: 'center', background: 'rgba(10,11,14,0.75)', border: '1px solid rgba(255,255,255,0.25)', fontSize: 11, fontWeight: 700, color: '#FFFFFF' }}>Trocar</span>
+          <span aria-hidden="true" style={{ position: 'absolute', left: 6, top: 6, height: 24, padding: '0 10px', borderRadius: rad(999), display: 'flex', alignItems: 'center', background: 'rgba(10,11,14,0.75)', border: '1px solid rgba(255,255,255,0.25)', fontSize: 11, fontWeight: 700, color: '#FFFFFF' }}>Trocar</span>
         </button>
         <button type="button" aria-label={`Tirar ${label} da vitrine`} onClick={onRemove}
           style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(10,11,14,0.75)', color: '#FFFFFF', font: 'inherit', fontSize: 13, lineHeight: '20px', cursor: 'pointer' }}>
@@ -330,7 +330,7 @@ export function Showcase({ page, editing, onOpenGame }: {
         <span>{hint}</span>
         {editing && page.showcaseChosen && (
           <button type="button" onClick={() => save(null)}
-            style={{ height: 26, padding: '0 10px', borderRadius: 8, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}>
+            style={{ height: 26, padding: '0 10px', borderRadius: rad(8), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}>
             Voltar à automática
           </button>
         )}
@@ -347,7 +347,7 @@ export function Showcase({ page, editing, onOpenGame }: {
           ))}
           {editing && page.showcase.length < MAX_SHOWCASE && (
             <button type="button" onClick={() => setPicking(page.showcase.length)}
-              style={{ height: 150, borderRadius: 12, border: `1px dashed ${t.sep}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ height: 150, borderRadius: rad(12), border: `1px dashed ${t.sep}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               + Acrescentar
             </button>
           )}
@@ -370,21 +370,21 @@ function ShowcasePicker({ onPick, onClose }: { onPick: (r: ShowcaseRef) => void;
     .sort((a, b) => b.hoursPlayed - a.hoursPlayed || a.name.localeCompare(b.name)).slice(0, 40)
   const achList = [...(achs.data ?? [])].filter((a) => a.unlockedAt !== null && (match(a.name) || match(a.gameName)))
     .sort((a, b) => (a.rarityPct ?? 101) - (b.rarityPct ?? 101)).slice(0, 40)
-  const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '6px 8px', borderRadius: 12, border: 0, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }
+  const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '6px 8px', borderRadius: rad(12), border: 0, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }
   return (
-    <div role="dialog" aria-label="Escolher para a vitrine" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, borderRadius: 12, border: `1px solid ${t.sep}`, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)' }}
+    <div role="dialog" aria-label="Escolher para a vitrine" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)' }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <Pills label="Tipo" value={tab} onChange={setTab} options={[{ value: 'jogos', label: 'Jogos' }, { value: 'conquistas', label: 'Conquistas' }]} />
         <input type="search" aria-label="Procurar" placeholder="Procurar" value={q} onChange={(e) => setQ(e.target.value)} autoFocus
-          style={{ flex: '1 1 160px', height: 30, boxSizing: 'border-box', padding: '0 10px', borderRadius: 8, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
-        <button type="button" onClick={onClose} style={{ height: 30, padding: '0 12px', borderRadius: 8, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}>Cancelar</button>
+          style={{ flex: '1 1 160px', height: 30, boxSizing: 'border-box', padding: '0 10px', borderRadius: rad(8), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
+        <button type="button" onClick={onClose} style={{ height: 30, padding: '0 12px', borderRadius: rad(8), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}>Cancelar</button>
       </div>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 260, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 2 }} className="ag-scroll">
         {tab === 'jogos' && gameList.map((g) => (
           <li key={g.id}>
             <button type="button" onClick={() => onPick({ kind: 'game', id: g.id })} style={row}>
-              <span aria-hidden="true" style={{ position: 'relative', width: 54, height: 26, flex: '0 0 54px', borderRadius: 6, overflow: 'hidden' }}><GameArt game={g} /></span>
+              <span aria-hidden="true" style={{ position: 'relative', width: 54, height: 26, flex: '0 0 54px', borderRadius: rad(6), overflow: 'hidden' }}><GameArt game={g} /></span>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</span>
               <span style={{ fontSize: 11, color: t.sub }}>{fmtHours(Math.round(g.hoursPlayed))}</span>
             </button>
@@ -672,7 +672,7 @@ export function CompletedGames({ items, near = [], onOpenGame }: {
   const tile = (game: GameCard, key: string, art: ReactNode, under: ReactNode, label: string): JSX.Element => {
     const inner = (
       <>
-        <span style={{ position: 'relative', display: 'block', height: 84, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.10)' }}>
+        <span style={{ position: 'relative', display: 'block', height: 84, borderRadius: rad(12), overflow: 'hidden', border: '1px solid rgba(255,255,255,0.10)' }}>
           <GameArt game={game} />
           {art}
         </span>
@@ -708,9 +708,9 @@ export function CompletedGames({ items, near = [], onOpenGame }: {
             const pct = Math.floor((game.achievementsUnlocked / game.achievementsTotal) * 100)
             return tile(
               game, `n-${game.id}`,
-              <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 7px', borderRadius: 999, background: 'rgba(10,11,14,0.78)', border: '1px solid rgba(255,255,255,0.22)', color: '#FFFFFF', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center' }}>{pct}%</span>,
+              <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 7px', borderRadius: rad(999), background: 'rgba(10,11,14,0.78)', border: '1px solid rgba(255,255,255,0.22)', color: '#FFFFFF', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center' }}>{pct}%</span>,
               <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span aria-hidden="true" style={{ height: 3, borderRadius: 4, background: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(20,26,40,0.12)', overflow: 'hidden' }}>
+                <span aria-hidden="true" style={{ height: 3, borderRadius: rad(4), background: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(20,26,40,0.12)', overflow: 'hidden' }}>
                   <span style={{ display: 'block', width: `${pct}%`, height: '100%', background: t.accentText }} />
                 </span>
                 <span style={{ fontSize: 11, color: t.sub }}>{left === 1 ? 'Falta 1 conquista' : `Faltam ${fmtNum(left)} conquistas`}</span>

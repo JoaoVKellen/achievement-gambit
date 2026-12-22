@@ -1,6 +1,7 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
+import type { AppStyle } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom } from './profileCustom'
@@ -40,6 +41,8 @@ export interface Appearance {
   lightTone: string
   /** como aparecem os botões e etiquetas das lojas (por defeito só o nome) */
   platformLabels: PlatformLabelChoice
+  /** temas completos, cor, letra, menu, peças do Início…; ausente = a app como sempre foi */
+  custom?: AppStyle
 }
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
@@ -478,6 +481,22 @@ export interface HomeView {
   recentUnlocks: AchievementView[]
   badgesInProgress: BadgeView[]
   profile: ProfileView
+  /** Quase a cair: conquistas com o progresso mais perto do fim */
+  closest: AchievementView[]
+  /** Neste dia: o que aconteceu neste dia do ano, em anos anteriores */
+  onThisDay: OnThisDayItem[]
+}
+
+/** complete: o jogo chegou aos 100% nesse dia; first: a primeira sessão; unlock: a conquista mais rara do dia */
+export interface OnThisDayItem {
+  kind: 'complete' | 'first' | 'unlock'
+  /** segundos desde epoch */
+  at: number
+  years: number
+  gameId: number
+  gameName: string
+  /** nome da conquista (só em unlock) */
+  name: string | null
 }
 
 export interface TimelineItem {

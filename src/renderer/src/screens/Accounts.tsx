@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AccountId, AccountView, AutoDetectView, ConnectAccountResult } from '../../../shared/api'
 import { api } from '../data'
-import { glass, pane } from '../glass'
+import { glass, pane, rad } from '../glass'
 import { useTheme } from '../theme'
 
 export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games', psn: 'PlayStation', nintendo: 'Nintendo' }
@@ -139,7 +139,7 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
   const name = ACCOUNT_NAMES[a.id]
   const link = (href: string, label: string): ReactNode => <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
   const g = guides(link)[a.id]
-  const btn = { height: 36, padding: '0 16px', borderRadius: 999, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { height: 36, padding: '0 16px', borderRadius: rad(999), font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
 
   async function connect(): Promise<void> {
     setBusy(true)
@@ -158,13 +158,13 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
   const bad = a.status === 'expirada' || a.status === 'erro'
   const action = a.status === 'desligado' ? 'Ligar conta' : a.status === 'expirada' ? 'Ligar outra vez' : null
   return (
-    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+    <div style={{ borderRadius: rad(20), padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ width: 110, fontSize: 14, fontWeight: 700 }}>{name}</span>
         <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 14, color: bad ? t.warn : a.status === 'ligado' ? t.text : t.sub }}>{accountStatusText(a)}</span>
         <button type="button" className="ag-chip" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Guia</button>
         {action && (
-          <button type="button" className="ag-btn" disabled={busy} onClick={() => setConfirming(true)} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF', opacity: busy ? 0.6 : 1 }}>
+          <button type="button" className="ag-btn" disabled={busy} onClick={() => setConfirming(true)} style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent, opacity: busy ? 0.6 : 1 }}>
             {busy ? 'A ligar…' : action}
           </button>
         )}
@@ -173,12 +173,12 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
         )}
       </div>
       {confirming && (
-        <div role="dialog" aria-label={`Ligar a conta ${name}`} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: t.accentSoft }}>
+        <div role="dialog" aria-label={`Ligar a conta ${name}`} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: rad(12), background: t.accentSoft }}>
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
             Vais entrar na página oficial da {name}. A autorização que a loja devolve dá acesso à tua conta {name} e fica guardada, cifrada, só neste PC. A app nunca vê a tua palavra-passe.
           </p>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="ag-btn" onClick={() => void connect()} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF' }}>Continuar</button>
+            <button type="button" className="ag-btn" onClick={() => void connect()} style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent }}>Continuar</button>
             <button type="button" onClick={() => setConfirming(false)} style={{ ...btn, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text }}>Cancelar</button>
           </div>
         </div>
@@ -222,13 +222,13 @@ export function AutoDetectRow({ a }: { a: AutoDetectView }): JSX.Element {
     if (alive.current) setBusy(false)
   }
   return (
-    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t) }}>
+    <div style={{ borderRadius: rad(20), padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ width: 110, fontSize: 14, fontWeight: 700 }}>{name}</span>
         <span style={{ flex: '1 1 200px', fontSize: 14, color: a.installed > 0 ? t.text : t.sub }}>{autoDetectText(a)}</span>
         <button
           type="button" className="ag-chip" disabled={busy} onClick={() => void scan()}
-          style={{ height: 36, padding: '0 16px', borderRadius: 999, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', border: `1px solid ${t.edge}`, background: t.glass, color: t.text, opacity: busy ? 0.6 : 1 }}
+          style={{ height: 36, padding: '0 16px', borderRadius: rad(999), font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', border: `1px solid ${t.edge}`, background: t.glass, color: t.text, opacity: busy ? 0.6 : 1 }}
         >
           {busy ? 'A procurar…' : 'Procurar agora'}
         </button>

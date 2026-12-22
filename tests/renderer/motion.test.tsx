@@ -97,7 +97,7 @@ describe('ecrã de partida', () => {
     try {
       const api = installFakeApi({
         getSettings: async () => ({ ...settings, bigPicture: { onController: 'nunca', switchConfirm: 'direita' } }),
-        getHome: async () => ({ recentGames: [card({ id: 1, name: 'Dark Souls', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 300 })], recentUnlocks: [], badgesInProgress: [], profile }),
+        getHome: async () => ({ recentGames: [card({ id: 1, name: 'Dark Souls', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 300 })], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }),
         play: vi.fn(async () => { items = [starting]; return { ok: true } }), getActivities: async () => items
       })
       render(<App />)

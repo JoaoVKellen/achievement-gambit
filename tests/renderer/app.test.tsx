@@ -62,7 +62,7 @@ describe('aparência', () => {
   it('o Início abre com o banner de destaque: último jogo e notícia da Steam', async () => {
     const { game } = await import('./fakeApi')
     const api = installFakeApi({
-      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], profile: (await import('./fakeApi')).profile }),
+      getHome: async () => ({ recentGames: [{ ...game, lastPlayedAt: 1_766_000_000 }], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile: (await import('./fakeApi')).profile }),
       getNews: async () => [{ id: '42', gameId: 1, gameName: 'Dark Souls', steamAppId: 570, title: 'Patch 1.2', excerpt: 'Correções', date: 1_766_000_000 }]
     })
     render(<App />)

@@ -1,3 +1,4 @@
+import { rad } from './glass'
 import { useState, type CSSProperties } from 'react'
 import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
 import { earnedTag } from '../../shared/profileTags'
@@ -20,7 +21,7 @@ export function Tag({ k, still = false }: { k: string; still?: boolean }): JSX.E
   // no tema claro o texto escurece para manter o contraste
   const fg = t.dark ? c : `color-mix(in srgb, ${c} 45%, #1E2128)`
   return (
-    <span className={!still && earnedTag(k)?.hard ? 'ag-tag-hard' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: 999, boxSizing: 'border-box', border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg, fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
+    <span className={!still && earnedTag(k)?.hard ? 'ag-tag-hard' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: rad(999), boxSizing: 'border-box', border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg, fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
       <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: c }} />
       {tagName(k)}
     </span>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { App } from '../../src/renderer/src/App'
 import { Settings } from '../../src/renderer/src/screens/Settings'
 import { installFakeApi, settings } from './fakeApi'
 
@@ -168,7 +169,7 @@ describe('Notificações', () => {
     fireEvent.keyDown(list, { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: 'Aparência' }).getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Aparência' }))
-    expect(screen.getByRole('heading', { name: 'Aparência' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Tema completo' })).toBeTruthy()
     fireEvent.keyDown(list, { key: 'End' })
     expect(screen.getByRole('heading', { name: 'Preços' })).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Lojas e contas' }))
@@ -205,3 +206,36 @@ describe('Notificações', () => {
   })
 })
 
+
+describe('Aparência: personalização', () => {
+  it('aplica um tema, liga uma peça do Início e tranca os ícones por nível', async () => {
+    const api = installFakeApi()
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Tema Cartucho' }))
+    expect(api.setAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ colors: 'app', custom: expect.objectContaining({ palette: 'cartucho', menu: 'baixo', font: 'pixel' }) }))
+    expect(screen.getByTestId('app-root').getAttribute('data-palette')).toBe('cartucho')
+    expect(screen.getByTestId('dock')).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Neste dia' }))
+    expect(api.setAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ custom: expect.objectContaining({ home: ['desafios', 'continuar', 'novidades', 'recentes', 'dia'] }) }))
+    // o perfil de exemplo está no nível 12
+    expect((screen.getByRole('radio', { name: /Bronze/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('radio', { name: /Safira/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('cola o código de um amigo e recusa um estragado', async () => {
+    const api = installFakeApi()
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
+    const input = await screen.findByLabelText('Código de um amigo')
+    fireEvent.change(input, { target: { value: 'OUROX-NADA' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Usar código' }))
+    expect(screen.getByText(/não é de um tema do Ourox/)).toBeTruthy()
+    expect(api.setAppearance).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: 'OUROX-NEO-ROS-GRE-TEC-RET-ICO-SOL-APP-BLO-GRA' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Usar código' }))
+    expect(screen.getByTestId('app-root').getAttribute('data-palette')).toBe('neon')
+  })
+})

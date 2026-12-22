@@ -12,7 +12,7 @@ import { EDITOR_CSS, frameLook } from '../components/ProfileEditor'
 import { FrameRing } from '../components/ProfileEffects'
 import { IconChat } from '../components/Icons'
 import { useAmbientArt, useProfileScene } from '../ambient'
-import { pane } from '../glass'
+import { pane, rad } from '../glass'
 import { Avatar, Tag, TitleText, medalSrc } from '../look'
 import { api } from '../data'
 import { fmtNum } from '../format'
@@ -23,7 +23,7 @@ import { Banner, GRID_CSS, PlatformChips, bannerImage } from './Profile'
 export const INVITE_TEXT = 'Experimenta o Ourox: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/achievement-gambit/releases/latest'
 
 const btn = (t: ReturnType<typeof useTheme>, strong = false): React.CSSProperties => ({
-  height: 36, padding: '0 16px', borderRadius: 12, border: strong ? 0 : `1px solid ${t.edge}`, background: strong ? '#5865F2' : t.fill,
+  height: 36, padding: '0 16px', borderRadius: rad(12), border: strong ? 0 : `1px solid ${t.edge}`, background: strong ? '#5865F2' : t.fill,
   color: strong ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
 })
 
@@ -141,11 +141,11 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
     <Screen gap={gap} top={24}>
       <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
       {back}
-      <section aria-label={`Perfil de ${name}`} style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
+      <section aria-label={`Perfil de ${name}`} style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
           <Banner banner={fp.banner} y={c.bannerY} dark={c.bannerDark} fx={c.bannerFx} editing={false} onFrame={() => undefined} />
           {medals.length > 0 && (
-            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
+            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: rad(999), background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
                 <img key={m.level} src={medalSrc(m.medal as string)} alt={`Medalha de nível ${m.level}, ${m.material}`} title={`${m.title} · nível ${m.level}`} width={30} height={30} style={{ display: 'block', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))' }} />
               ))}
@@ -168,7 +168,7 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
             {fp.tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{fp.tags.map((k) => <Tag key={k} k={k} />)}</div>}
             {pd.bio && <p style={{ margin: 0, fontSize: 14, color: t.text, opacity: 0.85, lineHeight: 1.45 }}>{pd.bio}</p>}
             <div>
-              <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: 999, background: t.fill, fontSize: 12, fontWeight: 600 }}>
+              <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: rad(999), background: t.fill, fontSize: 12, fontWeight: 600 }}>
                 {playing ? <span className="ag-live" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: dot }} />}
                 {statusText}
               </span>

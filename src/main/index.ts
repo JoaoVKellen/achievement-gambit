@@ -34,6 +34,7 @@ import { nodeFileSystem } from './platform/nodeFileSystem'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
+import { activePalette, iconFile, styleOf, toastLook } from '../shared/appStyle'
 import { createToaster } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
@@ -213,6 +214,13 @@ function overlayFor(a: Appearance): { color: string; symbolColor: string; height
   return { color: '#00000000', symbolColor: a.mode === 'claro' ? '#474C58' : '#A3A8B5', height: TITLE_BAR_HEIGHT }
 }
 
+/** O ícone no material escolhido em Definições › Aparência; o de ouro é o do instalador. */
+function appIcon(a: Appearance): string {
+  const file = iconFile(styleOf(a))
+  if (file) return app.isPackaged ? join(process.resourcesPath, 'icones', `${file}.ico`) : join(process.cwd(), 'build', 'icones', `${file}.ico`)
+  return app.isPackaged ? join(process.resourcesPath, 'tray.ico') : join(process.cwd(), 'build', 'icon.ico')
+}
+
 function createWindow(): BrowserWindow {
   const look = readAppearance(db)
   const win = new BrowserWindow({
@@ -222,7 +230,8 @@ function createWindow(): BrowserWindow {
     // sem a moldura nem o menu do Windows: a app desenha a sua barra e o Windows só os botões
     titleBarStyle: 'hidden',
     titleBarOverlay: overlayFor(look),
-    backgroundColor: look.mode === 'claro' ? lightTone(look.lightTone).bg : darkTone(look.darkTone).bg,
+    icon: appIcon(look),
+    backgroundColor: activePalette(look)?.bg ?? (look.mode === 'claro' ? lightTone(look.lightTone).bg : darkTone(look.darkTone).bg),
     webPreferences: {
       // electron-vite gera o preload em CommonJS (out/preload/index.js), exigido por sandbox: true
       preload: join(__dirname, '../preload/index.js'),
@@ -360,12 +369,14 @@ function startChat(): void {
   if (overlay.isOpen()) overlay.open({ kind: 'chat' })
   else pinned.startChat()
 }
-const toaster = createToaster({ position: () => readNotificationSettings(db).position, preload: join(__dirname, '../preload/index.js') })
+const toaster = createToaster({ position: () => readNotificationSettings(db).position, look: () => toastLook(readAppearance(db)), preload: join(__dirname, '../preload/index.js') })
 
 /** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
 function showUnlocks(items: ToastPayload[]): void {
   const l = readOverlayLayout(db)
-  if (l.island && overlay.isOpen() && l.widgets.musica.overlay) overlay.send({ kind: 'news', items })
+  // com um estilo próprio, o aviso é sempre o pop-up desse estilo
+  if (styleOf(readAppearance(db)).toast !== 'ilha') toaster.show(items)
+  else if (l.island && overlay.isOpen() && l.widgets.musica.overlay) overlay.send({ kind: 'news', items })
   else if (l.island && !overlay.isOpen() && pinned.isVisible()) pinned.send({ kind: 'news', items })
   // a app está mesmo à frente do jogador: conta-as na ilha dela, sem pop-up por cima (o Big Picture não tem ilha)
   else if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isFullScreen()) mainWindow.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'news', items })
@@ -566,6 +577,7 @@ function watchTick(scan = false): Promise<void> {
   })
 }
 
+let shownIcon: string | null = null
 function applyAppearance(a: Appearance): void {
   nativeTheme.themeSource = a.mode === 'claro' ? 'light' : 'dark'
   for (const w of BrowserWindow.getAllWindows()) {
@@ -575,6 +587,15 @@ function applyAppearance(a: Appearance): void {
     } catch {
       // janelas sem barra própria (login das lojas) não têm overlay
     }
+  }
+  const icon = appIcon(a)
+  if (icon === shownIcon) return
+  shownIcon = icon
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setIcon(icon)
+    tray?.setImage(icon)
+  } catch (e) {
+    console.warn('Não foi possível mudar o ícone', e)
   }
 }
 
@@ -616,8 +637,7 @@ function openInApp(gameId: number): void {
 }
 function ensureTray(): void {
   if (tray) return
-  const icon = app.isPackaged ? join(process.resourcesPath, 'tray.ico') : join(process.cwd(), 'build', 'icon.ico')
-  tray = new Tray(icon)
+  tray = new Tray(appIcon(readAppearance(db)))
   tray.setToolTip('Ourox')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir o Ourox', click: showMainWindow },

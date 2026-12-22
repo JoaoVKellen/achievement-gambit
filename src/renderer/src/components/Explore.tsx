@@ -6,7 +6,7 @@ import { Slider, usePop } from './motion'
 import { Empty, SectionTitle } from './ui'
 import { api } from '../data'
 import { fmtNum, fmtPrice } from '../format'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { useTheme } from '../theme'
 import type { StoreGameOpen } from '../screens/StoreGame'
 
@@ -122,9 +122,9 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
   }
   // os jogos com página na Steam abrem a página da Loja dentro da app; os outros abrem a loja deles
   const inApp = it.appId !== null && onOpenGame !== undefined
-  const badge = { display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 7px', borderRadius: 999, background: 'rgba(8,10,16,0.72)', color: '#FFFFFF', fontSize: 10, fontWeight: 700 }
+  const badge = { display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 7px', borderRadius: rad(999), background: 'rgba(8,10,16,0.72)', color: '#FFFFFF', fontSize: 10, fontWeight: 700 }
   return (
-    <div data-testid="explore-card" className="ag-lift" style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
+    <div data-testid="explore-card" className="ag-lift" style={{ position: 'relative', borderRadius: rad(20), overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
       <button
         type="button"
         onClick={() => (inApp && onOpenGame ? onOpenGame({ appId: it.appId as number, title: it.name, imageUrl: it.imageUrl }) : open(it.key))}
@@ -146,7 +146,7 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
         <button
           type="button" onClick={toggle} aria-pressed={it.wishlistId !== null}
           aria-label={it.wishlistId !== null ? `Tirar ${it.name} da lista de desejos` : `Juntar ${it.name} à lista de desejos`}
-          style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, border: 0, background: 'rgba(8,10,16,0.55)', color: it.wishlistId !== null ? '#FF7A93' : '#FFFFFF', cursor: 'pointer' }}
+          style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: rad(999), border: 0, background: 'rgba(8,10,16,0.55)', color: it.wishlistId !== null ? '#FF7A93' : '#FFFFFF', cursor: 'pointer' }}
         >
           <IconHeart filled={it.wishlistId !== null} />
         </button>
@@ -158,7 +158,7 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
         </span>
         <div style={{ flex: 1, minHeight: 2 }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {cut > 0 && <span style={{ padding: '2px 6px', borderRadius: 6, background: t.green, color: '#0B1A10', fontSize: 11, fontWeight: 800 }}>-{cut}%</span>}
+          {cut > 0 && <span style={{ padding: '2px 6px', borderRadius: rad(6), background: t.green, color: '#0B1A10', fontSize: 11, fontWeight: 800 }}>-{cut}%</span>}
           {it.official && it.official.cut > 0 && <s style={{ fontSize: 12, color: t.sub }}>{fmtPrice(it.official.regular, it.official.currency)}</s>}
           <span style={{ marginLeft: 'auto', fontSize: 16, fontWeight: 800, color: it.free ? t.green : t.text }}>{line.price}</span>
         </div>
@@ -166,7 +166,7 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
           {line.shop ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, color: line.keys ? t.accentText : undefined }}>
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>na {line.shop}</span>
-              {line.keys && <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: '1px solid currentColor', opacity: 0.85 }}>KEY</span>}
+              {line.keys && <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: rad(4), border: '1px solid currentColor', opacity: 0.85 }}>KEY</span>}
             </span>
           ) : (
             <span>{it.soon ? 'Preço ainda por anunciar' : 'Sem preço'}</span>
@@ -182,15 +182,15 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
 function Seg<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string; node?: ReactNode }[]; value: T; onChange: (v: T) => void }): JSX.Element {
   const t = useTheme()
   return (
-    <div role="group" aria-label={label} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3, padding: 3, borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill }}>
-      <Slider style={{ borderRadius: 999, background: t.accentSoft }} />
+    <div role="group" aria-label={label} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3, padding: 3, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill }}>
+      <Slider style={{ borderRadius: rad(999), background: t.accentSoft }} />
       {options.map((o) => {
         const on = o.value === value
         return (
           <button
             key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
             {...(o.node ? { 'aria-label': o.label, title: o.label } : {})}
-            style={{ position: 'relative', height: 26, padding: '0 11px', borderRadius: 999, border: 0, background: 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+            style={{ position: 'relative', height: 26, padding: '0 11px', borderRadius: rad(999), border: 0, background: 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
             {o.node ?? o.label}
           </button>
@@ -214,7 +214,7 @@ function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) 
   const item = (on: boolean, label: string, onClick: () => void): JSX.Element => (
     <button
       type="button" role="menuitemcheckbox" aria-checked={on} onClick={onClick}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 32, padding: '0 10px', borderRadius: 8, border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 32, padding: '0 10px', borderRadius: rad(8), border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }}
     >
       <span style={{ flex: 1 }}>{label}</span>
       {on && <span aria-hidden="true">✓</span>}
@@ -222,7 +222,7 @@ function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) 
   )
   const cap = { fontSize: 10, fontWeight: 700, letterSpacing: '.08em', color: t.sub, padding: '0 4px' }
   return (
-    <div ref={(el) => { ref.current = el; pop(el) }} role="menu" aria-label="Mais filtros" style={{ position: 'absolute', left: 0, top: 40, zIndex: 20, width: 340, maxWidth: '90vw', borderRadius: 16, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t, true) }}>
+    <div ref={(el) => { ref.current = el; pop(el) }} role="menu" aria-label="Mais filtros" style={{ position: 'absolute', left: 0, top: 40, zIndex: 20, width: 340, maxWidth: '90vw', borderRadius: rad(16), padding: 12, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t, true) }}>
       <span style={cap}>LISTAS</span>
       {item(f.preset === 'pre', 'Pré-compras', () => set({ preset: f.preset === 'pre' ? 'promo' : 'pre' }))}
       {item(f.preset === 'low', 'Mínimo histórico', () => set({ preset: f.preset === 'low' ? 'promo' : 'low' }))}
@@ -235,7 +235,7 @@ function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) 
           return (
             <button
               key={g} type="button" aria-pressed={on} onClick={() => set({ genre: on ? null : g })}
-              style={{ height: 28, padding: '0 11px', borderRadius: 999, border: `1px solid ${t.edge}`, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              style={{ height: 28, padding: '0 11px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
             >
               {GENRE_NAMES[g]}
             </button>
@@ -356,7 +356,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
     ...(f.withAch ? [{ label: 'Com conquistas', clear: () => set({ withAch: false }) }] : [])
   ]
   const chip = (on: boolean) => ({
-    display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 13px', borderRadius: 999, border: `1px solid ${t.edge}`,
+    display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 13px', borderRadius: rad(999), border: `1px solid ${t.edge}`,
     position: 'relative' as const, background: on ? 'transparent' : t.glass, color: on ? t.accentText : t.text, ...(on ? {} : { WebkitBackdropFilter: 'blur(20px)', backdropFilter: 'blur(20px)' }),
     font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' as const
   })
@@ -371,7 +371,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
         </span>
       </div>
       <div role="group" aria-label="Predefinições" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, position: 'relative' }}>
-        <Slider style={{ borderRadius: 999, background: t.accentSoft }} />
+        <Slider style={{ borderRadius: rad(999), background: t.accentSoft }} />
         {CHIPS.map((p) => (
           <button key={p} type="button" aria-pressed={f.preset === p} onClick={() => set({ preset: p })} className="ag-chip" style={chip(f.preset === p)}>
             <PresetIcon p={p} />
@@ -382,7 +382,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
           <button type="button" data-more-toggle="" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((m) => !m)} className="ag-chip" style={{ ...chip(more || extra > 0), ...(more || extra > 0 ? { background: t.accentSoft } : {}) }}>
             <svg {...SV}><path d="M12 5v14M5 12h14" /></svg>
             Mais
-            {extra > 0 && <span style={{ minWidth: 16, height: 16, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', fontSize: 10, fontWeight: 800, lineHeight: '16px', textAlign: 'center' }}>{extra}</span>}
+            {extra > 0 && <span style={{ minWidth: 16, height: 16, borderRadius: rad(999), background: t.accentBtn, color: t.onAccent, fontSize: 10, fontWeight: 800, lineHeight: '16px', textAlign: 'center' }}>{extra}</span>}
           </button>
           {more && <MoreMenu f={f} set={set} onClose={() => setMore(false)} />}
         </span>
@@ -394,14 +394,14 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
         {pills.map((p) => (
           <button
             key={p.label} type="button" onClick={p.clear} aria-label={`Tirar o filtro ${p.label}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 8px 0 11px', borderRadius: 999, border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 8px 0 11px', borderRadius: rad(999), border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
           >
             {p.label} <span aria-hidden="true" style={{ opacity: 0.7 }}>✕</span>
           </button>
         ))}
         <div style={{ flex: 1 }} />
         <Seg label="Loja" options={storeOptions} value={f.store} onChange={(store) => set({ store })} />
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 6px 0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill, fontSize: 12, color: t.sub }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 6px 0 12px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, fontSize: 12, color: t.sub }}>
           Ordenar
           <select
             value={f.sort} onChange={(e) => set({ sort: e.target.value as ExploreSort })} aria-label="Ordenar"
@@ -411,26 +411,26 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
           </select>
         </label>
       </div>
-      {note && <div role="note" style={{ padding: '10px 14px', borderRadius: 12, fontSize: 13, color: t.sub, ...glass(t) }}>{note}</div>}
+      {note && <div role="note" style={{ padding: '10px 14px', borderRadius: rad(12), fontSize: 13, color: t.sub, ...glass(t) }}>{note}</div>}
       {problems.length > 0 && (
-        <div role="note" style={{ padding: '10px 14px', borderRadius: 12, fontSize: 13, color: t.sub, ...glass(t) }}>
+        <div role="note" style={{ padding: '10px 14px', borderRadius: rad(12), fontSize: 13, color: t.sub, ...glass(t) }}>
           {problems.map((p) => PROBLEM_NAMES[p]).join(' e ')} não {problems.length === 1 ? 'respondeu' : 'responderam'} agora. Mostramos o resto e voltamos a tentar daqui a pouco.
         </div>
       )}
       {failed && pages.length === 0 ? (
-        <div style={{ borderRadius: 20, ...glass(t) }}><Empty>Não foi possível ler as lojas agora. Precisas de internet para explorar.</Empty></div>
+        <div style={{ borderRadius: rad(20), ...glass(t) }}><Empty>Não foi possível ler as lojas agora. Precisas de internet para explorar.</Empty></div>
       ) : pages.length > 0 && unique.length === 0 && !hasMore && !note ? (
-        <div style={{ borderRadius: 20, ...glass(t) }}><Empty>{emptyText(f)}</Empty></div>
+        <div style={{ borderRadius: rad(20), ...glass(t) }}><Empty>{emptyText(f)}</Empty></div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>
           {unique.map((it) => <Card key={it.key} it={it} onOpenGame={onOpenGame} />)}
           {loading && Array.from({ length: pages.length === 0 ? 8 : 4 }, (_, i) => (
-            <div key={`s${i}`} aria-hidden="true" style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
+            <div key={`s${i}`} aria-hidden="true" style={{ borderRadius: rad(20), overflow: 'hidden', ...glass(t) }}>
               <div className="ag-skel" style={{ aspectRatio: '460 / 215', background: t.fill }} />
               <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ height: 12, width: '70%', borderRadius: 6, background: t.fill }} />
-                <div style={{ height: 10, width: '45%', borderRadius: 6, background: t.fill }} />
-                <div style={{ height: 16, borderRadius: 6, background: t.fill, marginTop: 8 }} />
+                <div style={{ height: 12, width: '70%', borderRadius: rad(6), background: t.fill }} />
+                <div style={{ height: 10, width: '45%', borderRadius: rad(6), background: t.fill }} />
+                <div style={{ height: 16, borderRadius: rad(6), background: t.fill, marginTop: 8 }} />
               </div>
             </div>
           ))}
@@ -438,7 +438,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
       )}
       <div ref={sentinel} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '4px 0' }}>
         {hasMore && !loading && (
-          <button type="button" onClick={next} style={{ height: 38, padding: '0 22px', borderRadius: 999, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+          <button type="button" onClick={next} style={{ height: 38, padding: '0 22px', borderRadius: rad(999), border: 0, background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
             Ver mais
           </button>
         )}

@@ -92,6 +92,16 @@ describe('homeView', () => {
     expect(unlocks[0].unlockedAt).toBe(2011)
   })
 
+  it('neste dia: só anos anteriores, e um jogo completo conta como 100%', () => {
+    const at = (y: number, d = 22): number => Math.floor(new Date(y, 11, d, 15).getTime() / 1000)
+    repo.endSession(db, repo.startSession(db, hades, at(2024)), at(2024) + 60)
+    repo.unlock(db, ach(hades, 'platform', 'DIA', 30, 25), at(2023))
+    repo.unlock(db, ach(hades, 'platform', 'OUTRO', 30, 25), at(2023, 21))
+    repo.unlock(db, ach(hades, 'platform', 'HOJE', 30, 25), at(2026))
+    const got = homeView(db, at(2026) + 3600).onThisDay
+    expect(got.map((o) => [o.kind, o.gameName, o.years])).toEqual([['first', 'Hades', 2], ['unlock', 'Hades', 3]])
+  })
+
   it('distintivos em progresso: tier < 4, mais perto do próximo primeiro', () => {
     repo.setBadge(db, 'completista', 0, 0) // 0/1
     repo.setBadge(db, 'cacador-lendarias', 1, 4) // 4/5

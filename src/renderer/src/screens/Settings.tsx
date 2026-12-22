@@ -5,6 +5,8 @@ import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
+import { AppStyleSettings } from './AppStyleSettings'
+import { activePalette } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
@@ -12,7 +14,7 @@ import { SteamFamilySection } from './SteamFamily'
 import { AccountRow, AutoDetectRow } from './Accounts'
 import { ImageKeySection, PriceKeysSection } from './PriceKeys'
 import { Slider } from '../components/motion'
-import { glass, pane } from '../glass'
+import { glass, pane, rad } from '../glass'
 import { DiscordConnect } from './Friends'
 import { EmulationSection } from './EmulationSettings'
 import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
@@ -83,6 +85,9 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   const { data } = useData((a) => a.getSettings(), [], 'settings')
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
+  // um tom é uma cor de fundo: escolher um sai do tema completo, sem mexer no resto
+  const inTheme = activePalette(appearance) !== null
+  const plain = appearance.custom ? { custom: { ...appearance.custom, palette: 'sempre' as const } } : {}
   const [libView, setLibView] = useState(readLibraryView)
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
   useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
@@ -104,8 +109,10 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         )}
 
         {tab === 'aparencia' && (
+          <>
+          <AppStyleSettings appearance={appearance} change={change} />
           <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <SectionTitle>Aparência</SectionTitle>
+            <SectionTitle>Cores e disposição</SectionTitle>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>Tema</span>
@@ -146,9 +153,10 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
               </div>
             </div>
             <div style={{ height: 4 }} />
-            <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={appearance.darkTone} onChange={(darkTone) => change({ ...appearance, darkTone, mode: 'escuro' })} />
-            <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={appearance.lightTone} onChange={(lightTone) => change({ ...appearance, lightTone, mode: 'claro' })} />
+            <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} onChange={(darkTone) => change({ ...appearance, darkTone, mode: 'escuro', ...plain })} />
+            <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={inTheme ? '' : appearance.lightTone} onChange={(lightTone) => change({ ...appearance, lightTone, mode: 'claro', ...plain })} />
           </section>
+          </>
         )}
 
         {tab === 'lojas' && (
@@ -231,8 +239,8 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
   }
   return (
     <div role="tablist" aria-label="Partes das definições" onKeyDown={move}
-      style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 4, alignSelf: 'flex-start', padding: 4, borderRadius: 16, ...glass(t) }}>
-      <Slider style={{ borderRadius: 12, background: t.accentBtn }} />
+      style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 4, alignSelf: 'flex-start', padding: 4, borderRadius: rad(16), ...glass(t) }}>
+      <Slider style={{ borderRadius: rad(12), background: t.accentBtn }} />
       {SETTINGS_TABS.map((x, i) => {
         const on = x.key === value
         const warn = attention.includes(x.key)
@@ -242,12 +250,12 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
             aria-selected={on} aria-controls="settings-panel" tabIndex={on ? 0 : -1} onClick={() => onChange(x.key)} className="ag-chip"
             {...(warn ? { 'aria-description': 'Precisa de atenção' } : {})}
             style={{
-              position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 16px', border: 0, borderRadius: 12,
-              background: 'transparent', color: on ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
+              position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 16px', border: 0, borderRadius: rad(12),
+              background: 'transparent', color: on ? t.onAccent : t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
             }}
           >
             {x.label}
-            {warn && <span aria-hidden="true" data-testid={`settings-tab-warn-${x.key}`} style={{ width: 7, height: 7, borderRadius: 999, background: on ? '#FFFFFF' : t.warn }} />}
+            {warn && <span aria-hidden="true" data-testid={`settings-tab-warn-${x.key}`} style={{ width: 7, height: 7, borderRadius: rad(999), background: on ? t.onAccent : t.warn }} />}
           </button>
         )
       })}
@@ -265,7 +273,7 @@ export function GameFoldersSection({ folders }: { folders: { auto: string[]; cus
       {removable ? (
         <button
           type="button" aria-label={`Tirar ${p}`} onClick={() => void api().removeGameFolder(p).catch(() => undefined)}
-          style={{ height: 28, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
+          style={{ height: 28, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}
         >
           Tirar
         </button>
@@ -292,7 +300,7 @@ export function GameFoldersSection({ folders }: { folders: { auto: string[]; cus
         <button
           type="button" className="ag-btn" disabled={busy}
           onClick={() => { setBusy(true); void api().addGameFolder().catch(() => null).finally(() => setBusy(false)) }}
-          style={{ marginTop: 10, height: 36, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+          style={{ marginTop: 10, height: 36, padding: '0 16px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
         >
           Juntar pasta
         </button>
@@ -341,7 +349,7 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
           <button
             type="button" className="ag-btn"
             onClick={() => void api().showLogFile().catch(() => undefined)}
-            style={{ height: 34, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
           >
             Mostrar o registo da app
           </button>
@@ -396,7 +404,7 @@ export function NotificationsSection({ value }: { value: NotificationsView }): J
           <div
             role="radiogroup" aria-label="Posição do pop-up"
             style={{
-              position: 'relative', width: 200, height: 112, borderRadius: 12, boxSizing: 'border-box', padding: 8,
+              position: 'relative', width: 200, height: 112, borderRadius: rad(12), boxSizing: 'border-box', padding: 8,
               border: `2px solid ${t.edge}`, background: t.fill, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: '1fr 1fr', gap: 8
             }}
           >
@@ -413,7 +421,7 @@ export function NotificationsSection({ value }: { value: NotificationsView }): J
                     padding: 0, border: 0, background: 'transparent', cursor: n.enabled ? 'pointer' : 'default'
                   }}
                 >
-                  <span style={{ width: 34, height: 12, borderRadius: 4, background: on ? t.accentBtn : t.sep, border: `1px solid ${on ? t.accentBtn : t.edge}` }} />
+                  <span style={{ width: 34, height: 12, borderRadius: rad(4), background: on ? t.accentBtn : t.sep, border: `1px solid ${on ? t.accentBtn : t.edge}` }} />
                 </button>
               )
             })}
@@ -424,7 +432,7 @@ export function NotificationsSection({ value }: { value: NotificationsView }): J
               <button
                 type="button" className="ag-btn"
                 onClick={() => { setSent(true); void api().testNotification().catch(() => setSent(false)) }}
-                style={{ height: 36, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+                style={{ height: 36, padding: '0 16px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
               >
                 Enviar notificação de teste
               </button>
@@ -513,7 +521,7 @@ function NotificationSound({ n, customSound, save }: { n: NotificationSettings; 
       setError('Não foi possível guardar o ficheiro.')
     }
   }
-  const btn = { height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: off ? 'default' : 'pointer' } as const
+  const btn = { height: 34, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: off ? 'default' : 'pointer' } as const
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, opacity: off ? 0.5 : 1 }}>
       <span style={{ fontSize: 14, fontWeight: 600 }}>Som</span>
@@ -606,7 +614,7 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
         {onOpen && (
           <div>
             <button type="button" className="ag-btn" onClick={onOpen}
-              style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+              style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
               Abrir o Big Picture
             </button>
           </div>
@@ -644,7 +652,7 @@ function HotkeyField({ label, value, fallback, buttonLabel, testId, onSave }: {
     if (accel) save(accel)
     else setMsg({ kind: 'dica', text: 'Usa Ctrl, Alt ou Ctrl+Shift com uma letra, um número, Enter ou uma tecla F (ou uma tecla F sozinha).' })
   }
-  const keyCap = { display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: 8, background: t.fill, border: `1px solid ${t.edge}`, fontWeight: 700, fontSize: 14 } as const
+  const keyCap = { display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: rad(8), background: t.fill, border: `1px solid ${t.edge}`, fontWeight: 700, fontSize: 14 } as const
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -655,13 +663,13 @@ function HotkeyField({ label, value, fallback, buttonLabel, testId, onSave }: {
           onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
           // ao sair do botão (clique noutro sítio, Tab) deixa de esperar pelas teclas
           onBlur={() => setListening(false)}
-          style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
+          style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
         >
           {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
         </button>
         {current !== fallback && (
           <button type="button" className="ag-btn" onClick={() => save(fallback)}
-            style={{ height: 34, padding: '0 12px', borderRadius: 12, border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
+            style={{ height: 34, padding: '0 12px', borderRadius: rad(12), border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
             Repor {hotkeyLabel(fallback)}
           </button>
         )}
@@ -722,7 +730,7 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
         </table>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <button type="button" className="ag-btn" onClick={() => void api().arrangeOverlay()}
-            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
             Arrumar widgets
           </button>
           <span style={{ fontSize: 13, color: t.sub }}>Abre o overlay para arrastares cada widget para onde quiseres.</span>
@@ -769,7 +777,7 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 13 }}>Minimizados: {l.minimized.map((id) => WIDGET_LABELS[id]).join(', ')}</span>
               <button type="button" className="ag-btn" onClick={() => save({ ...l, minimized: [] })}
-                style={{ ...glass(t, true), height: 30, padding: '0 12px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+                style={{ ...glass(t, true), height: 30, padding: '0 12px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
                 Mostrar todos
               </button>
             </div>
@@ -835,8 +843,8 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
     setSource('windows')
     setMsg({ ok: true, text: 'Spotify desligado. A ilha volta à música do Windows.' })
   }
-  const btn = { height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
-  const code = { padding: '1px 6px', borderRadius: 6, background: t.fill, fontSize: 12, userSelect: 'all' } as const
+  const btn = { height: 34, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const code = { padding: '1px 6px', borderRadius: rad(6), background: t.fill, fontSize: 12, userSelect: 'all' } as const
   return (
     <section id="musica" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Música</SectionTitle>
@@ -861,7 +869,7 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
                   Para escolheres playlists na ilha da música, o Spotify tem de te pedir uma permissão nova: ler as tuas playlists, incluindo as privadas e as partilhadas.
                 </span>
                 <button type="button" className="ag-btn" disabled={busy || !clientId.trim()} onClick={() => void connect()}
-                  style={{ ...btn, border: 0, background: t.accentBtn, color: '#fff', opacity: busy || !clientId.trim() ? 0.6 : 1 }}>
+                  style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent, opacity: busy || !clientId.trim() ? 0.6 : 1 }}>
                   {busy ? 'À espera do Spotify…' : 'Ligar outra vez'}
                 </button>
               </div>
@@ -877,10 +885,10 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <input
                 aria-label="Client ID do Spotify" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID (32 letras e números)" spellCheck={false}
-                style={{ flex: '1 1 260px', height: 34, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
+                style={{ flex: '1 1 260px', height: 34, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
               />
               <button type="button" className="ag-btn" disabled={busy || clientId.trim() === ''} onClick={() => void connect()}
-                style={{ ...btn, border: 0, background: t.accentBtn, color: '#fff', opacity: busy || clientId.trim() === '' ? 0.6 : 1 }}>
+                style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent, opacity: busy || clientId.trim() === '' ? 0.6 : 1 }}>
                 {busy ? 'À espera do Spotify…' : 'Ligar ao Spotify'}
               </button>
             </div>
@@ -954,7 +962,7 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
       <div>
         <button
           type="button" disabled={busy} onClick={() => void run()} className="ag-chip"
-          style={{ height: 40, padding: '0 18px', borderRadius: 999, ...glass(t), color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
+          style={{ height: 40, padding: '0 18px', borderRadius: rad(999), ...glass(t), color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
         >
           {busy ? 'A procurar…' : 'Procurar atualizações'}
         </button>
@@ -978,10 +986,10 @@ function ToneSwatches({ label, tones, value, onChange }: { label: string; tones:
               key={x.key} type="button" role="radio" aria-checked={on} aria-label={`${label}: ${x.name}`} onClick={() => onChange(x.key)}
               style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 0, border: 0, background: 'transparent', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
             >
-              <span aria-hidden style={{ display: 'flex', height: 56, borderRadius: 12, overflow: 'hidden', background: x.bg, outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>
+              <span aria-hidden style={{ display: 'flex', height: 56, borderRadius: rad(12), overflow: 'hidden', background: x.bg, outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>
                 <span style={{ width: '28%', background: x.side }} />
                 <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 10px' }}>
-                  <span style={{ flex: 1, height: 24, borderRadius: 6, background: x.surface, boxShadow: `inset 0 0 0 1px ${x.field}` }} />
+                  <span style={{ flex: 1, height: 24, borderRadius: rad(6), background: x.surface, boxShadow: `inset 0 0 0 1px ${x.field}` }} />
                 </span>
               </span>
               <span style={{ fontSize: 13, fontWeight: 600 }}>{x.name}</span>

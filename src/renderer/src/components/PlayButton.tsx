@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import type { ReactNode } from 'react'
 import { useTheme } from '../theme'
 import { IconPlay } from './Icons'
@@ -24,8 +25,8 @@ export function PlayButton({ label = 'Jogar', size = 'md', quiet = false, wide =
     <button
       type="button" className="ag-btn" onClick={onClick}
       style={{
-        display: wide ? 'flex' : 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...s, border: 0, borderRadius: 999, whiteSpace: 'nowrap',
-        background: quiet ? t.fill : t.accentBtn, color: quiet ? t.text : '#FFFFFF', font: 'inherit', fontSize: s.fontSize, fontWeight: 700, cursor: 'pointer'
+        display: wide ? 'flex' : 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...s, border: 0, borderRadius: rad(999), whiteSpace: 'nowrap',
+        background: quiet ? t.fill : t.accentBtn, color: quiet ? t.text : t.onAccent, font: 'inherit', fontSize: s.fontSize, fontWeight: 700, cursor: 'pointer'
       }}
     >
       {plays && <IconPlay size={icon} />}{label}

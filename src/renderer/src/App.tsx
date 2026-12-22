@@ -5,7 +5,10 @@ import '@fontsource/inter/700.css'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
 import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
-import { Sidebar, type ScreenName } from './components/Sidebar'
+import { Backdrop } from './components/Backdrop'
+import { AppStyleContext, rootStyle } from './appStyle'
+import { styleOf } from '../../shared/appStyle'
+import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { gameKey, libraryKey, prefetch, useData } from './data'
@@ -63,6 +66,7 @@ export function App(): JSX.Element {
   const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
 
   // cores do jogo: arte do jogo em destaque (o Início e a página do jogo dizem qual) e o acento tirado dela
+  const style = styleOf(appearance)
   const [art, setArt] = useState<string | null>(null)
   const [palette, setPalette] = useState<AmbientPalette | null>(null)
   const ambientOn = appearance.colors !== 'app'
@@ -80,6 +84,7 @@ export function App(): JSX.Element {
   const theme = scene?.accent ? withAccent(baseTheme, scene.accent) : baseTheme
   const shownArt = scene && scene.art !== undefined ? scene.art : ambientOn ? art : null
   const artBlur = scene?.blur ?? 64
+  const rail = !!scene?.rail || style.menu === 'icones'
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
   const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const }
@@ -286,10 +291,11 @@ export function App(): JSX.Element {
 
   return (
     <ThemeContext.Provider value={theme}>
+      <AppStyleContext.Provider value={style}>
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div
-        data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout}
-        style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text }}
+        data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout} data-palette={style.palette} data-font={style.font} data-menu={style.menu} className="ag-root"
+        style={{ ...rootStyle(style), height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, color: theme.text }}
       >
         <style>{GLASS_CSS}</style>
         {shownArt && (
@@ -299,6 +305,7 @@ export function App(): JSX.Element {
             <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
           </>
         )}
+        <Backdrop kind={style.backdrop} />
         <AmbientArtContext.Provider value={setArt}>
         <ProfileSceneContext.Provider value={setScene}>
         <LaunchProvider>
@@ -312,10 +319,12 @@ export function App(): JSX.Element {
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${scene?.rail ? 76 : 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
-            <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={!!scene?.rail} />
-          </div>
-          <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start' }}>
+          {style.menu !== 'baixo' && (
+            <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${rail ? 76 : 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
+              <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={rail} />
+            </div>
+          )}
+          <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start', ...(style.menu === 'baixo' ? { boxSizing: 'border-box', padding: `0 0 ${DOCK_SPACE}px 12px` } : {}) }}>
           {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenBacklog={openBacklog} />}
           {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
@@ -326,6 +335,7 @@ export function App(): JSX.Element {
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} />}
           </div>
         </div>
+        {style.menu === 'baixo' && <Dock profile={profile.data} active={screen} onNavigate={go} />}
         </>)}
         {prompt && !bigPicture && (
           <ControllerPrompt
@@ -341,6 +351,7 @@ export function App(): JSX.Element {
         </AmbientArtContext.Provider>
       </div>
       </PlatformLabelContext.Provider>
+      </AppStyleContext.Provider>
     </ThemeContext.Provider>
   )
 }

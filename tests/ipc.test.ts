@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../src/main/db/database'
 import { recomputeProgress } from '../src/main/steam/sync'
 import * as repo from '../src/main/db/repo'
+import { DEFAULT_APP_STYLE } from '../src/shared/appStyle'
 import { createHandlers, readAppearance, registerIpc, type Handlers, type IpcDeps } from '../src/main/ipc'
 import type { Cipher, SecretStore } from '../src/main/secrets'
 import { loadSteamKey } from '../src/main/secrets'
@@ -449,6 +450,16 @@ describe('quick overlay (ipc)', () => {
 })
 
 describe('tema e definições', () => {
+  it('setAppearance guarda a personalização e recusa ícones acima do nível', async () => {
+    const base = readAppearance(db)
+    expect(base.custom).toBeUndefined()
+    await h.setAppearance({ ...base, custom: { ...DEFAULT_APP_STYLE, palette: 'abismo', home: ['dia'] } })
+    expect(readAppearance(db).custom).toEqual({ ...DEFAULT_APP_STYLE, palette: 'abismo', home: ['dia'] })
+    await expect(h.setAppearance({ ...base, custom: { ...DEFAULT_APP_STYLE, icon: 'obsidiana' } })).rejects.toThrow('Ícone não disponível')
+    await expect(h.setAppearance({ ...base, custom: { ...DEFAULT_APP_STYLE, font: 'x' } as never })).rejects.toThrow('Aparência inválida')
+    expect(readAppearance(db).custom?.palette).toBe('abismo')
+  })
+
   it('setAppearance guarda e aplica; valores estranhos são recusados', async () => {
     expect(readAppearance(db)).toEqual({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' })
     await h.setAppearance({ mode: 'claro', colors: 'jogo', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra', platformLabels: 'nome' })

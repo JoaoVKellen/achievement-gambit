@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import type { BacklogItem, GameCard } from '../../../shared/api'
 import { api, useData, libraryKey } from '../data'
 import { fmtAgo, fmtNum } from '../format'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { useLauncherOptional } from '../launch'
 import { useTheme } from '../theme'
 import { PlayButton } from './PlayButton'
@@ -41,7 +41,7 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
     >
       <button
         type="button" onClick={() => onOpenGame(it.gameId)} aria-label={`Abrir ${it.name}`}
-        style={{ flex: '0 0 auto', width: 128, height: 60, padding: 0, border: 0, borderRadius: 12, overflow: 'hidden', background: t.fill, cursor: 'pointer' }}
+        style={{ flex: '0 0 auto', width: 128, height: 60, padding: 0, border: 0, borderRadius: rad(12), overflow: 'hidden', background: t.fill, cursor: 'pointer' }}
       >
         {art && !imgFailed ? (
           <img src={art} alt="" width={128} height={60} onError={() => setImgFailed(true)} style={{ display: 'block', width: 128, height: 60, objectFit: 'cover' }} />
@@ -69,7 +69,7 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
         )}
         <button
           type="button" onClick={() => void api().setBacklogHidden(it.gameId, true).catch(() => undefined)}
-          style={{ height: 34, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+          style={{ height: 34, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
         >
           Tirar do backlog
         </button>
@@ -102,7 +102,7 @@ export function Backlog({ onOpenGame }: { onOpenGame: (id: number) => void }): J
         />
         <span style={{ fontSize: 12, color: t.sub }}>Horas ao teu ritmo em cada jogo; as conquistas raras contam a dobrar.</span>
       </div>
-      <div style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
+      <div style={{ borderRadius: rad(20), overflow: 'hidden', ...glass(t) }}>
         {items.length === 0 ? (
           <Empty>Não há jogos a meio. Quando desbloqueares a primeira conquista de um jogo, ele aparece aqui até chegares aos 100%.</Empty>
         ) : (
@@ -127,7 +127,7 @@ function HiddenNote({ items }: { items: { gameId: number; name: string }[] }): J
           {items.map((h) => (
             <button
               key={h.gameId} type="button" onClick={() => void api().setBacklogHidden(h.gameId, false).catch(() => undefined)}
-              style={{ height: 30, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+              style={{ height: 30, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
             >
               Voltar a pôr: {h.name}
             </button>

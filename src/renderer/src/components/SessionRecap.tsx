@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ProfileView, SessionRecap as Recap } from '../../../shared/api'
 import { api, useData } from '../data'
 import { fmtDuration, fmtNum, fmtPct } from '../format'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { solidFor, useTheme } from '../theme'
 import { IconTrophy } from './Icons'
 import { useGrow, useWindowVisible } from './motion'
@@ -46,7 +46,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
   return (
     <section
       aria-label="Resumo da sessão" data-testid="session-recap" className="ag-recap"
-      style={{ ...glass(t, true), position: 'fixed', right: 24, bottom: 24, zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: 20, overflow: 'hidden', color: t.text }}
+      style={{ ...glass(t, true), position: 'fixed', right: 24, bottom: 24, zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: rad(20), overflow: 'hidden', color: t.text }}
     >
       <div style={{ position: 'relative', height: 132, background: solidFor(recap.gameId), color: '#FFFFFF' }}>
         {art && <img src={art} alt="" onError={() => setArtBad(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
@@ -55,7 +55,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Bom jogo! Jogaste</div>
           <div style={{ fontSize: 34, lineHeight: 1.1, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(secs)}</div>
         </div>
-        <button type="button" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: 999, border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>
+        <button type="button" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>
       </div>
       <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
@@ -69,8 +69,8 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
             {recap.top.map((a, i) => (
               <li key={i} className="ag-recap-item" style={{ display: 'flex', alignItems: 'center', gap: 10, animationDelay: `${350 + i * 90}ms` }}>
                 {a.iconUrl
-                  ? <img src={a.iconUrl} alt="" width={36} height={36} style={{ borderRadius: 12 }} />
-                  : <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 12, display: 'grid', placeItems: 'center', background: t.accentSoft, color: t.accentText }}><IconTrophy size={18} /></span>}
+                  ? <img src={a.iconUrl} alt="" width={36} height={36} style={{ borderRadius: rad(12) }} />
+                  : <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: rad(12), display: 'grid', placeItems: 'center', background: t.accentSoft, color: t.accentText }}><IconTrophy size={18} /></span>}
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                 {a.rarityPct !== null && <span style={{ fontSize: 12, color: t.sub }}>{fmtPct(a.rarityPct)}</span>}
               </li>
@@ -78,7 +78,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           </ul>
         )}
         {recap.xp > 0 && level && <LevelBar from={from} to={to} level={level.level} xp={Math.round(xp)} total={recap.xp} />}
-        <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: 999, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>
+        <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>
       </div>
     </section>
   )
@@ -93,8 +93,8 @@ function LevelBar({ from, to, level, xp, total }: { from: number; to: number; le
         <span>Nível {level}</span>
         <span aria-label={`+${fmtNum(total)} XP`} style={{ color: t.accentText, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>+{fmtNum(xp)} XP</span>
       </div>
-      <div aria-hidden="true" style={{ height: 6, borderRadius: 4, background: t.fill, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${k * 100}%`, borderRadius: 4, background: t.accentBtn }} />
+      <div aria-hidden="true" style={{ height: 6, borderRadius: rad(4), background: t.fill, overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${k * 100}%`, borderRadius: rad(4), background: t.accentBtn }} />
       </div>
     </div>
   )

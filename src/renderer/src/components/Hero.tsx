@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useRef, useState } from 'react'
 import type { GameCard, NewsItem } from '../../../shared/api'
 import { fmtDay, fmtHours } from '../format'
@@ -94,12 +95,12 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
     line = s.news.excerpt
   }
 
-  const btn = { height: 40, padding: '0 20px', border: 0, borderRadius: 999, font: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' } as const
+  const btn = { height: 40, padding: '0 20px', border: 0, borderRadius: rad(999), font: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' } as const
   return (
     <section
       aria-roledescription="carrossel" aria-label="Destaques" data-game-art={s.kind === 'game' ? s.game.id : undefined}
       onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
-      style={{ position: 'relative', height: 340, borderRadius: 20, overflow: 'hidden', border: `1px solid ${t.edge}`, boxShadow: '0 18px 40px rgba(0,0,0,0.30)', background: solidFor(gameId), color: '#FFFFFF' }}
+      style={{ position: 'relative', height: 340, borderRadius: rad(20), overflow: 'hidden', border: `1px solid ${t.edge}`, boxShadow: '0 18px 40px rgba(0,0,0,0.30)', background: solidFor(gameId), color: '#FFFFFF' }}
     >
       <HeroArt art={art} onFail={() => fail(key)} />
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(12,13,18,0.92) 0%, rgba(12,13,18,0.74) 36%, rgba(12,13,18,0.12) 70%, rgba(12,13,18,0) 100%), linear-gradient(0deg, rgba(12,13,18,0.55) 0%, rgba(12,13,18,0) 45%)' }} />
@@ -109,7 +110,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
           <div style={{ position: 'absolute', left: 28, top: 22, display: 'flex', gap: 6 }}>
             {slides.map((_, i) => (
               <button key={i} type="button" aria-label={`Destaque ${i + 1} de ${n}`} aria-current={i === idx ? 'true' : undefined} onClick={() => go(i)}
-                style={{ width: i === idx ? 28 : 14, height: 4, padding: 0, border: 0, borderRadius: 4, background: i === idx ? '#FFFFFF' : 'rgba(255,255,255,0.38)', cursor: 'pointer', transition: 'width .25s ease' }} />
+                style={{ width: i === idx ? 28 : 14, height: 4, padding: 0, border: 0, borderRadius: rad(4), background: i === idx ? '#FFFFFF' : 'rgba(255,255,255,0.38)', cursor: 'pointer', transition: 'width .25s ease' }} />
             ))}
           </div>
           <div style={{ position: 'absolute', right: 18, top: 16, display: 'flex', gap: 6 }}>
@@ -127,8 +128,8 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
         <h2 style={{ margin: 0, fontSize: 34, lineHeight: 1.08, fontWeight: 800, letterSpacing: '-0.02em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{title}</h2>
         {line && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: '#D3D7E0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{line}</p>}
         {pct !== null && (
-          <div role="progressbar" aria-label="Conquistas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ width: 300, maxWidth: '100%', height: 5, borderRadius: 6, background: 'rgba(255,255,255,0.18)' }}>
-            <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: 6, background: t.accentBright }} />
+          <div role="progressbar" aria-label="Conquistas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ width: 300, maxWidth: '100%', height: 5, borderRadius: rad(6), background: 'rgba(255,255,255,0.18)' }}>
+            <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: rad(6), background: t.accentBright }} />
           </div>
         )}
         </div>
@@ -140,7 +141,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
             </>
           ) : (
             <>
-              <button type="button" onClick={() => onOpenNews(s.news)} style={{ ...btn, background: t.accentBtn, color: '#FFFFFF' }}>Ler notícia</button>
+              <button type="button" onClick={() => onOpenNews(s.news)} style={{ ...btn, background: t.accentBtn, color: t.onAccent }}>Ler notícia</button>
               <button type="button" onClick={() => onOpenGame(s.news.gameId)} style={{ ...btn, fontWeight: 600, padding: '0 16px', background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.2)' }}>Abrir jogo</button>
             </>
           )}
@@ -149,7 +150,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
 
       {s.kind === 'game' && appId !== null && (
         <img src={steamArt(appId, 'library_600x900.jpg')} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }}
-          style={{ position: 'absolute', right: 30, bottom: 26, width: 150, height: 225, objectFit: 'cover', borderRadius: 12, border: '1px solid rgba(255,255,255,0.22)', boxShadow: '0 16px 32px rgba(0,0,0,0.5)' }} />
+          style={{ position: 'absolute', right: 30, bottom: 26, width: 150, height: 225, objectFit: 'cover', borderRadius: rad(12), border: '1px solid rgba(255,255,255,0.22)', boxShadow: '0 16px 32px rgba(0,0,0,0.5)' }} />
       )}
     </section>
   )
@@ -160,8 +161,8 @@ export function NewsCard({ news, onOpen }: { news: NewsItem; onOpen: (n: NewsIte
   const t = useTheme()
   return (
     <button type="button" className="ag-lift" onClick={() => onOpen(news)} aria-label={`${news.gameName}: ${news.title}`}
-      style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 10, borderRadius: 16, border: `1px solid ${t.edge}`, background: t.glass, boxShadow: t.hi, color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer', minWidth: 0 }}>
-      <img src={steamArt(news.steamAppId, 'header.jpg')} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} style={{ width: 104, height: 48, objectFit: 'cover', borderRadius: 12, flex: '0 0 auto', background: solidFor(news.gameId) }} />
+      style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 10, borderRadius: rad(16), border: `1px solid ${t.edge}`, background: t.glass, boxShadow: t.hi, color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer', minWidth: 0 }}>
+      <img src={steamArt(news.steamAppId, 'header.jpg')} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} style={{ width: 104, height: 48, objectFit: 'cover', borderRadius: rad(12), flex: '0 0 auto', background: solidFor(news.gameId) }} />
       <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
         <span style={{ fontSize: 11, fontWeight: 600, color: t.accentText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{news.gameName}</span>
         <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{news.title}</span>

@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import type { CSSProperties } from 'react'
 import type { RarityTier } from '../../../shared/api'
 import { rarityTier } from '../../../main/xp/rules'
@@ -10,7 +11,7 @@ export function RarityPill({ pct, tier }: { pct: number | null; tier?: RarityTie
   const style = RARITY[k]
   const text = k === 'sem-dados' || pct === null ? style.label : `${style.label} · ${fmtPct(pct)}`
   const css: CSSProperties = {
-    padding: '3px 8px', borderRadius: 999, background: style.bg(t), color: style.fg(t),
+    padding: '3px 8px', borderRadius: rad(999), background: style.bg(t), color: style.fg(t),
     fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap'
   }
   return <span style={css}>{text}</span>

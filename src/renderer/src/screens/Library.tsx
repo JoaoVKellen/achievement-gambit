@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useState } from 'react'
 import type { GambitApi, Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
@@ -64,7 +65,7 @@ export function Library({
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <button
             type="button" onClick={() => void addGame()} disabled={adding} title="Junta um jogo sem loja escolhendo o executável"
-            style={{ height: 36, padding: '0 16px', borderRadius: 999, border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: adding ? 'default' : 'pointer' }}
+            style={{ height: 36, padding: '0 16px', borderRadius: rad(999), border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: adding ? 'default' : 'pointer' }}
           >
             {adding ? 'A escolher…' : 'Adicionar jogo'}
           </button>

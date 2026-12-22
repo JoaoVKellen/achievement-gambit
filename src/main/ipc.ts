@@ -130,6 +130,7 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
+import { APP_ICONS, checkAppStyle, parseAppStyle, type AppStyle } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -278,6 +279,17 @@ export function readOverlayHotkey(db: Db): string {
   return normalizeHotkey(repo.getSyncState(db, 'overlay_hotkey')) ?? DEFAULT_OVERLAY_HOTKEY
 }
 
+/** Personalização da app; quem nunca a mudou não a tem guardada. */
+function readAppStyle(db: Db): { custom?: AppStyle } {
+  const raw = repo.getSyncState(db, 'appearance_custom')
+  if (!raw) return {}
+  try {
+    return { custom: parseAppStyle(JSON.parse(raw)) }
+  } catch {
+    return {}
+  }
+}
+
 /** Aparência guardada; valores antigos ou estranhos caem no padrão (escuro, vidro, blocos). */
 export function readAppearance(db: Db): Appearance {
   const pick = <T extends string>(key: string, opts: readonly T[], fallback: T): T => {
@@ -293,7 +305,8 @@ export function readAppearance(db: Db): Appearance {
     layout: pick('appearance_layout', LAYOUTS, 'blocos'),
     darkTone: pick('appearance_dark_tone', DARK_TONES.map((t) => t.key), DEFAULT_DARK_TONE),
     lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE),
-    platformLabels: pick('appearance_platform_labels', PLATFORM_LABELS, 'nome')
+    platformLabels: pick('appearance_platform_labels', PLATFORM_LABELS, 'nome'),
+    ...readAppStyle(db)
   }
 }
 
@@ -1647,6 +1660,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
         !DARK_TONES.some((t) => t.key === a.darkTone) || !LIGHT_TONES.some((t) => t.key === a.lightTone) ||
         !PLATFORM_LABELS.includes(a.platformLabels ?? 'nome')) throw new Error('Aparência inválida')
       const platformLabels = a.platformLabels ?? 'nome'
+      const custom = a.custom === undefined ? undefined : checkAppStyle(a.custom)
+      if (custom === null) throw new Error('Aparência inválida')
+      const icon = APP_ICONS.find((i) => i.key === custom?.icon)
+      // um ícone já escolhido mantém-se, mesmo que o nível tenha descido
+      if (icon && icon.level > level() && readAppearance(db).custom?.icon !== icon.key) throw new Error('Ícone não disponível')
       repo.setSyncState(db, 'appearance_mode', a.mode)
       repo.setSyncState(db, 'appearance_colors', a.colors)
       repo.setSyncState(db, 'appearance_look', a.look)
@@ -1654,7 +1672,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
       repo.setSyncState(db, 'appearance_dark_tone', a.darkTone)
       repo.setSyncState(db, 'appearance_light_tone', a.lightTone)
       repo.setSyncState(db, 'appearance_platform_labels', platformLabels)
-      deps.applyAppearance({ mode: a.mode, colors: a.colors, look: a.look, layout: a.layout, darkTone: a.darkTone, lightTone: a.lightTone, platformLabels })
+      if (custom) repo.setSyncState(db, 'appearance_custom', JSON.stringify(custom))
+      deps.applyAppearance(readAppearance(db))
       deps.onChanged?.()
     },
 

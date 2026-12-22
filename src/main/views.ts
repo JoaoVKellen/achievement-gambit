@@ -17,6 +17,7 @@ import type {
   GameCard,
   GameView,
   HomeView,
+  OnThisDayItem,
   LibraryFilter,
   ProfileView,
   TimelineItem
@@ -321,8 +322,48 @@ export function profileView(db: Db): ProfileView {
   }
 }
 
-export function homeView(db: Db): HomeView {
-  const recentGames = cards(db)
+/** Quase a cair: nos jogos dados, as conquistas da app com pelo menos metade feita, a mais perto primeiro. */
+function closestUnlocks(db: Db, gameIds: number[]): AchievementView[] {
+  if (gameIds.length === 0) return []
+  const done = (a: AchievementView): number => (a.progress && a.progress.total > 0 ? a.progress.current / a.progress.total : 0)
+  return achievements(db, `WHERE a.origin = 'app' AND u.unlocked_at IS NULL AND a.game_id IN (${gameIds.map(() => '?').join(',')})`, gameIds)
+    .filter((a) => done(a) >= 0.5)
+    .sort((a, b) => done(b) - done(a))
+    .slice(0, 3)
+}
+
+/** Neste dia: 100%, primeiras sessões e a conquista mais rara de cada jogo, neste dia de anos anteriores. */
+export function onThisDay(db: Db, now: number, games: GameCard[]): OnThisDayItem[] {
+  const today = new Date(now * 1000)
+  const sameDay = (column: string): string => `strftime('%m-%d', ${column}, 'unixepoch', 'localtime') = strftime('%m-%d', ?, 'unixepoch', 'localtime')`
+  const years = (at: number): number => today.getFullYear() - new Date(at * 1000).getFullYear()
+  const out: OnThisDayItem[] = []
+  const complete = new Set(games.filter((g) => g.achievementsTotal > 0 && g.achievementsUnlocked >= g.achievementsTotal).map((g) => g.id))
+  const last = db.prepare(
+    `SELECT a.game_id AS gameId, g.name AS gameName, MAX(u.unlocked_at) AS at FROM unlocks u JOIN achievements a ON a.id = u.achievement_id
+     JOIN games g ON g.id = a.game_id WHERE a.origin <> 'app' GROUP BY a.game_id HAVING ${sameDay('MAX(u.unlocked_at)')}`
+  ).all(now) as { gameId: number; gameName: string; at: number }[]
+  for (const r of last) if (complete.has(r.gameId)) out.push({ kind: 'complete', ...r, years: years(r.at), name: null })
+  const first = db.prepare(
+    `SELECT s.game_id AS gameId, g.name AS gameName, MIN(s.started_at) AS at FROM sessions s JOIN games g ON g.id = s.game_id
+     GROUP BY s.game_id HAVING ${sameDay('MIN(s.started_at)')}`
+  ).all(now) as { gameId: number; gameName: string; at: number }[]
+  for (const r of first) out.push({ kind: 'first', ...r, years: years(r.at), name: null })
+  const unlocks = db.prepare(
+    `SELECT a.game_id AS gameId, g.name AS gameName, a.name, u.unlocked_at AS at FROM unlocks u JOIN achievements a ON a.id = u.achievement_id
+     JOIN games g ON g.id = a.game_id WHERE a.origin <> 'app' AND ${sameDay('u.unlocked_at')}
+     ORDER BY a.rarity_pct IS NULL, a.rarity_pct, u.unlocked_at DESC`
+  ).all(now) as { gameId: number; gameName: string; name: string; at: number }[]
+  for (const r of unlocks) {
+    if (!out.some((o) => o.gameId === r.gameId && o.years === years(r.at))) out.push({ kind: 'unlock', ...r, years: years(r.at) })
+  }
+  const weight = { complete: 0, first: 1, unlock: 2 }
+  return out.filter((o) => o.years > 0).sort((a, b) => weight[a.kind] - weight[b.kind] || b.years - a.years).slice(0, 4)
+}
+
+export function homeView(db: Db, now = Math.floor(Date.now() / 1000)): HomeView {
+  const games = cards(db)
+  const recentGames = games
     .filter((g) => g.lastPlayedAt !== null)
     .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
     .slice(0, 6)
@@ -335,6 +376,8 @@ export function homeView(db: Db): HomeView {
     recentGames,
     recentUnlocks: achievements(db, 'WHERE u.unlocked_at IS NOT NULL', [], 'ORDER BY u.unlocked_at DESC, a.id DESC LIMIT 10'),
     badgesInProgress,
+    closest: closestUnlocks(db, recentGames.map((g) => g.id)),
+    onThisDay: onThisDay(db, now, games),
     profile: profileView(db)
   }
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ChallengeView, ChallengesView } from '../../../shared/api'
 import { api } from '../data'
 import { fmtNum } from '../format'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { useTheme, type Theme } from '../theme'
 import { IconCheck, IconSwap } from './Icons'
 import { SectionTitle } from './ui'
@@ -51,7 +51,7 @@ function WeekCard({ c, onSwap, busy, onOpenBacklog }: { c: ChallengeView; onSwap
   return (
     <div
       data-testid="challenge"
-      style={{ flex: '1 1 260px', minWidth: 0, borderRadius: 20, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, ...glass(t) }}
+      style={{ flex: '1 1 260px', minWidth: 0, borderRadius: rad(20), padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, ...glass(t) }}
     >
       <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
         <Ring p={c.target > 0 ? c.progress / c.target : 0} done={done} />
@@ -72,13 +72,13 @@ function WeekCard({ c, onSwap, busy, onOpenBacklog }: { c: ChallengeView; onSwap
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' }}>
         <span style={{ fontSize: 13, color: t.sub, flex: 1 }}>{done ? 'Cumprido' : progressText(c)}</span>
-        <span style={{ padding: '3px 9px', borderRadius: 999, background: done ? t.greenSoft : t.accentSoft, color: done ? t.green : t.accentText, fontSize: 12, fontWeight: 700 }}>
+        <span style={{ padding: '3px 9px', borderRadius: rad(999), background: done ? t.greenSoft : t.accentSoft, color: done ? t.green : t.accentText, fontSize: 12, fontWeight: 700 }}>
           +{fmtNum(c.xp)} XP
         </span>
         {c.canSwap && (
           <button
             type="button" onClick={onSwap} disabled={busy} aria-label={`Trocar o desafio ${c.title}`} className="ag-chip"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 10px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: busy ? 'default' : 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 10px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: busy ? 'default' : 'pointer' }}
           >
             <IconSwap /> Trocar
           </button>
@@ -92,7 +92,7 @@ function MonthCard({ c, endsAt, t }: { c: ChallengeView; endsAt: number; t: Them
   const done = c.completedAt !== null
   const month = MONTHS_LONG[new Date(endsAt * 1000).getMonth()]
   return (
-    <div data-testid="challenge-month" style={{ borderRadius: 20, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, padding: '20px 24px', ...glass(t) }}>
+    <div data-testid="challenge-month" style={{ borderRadius: rad(20), overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, padding: '20px 24px', ...glass(t) }}>
       <Ring p={c.target > 0 ? c.progress / c.target : 0} done={done} size={88} stroke={8} />
       <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', color: t.sub, textTransform: 'uppercase' }}>Desafio de {month}</span>
@@ -104,12 +104,12 @@ function MonthCard({ c, endsAt, t }: { c: ChallengeView; endsAt: number; t: Them
           {c.rewardTitle && (
             <>
               <span style={{ fontSize: 12, color: t.sub }}>Recompensa:</span>
-              <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: t.goldSoft, color: t.goldText }}>
+              <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: rad(999), background: t.goldSoft, color: t.goldText }}>
                 Título «{c.rewardTitle}»
               </span>
             </>
           )}
-          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: done ? t.greenSoft : t.accentSoft, color: done ? t.green : t.accentText }}>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: rad(999), background: done ? t.greenSoft : t.accentSoft, color: done ? t.green : t.accentText }}>
             +{fmtNum(c.xp)} XP
           </span>
         </div>

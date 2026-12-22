@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { StoreAchievementsView, StoreGameRef } from '../../../shared/api'
 import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails'
@@ -66,8 +67,8 @@ function AchievementsTab({ appId }: { appId: number }): JSX.Element {
           {data.list.map((a, i) => (
             <li key={`${a.name}-${i}`} className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderTop: i ? `1px solid ${t.sep}` : 'none' }}>
               {a.iconUrl
-                ? <img src={a.iconUrl} alt="" width={44} height={44} loading="lazy" style={{ flex: '0 0 auto', borderRadius: 12, display: 'block' }} />
-                : <span style={{ flex: '0 0 auto', width: 44, height: 44, borderRadius: 12, background: t.fill }} />}
+                ? <img src={a.iconUrl} alt="" width={44} height={44} loading="lazy" style={{ flex: '0 0 auto', borderRadius: rad(12), display: 'block' }} />
+                : <span style={{ flex: '0 0 auto', width: 44, height: 44, borderRadius: rad(12), background: t.fill }} />}
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{a.name}</span>
                 {a.description && <span style={{ fontSize: 13, color: t.sub }}>{a.description}</span>}
@@ -137,8 +138,8 @@ export function StoreGame({
   }
   const openSteam = (): void => void api().openStoreOffer(ref, steamPage(game.appId)).catch(() => undefined)
 
-  const ghost: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }
-  const chip: CSSProperties = { padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', fontSize: 12, fontWeight: 600 }
+  const ghost: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(12), background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }
+  const chip: CSSProperties = { padding: '4px 10px', borderRadius: rad(999), background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', fontSize: 12, fontWeight: 600 }
   const facts = [
     details?.releaseDate ? (details.comingSoon ? `Sai ${details.releaseDate}` : details.releaseDate) : null,
     ...(details?.genres.slice(0, 3) ?? []),
@@ -151,7 +152,7 @@ export function StoreGame({
         <IconBack />{backLabel}
       </button>
 
-      <section data-testid="store-game" style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
+      <section data-testid="store-game" style={{ position: 'relative', overflow: 'hidden', borderRadius: rad(20), padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
         <Banner appId={game.appId} imageUrl={game.imageUrl} />
         {facts.length > 0 && (
           <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -166,7 +167,7 @@ export function StoreGame({
         )}
         <div style={{ position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" onClick={goBuy}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: rad(12), background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
             Comprar
           </button>
           <button type="button" onClick={toggleWish} disabled={busy || !data} aria-pressed={wishId !== null}

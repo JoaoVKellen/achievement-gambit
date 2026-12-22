@@ -1,3 +1,4 @@
+import type { ToastStyle } from '../../shared/appStyle'
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { rarityTier } from '../xp/rules'
@@ -123,6 +124,17 @@ export function toastBounds(position: ToastPosition, work: Rect, size: { width: 
     h === 'esquerdo' ? work.x + margin : h === 'direito' ? work.x + work.width - size.width - margin : work.x + Math.round((work.width - size.width) / 2)
   const y = v === 'superior' ? work.y + margin : work.y + work.height - size.height - margin
   return { x, y, width: size.width, height: size.height }
+}
+
+const STYLE_SIZE = { ilha: { width: 400, height: 96 }, cartucho: { width: 440, height: 124 }, minimo: { width: 320, height: 64 } }
+/** Janela de cada estilo de aviso: o Épico atravessa o ecrã, o Mínimo fica colado à borda, os outros no canto escolhido. */
+export function styledBounds(style: ToastStyle, position: ToastPosition, work: Rect): Rect {
+  if (style === 'epico') return { x: work.x, y: work.y + Math.round(work.height * 0.28), width: work.width, height: 170 }
+  const b = toastBounds(position, work, STYLE_SIZE[style])
+  if (style !== 'minimo') return b
+  if (position.endsWith('esquerdo')) return { ...b, x: work.x }
+  if (position.endsWith('direito')) return { ...b, x: work.x + work.width - b.width }
+  return b
 }
 
 /** Exemplo do botão "Enviar notificação de teste". */

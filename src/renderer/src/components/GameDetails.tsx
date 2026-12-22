@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameDetailsView, GameMovie, RequirementLine } from '../../../shared/api'
-import { pane } from '../glass'
+import { pane, rad } from '../glass'
 import { RichText } from '../richText'
 import { useTheme } from '../theme'
 import { Empty, Panel } from './ui'
@@ -73,11 +73,11 @@ export function GalleryTab({ details }: { details: GameDetailsView | null }): JS
           return (
             <button
               key={i} type="button" aria-label={label} onClick={() => setOpen(i)} className="ag-lift"
-              style={{ position: 'relative', aspectRatio: '16 / 9', padding: 0, border: `1px solid ${t.edge}`, borderRadius: 12, overflow: 'hidden', cursor: 'pointer', background: `center / cover url("${thumb}") ${t.fill}` }}
+              style={{ position: 'relative', aspectRatio: '16 / 9', padding: 0, border: `1px solid ${t.edge}`, borderRadius: rad(12), overflow: 'hidden', cursor: 'pointer', background: `center / cover url("${thumb}") ${t.fill}` }}
             >
               {it.kind === 'movie' && (
                 <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.25)', color: '#FFFFFF' }}>
-                  <span style={{ width: 46, height: 46, borderRadius: 999, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <span style={{ width: 46, height: 46, borderRadius: rad(999), background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <IconPlay />
                   </span>
                 </span>
@@ -106,7 +106,7 @@ function Lightbox({
   }, [go, onClose])
   const it = items[index]
   const pop = usePop()
-  const nav = { width: 44, height: 44, borderRadius: 999, border: 0, background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', font: 'inherit', fontSize: 24, cursor: 'pointer' } as const
+  const nav = { width: 44, height: 44, borderRadius: rad(999), border: 0, background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', font: 'inherit', fontSize: 24, cursor: 'pointer' } as const
   return (
     <div
       role="dialog" aria-modal="true" aria-label="Galeria" className="ag-scrim"
@@ -117,7 +117,7 @@ function Lightbox({
       <div ref={pop} style={{ flex: '0 1 1280px', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', minWidth: 0 }}>
         {it.kind === 'movie'
           ? <VideoPlayer key={it.movie.id} movie={it.movie} storeUrl={storeUrl} />
-          : <img src={it.full} alt="" style={{ maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', borderRadius: 12, display: 'block' }} />}
+          : <img src={it.full} alt="" style={{ maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', borderRadius: rad(12), display: 'block' }} />}
         <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13 }}>
           {index + 1} / {items.length}{it.kind === 'movie' ? ` · ${it.movie.name}` : ''}
         </span>
@@ -178,7 +178,7 @@ export function VideoPlayer({ movie, storeUrl }: { movie: GameMovie; storeUrl: s
   return (
     <video
       ref={ref} controls autoPlay playsInline poster={movie.thumb} aria-label={movie.name} onError={() => { if (movie.file) setFailed(true) }}
-      style={{ width: '100%', maxHeight: 'calc(100vh - 120px)', borderRadius: 12, background: '#000', display: 'block' }}
+      style={{ width: '100%', maxHeight: 'calc(100vh - 120px)', borderRadius: rad(12), background: '#000', display: 'block' }}
     />
   )
 }

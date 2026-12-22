@@ -1,7 +1,8 @@
+import { useAppStyle } from '../appStyle'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { GameCard as GameCardData } from '../../../shared/api'
 import { fmtHours } from '../format'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { actionLabel, mainPlatform } from '../launch'
 import { PLATFORM_SHORT, solidFor, useTheme } from '../theme'
 import { PlayButton } from './PlayButton'
@@ -29,18 +30,20 @@ export function GameCard({
   focusPlatform?: GameCardData['platforms'][number]
 }): JSX.Element {
   const t = useTheme()
+  const { complete } = useAppStyle()
   const [artFailed, setArtFailed] = useState(false)
   useEffect(() => setArtFailed(false), [game.steamAppId])
   const art = game.steamAppId !== null && !artFailed
     ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.steamAppId}/header.jpg`
     : null
   const full = game.achievementsTotal > 0 && game.achievementsUnlocked >= game.achievementsTotal
+  const mark = full && complete !== 'nenhum' ? complete : null
   const platform = mainPlatform(game)
   const focused = focusPlatform && focusPlatform !== platform && game.platforms.includes(focusPlatform) ? focusPlatform : null
   const action = actionLabel(game)
   return (
-    <article className="ag-card ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto var(--ag-card-h, 320px)' }}>
-      <div style={{ position: 'relative' }}>
+    <article className="ag-card ag-lift ag-shine" data-complete={mark ?? undefined} style={{ display: 'flex', flexDirection: 'column', borderRadius: rad(20), overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto var(--ag-card-h, 320px)' }}>
+      <div className={mark ? `ag-full-${mark}` : undefined} style={{ position: 'relative' }}>
         {view !== 'banner' ? (
           <button
             type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`} data-game-art={game.id}
@@ -86,6 +89,8 @@ export function GameCard({
           {game.subscription && <Pill>Subscrição</Pill>}
           {game.family && <Pill>Família</Pill>}
         </div>
+        {mark === 'folha' && <span aria-hidden="true" className="ag-full-brilho" />}
+        {mark === 'selo' && <Medal />}
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {view !== 'banner' && <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={game.name}>{game.name}</span>}
@@ -102,9 +107,22 @@ export function GameCard({
   )
 }
 
+/** Selo dos jogos a 100% no canto da capa. */
+function Medal(): JSX.Element {
+  return (
+    <svg data-testid="medal" role="img" aria-label="100% completo" width="56" height="56" viewBox="0 0 56 56" style={{ position: 'absolute', right: 10, top: 10, filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.45))' }}>
+      <defs><linearGradient id="ag-medal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFEBB0" /><stop offset=".55" stopColor="#E2B24E" /><stop offset="1" stopColor="#9A6E1E" /></linearGradient></defs>
+      <path d="M17 32 13 53l9-4 4 6 4-19zM39 32l4 21-9-4-4 6-4-19z" fill="#B0342A" />
+      <circle cx="28" cy="22" r="19" fill="url(#ag-medal)" stroke="#7A5510" strokeWidth="1.5" />
+      <circle cx="28" cy="22" r="14.5" fill="none" stroke="#7A5510" strokeOpacity=".55" strokeWidth="1.2" />
+      <text x="28" y="26" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="#3A2705" fontFamily="Inter, system-ui, sans-serif">100%</text>
+    </svg>
+  )
+}
+
 function Pill({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.55)', border: '1px solid rgba(255,255,255,0.28)', color: '#FFFFFF', fontSize: 11, fontWeight: 600 }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: rad(999), background: 'rgba(18,20,26,0.55)', border: '1px solid rgba(255,255,255,0.28)', color: '#FFFFFF', fontSize: 11, fontWeight: 600 }}>
       {children}
     </span>
   )

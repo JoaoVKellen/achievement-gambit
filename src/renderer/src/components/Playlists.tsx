@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { MediaState, MusicLibrary, MusicPlaylist, MusicSearch, MusicTrack, MusicTracks, PlayResult, SpotifyFailure } from '../../../shared/api'
 import { api } from '../data'
@@ -207,7 +208,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
   )
 
   const vars = { '--ag-pl-hover': colors.ctl } as CSSProperties
-  const linkBtn: CSSProperties = { font: 'inherit', fontSize: 12, fontWeight: 600, border: 0, background: 'transparent', color: colors.text, cursor: 'pointer', padding: '4px 6px', borderRadius: 8 }
+  const linkBtn: CSSProperties = { font: 'inherit', fontSize: 12, fontWeight: 600, border: 0, background: 'transparent', color: colors.text, cursor: 'pointer', padding: '4px 6px', borderRadius: rad(8) }
   const note = (text: string, retry = false): JSX.Element => (
     <div role="status" style={{ padding: '14px 10px', fontSize: 13, color: colors.sub, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
       <span>{text}</span>
@@ -232,7 +233,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
           <Cover src={view.cover} size={28} radius={6} />
           <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, ...ellipsis }}>{view.name}</span>
           <button type="button" className="ag-island-btn" onClick={play(`all:${view.id}`, view.uri, null)}
-            style={{ ...linkBtn, background: colors.play, color: colors.onPlay, padding: '5px 12px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 6 }}>
+            style={{ ...linkBtn, background: colors.play, color: colors.onPlay, padding: '5px 12px', borderRadius: rad(999), display: 'flex', alignItems: 'center', gap: 6 }}>
             {busy === `all:${view.id}` && <span className="ag-pl-spin" />}Tocar tudo
           </button>
         </div>
@@ -267,7 +268,7 @@ export function PlaylistBrowser({ lib, media, colors, onRetry, maxHeight = 300 }
     const searching = query.length >= 2 && !res
     body = (
       <>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 32, padding: '0 10px', margin: '0 2px 6px', borderRadius: 999, background: 'rgba(0,0,0,0.18)', color: colors.sub }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 32, padding: '0 10px', margin: '0 2px 6px', borderRadius: rad(999), background: 'rgba(0,0,0,0.18)', color: colors.sub }}>
           <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input aria-label="Procurar músicas e playlists" placeholder="Procurar músicas e playlists no Spotify" value={q} onChange={(e) => setQ(e.target.value)} onClick={(e) => e.stopPropagation()}
             style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: 'transparent', font: 'inherit', fontSize: 12, color: colors.text }} />

@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { AmbientPalette, Appearance, Origin, Platform, RarityTier } from '../../shared/api'
+import { ACCENTS, activePalette, styleOf, type AccentKey, type Palette } from '../../shared/appStyle'
+import { contrast } from '../../shared/ambient'
 import { DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE, darkTone, lightTone } from '../../shared/tones'
 
 export interface Theme {
@@ -17,6 +19,8 @@ export interface Theme {
   sub: string
   accentText: string
   accentBtn: string
+  /** texto sobre accentBtn */
+  onAccent: string
   accentSoft: string
   /** acento para pôr sobre imagens escuras (banner), em qualquer tema */
   accentBright: string
@@ -46,13 +50,15 @@ export interface Theme {
   edge: string
   hi: string
   ring: string
+  /** grossura do contorno dos painéis, em px */
+  line: number
 }
 
 /** Tema escuro suave da proposta v2 (fundo #1A1C22, um só acento azul). */
 const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' | 'edge' | 'hi'> = {
   dark: true,
   bg: '#1A1C22', side: '#16181D', surface: '#22252C', fill: 'rgba(255,255,255,0.08)', sep: 'rgba(255,255,255,0.08)',
-  text: '#E6E8EE', sub: '#A3A8B5', accentText: '#8CA9FF', accentBtn: '#3D63D6', accentSoft: 'rgba(110,149,255,0.16)', accentBright: '#A9BEFF',
+  text: '#E6E8EE', sub: '#A3A8B5', accentText: '#8CA9FF', accentBtn: '#3D63D6', onAccent: '#FFFFFF', accentSoft: 'rgba(110,149,255,0.16)', accentBright: '#A9BEFF',
   gold: '#E8C26A', goldSoft: 'rgba(232,194,106,0.14)', goldText: '#E8C26A',
   purple: '#C4AEFF', purpleSoft: 'rgba(160,130,255,0.16)',
   blue: '#8CA9FF', blueSoft: 'rgba(110,149,255,0.16)',
@@ -62,14 +68,14 @@ const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' 
   bronzeSoft: 'rgba(217,162,122,0.16)', bronzeText: '#E8B48E',
   platSoft: 'rgba(111,214,196,0.14)', platText: '#7FE0CF',
   warn: '#E8C26A', warnSoft: 'rgba(232,194,106,0.12)',
-  ring: '#8CA9FF'
+  ring: '#8CA9FF', line: 1
 }
 
 /** Tema claro suave: cinza-azulado em vez de branco puro, para não cansar a vista. */
 const lightBase: typeof darkBase = {
   dark: false,
   bg: '#E4E7ED', side: '#DCE0E8', surface: '#F1F3F6', fill: 'rgba(20,26,40,0.08)', sep: 'rgba(20,26,40,0.10)',
-  text: '#1B1E25', sub: '#474C58', accentText: '#2B50BE', accentBtn: '#3D63D6', accentSoft: 'rgba(61,99,214,0.12)', accentBright: '#A9BEFF',
+  text: '#1B1E25', sub: '#474C58', accentText: '#2B50BE', accentBtn: '#3D63D6', onAccent: '#FFFFFF', accentSoft: 'rgba(61,99,214,0.12)', accentBright: '#A9BEFF',
   gold: '#8A6414', goldSoft: 'rgba(200,150,40,0.16)', goldText: '#7A5710',
   purple: '#5B3DB8', purpleSoft: 'rgba(110,80,220,0.12)',
   blue: '#2B50BE', blueSoft: 'rgba(61,99,214,0.12)',
@@ -79,7 +85,7 @@ const lightBase: typeof darkBase = {
   bronzeSoft: 'rgba(180,110,60,0.14)', bronzeText: '#7E4418',
   platSoft: 'rgba(30,150,140,0.12)', platText: '#0E6560',
   warn: '#7A5710', warnSoft: 'rgba(200,150,40,0.14)',
-  ring: '#3D63D6'
+  ring: '#3D63D6', line: 1
 }
 
 /** #RRGGBB → rgba(r,g,b,a), para tingir o vidro com o tom escolhido */
@@ -103,6 +109,7 @@ function withAmbient(th: Theme, amb: AmbientPalette | null | undefined): Theme {
     ...th,
     accentText: text,
     accentBtn: amb.button,
+    onAccent: '#FFFFFF',
     accentBright: amb.accentDark,
     accentSoft: th.dark ? rgba(amb.accentDark, 0.16) : rgba(amb.button, 0.12),
     ring: text,
@@ -115,15 +122,31 @@ export const WALL_GLASS = glow('#1A1C22', 0.3, 0.24, 0.16)
 /** Cor escolhida no perfil: vale só no ecrã do perfil, mesmo com Aparência › Cores: Da app. */
 export const withAccent = (th: Theme, amb: AmbientPalette): Theme => withAmbient(th, amb)
 
+const INK = '#14110B'
+
+/** Cor da app escolhida em Definições › Aparência: clara nos temas escuros, escura nos claros. */
+function withAppAccent(th: Theme, key: AccentKey): Theme {
+  if (key === 'sempre') return th
+  const c = th.dark ? ACCENTS[key].dark : ACCENTS[key].light
+  return {
+    ...th,
+    accentText: c, accentBtn: c, onAccent: contrast(c, INK) > contrast(c, '#FFFFFF') ? INK : '#FFFFFF',
+    accentBright: ACCENTS[key].dark, accentSoft: rgba(c, th.dark ? 0.16 : 0.12), ring: c,
+    wall: th.solid ? th.wall : tintedGlow(th.bg, c, th.dark ? 0.16 : 0.10, th.dark ? 0.10 : 0.08)
+  }
+}
+
 /** `amb`: cores tiradas da arte do jogo em destaque; só contam com Aparência › Cores: Do jogo. */
 export function makeTheme(a: Appearance, amb?: AmbientPalette | null): Theme {
-  const th = baseTheme(a)
+  const th = withAppAccent(baseTheme(a), styleOf(a).accent)
   return a.colors === 'app' ? th : withAmbient(th, amb)
 }
 
 function baseTheme(a: Appearance): Theme {
   const solid = a.look === 'solido'
   const flow = a.layout === 'continuo'
+  const palette = activePalette(a)
+  if (palette) return paletteTheme(palette, solid, flow)
   if (a.mode === 'claro') {
     const tone = lightTone(a.lightTone)
     const base = { ...lightBase, bg: tone.bg, side: tone.side, surface: tone.surface, solid, flow }
@@ -150,6 +173,19 @@ function baseTheme(a: Appearance): Theme {
         edge: 'rgba(255,255,255,0.13)',
         hi: 'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(255,255,255,0.04), 0 14px 36px rgba(0,0,0,0.30)'
       }
+}
+
+/** Tema completo: as cores dele por cima do claro ou do escuro de sempre. */
+function paletteTheme(p: Palette, solid: boolean, flow: boolean): Theme {
+  const dark = p.mode === 'escuro'
+  return {
+    ...(dark ? darkBase : lightBase), solid, flow,
+    bg: p.bg, side: p.side, surface: p.surface, text: p.text, sub: p.sub, edge: p.edge, line: p.line, wall: p.bg,
+    fill: rgba(p.text, 0.09), sep: rgba(p.text, dark ? 0.10 : 0.22),
+    glass: solid ? p.surface : `linear-gradient(160deg, ${rgba(p.field, 0.72)} 0%, ${rgba(p.surface, 0.66)} 100%)`,
+    glassStrong: solid ? p.field : `linear-gradient(160deg, ${rgba(p.field, 0.90)} 0%, ${rgba(p.surface, 0.84)} 100%)`,
+    hi: p.hard ? `3px 3px 0 ${p.edge}` : '0 1px 2px rgba(0,0,0,0.20)'
+  }
 }
 
 export const DEFAULT_APPEARANCE: Appearance = { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: DEFAULT_DARK_TONE, lightTone: DEFAULT_LIGHT_TONE, platformLabels: 'nome' }

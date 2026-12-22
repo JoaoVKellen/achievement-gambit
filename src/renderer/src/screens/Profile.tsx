@@ -13,7 +13,7 @@ import { BannerFx, FrameRing } from '../components/ProfileEffects'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { MAX_MEDIA_BYTES, MAX_TAGS, recentMedals } from '../../../shared/profileLook'
 import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
-import { pane } from '../glass'
+import { pane, rad } from '../glass'
 import { Avatar, Tag, TitleText, bannerSrc, medalSrc } from '../look'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
@@ -171,11 +171,11 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           onClose={() => void api().markTagsSeen().catch(() => undefined)}
         />
       )}
-      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
+      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
           <Banner banner={data.banner} y={c.bannerY} dark={c.bannerDark} fx={c.bannerFx} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
           {medals.length > 0 && (
-            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
+            <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: rad(999), background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
                 <img key={m.level} className="ag-pop" src={medalSrc(m.medal as string)} alt={`Medalha de nível ${m.level}, ${m.material}`} title={`${m.title} · nível ${m.level}`} width={30} height={30} style={{ display: 'block', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))' }} />
               ))}
@@ -203,7 +203,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
             <button
               type="button" aria-expanded={editing} aria-controls="personalizar"
               onClick={() => { setStartTab('aspeto'); setEditing((e) => !e); setMessage(null) }}
-              style={{ height: 36, padding: '0 16px', borderRadius: 12, border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+              style={{ height: 36, padding: '0 16px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? t.onAccent : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               {editing ? 'Concluir' : 'Editar perfil'}
             </button>
@@ -241,15 +241,15 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
 function NewTags({ keys, direct, onUse, onClose }: { keys: string[]; direct: boolean; onUse: (direct: boolean) => void; onClose: () => void }): JSX.Element {
   const t = useTheme()
   const shown = keys.slice(0, 6)
-  const btn: React.CSSProperties = { height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }
+  const btn: React.CSSProperties = { height: 34, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }
   return (
-    <section aria-label="Etiquetas novas" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderRadius: 16, ...pane(t) }}>
+    <section aria-label="Etiquetas novas" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderRadius: rad(16), ...pane(t) }}>
       <b style={{ fontSize: 14 }}>{keys.length === 1 ? 'Ganhaste uma etiqueta' : `Ganhaste ${keys.length} etiquetas`}</b>
       <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 200px', alignItems: 'center' }}>
         {shown.map((k) => <Tag key={k} k={k} />)}
         {keys.length > shown.length && <span style={{ fontSize: 12, color: t.sub }}>e mais {keys.length - shown.length}</span>}
       </span>
-      <button type="button" onClick={() => onUse(direct)} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF' }}>{direct ? 'Pôr no perfil' : 'Escolher para o perfil'}</button>
+      <button type="button" onClick={() => onUse(direct)} style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent }}>{direct ? 'Pôr no perfil' : 'Escolher para o perfil'}</button>
       <button type="button" onClick={onClose} style={{ ...btn, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text }}>Agora não</button>
     </section>
   )
@@ -283,13 +283,13 @@ function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boole
           Bio ({bio.length} de {MAX_BIO} caracteres)
           <input type="text" maxLength={MAX_BIO} value={bio} placeholder="Uma frase sobre ti" onChange={(e) => setBio(e.target.value)} onBlur={saveBio}
             onKeyDown={(e) => { if (e.key === 'Enter') saveBio() }}
-            style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
+            style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
         </label>
       ) : page.bio ? (
         <p style={{ margin: 0, fontSize: 14, color: t.text, opacity: 0.85, lineHeight: 1.45 }}>{page.bio}</p>
       ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: 999, background: t.fill, fontSize: 12, fontWeight: 600 }}>
+        <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 28, padding: '0 12px', borderRadius: rad(999), background: t.fill, fontSize: 12, fontWeight: 600 }}>
           {live ? <span className="ag-live" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: dot }} />}
           {text}
         </span>
@@ -331,7 +331,7 @@ export function Banner({ banner, y, dark, fx = 'nada', editing, onFrame }: { ban
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
       <BannerFx fx={fx} />
       {editing && img && (
-        <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 14, height: 28, padding: '0 12px', display: 'inline-flex', alignItems: 'center', borderRadius: 999, background: 'rgba(8,9,12,0.55)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', fontSize: 12, fontWeight: 600, pointerEvents: 'none' }}>
+        <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 14, height: 28, padding: '0 12px', display: 'inline-flex', alignItems: 'center', borderRadius: rad(999), background: 'rgba(8,9,12,0.55)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', fontSize: 12, fontWeight: 600, pointerEvents: 'none' }}>
           Arrasta para enquadrar
         </span>
       )}
@@ -358,7 +358,7 @@ export function PlatformChips({ linked }: { linked: (id: 'steam' | AccountId) =>
         const fg = on ? (t.dark ? p.color : `color-mix(in srgb, ${p.color} 45%, #1E2128)`) : t.sub
         return (
           <span key={p.id} role="img" aria-label={label} data-tip={label} className="ag-tip ag-tip-below"
-            style={{ width: 28, height: 28, borderRadius: 8, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: p.short.length > 2 ? 9 : 11, fontWeight: 800, letterSpacing: '-0.02em', color: fg, ...(on ? { background: t.fill, border: `1px solid ${t.edge}` } : { border: `1px dashed ${t.sep}`, background: 'transparent', opacity: 0.75 }) }}>
+            style={{ width: 28, height: 28, borderRadius: rad(8), boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: p.short.length > 2 ? 9 : 11, fontWeight: 800, letterSpacing: '-0.02em', color: fg, ...(on ? { background: t.fill, border: `1px solid ${t.edge}` } : { border: `1px dashed ${t.sep}`, background: 'transparent', opacity: 0.75 }) }}>
             {p.short}
           </span>
         )

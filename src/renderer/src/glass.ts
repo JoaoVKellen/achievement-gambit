@@ -1,6 +1,9 @@
 import type { CSSProperties } from 'react'
 import type { Theme } from './theme'
 
+/** Raio dos cantos: segue Definições › Aparência › Cantos (nas janelas do overlay e dos avisos fica o de sempre). */
+export const rad = (px: number): string => (px >= 999 ? 'var(--ag-pill, 999px)' : `calc(${px}px * var(--ag-r, 1))`)
+
 /**
  * Material dos controlos: vidro fosco, ou sólido com a Aparência "Sólido".
  * frosted=false tira o desfoque (o mesmo tom, sem o custo): para elementos que se repetem às centenas,
@@ -11,7 +14,7 @@ export function glass(t: Theme, strong = false, frosted = true): CSSProperties {
   return {
     background: strong ? t.glassStrong : t.glass,
     ...blur,
-    border: `1px solid ${t.edge}`,
+    border: `${t.line}px solid ${t.edge}`,
     boxShadow: t.hi
   }
 }
@@ -30,6 +33,14 @@ export function pane(t: Theme): CSSProperties {
  * linhas deslizam, botões e filtros crescem. Com "reduzir movimento" ficam estáticos.
  */
 export const GLASS_CSS = `
+.ag-root h1,.ag-root h2{font-family:var(--ag-title,inherit)}
+.ag-root[data-font=cartaz] h1,.ag-root[data-font=cartaz] h2{font-synthesis:none;font-weight:400!important;letter-spacing:.03em!important}
+.ag-full-moldura::after{content:"";position:absolute;inset:0;pointer-events:none;border:7px solid;border-image:linear-gradient(140deg,#FFEBB0,#C9962F 30%,#8A641A 50%,#F7D774 70%,#A87A22) 1}
+.ag-full-folha>button{filter:grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1.05)!important}
+.ag-full-brilho{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ag-full-brilho::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,250,220,.6) 50%,transparent 62%);transform:translateX(-120%);animation:agFolha 6s ease-in-out infinite}
+@keyframes agFolha{0%,40%{transform:translateX(-120%)}80%,100%{transform:translateX(120%)}}
+@media (prefers-reduced-motion: reduce){.ag-full-brilho::after{animation:none}}
 .ag-ambient{transition:opacity .8s ease;will-change:opacity}
 .ag-hero-art{transition:opacity .7s ease}
 .ag-hero-text{animation:agHeroText .35s cubic-bezier(.2,.8,.2,1) both}

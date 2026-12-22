@@ -8,7 +8,7 @@ import { CatalogMatches, Giveaways } from '../components/Giveaways'
 import { StoreGame, type StoreGameOpen, type StoreTab } from './StoreGame'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum, fmtPrice } from '../format'
-import { glass, pane } from '../glass'
+import { glass, pane, rad } from '../glass'
 import { useTheme } from '../theme'
 
 type PromoFilter = 'todas' | 'nao-tens' | 'minimo' | 'ate15'
@@ -49,7 +49,7 @@ function Where({ shop, keys, color }: { shop: string; keys: boolean; color?: str
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, color }}>
       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>na {shop}</span>
       {keys && (
-        <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: `1px solid ${color ?? t.sub}`, opacity: 0.85 }}>
+        <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: rad(4), border: `1px solid ${color ?? t.sub}`, opacity: 0.85 }}>
           KEY
         </span>
       )}
@@ -71,7 +71,7 @@ const WISH_STATUS: Record<DiscoverView['wishlistStatus'], string | null> = {
 function SearchBar({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
   const t = useTheme()
   return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, boxSizing: 'border-box', padding: '0 10px 0 18px', borderRadius: 999, color: t.sub, ...glass(t) }}>
+    <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 52, boxSizing: 'border-box', padding: '0 10px 0 18px', borderRadius: rad(999), color: t.sub, ...glass(t) }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input
         type="text" role="searchbox" enterKeyHint="search" autoComplete="off" spellCheck={false}
@@ -84,7 +84,7 @@ function SearchBar({ value, onChange }: { value: string; onChange: (v: string) =
       {value && (
         <button
           type="button" onClick={() => onChange('')} aria-label="Limpar a pesquisa"
-          style={{ flex: '0 0 auto', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, cursor: 'pointer' }}
+          style={{ flex: '0 0 auto', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: rad(999), border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, cursor: 'pointer' }}
         >
           ✕
         </button>
@@ -123,7 +123,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
   return (
     <section
       data-testid="discover-featured"
-      style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', minHeight: 260, display: 'flex', alignItems: 'flex-end', ...glass(t) }}
+      style={{ position: 'relative', borderRadius: rad(20), overflow: 'hidden', minHeight: 260, display: 'flex', alignItems: 'flex-end', ...glass(t) }}
     >
       {img && (
         <img
@@ -143,12 +143,12 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
             {elsewhere ? (best.kind === 'keys' ? ' Nas lojas de keys está ainda mais barato.' : ` Na ${best.shop} está ainda mais barato.`) : ''}
           </span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            <button type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })} style={{ height: 38, padding: '0 18px', border: 0, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+            <button type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })} style={{ height: 38, padding: '0 18px', border: 0, borderRadius: rad(999), background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
               Ver jogo
             </button>
             <button
               type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl }, 'comprar')}
-              style={{ height: 38, padding: '0 18px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.10)', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
+              style={{ height: 38, padding: '0 18px', borderRadius: rad(999), border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.10)', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
             >
               Comparar preços
             </button>
@@ -156,8 +156,8 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
           <div style={{ display: 'flex', gap: 6 }}>
-            <span style={{ padding: '3px 10px', borderRadius: 999, background: t.green, color: '#0B1A10', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
-            {p.atHistoryLow && !elsewhere && <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 12, fontWeight: 700 }}>▼ Mínimo histórico</span>}
+            <span style={{ padding: '3px 10px', borderRadius: rad(999), background: t.green, color: '#0B1A10', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
+            {p.atHistoryLow && !elsewhere && <span style={{ padding: '3px 10px', borderRadius: rad(999), background: 'rgba(255,255,255,0.16)', fontSize: 12, fontWeight: 700 }}>▼ Mínimo histórico</span>}
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <s style={{ fontSize: 14, opacity: 0.7 }}>{eur(p.regular, p.currency)}</s>
@@ -188,7 +188,7 @@ function TargetInput({ w }: { w: WishlistItemView }): JSX.Element {
     if (n !== w.target) void api().setWishlistTarget(w.id, n).catch(() => setBad(true))
   }
   return (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 32, padding: '0 10px', borderRadius: 12, border: `1px solid ${bad ? t.warn : t.edge}`, background: t.fill }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 32, padding: '0 10px', borderRadius: rad(12), border: `1px solid ${bad ? t.warn : t.edge}`, background: t.fill }}>
       <input
         value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
         inputMode="decimal" placeholder="—" aria-label={`Preço alvo de ${w.title}`} aria-invalid={bad}
@@ -212,16 +212,16 @@ function WishRow({ w, last, onOpen }: { w: WishlistItemView; last: boolean; onOp
         <button
           type="button" disabled={w.appId === null} aria-label={`Ver ${w.title}`}
           onClick={() => w.appId !== null && onOpen({ appId: w.appId, title: w.title, imageUrl: w.imageUrl })}
-          style={{ flex: '0 0 auto', width: 108, height: 50, padding: 0, border: 0, borderRadius: 12, overflow: 'hidden', background: t.fill, cursor: w.appId !== null ? 'pointer' : 'default' }}
+          style={{ flex: '0 0 auto', width: 108, height: 50, padding: 0, border: 0, borderRadius: rad(12), overflow: 'hidden', background: t.fill, cursor: w.appId !== null ? 'pointer' : 'default' }}
         >
           {w.imageUrl && !imgFailed && <img src={w.imageUrl} alt="" width={108} height={50} onError={() => setImgFailed(true)} style={{ display: 'block', width: 108, height: 50, objectFit: 'cover' }} />}
         </button>
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.title}</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: t.fill, color: t.sub }}>{w.source === 'steam' ? 'Lista da Steam' : 'Juntado aqui'}</span>
-            {w.owned && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: t.fill, color: t.sub }}>Já tens</span>}
-            {w.atTarget && !w.owned && <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: t.greenSoft, color: t.green, whiteSpace: 'nowrap' }}>✓ No teu alvo</span>}
+            <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: rad(999), background: t.fill, color: t.sub }}>{w.source === 'steam' ? 'Lista da Steam' : 'Juntado aqui'}</span>
+            {w.owned && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: rad(999), background: t.fill, color: t.sub }}>Já tens</span>}
+            {w.atTarget && !w.owned && <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: rad(999), background: t.greenSoft, color: t.green, whiteSpace: 'nowrap' }}>✓ No teu alvo</span>}
           </div>
         </div>
       </div>
@@ -251,20 +251,20 @@ function WishRow({ w, last, onOpen }: { w: WishlistItemView; last: boolean; onOp
         <button
           type="button" aria-pressed={w.alert} aria-label={w.alert ? `Desligar o alerta de ${w.title}` : `Ligar o alerta de ${w.title}`}
           onClick={() => void api().setWishlistAlert(w.id, !w.alert).catch(() => undefined)}
-          style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, border: `1px solid ${t.edge}`, background: w.alert ? t.accentSoft : 'transparent', color: w.alert ? t.accentText : t.sub, cursor: 'pointer' }}
+          style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: w.alert ? t.accentSoft : 'transparent', color: w.alert ? t.accentText : t.sub, cursor: 'pointer' }}
         >
           <IconBell off={!w.alert} />
         </button>
         <button
           type="button" aria-label={`Ver ofertas de ${w.title}`}
           onClick={() => (w.appId !== null ? onOpen({ appId: w.appId, title: w.title, imageUrl: w.imageUrl }, 'comprar') : open({ to: 'ofertas', wishlistId: w.id }))}
-          style={{ height: 32, padding: '0 10px', borderRadius: 12, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+          style={{ height: 32, padding: '0 10px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
         >
           Ofertas
         </button>
         <button
           type="button" aria-label={`Tirar ${w.title} da lista`} onClick={() => void api().removeFromWishlist(w.id).catch(() => undefined)}
-          style={{ width: 32, height: 32, borderRadius: 12, border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, cursor: 'pointer' }}
+          style={{ width: 32, height: 32, borderRadius: rad(12), border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, cursor: 'pointer' }}
         >
           ×
         </button>
@@ -283,7 +283,7 @@ function PromoCard({ p, onOpen }: { p: PromoView; onOpen: OpenStore }): JSX.Elem
     void call.catch(() => undefined)
   }
   return (
-    <div data-testid="promo-card" className="ag-lift" style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
+    <div data-testid="promo-card" className="ag-lift" style={{ position: 'relative', borderRadius: rad(20), overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
       <button
         type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })} aria-label={`Ver ${p.name}`}
         style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}
@@ -291,12 +291,12 @@ function PromoCard({ p, onOpen }: { p: PromoView; onOpen: OpenStore }): JSX.Elem
         {p.imageUrl && !imgFailed && <img src={p.imageUrl} alt="" loading="lazy" onError={() => setImgFailed(true)} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', opacity: p.owned ? 0.55 : 1 }} />}
       </button>
       {p.owned ? (
-        <span style={{ position: 'absolute', top: 8, right: 8, height: 20, padding: '0 7px', display: 'inline-flex', alignItems: 'center', borderRadius: 999, background: 'rgba(8,10,16,0.72)', color: '#D6DAE3', fontSize: 10, fontWeight: 700 }}>Já tens</span>
+        <span style={{ position: 'absolute', top: 8, right: 8, height: 20, padding: '0 7px', display: 'inline-flex', alignItems: 'center', borderRadius: rad(999), background: 'rgba(8,10,16,0.72)', color: '#D6DAE3', fontSize: 10, fontWeight: 700 }}>Já tens</span>
       ) : (
         <button
           type="button" onClick={toggle} aria-pressed={p.wishlistId !== null}
           aria-label={p.wishlistId !== null ? `Tirar ${p.name} da lista de desejos` : `Juntar ${p.name} à lista de desejos`}
-          style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, border: 0, background: 'rgba(8,10,16,0.55)', color: p.wishlistId !== null ? '#FF7A93' : '#FFFFFF', cursor: 'pointer' }}
+          style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: rad(999), border: 0, background: 'rgba(8,10,16,0.55)', color: p.wishlistId !== null ? '#FF7A93' : '#FFFFFF', cursor: 'pointer' }}
         >
           <IconHeart filled={p.wishlistId !== null} />
         </button>
@@ -306,7 +306,7 @@ function PromoCard({ p, onOpen }: { p: PromoView; onOpen: OpenStore }): JSX.Elem
         <span style={{ fontSize: 12, color: t.sub }}>{p.endsAt !== null ? `Termina a ${dayMonth(p.endsAt)}` : 'Promoção da Steam'}</span>
         <div style={{ flex: 1, minHeight: 2 }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ padding: '2px 6px', borderRadius: 6, background: t.green, color: '#0B1A10', fontSize: 11, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
+          <span style={{ padding: '2px 6px', borderRadius: rad(6), background: t.green, color: '#0B1A10', fontSize: 11, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
           <s style={{ fontSize: 12, color: t.sub }}>{eur(p.regular, p.currency)}</s>
           <span style={{ marginLeft: 'auto', fontSize: 16, fontWeight: 800 }}>{eur(best.price, best.currency)}</span>
         </div>
@@ -347,7 +347,7 @@ function Highlights({ data, onOpen, onCatalog }: { data: DiscoverView | null; on
         </div>
         <Segmented label="Filtrar promoções" value={f} onChange={setF} options={PROMO_FILTERS} />
         {!data ? null : promos.length === 0 ? (
-          <div style={{ borderRadius: 20, ...glass(t) }}>
+          <div style={{ borderRadius: rad(20), ...glass(t) }}>
             <Empty>{(data.promos.length === 0 ? 'Ainda não há promoções guardadas. Aparecem quando a app as ler da Steam.' : 'Nenhuma promoção neste filtro.')}</Empty>
           </div>
         ) : (
@@ -357,7 +357,7 @@ function Highlights({ data, onOpen, onCatalog }: { data: DiscoverView | null; on
         )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           {promos.length > count && (
-            <button type="button" onClick={() => setCount((c) => c + PROMO_PAGE)} style={{ height: 36, padding: '0 18px', borderRadius: 999, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <button type="button" onClick={() => setCount((c) => c + PROMO_PAGE)} style={{ height: 36, padding: '0 18px', borderRadius: rad(999), border: 0, background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               Ver mais promoções
             </button>
           )}
@@ -387,8 +387,8 @@ function Wishlist({ data, onOpen }: { data: DiscoverView | null; onOpen: OpenSto
           {data?.wishlistStatus === 'ok' && data.wishlistSyncedAt !== null ? ` · importada da Steam ${fmtAgo(data.wishlistSyncedAt)}` : ''}
         </span>
       </div>
-      {status && <div role="note" style={{ padding: '10px 14px', borderRadius: 12, fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
-      <div style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
+      {status && <div role="note" style={{ padding: '10px 14px', borderRadius: rad(12), fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
+      <div style={{ borderRadius: rad(20), overflow: 'hidden', ...glass(t) }}>
         {!data ? null : wish.length === 0 ? (
           <Empty>A tua lista está vazia. Procura um jogo na barra de cima e toca no coração para o juntar.</Empty>
         ) : (
@@ -467,7 +467,7 @@ export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: num
               {(['allkeyshop', 'ggdeals'] as const).map((s) => (
                 <button
                   key={s} type="button" onClick={() => open({ to: s })} className="ag-chip"
-                  style={{ height: 40, padding: '0 14px', borderRadius: 999, color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', ...glass(t) }}
+                  style={{ height: 40, padding: '0 14px', borderRadius: rad(999), color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', ...glass(t) }}
                 >
                   {s === 'allkeyshop' ? 'Allkeyshop' : 'GG.deals'} ↗
                 </button>

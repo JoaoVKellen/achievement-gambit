@@ -10,7 +10,7 @@ import { RarityPill } from '../components/RarityPill'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, SectionTitle, Segmented, StatTile } from '../components/ui'
 import { useData } from '../data'
 import { fmtDay, fmtNum } from '../format'
-import { glass, pane } from '../glass'
+import { glass, pane, rad } from '../glass'
 import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
 
 type Status = 'todas' | 'desbloqueadas' | 'por-fazer' | 'por-confirmar'
@@ -101,7 +101,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
 
       {tab === 'backlog' ? <Backlog onOpenGame={onOpenGame ?? (() => undefined)} /> : (<>
 
-      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: 20, ...pane(t) }}>
+      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: rad(20), ...pane(t) }}>
         <div style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
           <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={`Nível ${p?.level ?? 1}, ${Math.round(pct * 100)}% do caminho para o nível seguinte`}>
             <circle cx="64" cy="64" r={R} fill="none" stroke={t.fill} strokeWidth="12" />
@@ -162,7 +162,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
           <Panel style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Progresso por loja</h2>
             {perStore.length === 0 ? <span style={{ fontSize: 13, color: t.sub }}>Ainda sem conquistas das lojas.</span> : perStore.map((x) => (
-              <div key={x.p} className="ag-row" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '2px 4px', borderRadius: 8 }}>
+              <div key={x.p} className="ag-row" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '2px 4px', borderRadius: rad(8) }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
                   <span style={{ fontWeight: 600 }}><PlatformLabel p={x.p} short /></span>
                   <span style={{ color: t.sub }}>{fmtNum(x.done)} / {fmtNum(x.total)}</span>
@@ -175,7 +175,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Raridade e XP</h2>
             {([['comum', 'mais de 50%', 10], ['incomum', '20–50%', 25], ['rara', '5–20%', 50], ['epica', '1–5%', 100], ['lendaria', 'menos de 1%', 200]] as const).map(([k, range, xp]) => (
               <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                <span style={{ padding: '3px 9px', borderRadius: 999, background: RARITY[k].bg(t), color: RARITY[k].fg(t), fontWeight: 600 }}>{RARITY[k].label} · {range}</span>
+                <span style={{ padding: '3px 9px', borderRadius: rad(999), background: RARITY[k].bg(t), color: RARITY[k].fg(t), fontWeight: 600 }}>{RARITY[k].label} · {range}</span>
                 <span style={{ fontWeight: 700 }}>+{xp} XP</span>
               </div>
             ))}
@@ -191,11 +191,11 @@ function RecentCard({ a }: { a: AchievementView }): JSX.Element {
   const t = useTheme()
   const c = rarityIconColors(a.rarityTier, t)
   return (
-    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...glass(t) }}>
+    <div style={{ borderRadius: rad(20), padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...glass(t) }}>
       {a.iconUrl ? (
-        <img src={a.iconUrl} alt="" width={64} height={64} style={{ borderRadius: 16 }} />
+        <img src={a.iconUrl} alt="" width={64} height={64} style={{ borderRadius: rad(16) }} />
       ) : (
-        <div aria-hidden="true" style={{ width: 64, height: 64, borderRadius: 16, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconTrophy size={30} /></div>
+        <div aria-hidden="true" style={{ width: 64, height: 64, borderRadius: rad(16), background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconTrophy size={30} /></div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>{a.name}</span>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CatalogMatch, Giveaway, GiveawayStore } from '../../../shared/api'
 import { api, useData } from '../data'
-import { glass } from '../glass'
+import { glass, rad } from '../glass'
 import { useTheme } from '../theme'
 import { Empty, SectionTitle } from './ui'
 
@@ -20,10 +20,10 @@ function GiveawayCard({ g, nowSec }: { g: Giveaway; nowSec: number }): JSX.Eleme
   const t = useTheme()
   const [err, setErr] = useState(false)
   return (
-    <article style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t, false, false) }}>
+    <article style={{ display: 'flex', flexDirection: 'column', borderRadius: rad(20), overflow: 'hidden', ...glass(t, false, false) }}>
       <div style={{ position: 'relative', aspectRatio: '16 / 9', background: t.fill }}>
         {g.imageUrl && <img src={g.imageUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-        <span style={{ position: 'absolute', top: 10, left: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.6)', color: '#fff', fontSize: 11, fontWeight: 700 }}>{GIVEAWAY_STORE_NAMES[g.store]}</span>
+        <span style={{ position: 'absolute', top: 10, left: 10, padding: '4px 10px', borderRadius: rad(999), background: 'rgba(18,20,26,0.6)', color: '#fff', fontSize: 11, fontWeight: 700 }}>{GIVEAWAY_STORE_NAMES[g.store]}</span>
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
         <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>{g.title}</span>
@@ -33,7 +33,7 @@ function GiveawayCard({ g, nowSec }: { g: Giveaway; nowSec: number }): JSX.Eleme
         <span style={{ flex: 1 }} />
         <button
           type="button" className="ag-btn" onClick={() => void api().openGiveaway(g.id).then(() => setErr(false), () => setErr(true))}
-          style={{ height: 36, border: 0, borderRadius: 999, background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          style={{ height: 36, border: 0, borderRadius: rad(999), background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
         >
           Obter na {GIVEAWAY_STORE_NAMES[g.store]} ↗
         </button>
@@ -83,7 +83,7 @@ export function CatalogMatches({ term }: { term: string }): JSX.Element | null {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {items.map((m) => (
           <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="ag-chip"
-            style={{ display: 'inline-flex', alignItems: 'center', height: 36, padding: '0 14px', borderRadius: 999, color: t.text, textDecoration: 'none', fontSize: 13, fontWeight: 600, ...glass(t) }}>
+            style={{ display: 'inline-flex', alignItems: 'center', height: 36, padding: '0 14px', borderRadius: rad(999), color: t.text, textDecoration: 'none', fontSize: 13, fontWeight: 600, ...glass(t) }}>
             {m.name} ↗
           </a>
         ))}

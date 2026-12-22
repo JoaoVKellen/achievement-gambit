@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { GambitApi, GamePricesView, PriceOffer, StoreGameRef } from '../../../shared/api'
 import { api, useData } from '../data'
@@ -52,12 +53,12 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
 
   // colunas fixas: loja, preço e botão alinham de linha para linha
   const row: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(160px, 1.2fr) 170px', alignItems: 'center', gap: 12, padding: '10px 0' }
-  const btn: CSSProperties = { height: 34, padding: '0 16px', border: 0, borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
+  const btn: CSSProperties = { height: 34, padding: '0 16px', border: 0, borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
   // sem endereço direto da loja, o botão leva à página do comparador, onde estão os links de cada loja
   const buy = (o: PriceOffer): JSX.Element => {
     const label = o.via ? VIA_LABEL[o.via] : 'Comprar'
     return (
-      <button type="button" aria-label={`${label}: ${o.shop}`} onClick={() => open(o)} style={{ ...btn, background: t.accentBtn, color: '#fff' }}>{label}</button>
+      <button type="button" aria-label={`${label}: ${o.shop}`} onClick={() => open(o)} style={{ ...btn, background: t.accentBtn, color: t.onAccent }}>{label}</button>
     )
   }
   const details = (o: PriceOffer): JSX.Element | null => {
@@ -83,7 +84,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
       </span>
     ) : null
   const tag = (
-    <span style={{ alignSelf: 'flex-start', fontSize: 12, color: t.warn, border: `1px solid ${t.warn}`, borderRadius: 999, padding: '2px 8px', background: 'transparent' }}>{RESALE_NOTE}</span>
+    <span style={{ alignSelf: 'flex-start', fontSize: 12, color: t.warn, border: `1px solid ${t.warn}`, borderRadius: rad(999), padding: '2px 8px', background: 'transparent' }}>{RESALE_NOTE}</span>
   )
 
   const problems = v.problems.map((p) => `${SOURCE_NAMES[p.source]} ${PROBLEM_TEXT[p.kind]}`)
@@ -94,7 +95,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {v.owned.length > 0 && (
-        <p role="note" style={{ margin: 0, padding: '10px 14px', borderRadius: 12, background: t.greenSoft, color: t.text, fontSize: 14 }}>
+        <p role="note" style={{ margin: 0, padding: '10px 14px', borderRadius: rad(12), background: t.greenSoft, color: t.text, fontSize: 14 }}>
           Já tens este jogo na {list(v.owned.map((p) => PLATFORM_NAMES[p]))}.
         </p>
       )}

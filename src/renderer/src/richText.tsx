@@ -1,3 +1,4 @@
+import { rad } from './glass'
 import { createElement, Fragment, type ReactNode } from 'react'
 
 /** Só imagens e vídeos das CDNs da Steam (as mesmas que a CSP da janela deixa carregar). */
@@ -27,7 +28,7 @@ function convert(node: Node, key: string): ReactNode {
   if (tag === 'br') return createElement('br', { key })
   if (tag === 'img') {
     const src = el.getAttribute('src')
-    return isSteamMedia(src) ? createElement('img', { key, src, alt: '', loading: 'lazy', style: { maxWidth: '100%', height: 'auto', borderRadius: 8, display: 'block', margin: '8px 0' } }) : null
+    return isSteamMedia(src) ? createElement('img', { key, src, alt: '', loading: 'lazy', style: { maxWidth: '100%', height: 'auto', borderRadius: rad(8), display: 'block', margin: '8px 0' } }) : null
   }
   if (tag === 'video') {
     // animações curtas da página da Steam (sem som, em ciclo)
@@ -36,7 +37,7 @@ function convert(node: Node, key: string): ReactNode {
     const poster = el.getAttribute('poster')
     return createElement(
       'video',
-      { key, autoPlay: true, muted: true, loop: true, playsInline: true, poster: isSteamMedia(poster) ? poster : undefined, style: { maxWidth: '100%', borderRadius: 8, display: 'block', margin: '8px 0' } },
+      { key, autoPlay: true, muted: true, loop: true, playsInline: true, poster: isSteamMedia(poster) ? poster : undefined, style: { maxWidth: '100%', borderRadius: rad(8), display: 'block', margin: '8px 0' } },
       sources.map((s, i) => createElement('source', { key: i, src: s }))
     )
   }

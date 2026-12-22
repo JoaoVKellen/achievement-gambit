@@ -1,3 +1,4 @@
+import { rad } from '../glass'
 import type { AchievementView } from '../../../shared/api'
 import { fmtDay, fmtNum } from '../format'
 import { rarityIconColors, useTheme } from '../theme'
@@ -26,7 +27,7 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
         <span style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
           <img
             className={done ? 'ag-pop' : undefined} src={a.iconUrl} alt="" width={44} height={44}
-            style={{ borderRadius: 12, display: 'block', opacity: done ? 1 : 0.45, filter: done ? undefined : 'grayscale(1)' }}
+            style={{ borderRadius: rad(12), display: 'block', opacity: done ? 1 : 0.45, filter: done ? undefined : 'grayscale(1)' }}
           />
           {!done && (
             <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -35,7 +36,7 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
           )}
         </span>
       ) : (
-        <div aria-hidden="true" className={done ? 'ag-pop' : undefined} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div aria-hidden="true" className={done ? 'ag-pop' : undefined} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: rad(12), background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {done ? <IconCheck /> : inProgress ? <IconClock /> : a.origin === 'app' ? <IconTrophy /> : <IconLock />}
         </div>
       )}
@@ -51,17 +52,17 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
         )}
       </div>
       {unverifiable && (
-        <span title="O save do jogo não guarda o que esta conquista pede, por isso a app não a consegue confirmar." style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 999, background: t.fill, color: t.sub, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
+        <span title="O save do jogo não guarda o que esta conquista pede, por isso a app não a consegue confirmar." style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: rad(999), background: t.fill, color: t.sub, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
           Não verificável
         </span>
       )}
       {a.pending && !unverifiable && (
-        <span title="Conquista da lista de outra loja. Passa a contar quando uma fonte confirmar o desbloqueio." style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 10px', borderRadius: 999, background: t.purpleSoft, color: t.purple, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
+        <span title="Conquista da lista de outra loja. Passa a contar quando uma fonte confirmar o desbloqueio." style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 10px', borderRadius: rad(999), background: t.purpleSoft, color: t.purple, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
           <IconClock size={12} /> Por confirmar
         </span>
       )}
       {a.hardcore && done && (
-        <span title="Desbloqueada no modo hardcore do RetroAchievements (sem estados guardados nem câmara lenta)." style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 999, background: t.fill, color: t.gold, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+        <span title="Desbloqueada no modo hardcore do RetroAchievements (sem estados guardados nem câmara lenta)." style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: rad(999), background: t.fill, color: t.gold, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
           Hardcore
         </span>
       )}
@@ -79,9 +80,9 @@ export function RecentRow({ a, last }: { a: AchievementView; last?: boolean }): 
   return (
     <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
       {a.iconUrl ? (
-        <img className="ag-pop" src={a.iconUrl} alt="" width={40} height={40} style={{ borderRadius: 12, flexShrink: 0 }} />
+        <img className="ag-pop" src={a.iconUrl} alt="" width={40} height={40} style={{ borderRadius: rad(12), flexShrink: 0 }} />
       ) : (
-        <div aria-hidden="true" className="ag-pop" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div aria-hidden="true" className="ag-pop" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: rad(12), background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <IconTrophy size={20} />
         </div>
       )}
