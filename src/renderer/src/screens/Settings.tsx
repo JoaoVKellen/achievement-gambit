@@ -5,6 +5,8 @@ import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel
 import { Panel, Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
+import { LIBRARY_VIEWS } from '../../../shared/libraryView'
+import { readLibraryView, saveLibraryView } from '../libraryViewPref'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { SteamFamilySection } from './SteamFamily'
 import { AccountRow, AutoDetectRow } from './Accounts'
@@ -80,6 +82,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   const { data } = useData((a) => a.getSettings(), [])
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
+  const [libView, setLibView] = useState(readLibraryView)
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
   useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
   const setTab = (k: SettingsTab): void => { lastTab = k; setTabState(k) }
@@ -122,6 +125,11 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
                 <span style={{ fontSize: 13, fontWeight: 600 }}>Disposição</span>
                 <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
                 <span style={{ fontSize: 12, color: t.sub }}>Painéis separados, ou tudo num só painel com linhas.</span>
+              </div>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>Jogos na Biblioteca</span>
+                <Segmented label="Jogos na Biblioteca" value={libView} onChange={(v) => { setLibView(v); saveLibraryView(v) }} options={LIBRARY_VIEWS} />
+                <span style={{ fontSize: 12, color: t.sub }}>A imagem de cada jogo na Biblioteca. Em Disco, os jogos das consolas de cartucho aparecem como cartucho.</span>
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600 }}>Lojas</span>

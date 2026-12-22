@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Settings } from '../../src/renderer/src/screens/Settings'
 import { Library } from '../../src/renderer/src/screens/Library'
 import { LaunchProvider } from '../../src/renderer/src/launch'
 import { game, installFakeApi } from './fakeApi'
@@ -55,27 +56,46 @@ describe('Library', () => {
 
 
 describe('Vistas da Biblioteca', () => {
-  it('muda de vista, guarda a escolha e desenha capa, caixa, disco/cartucho e logótipo', async () => {
+  it('o seletor está em Definições › Aparência, não na Biblioteca, e a escolha aplica-se e fica guardada', async () => {
     localStorage.clear()
+    installFakeApi({ getLibrary: vi.fn(async () => [{ ...game, id: 1 }] as never) })
+    const lib = render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>)
+    await screen.findByRole('group', { name: 'Filtrar por loja' })
+    expect(screen.queryByRole('button', { name: 'Caixa 3D' })).toBeNull()
+    lib.unmount()
+
+    const settings = render(<Settings initialTab="aparencia" />)
+    const group = await screen.findByRole('group', { name: 'Jogos na Biblioteca' })
+    expect(within(group).getByRole('button', { name: 'Banner' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(within(group).getByRole('button', { name: 'Caixa 3D' }))
+    expect(within(group).getByRole('button', { name: 'Caixa 3D' }).getAttribute('aria-pressed')).toBe('true')
+    settings.unmount()
+
+    render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>)
+    expect(await screen.findAllByTestId('view-caixa')).toHaveLength(1)
+  })
+
+  it('desenha capa, caixa, disco/cartucho e logótipo com a vista já guardada', async () => {
     const snes = { ...game, id: 2, name: 'Mario', platforms: ['emulacao'], steamAppId: null, coverUrl: null, emulation: { system: 'snes', systemShort: 'SNES', emulator: null, path: 'x' }, art: { tall: 'https://cdn2.steamgriddb.com/grid/a.png' } }
     const semArte = { ...game, id: 3, name: 'Sem Arte', platforms: ['native'], steamAppId: null, coverUrl: null }
     installFakeApi({ getLibrary: vi.fn(async () => [{ ...game, id: 1 }, snes, semArte] as never) })
-    const { unmount } = render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>)
-    const group = await screen.findByRole('group', { name: 'Vista' })
-    fireEvent.click(within(group).getByRole('button', { name: 'Capa' }))
+    const show = (v: string): (() => void) => {
+      localStorage.setItem('gambit-biblioteca-vista', v)
+      return render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>).unmount
+    }
+    let close = show('capa')
     await waitFor(() => expect(screen.getAllByTestId('card-art').some((i) => (i as HTMLImageElement).src.endsWith('/570/library_600x900.jpg'))).toBe(true))
     expect(screen.getByTestId('card-art-name').textContent).toBe('Sem Arte')
-    fireEvent.click(within(group).getByRole('button', { name: 'Caixa 3D' }))
-    expect(screen.getAllByTestId('view-caixa')).toHaveLength(3)
-    fireEvent.click(within(group).getByRole('button', { name: 'Disco' }))
-    expect(screen.getAllByTestId('view-disco')).toHaveLength(2)
+    close()
+    close = show('caixa')
+    expect(await screen.findAllByTestId('view-caixa')).toHaveLength(3)
+    close()
+    close = show('disco')
+    expect(await screen.findAllByTestId('view-disco')).toHaveLength(2)
     expect(screen.getAllByTestId('view-cartucho')).toHaveLength(1)
-    fireEvent.click(within(group).getByRole('button', { name: 'Logótipo' }))
-    expect((screen.getByTestId('card-logo') as HTMLImageElement).src).toContain('/570/logo.png')
+    close()
+    show('logo')
+    expect((await screen.findByTestId('card-logo') as HTMLImageElement).src).toContain('/570/logo.png')
     expect(screen.getAllByTestId('card-logo-name').map((e) => e.textContent)).toEqual(['Mario', 'Sem Arte'])
-    unmount()
-    render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>)
-    const again = await screen.findByRole('group', { name: 'Vista' })
-    expect(within(again).getByRole('button', { name: 'Logótipo' }).getAttribute('aria-pressed')).toBe('true')
   })
 })
