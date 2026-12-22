@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { lastOrigin, type OriginRect } from '../origin'
 
 export const calm = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
@@ -104,3 +105,58 @@ export function useWindowVisible(): boolean {
   }, [])
   return on
 }
+
+const POP_IN_MS = 260
+const POP_OUT_MS = 180
+
+/** De que forma um painel cabe no botão: encolhido e deslocado até ao centro dele. */
+function towards(el: HTMLElement, o: OriginRect): string {
+  const r = el.getBoundingClientRect()
+  const dx = o.left + o.width / 2 - (r.left + r.width / 2)
+  const dy = o.top + o.height / 2 - (r.top + r.height / 2)
+  return `translate(${Math.round(dx)}px, ${Math.round(dy)}px) scale(.2)`
+}
+
+/** Uma cópia sem interação do painel fechado encolhe de volta ao botão. */
+function leave(el: HTMLElement, r: DOMRect, to: OriginRect | null): void {
+  const host = document.querySelector('[data-testid="app-root"]')
+  if (!host || r.width === 0) return
+  const ghost = el.cloneNode(true) as HTMLElement
+  for (const a of ['role', 'aria-label', 'aria-modal', 'id']) ghost.removeAttribute(a)
+  for (const v of ghost.querySelectorAll('video, audio, iframe')) v.remove()
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, right: 'auto', bottom: 'auto', width: `${r.width}px`, height: `${r.height}px`, margin: '0', boxSizing: 'border-box', pointerEvents: 'none', zIndex: '70' })
+  host.append(ghost)
+  const a = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: to ? towards(ghost, to) : 'translateY(12px) scale(.96)' }], { duration: POP_OUT_MS, easing: 'cubic-bezier(.5,0,.8,.4)' })
+  a.onfinish = () => ghost.remove()
+  a.oncancel = () => ghost.remove()
+}
+
+/**
+ * Painel que nasce do botão que o abriu e volta para ele ao fechar. Usa-se como ref do painel.
+ * Ao fechar, o React tira logo o painel; quem volta ao botão é uma cópia sem interação.
+ */
+export function usePop(): (el: HTMLElement | null) => void {
+  const from = useRef<OriginRect | null>(null)
+  const node = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const el = node.current
+    if (!el || calm() || !el.animate) return
+    from.current = lastOrigin()
+    const start = from.current ? towards(el, from.current) : 'translateY(12px) scale(.96)'
+    const enter = el.animate([{ opacity: 0, transform: start }, { opacity: 1, transform: 'none' }], { duration: POP_IN_MS, easing: 'cubic-bezier(.2,.85,.25,1)' })
+    return () => {
+      // fechado a meio da entrada: mede-se no tamanho final, não encolhido
+      enter.cancel()
+      const r = el.getBoundingClientRect()
+      // só depois de o React o tirar mesmo da página (em desenvolvimento os efeitos correm duas vezes)
+      queueMicrotask(() => { if (!el.isConnected) leave(el, r, from.current) })
+    }
+  }, [])
+  const ref = useRef((el: HTMLElement | null): void => { if (el) node.current = el })
+  return ref.current
+}
+
+/** Há animações neste ambiente e o jogador não as desligou. */
+export const canMove = (): boolean => !calm() && typeof Element.prototype.animate === 'function'

@@ -29,7 +29,7 @@ export function Home({ onOpenGame, onNavigate, onOpenBacklog }: {
         <Hero slides={slides} onPlay={(g) => void launch.start(g)} onOpenGame={onOpenGame} onOpenNews={openNews} />
       ) : (
         <Panel style={{ padding: '28px 28px' }}>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>Bem-vindo{data.profile.name ? `, ${data.profile.name}` : ''}</h1>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>Bem-vindo{data.profile.name ? `, ${data.profile.name}` : ''}</h1>
           <p style={{ margin: '8px 0 0', fontSize: 14, color: t.sub }}>Quando jogares, os teus últimos jogos e as novidades deles aparecem aqui em destaque.</p>
         </Panel>
       )}

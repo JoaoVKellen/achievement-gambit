@@ -26,7 +26,7 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
         <span style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
           <img
             className={done ? 'ag-pop' : undefined} src={a.iconUrl} alt="" width={44} height={44}
-            style={{ borderRadius: 11, display: 'block', opacity: done ? 1 : 0.45, filter: done ? undefined : 'grayscale(1)' }}
+            style={{ borderRadius: 12, display: 'block', opacity: done ? 1 : 0.45, filter: done ? undefined : 'grayscale(1)' }}
           />
           {!done && (
             <span aria-hidden="true" style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -35,7 +35,7 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
           )}
         </span>
       ) : (
-        <div aria-hidden="true" className={done ? 'ag-pop' : undefined} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 11, background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div aria-hidden="true" className={done ? 'ag-pop' : undefined} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: circle.bg, color: circle.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {done ? <IconCheck /> : inProgress ? <IconClock /> : a.origin === 'app' ? <IconTrophy /> : <IconLock />}
         </div>
       )}
@@ -79,9 +79,9 @@ export function RecentRow({ a, last }: { a: AchievementView; last?: boolean }): 
   return (
     <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
       {a.iconUrl ? (
-        <img className="ag-pop" src={a.iconUrl} alt="" width={40} height={40} style={{ borderRadius: 10, flexShrink: 0 }} />
+        <img className="ag-pop" src={a.iconUrl} alt="" width={40} height={40} style={{ borderRadius: 12, flexShrink: 0 }} />
       ) : (
-        <div aria-hidden="true" className="ag-pop" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 10, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div aria-hidden="true" className="ag-pop" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <IconTrophy size={20} />
         </div>
       )}

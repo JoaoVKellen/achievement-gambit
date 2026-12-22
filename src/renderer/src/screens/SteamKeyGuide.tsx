@@ -54,7 +54,7 @@ export function SteamKeyGuide({ hasKey, steamName }: { hasKey: boolean; steamNam
   const link = (href: string, label: string): ReactNode => (
     <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
   )
-  const btn = { height: 36, padding: '0 16px', border: 0, borderRadius: 10, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { height: 36, padding: '0 16px', border: 0, borderRadius: 12, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -87,7 +87,7 @@ export function SteamKeyGuide({ hasKey, steamName }: { hasKey: boolean; steamNam
             <input
               type={shown ? 'text' : 'password'} value={value} onChange={(e) => setValue(e.target.value)}
               autoComplete="off" spellCheck={false} disabled={busy}
-              style={{ width: 300, maxWidth: '100%', height: 36, boxSizing: 'border-box', padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.surface, color: t.text, font: 'inherit', fontSize: 14 }}
+              style={{ width: 300, maxWidth: '100%', height: 36, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.surface, color: t.text, font: 'inherit', fontSize: 14 }}
             />
           </label>
           <button type="button" onClick={() => setShown((s) => !s)} style={{ ...btn, background: t.fill, color: t.text }}>

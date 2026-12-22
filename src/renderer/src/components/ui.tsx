@@ -39,7 +39,7 @@ export function StatTile({ label, value, color }: { label: string; value: string
   return (
     <div style={{ borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...pane(t) }}>
       <span style={{ fontSize: 12, color: t.sub }}>{label}</span>
-      <span style={{ fontSize: 22, fontWeight: 700, color }}>{value}</span>
+      <span style={{ fontSize: 24, fontWeight: 700, color }}>{value}</span>
     </div>
   )
 }

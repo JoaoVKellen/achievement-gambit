@@ -4,6 +4,8 @@ import type { EmulatorId } from '../../shared/emulation'
 import { systemInfo } from '../../shared/emulation'
 import { ProgressBar } from './components/ProgressBar'
 import { PlatformLabel } from './components/PlatformLabel'
+import { PlayButton } from './components/PlayButton'
+import { usePop } from './components/motion'
 import { LaunchStage, STAGE_OUT_MS } from './components/LaunchStage'
 import { artOrigin, trackOrigin, type OriginRect } from './origin'
 import { api, launchMessage, nativeExeMessage } from './data'
@@ -71,6 +73,18 @@ interface LaunchApi {
 
 const LaunchContext = createContext<LaunchApi | null>(null)
 
+interface ActivitiesApi {
+  /** instalações e arranques a decorrer */
+  items: ActivityView[]
+  /** volta a mostrar o pop-up de uma instalação recolhida na ilha */
+  show(id: number): void
+  /** a ilha da barra de título está à vista; devolve a função que o desfaz */
+  useIsland(): () => void
+}
+const NO_ACTIVITIES: ActivitiesApi = { items: [], show: () => undefined, useIsland: () => () => undefined }
+const ActivitiesContext = createContext<ActivitiesApi>(NO_ACTIVITIES)
+export const useActivities = (): ActivitiesApi => useContext(ActivitiesContext)
+
 /** Como useLauncher, mas sem erro fora do LaunchProvider (ecrãs testados sozinhos). */
 export function useLauncherOptional(): LaunchApi | null {
   return useContext(LaunchContext)
@@ -103,6 +117,13 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
   /** jogo em que se carregou em Jogar, e de onde: o ecrã de partida espera pela atividade dele */
   const [armed, setArmed] = useState<{ gameId: number; origin: OriginRect | null } | null>(null)
   const [items, setItems] = useState<ActivityView[]>([])
+  const [island, setIsland] = useState(false)
+  /** instalações cujo pop-up já se recolheu na ilha */
+  const [tucked, setTucked] = useState<number[]>([])
+  const show = useCallback((id: number) => setTucked((xs) => xs.filter((x) => x !== id)), [])
+  const useIsland = useCallback(() => { setIsland(true); return () => setIsland(false) }, [])
+  const tuck = useCallback((id: number) => setTucked((xs) => (xs.includes(id) ? xs : [...xs, id])), [])
+  const activities = useMemo(() => ({ items, show, useIsland }), [items, show, useIsland])
   useEffect(trackOrigin, [])
   const arm = useCallback((gameId: number, origin: OriginRect | null) => setArmed({ gameId, origin }), [])
 
@@ -164,7 +185,7 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   return (
     <LaunchContext.Provider value={value}>
-      {children}
+      <ActivitiesContext.Provider value={activities}>{children}</ActivitiesContext.Provider>
       {pending && (
         <StoreChoice
           pending={pending}
@@ -193,10 +214,15 @@ export function LaunchProvider({ children }: { children: ReactNode }): JSX.Eleme
         />
       )}
       <Stage armed={armed} items={items} onDone={() => setArmed(null)} />
-      <ActivityToasts poke={poke} error={error} onCloseError={() => setError(null)} onItems={setItems} quiet={armed?.gameId ?? null} />
+      <ActivityToasts poke={poke} error={error} onCloseError={() => setError(null)} onItems={setItems} quiet={armed?.gameId ?? null}
+        tucked={island ? tucked : NONE} onTuck={island ? tuck : undefined} />
     </LaunchContext.Provider>
   )
 }
+
+const NONE: number[] = []
+/** tempo que o pop-up de uma instalação fica aberto antes de se recolher na ilha */
+export const TUCK_AFTER_MS = 7000
 
 /** Mostra o ecrã de partida enquanto o jogo escolhido está a abrir, e deixa-o sair com calma. */
 function Stage({ armed, items, onDone }: { armed: { gameId: number; origin: OriginRect | null } | null; items: ActivityView[]; onDone: () => void }): JSX.Element | null {
@@ -229,18 +255,19 @@ export function StoreChoice({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onCancel])
+  const pop = usePop()
   const verb = kind === 'play' ? 'jogar' : 'instalar'
   return (
     <div
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
+      className="ag-scrim" onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
       style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}
     >
       <div
-        role="dialog" aria-modal="true" aria-label={`Escolher a loja para ${verb} ${game.name}`}
-        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher a loja para ${verb} ${game.name}`}
+        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 20, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>Onde queres {verb}?</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>Onde queres {verb}?</div>
           <div style={{ marginTop: 4, fontSize: 13, color: t.sub }}>{game.name} está em {choices.length} lojas.</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -249,7 +276,7 @@ export function StoreChoice({
               key={p} type="button" autoFocus={i === 0} onClick={() => onChoose(p, remember)} className="ag-chip"
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: 12,
-                border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer'
+                border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
               }}
             >
               <PlatformLabel p={p} size={16} />
@@ -283,6 +310,7 @@ export function EmulatorChoice({
   const t = useTheme()
   const [remember, setRemember] = useState(true)
   const { game, systemName, emulators } = pending
+  const pop = usePop()
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onCancel() }
     window.addEventListener('keydown', onKey)
@@ -290,15 +318,15 @@ export function EmulatorChoice({
   }, [onCancel])
   return (
     <div
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
+      className="ag-scrim" onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
       style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}
     >
       <div
-        role="dialog" aria-modal="true" aria-label={`Escolher o emulador para jogar ${game.name}`}
-        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 22, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher o emulador para jogar ${game.name}`}
+        style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: 20, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>Com que emulador?</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>Com que emulador?</div>
           <div style={{ marginTop: 4, fontSize: 13, color: t.sub }}>Tens {emulators.length} emuladores para {systemName}.</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -307,7 +335,7 @@ export function EmulatorChoice({
               key={e.id} type="button" autoFocus={i === 0} onClick={() => onChoose(e.id, remember)} className="ag-chip"
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: 12,
-                border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer'
+                border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
               }}
             >
               <span>{e.name}</span>
@@ -387,13 +415,16 @@ export function activityText(a: ActivityView): { title: string; detail: string |
 
 /** Pop-ups discretos no canto: instalações e arranques em curso, e erros ao abrir. */
 export function ActivityToasts({
-  poke, error, onCloseError, onItems, quiet = null
+  poke, error, onCloseError, onItems, quiet = null, tucked = NONE, onTuck
 }: {
   poke: number; error: string | null; onCloseError: () => void
   /** as atividades a decorrer, a cada leitura */
   onItems?: (items: ActivityView[]) => void
   /** jogo cujo arranque já enche a janela: o pop-up dele não aparece por cima */
   quiet?: number | null
+  /** instalações recolhidas na ilha */
+  tucked?: number[]
+  onTuck?: (id: number) => void
 }): JSX.Element | null {
   const t = useTheme()
   const [items, setItems] = useState<ActivityView[]>([])
@@ -417,7 +448,13 @@ export function ActivityToasts({
   const tell = useRef(onItems)
   tell.current = onItems
   useEffect(() => { tell.current?.(items) }, [items])
-  const listed = items.filter((a) => !(a.gameId === quiet && a.phase === 'a-iniciar'))
+  const listed = items.filter((a) => !(a.gameId === quiet && a.phase === 'a-iniciar') && !(a.phase === 'a-instalar' && tucked.includes(a.id)))
+  const open = onTuck ? listed.filter((a) => a.phase === 'a-instalar').map((a) => a.id).join(',') : ''
+  useEffect(() => {
+    if (!open || !onTuck) return
+    const h = setTimeout(() => open.split(',').forEach((id) => onTuck(Number(id))), TUCK_AFTER_MS)
+    return () => clearTimeout(h)
+  }, [open, onTuck])
   if (listed.length === 0 && !error) return null
   const close = (id: number): void => {
     setItems((xs) => xs.filter((x) => x.id !== id))
@@ -451,19 +488,13 @@ export function ActivityToasts({
                 {detail && <div style={{ fontSize: 12, color: t.sub, marginTop: 2 }}>{detail}</div>}
               </div>
               {a.phase === 'instalado' && launcher ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    close(a.id)
-                    void launcher.start(
-                      { id: a.gameId, name: a.gameName, platforms: [a.platform], preferredPlatform: a.platform, chosenPlatform: null, installedPlatforms: [a.platform], installed: true },
-                      'play', a.platform
-                    )
-                  }}
-                  style={{ height: 30, padding: '0 12px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-                >
-                  Jogar
-                </button>
+                <PlayButton size="sm" onClick={() => {
+                  close(a.id)
+                  void launcher.start(
+                    { id: a.gameId, name: a.gameName, platforms: [a.platform], preferredPlatform: a.platform, chosenPlatform: null, installedPlatforms: [a.platform], installed: true },
+                    'play', a.platform
+                  )
+                }} />
               ) : (
                 <CloseButton onClick={() => close(a.id)} />
               )}
@@ -471,7 +502,7 @@ export function ActivityToasts({
             {busy && (
               a.percent !== null
                 ? <div style={{ display: 'flex' }}><ProgressBar value={a.percent} max={100} height={3} /></div>
-                : <div className="ag-indeterminate" aria-hidden="true" style={{ height: 3 }} />
+                : <div className="ag-indeterminate" aria-hidden="true" style={{ height: 3, color: t.accentBtn }} />
             )}
           </div>
         )

@@ -155,7 +155,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     <Screen gap={gap} top={24}>
       <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
-      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 22, overflow: 'hidden', ...pane(t) }}>
+      <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
           <Banner banner={data.banner} y={c.bannerY} dark={c.bannerDark} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
           {medals.length > 0 && (
@@ -176,7 +176,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* nome, título e nível na mesma linha de texto */}
             <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
+              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
               {shownTitle && <TitleText text={shownTitle} effect={data.titleEffect} size={15} align="baseline" />}
               <span style={{ fontSize: 13, color: t.sub }}>Nível {data.level}</span>
             </div>
@@ -187,7 +187,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
             <button
               type="button" aria-expanded={editing} aria-controls="personalizar"
               onClick={() => { setEditing((e) => !e); setMessage(null) }}
-              style={{ height: 36, padding: '0 16px', borderRadius: 10, border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+              style={{ height: 36, padding: '0 16px', borderRadius: 12, border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               {editing ? 'Concluir' : 'Editar perfil'}
             </button>
@@ -249,7 +249,7 @@ function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boole
           Bio ({bio.length} de {MAX_BIO} caracteres)
           <input type="text" maxLength={MAX_BIO} value={bio} placeholder="Uma frase sobre ti" onChange={(e) => setBio(e.target.value)} onBlur={saveBio}
             onKeyDown={(e) => { if (e.key === 'Enter') saveBio() }}
-            style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
+            style={{ height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
         </label>
       ) : page.bio ? (
         <p style={{ margin: 0, fontSize: 14, color: t.text, opacity: 0.85, lineHeight: 1.45 }}>{page.bio}</p>

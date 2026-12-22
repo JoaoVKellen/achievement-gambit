@@ -89,7 +89,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <PageTitle>Conquistas</PageTitle>
-          <p style={{ margin: 0, fontSize: 15, color: t.sub }}>{tab === 'backlog' ? 'Os jogos que começaste e ainda não acabaste.' : 'Todas as lojas num só sítio: as oficiais e as da app.'}</p>
+          <p style={{ margin: 0, fontSize: 14, color: t.sub }}>{tab === 'backlog' ? 'Os jogos que começaste e ainda não acabaste.' : 'Todas as lojas num só sítio: as oficiais e as da app.'}</p>
         </div>
         {tab === 'todas' && <SearchBox value={search} onChange={setSearch} placeholder="Procurar conquista ou jogo" />}
       </header>
@@ -191,14 +191,14 @@ function RecentCard({ a }: { a: AchievementView }): JSX.Element {
   const t = useTheme()
   const c = rarityIconColors(a.rarityTier, t)
   return (
-    <div style={{ borderRadius: 22, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...glass(t) }}>
+    <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, ...glass(t) }}>
       {a.iconUrl ? (
         <img src={a.iconUrl} alt="" width={64} height={64} style={{ borderRadius: 16 }} />
       ) : (
         <div aria-hidden="true" style={{ width: 64, height: 64, borderRadius: 16, background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconTrophy size={30} /></div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={{ fontSize: 15, fontWeight: 700 }}>{a.name}</span>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{a.name}</span>
         <span style={{ fontSize: 12, color: t.sub }}>{a.gameName}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

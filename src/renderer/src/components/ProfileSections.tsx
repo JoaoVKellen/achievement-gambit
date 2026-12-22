@@ -12,6 +12,7 @@ import { bannerSources } from '../screens/Game'
 import { PLATFORM_NAMES, solidFor, useTheme, type Theme } from '../theme'
 import { IconCheck, IconTrophy } from './Icons'
 import { Slider } from './motion'
+import { PlayButton } from './PlayButton'
 import { RarityPill } from './RarityPill'
 
 /** Dicas ao passar o rato, pulsar do "a jogar" e cartões que sobem. Param com "reduzir movimento". */
@@ -51,7 +52,7 @@ function SectionHead({ id, title, children }: { id: string; title: string; child
   const t = useTheme()
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-      <h2 id={id} style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{title}</h2>
+      <h2 id={id} style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
       {children && <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: t.sub }}>{children}</div>}
     </div>
   )
@@ -97,7 +98,7 @@ export function NumbersRow({ n }: { n: ProfilePageView['numbers'] }): JSX.Elemen
       {tiles.map((x) => (
         <div key={x.label} style={{ borderRadius: 16, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 2, ...pane(t) }}>
           <span style={{ fontSize: 12, color: t.sub }}>{x.label}</span>
-          <span style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{x.value}</span>
+          <span style={{ fontSize: 24, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{x.value}</span>
           <span style={{ fontSize: 11, color: t.sub }}>{x.sub}</span>
         </div>
       ))}
@@ -147,26 +148,23 @@ export function Featured({ page, editing, onOpenGame }: {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: t.accentBright }}>
           {live && <span className="ag-live" aria-hidden="true" />}{tag}
         </span>
-        <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.05, fontWeight: 800, letterSpacing: '-0.02em' }}>{g.name}</h2>
+        <h2 style={{ margin: 0, fontSize: 34, lineHeight: 1.05, fontWeight: 800, letterSpacing: '-0.02em' }}>{g.name}</h2>
         <span style={{ fontSize: 13, color: '#C9CED8' }}>{line}</span>
         {pct !== null && (
           <div role="progressbar" aria-label="Conquistas desbloqueadas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
-            style={{ width: 260, maxWidth: '100%', height: 5, borderRadius: 5, background: 'rgba(255,255,255,0.15)' }}>
-            <div style={{ width: `${pct}%`, height: 5, borderRadius: 5, background: t.accentBright }} />
+            style={{ width: 260, maxWidth: '100%', height: 5, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
+            <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: 6, background: t.accentBright }} />
           </div>
         )}
         {live && <span style={{ fontSize: 13 }}>Sessão atual: <b>{fmtDuration(now - live.startedAt)}</b></span>}
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {!live && launch && (
-            <button type="button" className="ag-btn" onClick={() => { void launch.start(g) }}
-              style={{ height: 36, padding: '0 18px', borderRadius: 10, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-              {action}
-            </button>
+            <PlayButton size="sm" label={action} onClick={() => { void launch.start(g) }} />
           )}
           {onOpenGame && (
             <button type="button" onClick={() => onOpenGame(g.id)}
-              style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.16)', background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.16)', background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               Ver conquistas
             </button>
           )}
@@ -186,7 +184,7 @@ function FavoritePicker({ current }: { current: number | null }): JSX.Element {
     api().setFavoriteGame(v === '' ? null : Number(v)).catch(() => setError(true))
   }
   return (
-    <div style={{ position: 'absolute', right: 14, bottom: 14, width: 240, padding: 12, borderRadius: 14, background: 'rgba(8,9,12,0.78)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ position: 'absolute', right: 14, bottom: 14, width: 240, padding: 12, borderRadius: 12, background: 'rgba(8,9,12,0.78)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <label htmlFor="jogo-favorito" style={{ fontSize: 11, fontWeight: 700, color: '#C9CED8' }}>Jogo favorito</label>
       <select id="jogo-favorito" value={current === null ? '' : String(current)} onChange={(e) => choose(e.target.value)}
         style={{ height: 34, borderRadius: 8, border: '1px solid rgba(255,255,255,0.18)', background: '#15171D', color: '#E6E8EE', font: 'inherit', fontSize: 13, padding: '0 8px' }}>
@@ -277,7 +275,7 @@ function ShowcaseTile({ e, editing, onOpenGame, onSwap, onRemove }: {
     </span>
   )
   const frame: CSSProperties = {
-    position: 'relative', display: 'block', width: '100%', height: 150, padding: 0, borderRadius: 14, overflow: 'hidden', font: 'inherit',
+    position: 'relative', display: 'block', width: '100%', height: 150, padding: 0, borderRadius: 12, overflow: 'hidden', font: 'inherit',
     border: e.kind === 'game' ? '1px solid rgba(255,255,255,0.10)' : `1px solid ${t.sep}`,
     background: e.kind === 'game' ? 'transparent' : (t.dark ? 'rgba(255,255,255,0.05)' : 'rgba(20,26,40,0.04)')
   }
@@ -349,7 +347,7 @@ export function Showcase({ page, editing, onOpenGame }: {
           ))}
           {editing && page.showcase.length < MAX_SHOWCASE && (
             <button type="button" onClick={() => setPicking(page.showcase.length)}
-              style={{ height: 150, borderRadius: 14, border: `1px dashed ${t.sep}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ height: 150, borderRadius: 12, border: `1px dashed ${t.sep}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               + Acrescentar
             </button>
           )}
@@ -372,9 +370,9 @@ function ShowcasePicker({ onPick, onClose }: { onPick: (r: ShowcaseRef) => void;
     .sort((a, b) => b.hoursPlayed - a.hoursPlayed || a.name.localeCompare(b.name)).slice(0, 40)
   const achList = [...(achs.data ?? [])].filter((a) => a.unlockedAt !== null && (match(a.name) || match(a.gameName)))
     .sort((a, b) => (a.rarityPct ?? 101) - (b.rarityPct ?? 101)).slice(0, 40)
-  const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '6px 8px', borderRadius: 10, border: 0, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }
+  const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '6px 8px', borderRadius: 12, border: 0, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }
   return (
-    <div role="dialog" aria-label="Escolher para a vitrine" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, borderRadius: 14, border: `1px solid ${t.sep}`, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)' }}
+    <div role="dialog" aria-label="Escolher para a vitrine" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, borderRadius: 12, border: `1px solid ${t.sep}`, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)' }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <Pills label="Tipo" value={tab} onChange={setTab} options={[{ value: 'jogos', label: 'Jogos' }, { value: 'conquistas', label: 'Conquistas' }]} />
@@ -519,7 +517,7 @@ export function ActivityMap({ activity }: { activity: ProfilePageView['activity'
               <div aria-hidden="true" style={{ position: 'relative', height: 14, fontSize: 10, color: t.sub }}>
                 {months.map((m) => <span key={`${m.col}-${m.name}`} style={{ position: 'absolute', left: m.col * (CELL + GAP), top: 0 }}>{m.name}</span>)}
               </div>
-              <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 14, display: 'grid', gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP, fontSize: 9, color: t.sub, lineHeight: `${CELL}px` }}>
+              <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 14, display: 'grid', gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP, fontSize: 10, color: t.sub, lineHeight: `${CELL}px` }}>
                 <span>seg</span><span /><span>qua</span><span /><span>sex</span><span /><span>dom</span>
               </div>
               <div role="img" aria-label={`Mapa de atividade do último ano: ${totalHours} horas, ${summary}. A vista Tabela tem os totais por mês.`}
@@ -712,7 +710,7 @@ export function CompletedGames({ items, near = [], onOpenGame }: {
               game, `n-${game.id}`,
               <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 7px', borderRadius: 999, background: 'rgba(10,11,14,0.78)', border: '1px solid rgba(255,255,255,0.22)', color: '#FFFFFF', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center' }}>{pct}%</span>,
               <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span aria-hidden="true" style={{ height: 3, borderRadius: 3, background: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(20,26,40,0.12)', overflow: 'hidden' }}>
+                <span aria-hidden="true" style={{ height: 3, borderRadius: 4, background: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(20,26,40,0.12)', overflow: 'hidden' }}>
                   <span style={{ display: 'block', width: `${pct}%`, height: '100%', background: t.accentText }} />
                 </span>
                 <span style={{ fontSize: 11, color: t.sub }}>{left === 1 ? 'Falta 1 conquista' : `Faltam ${fmtNum(left)} conquistas`}</span>

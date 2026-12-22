@@ -25,7 +25,9 @@ import { TitleBar } from './components/TitleBar'
 import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
-import { BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
+import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
+import { heroOrigin, type OriginRect } from './origin'
+import { canMove } from './components/motion'
 import { usePads, type PadEvent } from './gamepad'
 import { glyphsFor, type PadKind } from '../../shared/gamepad'
 
@@ -81,19 +83,33 @@ export function App(): JSX.Element {
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
   const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const }
   const [bigPicture, setBigPicture] = useState(false)
+  /** a entrar ou a sair: os dois modos estão desenhados, para um crescer ou desaparecer por cima do outro */
+  const [bpMoving, setBpMoving] = useState(false)
+  const bpTimer = useRef(0)
+  const bpFrom = useRef<OriginRect | null>(null)
+  const moveBp = useCallback((on: boolean, ms: number) => {
+    window.clearTimeout(bpTimer.current)
+    if (canMove()) {
+      setBpMoving(true)
+      bpTimer.current = window.setTimeout(() => setBpMoving(false), ms)
+    }
+    setBigPicture(on)
+  }, [])
+  useEffect(() => () => window.clearTimeout(bpTimer.current), [])
   const [prompt, setPrompt] = useState<PadKind | null>(null)
   const [promptAlways, setPromptAlways] = useState(false)
   const asked = useRef(false)
   const bpAction = useRef<((a: PadEvent) => void) | null>(null)
   const enterBigPicture = useCallback(() => {
     setPrompt(null)
-    setBigPicture(true)
+    bpFrom.current = heroOrigin()
+    moveBp(true, BP_IN_MS + 80)
     void api().setBigPicture(true).catch(() => undefined)
-  }, [])
+  }, [moveBp])
   const exitBigPicture = useCallback(() => {
-    setBigPicture(false)
+    moveBp(false, BP_OUT_MS)
     void api().setBigPicture(false).catch(() => undefined)
-  }, [])
+  }, [moveBp])
   const bpRef = useRef({ bigPicture, prompt, onController: bp.onController })
   bpRef.current = { bigPicture, prompt, onController: bp.onController }
   const answerPrompt = useCallback((yes: boolean, always: boolean) => {
@@ -284,12 +300,13 @@ export function App(): JSX.Element {
         <AmbientArtContext.Provider value={setArt}>
         <ProfileSceneContext.Provider value={setScene}>
         <LaunchProvider>
-        {bigPicture ? (
-          <BigPicture actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} />
-        ) : (<>
+        {(bigPicture || bpMoving) && (
+          <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} />
+        )}
+        {(!bigPicture || bpMoving) && (<>
         <TitleBar
           onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
-          onBigPicture={enterBigPicture} padConnected={pads.connected}
+          onBigPicture={enterBigPicture} padConnected={pads.connected} onOpenGame={openGame}
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>

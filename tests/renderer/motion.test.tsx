@@ -127,3 +127,53 @@ describe('voltar e abrir', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: 'Zelda' })).toBeNull())
   })
 })
+
+describe('ilha da barra de título', () => {
+  const installing: ActivityView = { ...starting, id: 8, kind: 'install', phase: 'a-instalar', percent: 42 }
+  async function app(over: Parameters<typeof installFakeApi>[0]): Promise<(e: OverlayEvent) => void> {
+    const subs: ((e: OverlayEvent) => void)[] = []
+    installFakeApi({ onOverlayEvent: vi.fn((cb) => { subs.push(cb); return () => undefined }), ...over })
+    render(<App />)
+    await screen.findByRole('navigation', { name: 'Navegação principal' })
+    return (e) => act(() => subs.forEach((f) => f(e)))
+  }
+  it('mostra a instalação com a percentagem e o jogo aberto', async () => {
+    await app({ getActivities: async () => [installing] })
+    expect((await screen.findByTestId('island-install')).textContent).toContain('42%')
+    expect(screen.getByTestId('island-session').textContent).toContain('Dark Souls')
+  })
+  it('sem jogo aberto não há cápsula da sessão', async () => {
+    await app({ getOverlay: async () => ({ game: { id: 1, name: 'X', steamAppId: null, coverUrl: null }, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }) })
+    expect(screen.queryByTestId('island-session')).toBeNull()
+  })
+  it('conta uma conquista e fecha ao carregar', async () => {
+    const tell = await app({})
+    tell({ kind: 'news', items: [{ kind: 'unlock', name: 'Portão', gameName: 'Dark Souls', iconUrl: null, rarityPct: 3, rarityTier: 'rara', xp: 90, dark: true } as never] })
+    const news = await screen.findByTestId('island-news')
+    expect(news.textContent).toContain('Portão')
+    fireEvent.click(news)
+    await waitFor(() => expect(screen.queryByTestId('island-news')).toBeNull())
+  })
+})
+
+describe('Big Picture', () => {
+  it('cresce por cima da app, e só depois a app deixa de estar desenhada', async () => {
+    const animate = vi.fn(() => ({}) as Animation)
+    Element.prototype.animate = animate
+    try {
+      installFakeApi()
+      render(<App />)
+      await screen.findByRole('navigation', { name: 'Navegação principal' })
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir o Big Picture' }))
+      expect(await screen.findByTestId('big-picture')).toBeTruthy()
+      expect(screen.queryByTestId('title-bar')).toBeTruthy()
+      await waitFor(() => expect(screen.queryByTestId('title-bar')).toBeNull(), { timeout: 2000 })
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(await screen.findByTestId('title-bar')).toBeTruthy()
+      await waitFor(() => expect(screen.queryByTestId('big-picture')).toBeNull(), { timeout: 2000 })
+      expect(animate).toHaveBeenCalled()
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate
+    }
+  })
+})

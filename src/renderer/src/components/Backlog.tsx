@@ -5,7 +5,7 @@ import { fmtAgo, fmtNum } from '../format'
 import { glass } from '../glass'
 import { useLauncherOptional } from '../launch'
 import { useTheme } from '../theme'
-import { IconPlay } from './Icons'
+import { PlayButton } from './PlayButton'
 import { ProgressBar } from './ProgressBar'
 import { PlatformLabel } from './PlatformLabel'
 import { Chips, Empty, Panel, StatTile } from './ui'
@@ -49,7 +49,7 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
       </button>
       <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-          <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</span>
+          <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</span>
           <span style={{ fontSize: 12, color: t.sub, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             {it.platforms.filter((p) => p !== 'native').map((p, i) => (
               <Fragment key={p}>{i > 0 && ' · '}<PlatformLabel p={p} short size={12} /></Fragment>
@@ -57,7 +57,7 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
           </span>
         </div>
         <ProgressBar value={it.unlocked} max={it.total} />
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 12.5, color: t.sub }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 13, color: t.sub }}>
           <span><b style={{ color: t.text }}>{pct}%</b> · faltam {fmtNum(it.left)}{it.leftRare > 0 ? ` (${fmtNum(it.leftRare)} ${it.leftRare === 1 ? 'rara' : 'raras'})` : ''}</span>
           <span>{hoursLabel(it.hoursLeft)} até aos 100%</span>
           <span>{it.lastPlayedAt !== null ? `jogado ${fmtAgo(it.lastPlayedAt)}` : 'ainda não jogado pela app'}</span>
@@ -65,16 +65,11 @@ function Row({ it, last, game, onOpenGame }: { it: BacklogItem; last: boolean; g
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
         {game && launcher && (
-          <button
-            type="button" onClick={() => void launcher.start(game)} className="ag-btn"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 14px', border: 0, borderRadius: 999, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-          >
-            <IconPlay size={12} /> {game.installed ? 'Continuar' : 'Instalar'}
-          </button>
+          <PlayButton size="sm" plays={game.installed} label={game.installed ? 'Continuar' : 'Instalar'} onClick={() => void launcher.start(game)} />
         )}
         <button
           type="button" onClick={() => void api().setBacklogHidden(it.gameId, true).catch(() => undefined)}
-          style={{ height: 34, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+          style={{ height: 34, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
         >
           Tirar do backlog
         </button>
@@ -123,7 +118,7 @@ function HiddenNote({ items }: { items: { gameId: number; name: string }[] }): J
   const t = useTheme()
   const [open, setOpen] = useState(false)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5, color: t.sub }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, color: t.sub }}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ alignSelf: 'flex-start', border: 0, padding: 0, background: 'none', color: t.accentText, font: 'inherit', fontWeight: 600, cursor: 'pointer' }}>
         {items.length === 1 ? '1 jogo tirado do backlog' : `${fmtNum(items.length)} jogos tirados do backlog`} {open ? '▴' : '▾'}
       </button>
@@ -132,7 +127,7 @@ function HiddenNote({ items }: { items: { gameId: number; name: string }[] }): J
           {items.map((h) => (
             <button
               key={h.gameId} type="button" onClick={() => void api().setBacklogHidden(h.gameId, false).catch(() => undefined)}
-              style={{ height: 30, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12.5, cursor: 'pointer' }}
+              style={{ height: 30, padding: '0 12px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
             >
               Voltar a pôr: {h.name}
             </button>

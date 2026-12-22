@@ -49,7 +49,7 @@ function Where({ shop, keys, color }: { shop: string; keys: boolean; color?: str
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, color }}>
       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>na {shop}</span>
       {keys && (
-        <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 9, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: `1px solid ${color ?? t.sub}`, opacity: 0.85 }}>
+        <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: `1px solid ${color ?? t.sub}`, opacity: 0.85 }}>
           KEY
         </span>
       )}
@@ -123,7 +123,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
   return (
     <section
       data-testid="discover-featured"
-      style={{ position: 'relative', borderRadius: 24, overflow: 'hidden', minHeight: 260, display: 'flex', alignItems: 'flex-end', ...glass(t) }}
+      style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', minHeight: 260, display: 'flex', alignItems: 'flex-end', ...glass(t) }}
     >
       {img && (
         <img
@@ -137,7 +137,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', opacity: 0.85 }}>
             PROMOÇÃO EM DESTAQUE{f.inWishlist ? ' · NA TUA LISTA DE DESEJOS' : ''}
           </span>
-          <h2 style={{ margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
+          <h2 style={{ margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
           <span style={{ fontSize: 14, opacity: 0.85 }}>
             {p.atHistoryLow ? 'O preço mais baixo de sempre na Steam.' : `-${p.cut}% na Steam.`}
             {elsewhere ? (best.kind === 'keys' ? ' Nas lojas de keys está ainda mais barato.' : ` Na ${best.shop} está ainda mais barato.`) : ''}
@@ -161,7 +161,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <s style={{ fontSize: 14, opacity: 0.7 }}>{eur(p.regular, p.currency)}</s>
-            <span style={{ fontSize: 30, fontWeight: 800 }}>{eur(best.price, best.currency)}</span>
+            <span style={{ fontSize: 34, fontWeight: 800 }}>{eur(best.price, best.currency)}</span>
           </div>
           <span style={{ fontSize: 13, opacity: 0.9 }}><Where shop={best.shop} keys={best.kind === 'keys'} color="#FFFFFF" /></span>
           {elsewhere && <span style={{ fontSize: 12, opacity: 0.75 }}>Na Steam: {eur(p.price, p.currency)}</span>}
@@ -188,7 +188,7 @@ function TargetInput({ w }: { w: WishlistItemView }): JSX.Element {
     if (n !== w.target) void api().setWishlistTarget(w.id, n).catch(() => setBad(true))
   }
   return (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 32, padding: '0 10px', borderRadius: 10, border: `1px solid ${bad ? t.warn : t.edge}`, background: t.fill }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 32, padding: '0 10px', borderRadius: 12, border: `1px solid ${bad ? t.warn : t.edge}`, background: t.fill }}>
       <input
         value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
         inputMode="decimal" placeholder="—" aria-label={`Preço alvo de ${w.title}`} aria-invalid={bad}
@@ -212,7 +212,7 @@ function WishRow({ w, last, onOpen }: { w: WishlistItemView; last: boolean; onOp
         <button
           type="button" disabled={w.appId === null} aria-label={`Ver ${w.title}`}
           onClick={() => w.appId !== null && onOpen({ appId: w.appId, title: w.title, imageUrl: w.imageUrl })}
-          style={{ flex: '0 0 auto', width: 108, height: 50, padding: 0, border: 0, borderRadius: 10, overflow: 'hidden', background: t.fill, cursor: w.appId !== null ? 'pointer' : 'default' }}
+          style={{ flex: '0 0 auto', width: 108, height: 50, padding: 0, border: 0, borderRadius: 12, overflow: 'hidden', background: t.fill, cursor: w.appId !== null ? 'pointer' : 'default' }}
         >
           {w.imageUrl && !imgFailed && <img src={w.imageUrl} alt="" width={108} height={50} onError={() => setImgFailed(true)} style={{ display: 'block', width: 108, height: 50, objectFit: 'cover' }} />}
         </button>
@@ -226,7 +226,7 @@ function WishRow({ w, last, onOpen }: { w: WishlistItemView; last: boolean; onOp
         </div>
       </div>
       <div style={cell}>
-        <span style={{ fontSize: 15, fontWeight: 800, color: best ? t.accentText : t.text }}>{best ? eur(best.price, best.currency) : '—'}</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: best ? t.accentText : t.text }}>{best ? eur(best.price, best.currency) : '—'}</span>
         {best ? <Where shop={shopOf(best)} keys={best.kind === 'keys'} /> : <span>{w.soon ? 'ainda não saiu' : w.fetchedAt === null ? 'a procurar…' : 'sem preço'}</span>}
       </div>
       <div style={cell}>
@@ -251,20 +251,20 @@ function WishRow({ w, last, onOpen }: { w: WishlistItemView; last: boolean; onOp
         <button
           type="button" aria-pressed={w.alert} aria-label={w.alert ? `Desligar o alerta de ${w.title}` : `Ligar o alerta de ${w.title}`}
           onClick={() => void api().setWishlistAlert(w.id, !w.alert).catch(() => undefined)}
-          style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 10, border: `1px solid ${t.edge}`, background: w.alert ? t.accentSoft : 'transparent', color: w.alert ? t.accentText : t.sub, cursor: 'pointer' }}
+          style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, border: `1px solid ${t.edge}`, background: w.alert ? t.accentSoft : 'transparent', color: w.alert ? t.accentText : t.sub, cursor: 'pointer' }}
         >
           <IconBell off={!w.alert} />
         </button>
         <button
           type="button" aria-label={`Ver ofertas de ${w.title}`}
           onClick={() => (w.appId !== null ? onOpen({ appId: w.appId, title: w.title, imageUrl: w.imageUrl }, 'comprar') : open({ to: 'ofertas', wishlistId: w.id }))}
-          style={{ height: 32, padding: '0 10px', borderRadius: 10, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+          style={{ height: 32, padding: '0 10px', borderRadius: 12, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
         >
           Ofertas
         </button>
         <button
           type="button" aria-label={`Tirar ${w.title} da lista`} onClick={() => void api().removeFromWishlist(w.id).catch(() => undefined)}
-          style={{ width: 32, height: 32, borderRadius: 10, border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, cursor: 'pointer' }}
+          style={{ width: 32, height: 32, borderRadius: 12, border: 0, background: 'transparent', color: t.sub, font: 'inherit', fontSize: 16, cursor: 'pointer' }}
         >
           ×
         </button>
@@ -283,7 +283,7 @@ function PromoCard({ p, onOpen }: { p: PromoView; onOpen: OpenStore }): JSX.Elem
     void call.catch(() => undefined)
   }
   return (
-    <div data-testid="promo-card" className="ag-lift" style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
+    <div data-testid="promo-card" className="ag-lift" style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
       <button
         type="button" onClick={() => onOpen({ appId: p.appId, title: p.name, imageUrl: p.imageUrl })} aria-label={`Ver ${p.name}`}
         style={{ display: 'block', padding: 0, border: 0, background: t.fill, cursor: 'pointer', aspectRatio: '460 / 215', width: '100%', overflow: 'hidden' }}
@@ -387,7 +387,7 @@ function Wishlist({ data, onOpen }: { data: DiscoverView | null; onOpen: OpenSto
           {data?.wishlistStatus === 'ok' && data.wishlistSyncedAt !== null ? ` · importada da Steam ${fmtAgo(data.wishlistSyncedAt)}` : ''}
         </span>
       </div>
-      {status && <div role="note" style={{ padding: '10px 14px', borderRadius: 14, fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
+      {status && <div role="note" style={{ padding: '10px 14px', borderRadius: 12, fontSize: 13, color: t.sub, ...pane(t) }}>{status}</div>}
       <div style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
         {!data ? null : wish.length === 0 ? (
           <Empty>A tua lista está vazia. Procura um jogo na barra de cima e toca no coração para o juntar.</Empty>
@@ -461,7 +461,7 @@ export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: num
           <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <PageTitle>Loja</PageTitle>
-              <p style={{ margin: 0, fontSize: 15, color: t.sub }}>Os jogos da Steam, Epic e GOG com o preço mais baixo entre as lojas oficiais e as de keys. Preços em euros, região Europa.</p>
+              <p style={{ margin: 0, fontSize: 14, color: t.sub }}>Os jogos da Steam, Epic e GOG com o preço mais baixo entre as lojas oficiais e as de keys. Preços em euros, região Europa.</p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               {(['allkeyshop', 'ggdeals'] as const).map((s) => (

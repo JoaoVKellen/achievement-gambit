@@ -69,8 +69,8 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
             {recap.top.map((a, i) => (
               <li key={i} className="ag-recap-item" style={{ display: 'flex', alignItems: 'center', gap: 10, animationDelay: `${350 + i * 90}ms` }}>
                 {a.iconUrl
-                  ? <img src={a.iconUrl} alt="" width={36} height={36} style={{ borderRadius: 10 }} />
-                  : <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: t.accentSoft, color: t.accentText }}><IconTrophy size={18} /></span>}
+                  ? <img src={a.iconUrl} alt="" width={36} height={36} style={{ borderRadius: 12 }} />
+                  : <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 12, display: 'grid', placeItems: 'center', background: t.accentSoft, color: t.accentText }}><IconTrophy size={18} /></span>}
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                 {a.rarityPct !== null && <span style={{ fontSize: 12, color: t.sub }}>{fmtPct(a.rarityPct)}</span>}
               </li>
@@ -93,8 +93,8 @@ function LevelBar({ from, to, level, xp, total }: { from: number; to: number; le
         <span>Nível {level}</span>
         <span aria-label={`+${fmtNum(total)} XP`} style={{ color: t.accentText, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>+{fmtNum(xp)} XP</span>
       </div>
-      <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: t.fill, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${k * 100}%`, borderRadius: 3, background: t.accentBtn }} />
+      <div aria-hidden="true" style={{ height: 6, borderRadius: 4, background: t.fill, overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${k * 100}%`, borderRadius: 4, background: t.accentBtn }} />
       </div>
     </div>
   )

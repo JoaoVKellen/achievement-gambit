@@ -114,7 +114,7 @@ function PlaylistRow({ p, active, busy, slow, colors, onOpen, onPlay }: {
           <span style={{ fontSize: 11, color: colors.sub, ...ellipsis }}>{sub}</span>
         </span>
         {active && !busy && <Eq height={14} />}
-        <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1, color: colors.sub, padding: '0 2px' }}>›</span>
+        <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1, color: colors.sub, padding: '0 2px' }}>›</span>
       </button>
       <button type="button" className={`ag-pl-play${busy ? ' on' : ''}`} aria-label={active ? `${p.name}, a tocar. Tocar outra vez` : `Tocar ${p.name}`} onClick={onPlay}
         style={{ background: colors.play, color: colors.onPlay }}>

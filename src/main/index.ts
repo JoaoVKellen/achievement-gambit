@@ -370,6 +370,8 @@ function showUnlocks(items: ToastPayload[]): void {
   const l = readOverlayLayout(db)
   if (l.island && overlay.isOpen() && l.widgets.musica.overlay) overlay.send({ kind: 'news', items })
   else if (l.island && !overlay.isOpen() && pinned.isVisible()) pinned.send({ kind: 'news', items })
+  // a app está mesmo à frente do jogador: conta-as na ilha dela, sem pop-up por cima (o Big Picture não tem ilha)
+  else if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isFullScreen()) mainWindow.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'news', items })
   else toaster.show(items)
 }
 

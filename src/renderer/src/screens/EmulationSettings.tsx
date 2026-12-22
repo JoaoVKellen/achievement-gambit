@@ -37,7 +37,7 @@ export function EmulationSection(): JSX.Element {
   const btn = { height: 32, padding: '0 14px', borderRadius: 999, border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' } as const
   const primary = { height: 36, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
   const mono = { fontSize: 12, color: t.sub, fontFamily: 'ui-monospace, Consolas, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-  const select = { height: 32, padding: '0 10px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 } as const
+  const select = { height: 32, padding: '0 10px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 } as const
 
   const view: EmulationView = data ?? { emulators: [], folders: [], choices: {}, games: {}, retro: { status: 'desligado', user: null, games: null, withFile: null, lastSync: null } }
   const supported = (s: SystemId): EmulatorId[] => [...new Set(view.emulators.filter((e) => e.systems.includes(s)).map((e) => e.id))]
@@ -210,7 +210,7 @@ export function RetroSection({ view, onChange }: { view: RetroView; onChange: ()
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const input = { height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, minWidth: 0 } as const
+  const input = { height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, minWidth: 0 } as const
   const primary = { height: 34, padding: '0 16px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
   const linked = view.status === 'ligado' || view.status === 'erro'
 

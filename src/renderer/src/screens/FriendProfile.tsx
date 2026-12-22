@@ -22,7 +22,7 @@ import { Banner, GRID_CSS, PlatformChips, bannerImage } from './Profile'
 export const INVITE_TEXT = 'Experimenta o Ourox: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/achievement-gambit/releases/latest'
 
 const btn = (t: ReturnType<typeof useTheme>, strong = false): React.CSSProperties => ({
-  height: 36, padding: '0 16px', borderRadius: 10, border: strong ? 0 : `1px solid ${t.edge}`, background: strong ? '#5865F2' : t.fill,
+  height: 36, padding: '0 16px', borderRadius: 12, border: strong ? 0 : `1px solid ${t.edge}`, background: strong ? '#5865F2' : t.fill,
   color: strong ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
 })
 
@@ -58,7 +58,7 @@ export function FriendProfileScreen({ friend, onBack, onChat }: { friend: Friend
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <Avatar url={state.profile?.discordAvatarUrl ?? friend.avatarUrl} name={friend.name} emblem={null} size={56} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{friend.name}</h1>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{friend.name}</h1>
             {state.profile && <div style={{ fontSize: 13, color: t.sub }}>Nível {state.profile.level}{state.profile.title ? ` · ${state.profile.title}` : ''}</div>}
           </div>
           <button type="button" onClick={() => onChat()} style={btn(t)}><IconChat size={14} />Conversar</button>
@@ -139,7 +139,7 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
     <Screen gap={gap} top={24}>
       <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
       {back}
-      <section aria-label={`Perfil de ${name}`} style={{ borderRadius: 22, overflow: 'hidden', ...pane(t) }}>
+      <section aria-label={`Perfil de ${name}`} style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
           <Banner banner={fp.banner} y={c.bannerY} dark={c.bannerDark} editing={false} onFrame={() => undefined} />
           {medals.length > 0 && (
@@ -159,7 +159,7 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
           </div>
           <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
+              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>{name}</h1>
               {profile.title && <TitleText text={profile.title} effect={fp.titleEffect ?? profile.titleEffect ?? ''} size={15} align="baseline" />}
               <span style={{ fontSize: 13, color: t.sub }}>Nível {level}</span>
             </div>

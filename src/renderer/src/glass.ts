@@ -46,7 +46,7 @@ export const GLASS_CSS = `
 @keyframes agRecap{from{opacity:0;transform:translateY(40px) scale(.96)}to{opacity:1;transform:none}}
 .ag-recap-item{animation:agHeroText .35s cubic-bezier(.2,.8,.2,1) both}
 .ag-slider{transition:transform .2s cubic-bezier(.2,.8,.2,1),width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1),opacity .15s ease,background-color .2s ease}
-@media (prefers-reduced-motion: reduce){.ag-ambient,.ag-hero-art,.ag-slider{transition:none}.ag-hero-text,.ag-stage-fade,.ag-stage-art,.ag-stage-text,.ag-stage-line::after,.ag-recap,.ag-recap-item{animation:none}.ag-stage-out{transition:none}}
+@media (prefers-reduced-motion: reduce){.ag-ambient,.ag-hero-art,.ag-slider{transition:none}.ag-hero-text,.ag-scrim,.ag-bubble,.ag-live-dot,.ag-spin,.ag-island-news,.ag-stage-fade,.ag-stage-art,.ag-stage-text,.ag-stage-line::after,.ag-recap,.ag-recap-item{animation:none}.ag-stage-out{transition:none}}
 
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
@@ -80,9 +80,18 @@ export const GLASS_CSS = `
 .ag-nav{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease,background .2s ease}
 .ag-nav:hover{transform:translateX(3px);box-shadow:inset 0 0 0 999px rgba(127,127,150,.14)}
 .ag-btn{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease}
-.ag-btn:hover:not(:disabled){transform:scale(1.05);box-shadow:0 10px 26px rgba(10,108,255,.40)}
-.ag-play{opacity:0;transform:translateY(10px) scale(.94);transition:opacity .25s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
-.ag-lift:hover .ag-play,.ag-lift:focus-within .ag-play{opacity:1;transform:none}
+.ag-btn:hover:not(:disabled){transform:scale(1.05);box-shadow:0 10px 26px rgba(8,10,20,.34)}
+.ag-bubble{animation:agBubble .4s cubic-bezier(.3,1.3,.5,1) both}
+@keyframes agBubble{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+.ag-bubble:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ag-live-dot{animation:agLiveDot 2.2s ease-in-out infinite}
+@keyframes agLiveDot{50%{opacity:.35}}
+.ag-spin{animation:agSpin 1.4s linear infinite}
+@keyframes agSpin{to{transform:rotate(360deg)}}
+.ag-island-news{transform-origin:50% 0;animation:agIslandNews .5s cubic-bezier(.3,1.25,.5,1) both}
+@keyframes agIslandNews{from{opacity:.4;width:162px;height:26px;border-radius:13px}}
+.ag-scrim{animation:agFade .2s ease both}
+.ag-grow{transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .ag-lift:hover .ag-box,.ag-lift:focus-within .ag-box{transform:rotateY(-8deg)!important}
 .ag-fx{display:inline-block}
 .ag-fx-liso{color:inherit}
@@ -106,13 +115,12 @@ export const GLASS_CSS = `
 .ag-rich ul,.ag-rich ol{margin:0 0 10px;padding-left:22px}
 .ag-rich li{margin:2px 0}
 .ag-indeterminate{position:relative;overflow:hidden;background:rgba(127,127,150,.18)}
-.ag-indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:#3D63D6;animation:agIndet 1.4s ease-in-out infinite}
+.ag-indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:currentColor;animation:agIndet 1.4s ease-in-out infinite}
 @keyframes agIndet{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 @media (prefers-reduced-motion: reduce){
 .ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa,.ag-indeterminate::after{animation:none!important}
-.ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-play,.ag-shine::after{transition:none!important}
+.ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-grow,.ag-shine::after{transition:none!important}
 .ag-lift:hover,.ag-lift:focus-within,.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop,.ag-chip:hover,.ag-nav:hover,.ag-btn:hover:not(:disabled){transform:none!important}
 .ag-shine:hover::after{transform:translateX(-130%)}
-.ag-play{opacity:1;transform:none}
 }
 `

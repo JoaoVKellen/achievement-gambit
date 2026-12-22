@@ -3,7 +3,8 @@ import type { AchievementView, GameCard, PadKind } from '../../../shared/api'
 import { glyphsFor, moveInGrid, type PadGlyphs, type SwitchConfirm } from '../../../shared/gamepad'
 import { useData } from '../data'
 import { fmtAgo, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
-import { Slider, useFade } from '../components/motion'
+import { Slider, canMove, useFade } from '../components/motion'
+import { clipFrom, type OriginRect } from '../origin'
 import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
@@ -21,6 +22,10 @@ const W = 1920
 const H = 1080
 const TABS = ['Início', 'Biblioteca', 'Conquistas', 'Perfil'] as const
 const LIB_COLS = 4
+const BP_WAIT_MS = 120
+/** entrada (com a espera pelo ecrã inteiro) e saída */
+export const BP_IN_MS = 640
+export const BP_OUT_MS = 300
 const ACH_COLS = 3
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -31,6 +36,8 @@ const pctOf = (g: Pick<GameCard, 'achievementsUnlocked' | 'achievementsTotal'>):
 export const BP_CSS = `
 .bp-fx{transition:transform .28s cubic-bezier(.2,.9,.3,1.2),box-shadow .28s ease,opacity .28s ease,background .28s ease,color .28s ease}
 .bp-bg{transition:opacity .8s ease}
+.bp-leaving{opacity:0;transform:scale(1.03);pointer-events:none;transition:opacity .28s ease,transform .28s ease}
+.bp-ring{transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1)}
 .bp-glass{background:linear-gradient(160deg,rgba(255,255,255,0.20) 0%,rgba(255,255,255,0.08) 45%,rgba(255,255,255,0.05) 100%);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border:1px solid rgba(255,255,255,0.16);box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 20px 50px rgba(0,0,0,0.30)}
 .bp-glass-dark{background:linear-gradient(160deg,rgba(40,42,52,0.72) 0%,rgba(20,22,28,0.66) 100%);-webkit-backdrop-filter:blur(60px) saturate(180%);backdrop-filter:blur(60px) saturate(180%);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.22),0 40px 90px rgba(0,0,0,0.55)}
 .bp-solid .bp-glass{background:rgba(48,51,60,0.96);-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -41,7 +48,7 @@ export const BP_CSS = `
 .bp-hide-cursor,.bp-hide-cursor *{cursor:none!important}
 .bp-scroll{overflow-y:auto;scrollbar-width:none}
 .bp-scroll::-webkit-scrollbar{display:none}
-@media (prefers-reduced-motion: reduce){.bp-fx,.bp-bg,.bp-sheen{transition:none!important}}
+@media (prefers-reduced-motion: reduce){.bp-fx,.bp-bg,.bp-ring,.bp-sheen{transition:none!important}}
 `
 
 function focusLook(on: boolean): CSSProperties {
@@ -115,6 +122,10 @@ function useStageScale(): number {
 type Zone = 'tabs' | 'content'
 
 export interface BigPictureProps {
+  /** de onde cresce ao entrar */
+  from?: OriginRect | null
+  /** a desaparecer por cima da app */
+  leaving?: boolean
   /** o App liga aqui as ações do comando enquanto o Big Picture está aberto */
   actionRef: MutableRefObject<((a: PadEvent) => void) | null>
   padKind: PadKind | null
@@ -124,7 +135,17 @@ export interface BigPictureProps {
   onExit: () => void
 }
 
-export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, onExit }: BigPictureProps): JSX.Element {
+export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
+  const root = useRef<HTMLDivElement>(null)
+  // entra a crescer da arte que estava à vista; espera um instante, porque a janela passa a ecrã inteiro ao mesmo tempo
+  useLayoutEffect(() => {
+    if (!canMove()) return
+    root.current?.animate(
+      from ? [{ clipPath: clipFrom(from) }, { clipPath: 'inset(0% 0% 0% 0% round 0px)' }] : [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }],
+      { duration: BP_IN_MS - BP_WAIT_MS, delay: BP_WAIT_MS, easing: 'cubic-bezier(.3,.75,.2,1)', fill: 'backwards' }
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const scale = useStageScale()
   const g = glyphsFor(padKind ?? 'xbox', switchConfirm)
   const launcher = useLauncherOptional()
@@ -292,7 +313,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
   return (
     <div
-      data-testid="big-picture" className={`${solid ? 'bp-solid ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
+      ref={root} data-testid="big-picture" className={`${leaving ? 'bp-leaving ' : ''}${solid ? 'bp-solid ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
       onMouseMove={onMouseMove} onContextMenu={(e) => { e.preventDefault(); back() }}
       style={{ position: 'fixed', inset: 0, background: '#050506', overflow: 'hidden', zIndex: 50, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F3F7' }}
     >
@@ -526,7 +547,7 @@ function Ring({ r, pct, color }: { r: number; pct: number; color: string }): JSX
   return (
     <>
       <circle cx="170" cy="170" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="24" />
-      {pct > 0 && <circle cx="170" cy="170" r={r} fill="none" stroke={color} strokeWidth="24" strokeLinecap="round" strokeDasharray={`${(c * Math.min(1, pct)).toFixed(1)} ${c.toFixed(1)}`} />}
+      {pct > 0 && <circle cx="170" cy="170" r={r} fill="none" stroke={color} strokeWidth="24" strokeLinecap="round" className="bp-ring" strokeDasharray={`${(c * Math.min(1, pct)).toFixed(1)} ${c.toFixed(1)}`} />}
     </>
   )
 }

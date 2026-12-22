@@ -26,7 +26,7 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
   useLayoutEffect(() => {
     if (!origin || calm()) return
     box.current?.animate?.(
-      [{ clipPath: clipFrom(origin) }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }],
+      [{ clipPath: clipFrom(origin) }, { clipPath: 'inset(0% 0% 0% 0% round 0px)' }],
       { duration: 420, easing: 'cubic-bezier(.22,.8,.24,1)' }
     )
     // só ao abrir

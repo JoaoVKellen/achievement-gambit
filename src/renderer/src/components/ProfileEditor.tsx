@@ -97,7 +97,7 @@ export function FileButton({ label, onFile, onImage = false, ariaLabel }: { labe
   const t = useTheme()
   const look: CSSProperties = onImage
     ? { height: 30, padding: '0 12px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(8,9,12,0.55)', color: '#FFFFFF', fontSize: 12 }
-    : { height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, color: t.text, fontSize: 13 }
+    : { height: 34, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, color: t.text, fontSize: 13 }
   return (
     <label style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', ...look }}>
       <IconImage size={15} />{label}
@@ -167,18 +167,18 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
       <style>{EDITOR_CSS}</style>
       <section id="personalizar" aria-labelledby="pers-h" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t), ['--pf-acc' as string]: t.accentText }}>
         <div style={{ padding: '18px 18px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <h2 id="pers-h" style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
+          <h2 id="pers-h" style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
           <span style={{ fontSize: 12, color: t.sub }}>Vês cada mudança logo no perfil. O que estiver bloqueado abre com o nível.</span>
         </div>
         <div role="tablist" aria-label="Partes do perfil" style={{ position: 'relative', display: 'flex', gap: 4, margin: '0 18px', padding: 3, borderRadius: 12, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
-          <SlidingPill style={{ borderRadius: 9, background: t.accentBtn }} />
+          <SlidingPill style={{ borderRadius: 8, background: t.accentBtn }} />
           {TABS.map((x, i) => {
             const on = tab === x.key
             return (
               <button
                 key={x.key} ref={(el) => { tabs.current[i] = el }} type="button" role="tab" id={`pf-tab-${x.key}`} aria-selected={on} aria-controls="pf-tabpanel"
                 tabIndex={on ? 0 : -1} onClick={() => setTab(x.key)} onKeyDown={(e) => onTabKey(e, i)}
-                style={{ position: 'relative', flex: 1, height: 30, border: 0, borderRadius: 9, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? '#FFFFFF' : t.sub }}
+                style={{ position: 'relative', flex: 1, height: 30, border: 0, borderRadius: 8, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? '#FFFFFF' : t.sub }}
               >
                 {x.name}
               </button>
@@ -194,11 +194,11 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${t.sep}` }}>
           <button type="button" onClick={() => p.onCustom({ ...DEFAULT_PROFILE_CUSTOM })}
             title="Volta a cor, o fundo, a moldura, o banner, o nome e as secções ao de origem"
-            style={{ height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            style={{ height: 36, padding: '0 14px', borderRadius: 12, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Repor tudo
           </button>
           <button type="button" onClick={p.onDone}
-            style={{ marginLeft: 'auto', height: 36, padding: '0 18px', borderRadius: 10, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+            style={{ marginLeft: 'auto', height: 36, padding: '0 18px', borderRadius: 12, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
             Concluir
           </button>
         </div>
@@ -227,7 +227,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
             <button key={s.key} type="button" role="radio" aria-checked={custom.accent === s.key} aria-label={s.name} title={s.name} onClick={() => set({ accent: s.key })}
               style={{ ...swatch(custom.accent === s.key), background: `linear-gradient(135deg, ${s.text} 0%, ${s.text} 50%, ${s.button} 50%, ${s.button} 100%)` }} />
           ))}
-          <label title="Outra cor" style={{ ...swatch(isHex), position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: isHex ? custom.accent : 'transparent', color: t.sub, fontSize: 18, boxSizing: 'border-box', outline: isHex ? undefined : `1px dashed ${t.sep}` }}>
+          <label title="Outra cor" style={{ ...swatch(isHex), position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: isHex ? custom.accent : 'transparent', color: t.sub, fontSize: 20, boxSizing: 'border-box', outline: isHex ? undefined : `1px dashed ${t.sep}` }}>
             {!isHex && <span aria-hidden="true">+</span>}
             <input type="color" aria-label="Outra cor" value={isHex ? custom.accent.toLowerCase() : '#8ca9ff'} onChange={(e) => set({ accent: e.target.value.toUpperCase() })}
               style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
@@ -239,7 +239,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
         <div role="radiogroup" aria-label="Fundo da página" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {PAGE_BACKGROUNDS.map((b) => {
             const on = custom.background === b.key
-            const st: CSSProperties = { display: 'flex', alignItems: 'center', minHeight: 40, padding: '0 12px', borderRadius: 10, ...selected(t, on), color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer', boxSizing: 'border-box' }
+            const st: CSSProperties = { display: 'flex', alignItems: 'center', minHeight: 40, padding: '0 12px', borderRadius: 12, ...selected(t, on), color: t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer', boxSizing: 'border-box' }
             if (b.key === 'imagem' && !data.backgroundUrl) {
               // ainda sem imagem: a opção abre logo a escolha do ficheiro
               return (
@@ -259,7 +259,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <FileButton label="Trocar a minha imagem" ariaLabel="Fundo da página: trocar a imagem" onFile={(f) => upload('fundo', f)} />
             <button type="button" onClick={() => removeMedia('fundo')}
-              style={{ height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+              style={{ height: 34, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
               Remover a minha imagem
             </button>
           </div>
@@ -284,7 +284,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
           <FileButton label="Carregar imagem ou GIF" ariaLabel="Banner: carregar imagem ou GIF" onFile={(f) => upload('banner', f)} />
           {data.banner.kind === 'file' && (
             <button type="button" onClick={() => removeMedia('banner')}
-              style={{ height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+              style={{ height: 34, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
               Remover o meu banner
             </button>
           )}
@@ -296,7 +296,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
       <Block title="Foto">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" aria-pressed={!data.customAvatarUrl} onClick={() => removeMedia('avatar')}
-            style={{ height: 34, padding: '0 12px', borderRadius: 10, ...selected(t, !data.customAvatarUrl), color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+            style={{ height: 34, padding: '0 12px', borderRadius: 12, ...selected(t, !data.customAvatarUrl), color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
             Foto da Steam
           </button>
           <FileButton label="Carregar imagem ou GIF" ariaLabel="Foto: carregar imagem ou GIF" onFile={(f) => upload('avatar', f)} />
@@ -349,14 +349,14 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
     if (tags.includes(k)) onLook(emblem, tags.filter((x) => x !== k))
     else if (tags.length < MAX_TAGS) onLook(emblem, [...tags, k])
   }
-  const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '0 10px', borderRadius: 10, font: 'inherit', fontSize: 13, textAlign: 'left' }
+  const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '0 10px', borderRadius: 12, font: 'inherit', fontSize: 13, textAlign: 'left' }
   return (
     <>
       <Block title="Nome a mostrar" hint={`Vazio: usa o nome da Steam${data.steamName ? ` (${data.steamName})` : ''}.`}>
         <input
           type="text" aria-label="Nome a mostrar" maxLength={MAX_DISPLAY_NAME} value={name} placeholder={data.steamName ?? 'Jogador'}
           onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={(e) => { if (e.key === 'Enter') saveName() }}
-          style={{ height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: 10, border: `1px solid ${custom.displayName ? t.ring : t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }}
+          style={{ height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1px solid ${custom.displayName ? t.ring : t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }}
         />
       </Block>
 
@@ -388,10 +388,10 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
         <form onSubmit={(e) => { e.preventDefault(); if (own.trim()) run(api().setTitle(own.trim(), true), 'o título') }} style={{ display: 'flex', gap: 8 }}>
           <input
             type="text" aria-label="O meu título" maxLength={MAX_CUSTOM_TITLE} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="O meu título, ex.: Rei dos Souls"
-            style={{ flex: 1, minWidth: 0, height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: 10, border: `1px solid ${data.titleCustom ? t.ring : t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
+            style={{ flex: 1, minWidth: 0, height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: 12, border: `1px solid ${data.titleCustom ? t.ring : t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
           />
           <button type="submit" disabled={!own.trim()}
-            style={{ height: 38, padding: '0 14px', borderRadius: 10, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: own.trim() ? 'pointer' : 'not-allowed', opacity: own.trim() ? 1 : 0.6 }}>
+            style={{ height: 38, padding: '0 14px', borderRadius: 12, border: 0, background: t.accentBtn, color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: own.trim() ? 'pointer' : 'not-allowed', opacity: own.trim() ? 1 : 0.6 }}>
             Usar este
           </button>
         </form>
@@ -429,9 +429,9 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
                 key={e.key} type="button" className={locked ? undefined : 'ag-pop'} disabled={locked} aria-pressed={on}
                 aria-label={locked ? `${e.name}: abre no nível ${e.level}` : `Usar ${e.name} como emblema`} title={locked ? `${e.name} · nível ${e.level}` : e.name}
                 onClick={() => onLook(on ? null : e.key, tags)}
-                style={{ position: 'relative', width: '100%', aspectRatio: '1', padding: 0, border: 0, borderRadius: 14, background: 'none', cursor: locked ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}` : 'none' }}
+                style={{ position: 'relative', width: '100%', aspectRatio: '1', padding: 0, border: 0, borderRadius: 12, background: 'none', cursor: locked ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}` : 'none' }}
               >
-                <img src={emblemSrc(e.key)} alt="" style={{ width: '100%', height: '100%', borderRadius: 14, display: 'block', opacity: locked ? 0.4 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
+                <img src={emblemSrc(e.key)} alt="" style={{ width: '100%', height: '100%', borderRadius: 12, display: 'block', opacity: locked ? 0.4 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
                 {locked && <span aria-hidden="true" style={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconLock size={10} /></span>}
               </button>
             )
@@ -506,7 +506,7 @@ function SectionsTab({ custom, onCustom }: EditorProps): JSX.Element {
         })}
       </ol>
       <button type="button" onClick={() => onCustom({ ...custom, order: [...DEFAULT_PROFILE_CUSTOM.order], hidden: OPT_IN_SECTIONS.filter((k) => custom.hidden.includes(k)) })}
-        style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+        style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
         Repor a ordem original
       </button>
     </Block>

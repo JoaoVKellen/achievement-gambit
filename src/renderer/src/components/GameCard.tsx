@@ -4,7 +4,7 @@ import { fmtHours } from '../format'
 import { glass } from '../glass'
 import { actionLabel, mainPlatform } from '../launch'
 import { PLATFORM_SHORT, solidFor, useTheme } from '../theme'
-import { IconPlay } from './Icons'
+import { PlayButton } from './PlayButton'
 import { ProgressBar } from './ProgressBar'
 import { PlatformLabel, emulationText } from './PlatformLabel'
 import { GameArt } from './GameArt'
@@ -16,7 +16,7 @@ export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>)
   return `${fmtHours(g.hoursPlayed)} (${src})`
 }
 
-/** Cartão de jogo em vidro: sobe e brilha ao passar o cursor e mostra o botão Jogar em vidro. */
+/** Cartão de jogo em vidro: sobe e brilha ao passar o cursor , com um só botão Jogar por baixo da arte. */
 export function GameCard({
   game, onOpen, onPlay, focusPlatform, view = 'banner'
 }: {
@@ -39,7 +39,7 @@ export function GameCard({
   const focused = focusPlatform && focusPlatform !== platform && game.platforms.includes(focusPlatform) ? focusPlatform : null
   const action = actionLabel(game)
   return (
-    <article className="ag-card ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto var(--ag-card-h, 320px)' }}>
+    <article className="ag-card ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto var(--ag-card-h, 320px)' }}>
       <div style={{ position: 'relative' }}>
         {view !== 'banner' ? (
           <button
@@ -70,7 +70,7 @@ export function GameCard({
               />
             )}
             <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
-            <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 18, fontWeight: 700, lineHeight: 1.15, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
+            <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 16, fontWeight: 700, lineHeight: 1.2, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
           </button>
         )}
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
@@ -86,37 +86,16 @@ export function GameCard({
           {game.subscription && <Pill>Subscrição</Pill>}
           {game.family && <Pill>Família</Pill>}
         </div>
-        {onPlay && (
-          <button
-            type="button" className="ag-play" tabIndex={-1} aria-hidden="true"
-            onClick={() => onPlay(game)}
-            style={{
-              position: 'absolute', right: 12, bottom: 12, display: 'flex', alignItems: 'center', gap: 6, height: 36, padding: '0 16px',
-              borderRadius: 999, border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(18,20,26,0.55)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer'
-            }}
-          >
-            <IconPlay />{action}
-          </button>
-        )}
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {view !== 'banner' && <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={game.name}>{game.name}</span>}
+        {view !== 'banner' && <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={game.name}>{game.name}</span>}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: t.sub }}>
           <span>{hoursLabel(game)}</span>
           <span>{game.achievementsTotal > 0 ? `${game.achievementsUnlocked} / ${game.achievementsTotal} conquistas` : 'Sem conquistas'}</span>
         </div>
         <ProgressBar value={game.achievementsUnlocked} max={game.achievementsTotal} color={full ? t.green : undefined} />
         {onPlay && (
-          <button
-            type="button" className="ag-btn" onClick={() => onPlay(game)}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 38, border: 0, borderRadius: 999,
-              background: game.installed && !full ? t.accentBtn : t.fill, color: game.installed && !full ? '#FFFFFF' : t.text,
-              font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
-            }}
-          >
-            <IconPlay />{action}
-          </button>
+          <PlayButton label={action} wide quiet={!game.installed || full} onClick={() => onPlay(game)} />
         )}
       </div>
     </article>

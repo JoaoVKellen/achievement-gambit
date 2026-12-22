@@ -3,6 +3,7 @@ import { useTheme } from '../theme'
 import { IconMoon, IconSun } from './Icons'
 import appIcon from '../assets/app-icon.webp'
 import { TitleBarIsland } from './MusicIsland'
+import { InstallBubble, SessionBubble, useTitleNews } from './IslandExtras'
 
 /** Altura da barra (igual à do overlay dos botões do Windows no processo principal). */
 export const TITLE_BAR_HEIGHT = 36
@@ -18,16 +19,23 @@ const drag = { WebkitAppRegion: 'drag' } as CSSProperties
  * tem a ilha da música (dynamic island, proposta v3). Sem fundo nem linha por baixo:
  * a barra corre como parte da janela, sem separação do resto da app.
  */
-export function TitleBar({ onToggleMode, onBigPicture, padConnected = false }: { onToggleMode: () => void; onBigPicture?: () => void; padConnected?: boolean }): JSX.Element {
+export function TitleBar({ onToggleMode, onBigPicture, onOpenGame, padConnected = false }: { onToggleMode: () => void; onBigPicture?: () => void; onOpenGame?: (id: number) => void; padConnected?: boolean }): JSX.Element {
   const t = useTheme()
+  const news = useTitleNews()
   return (
     <header
       data-testid="title-bar"
       style={{ flex: '0 0 auto', position: 'relative', zIndex: 20, height: TITLE_BAR_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12, padding: `0 ${WINDOW_BUTTONS}px 0 14px`, color: t.sub, background: 'transparent', ...drag }}
     >
-      <img src={appIcon} alt="" width={18} height={18} style={{ display: 'block', borderRadius: 5 }} />
+      <img src={appIcon} alt="" width={18} height={18} style={{ display: 'block', borderRadius: 6 }} />
       <div style={{ flex: 1 }} />
-      <TitleBarIsland accent={t.dark ? t.accentBright : t.accentText} button={t.accentBtn} />
+      {/* a ilha fica ao centro; a sessão e as instalações encostam-se a ela, uma de cada lado */}
+      <div style={{ position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30, display: 'flex', alignItems: 'flex-start', visibility: news.open ? 'hidden' : 'visible' }}>
+        <div style={{ position: 'absolute', right: '100%', marginRight: 6 }}><SessionBubble onOpenGame={onOpenGame} /></div>
+        <TitleBarIsland accent={t.dark ? t.accentBright : t.accentText} button={t.accentBtn} />
+        <div style={{ position: 'absolute', left: '100%', marginLeft: 6 }}><InstallBubble /></div>
+      </div>
+      {news.node && <div style={{ position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 31 }}>{news.node}</div>}
       {onBigPicture && (
         <button
           type="button" onClick={onBigPicture} aria-label="Abrir o Big Picture" title="Big Picture (View + Menu no comando)"

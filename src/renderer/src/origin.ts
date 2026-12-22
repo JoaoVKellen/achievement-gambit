@@ -34,10 +34,22 @@ export function artOrigin(gameId: number): OriginRect | null {
   return lastOrigin()
 }
 
-/** clip-path que deixa ver só o retângulo de origem. */
+/** A arte grande que está à vista (destaque do Início ou página do jogo): é dela que cresce o Big Picture. */
+export function heroOrigin(): OriginRect | null {
+  let best: OriginRect | null = null
+  for (const el of document.querySelectorAll('section[data-game-art]')) {
+    const r = rectOf(el)
+    if (r && r.top < window.innerHeight && r.top + r.height > 0 && (!best || r.width * r.height > best.width * best.height)) best = r
+  }
+  return best ?? lastOrigin()
+}
+
+/**
+ * clip-path que deixa ver só o retângulo de origem. Em percentagem: se a janela mudar de tamanho a meio
+ * (o Big Picture passa a ecrã inteiro), o recorte acompanha.
+ */
 export function clipFrom(o: OriginRect, radius = 20): string {
-  const right = window.innerWidth - o.left - o.width
-  const bottom = window.innerHeight - o.top - o.height
-  const px = (n: number): string => `${Math.max(0, Math.round(n))}px`
-  return `inset(${px(o.top)} ${px(right)} ${px(bottom)} ${px(o.left)} round ${radius}px)`
+  const pc = (n: number, of: number): string => `${(Math.max(0, Math.min(1, n / of)) * 100).toFixed(2)}%`
+  const { innerWidth: w, innerHeight: h } = window
+  return `inset(${pc(o.top, h)} ${pc(w - o.left - o.width, w)} ${pc(h - o.top - o.height, h)} ${pc(o.left, w)} round ${radius}px)`
 }

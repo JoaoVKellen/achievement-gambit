@@ -52,7 +52,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
 
   // colunas fixas: loja, preço e botão alinham de linha para linha
   const row: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(160px, 1.2fr) 170px', alignItems: 'center', gap: 12, padding: '10px 0' }
-  const btn: CSSProperties = { height: 34, padding: '0 16px', border: 0, borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
+  const btn: CSSProperties = { height: 34, padding: '0 16px', border: 0, borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
   // sem endereço direto da loja, o botão leva à página do comparador, onde estão os links de cada loja
   const buy = (o: PriceOffer): JSX.Element => {
     const label = o.via ? VIA_LABEL[o.via] : 'Comprar'
@@ -117,9 +117,9 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: t.sub }}>Mais barato agora</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{v.cheapest.shop}</span>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{v.cheapest.shop}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 26, color: t.accentText }}>{fmtPrice(v.cheapest.price, v.cheapest.currency)}</strong>
+                <strong style={{ fontSize: 24, color: t.accentText }}>{fmtPrice(v.cheapest.price, v.cheapest.currency)}</strong>
                 {v.cheapest.cut > 0 && <span style={{ fontSize: 13, fontWeight: 700, color: t.green }}>-{v.cheapest.cut}%</span>}
               </span>
               {details(v.cheapest)}

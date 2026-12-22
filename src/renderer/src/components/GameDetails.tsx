@@ -5,6 +5,7 @@ import { RichText } from '../richText'
 import { useTheme } from '../theme'
 import { Empty, Panel } from './ui'
 import { IconPlay } from './Icons'
+import { usePop } from './motion'
 
 const NO_STORE = 'A Steam não tem página para este jogo, por isso não há descrição, galeria nem requisitos.'
 
@@ -104,15 +105,16 @@ function Lightbox({
     return () => window.removeEventListener('keydown', onKey)
   }, [go, onClose])
   const it = items[index]
-  const nav = { width: 44, height: 44, borderRadius: 999, border: 0, background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', font: 'inherit', fontSize: 22, cursor: 'pointer' } as const
+  const pop = usePop()
+  const nav = { width: 44, height: 44, borderRadius: 999, border: 0, background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', font: 'inherit', fontSize: 24, cursor: 'pointer' } as const
   return (
     <div
-      role="dialog" aria-modal="true" aria-label="Galeria"
+      role="dialog" aria-modal="true" aria-label="Galeria" className="ag-scrim"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
       style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(5,6,10,0.88)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, boxSizing: 'border-box' }}
     >
       {items.length > 1 && <button type="button" aria-label="Anterior" onClick={() => go(-1)} style={nav}>‹</button>}
-      <div style={{ flex: '0 1 1280px', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', minWidth: 0 }}>
+      <div ref={pop} style={{ flex: '0 1 1280px', display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', minWidth: 0 }}>
         {it.kind === 'movie'
           ? <VideoPlayer key={it.movie.id} movie={it.movie} storeUrl={storeUrl} />
           : <img src={it.full} alt="" style={{ maxWidth: '100%', maxHeight: 'calc(100vh - 120px)', borderRadius: 12, display: 'block' }} />}

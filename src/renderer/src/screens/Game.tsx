@@ -3,7 +3,8 @@ import type { GameView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
 import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails'
 import { BuyTab } from '../components/BuyTab'
-import { IconBack, IconPlay } from '../components/Icons'
+import { IconBack } from '../components/Icons'
+import { PlayButton } from '../components/PlayButton'
 import { NativeOptions } from '../components/NativeOptions'
 import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
@@ -113,20 +114,11 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         )}
         <div style={{ position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {game.installed || isEmulatedOnly(game) ? (
-            <button type="button" onClick={() => void launch.start(game, 'play')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
-              <IconPlay />Jogar
-            </button>
+            <PlayButton size="lg" onClick={() => void launch.start(game, 'play')} />
           ) : game.native ? (
-            <button type="button" onClick={() => void launch.start(game)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
-              Escolher executável
-            </button>
+            <PlayButton size="lg" label="Escolher executável" onClick={() => void launch.start(game)} />
           ) : choices.length > 0 ? (
-            <button type="button" onClick={() => void launch.start(game, 'install')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 22px', border: 0, borderRadius: 12, background: '#FFFFFF', color: '#1C1C1E', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
-              {actionLabel(game)}
-            </button>
+            <PlayButton size="lg" label={actionLabel(game)} onClick={() => void launch.start(game, 'install')} />
           ) : null}
           {!game.installed && !game.native && !isEmulatedOnly(game) && game.platforms.some((p) => PC_STORE_PLATFORMS.includes(p)) && (
             <button type="button" title="Se o jogo já está instalado e a app não o vê, aponta o .exe e o Jogar passa a abri-lo"
@@ -134,19 +126,19 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
                 setCoverNote(null)
                 void api().chooseGameExe(game.id).then((r) => setCoverNote(nativeExeMessage(r)), () => setCoverNote('Não foi possível escolher o executável.'))
               }}
-              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Já instalado? Escolher .exe
             </button>
           )}
           {game.installed && others.map((p) => (
             <button key={p} type="button" onClick={() => void launch.start(game, 'play', p)}
-              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Jogar na <PlatformLabel p={p} size={16} /></span>
             </button>
           ))}
           {(game.native || game.emulation) && (
             <button type="button" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}
-              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: showOptions ? 'rgba(255,255,255,0.16)' : 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: showOptions ? 'rgba(255,255,255,0.16)' : 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Opções
             </button>
           )}
@@ -156,20 +148,20 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
                 setCoverNote(null)
                 void api().setGameCover(game.id, 'escolher').then((r) => setCoverNote(r.ok ? null : COVER_ERRORS[r.error]), () => setCoverNote('Não foi possível mudar a imagem.'))
               }}
-              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Mudar imagem
             </button>
           )}
           {game.steamAppId === null && game.coverUrl?.startsWith('gambit-capa:') && (
             <button type="button"
               onClick={() => { setCoverNote(null); void api().setGameCover(game.id, 'automatica').catch(() => undefined) }}
-              style={{ height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 15, fontWeight: 500, cursor: 'pointer' }}>
+              style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
               Imagem automática
             </button>
           )}
           {game.steamAppId !== null && (
             <a href={`https://steamdb.info/app/${game.steamAppId}/`} target="_blank" rel="noreferrer"
-              style={{ display: 'inline-flex', alignItems: 'center', height: 44, padding: '0 18px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 12, background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, background: 'transparent', color: '#FFFFFF', fontSize: 14, fontWeight: 500, textDecoration: 'none', boxSizing: 'border-box' }}>
               Ver no SteamDB
             </a>
           )}
@@ -225,7 +217,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24, alignItems: 'start' }}>
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Conquistas oficiais</h2>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Conquistas oficiais</h2>
             {game.official[0] && <OriginBadge origin={game.official[0].origin} platform={game.official[0].platform} />}
           </div>
           <Panel>
@@ -236,7 +228,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         </section>
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Conquistas Ourox</h2>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Conquistas Ourox</h2>
             <OriginBadge origin="app" platform={null} />
           </div>
           <Panel>

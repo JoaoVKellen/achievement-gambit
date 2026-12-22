@@ -5,7 +5,7 @@ import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconFriends, IconGear, IconGrid, IconHome, IconTag, IconTrophy, IconUser } from './Icons'
 import { ProgressBar } from './ProgressBar'
-import { Slider } from './motion'
+import { Slider, useGrow } from './motion'
 
 export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'discover' | 'friends' | 'profile' | 'settings'
 
@@ -57,23 +57,34 @@ export function Sidebar({
         <div style={{ flexGrow: 1 }} />
         <button
           type="button" onClick={() => onNavigate('profile')} aria-label="Abrir perfil" className="ag-lift"
-          style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, background: t.glassStrong, border: `1px solid ${t.edge}`, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 20, background: t.glassStrong, border: `1px solid ${t.edge}`, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Avatar url={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} name={name} emblem={profile?.emblem ?? null} size={42} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <span style={{ fontSize: 15, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
               <span style={{ fontSize: 12, color: t.sub }}>Nível {profile?.level ?? 1}{profile?.title ? ` · ${profile.title}` : ''}</span>
             </div>
           </div>
           <ProgressBar value={into} max={next} />
           <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: t.sub }}>
-            <span>{fmtNum(into)} / {fmtNum(next)} XP</span>
-            <span>{next > 0 ? Math.floor((into / next) * 100) : 0}%</span>
+            {/* a chave é o nível: ao subir de nível, a conta recomeça em vez de andar para trás */}
+            <LevelXp key={profile?.level ?? 0} into={into} next={next} />
           </span>
         </button>
       </nav>
     </div>
+  )
+}
+
+/** O XP do nível, a somar até ao valor novo quando se ganha alguma coisa. */
+function LevelXp({ into, next }: { into: number; next: number }): JSX.Element {
+  const n = Math.round(useGrow(into))
+  return (
+    <>
+      <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtNum(n)} / {fmtNum(next)} XP</span>
+      <span>{next > 0 ? Math.floor((n / next) * 100) : 0}%</span>
+    </>
   )
 }
 

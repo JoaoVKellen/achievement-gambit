@@ -287,7 +287,7 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
     return (
       <div ref={box} data-testid="music-island"
         onMouseLeave={() => { if (lists) close() }}
-        style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
+        style={{ ...vars, position: 'relative' }}>
         <style>{ISLAND_CSS}</style>
         <IdleIsland height={26} wide={162} fontSize={11} color={t.text} sub={t.sub} style={{ ...material, borderRadius: 13 }}
           expanded={lists}
@@ -301,7 +301,7 @@ export function TitleBarIsland({ accent, button }: { accent: string; button: str
       onMouseEnter={() => setOpen(true)} onMouseLeave={close}
       onFocus={() => setOpen(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close() }}
-      style={{ ...vars, position: 'absolute', left: '50%', top: 5, transform: 'translateX(-50%)', zIndex: 30 }}>
+      style={{ ...vars, position: 'relative' }}>
       <style>{ISLAND_CSS}</style>
       <button
         type="button" aria-expanded={open} aria-label={`${media.title}, ${media.artist}`}

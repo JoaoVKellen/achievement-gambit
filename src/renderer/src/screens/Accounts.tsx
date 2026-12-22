@@ -160,7 +160,7 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
   return (
     <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span style={{ width: 110, fontSize: 15, fontWeight: 700 }}>{name}</span>
+        <span style={{ width: 110, fontSize: 14, fontWeight: 700 }}>{name}</span>
         <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 14, color: bad ? t.warn : a.status === 'ligado' ? t.text : t.sub }}>{accountStatusText(a)}</span>
         <button type="button" className="ag-chip" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Guia</button>
         {action && (
@@ -173,7 +173,7 @@ export function AccountRow({ a }: { a: AccountView }): JSX.Element {
         )}
       </div>
       {confirming && (
-        <div role="dialog" aria-label={`Ligar a conta ${name}`} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 14, background: t.accentSoft }}>
+        <div role="dialog" aria-label={`Ligar a conta ${name}`} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 12, background: t.accentSoft }}>
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
             Vais entrar na página oficial da {name}. A autorização que a loja devolve dá acesso à tua conta {name} e fica guardada, cifrada, só neste PC. A app nunca vê a tua palavra-passe.
           </p>
@@ -224,7 +224,7 @@ export function AutoDetectRow({ a }: { a: AutoDetectView }): JSX.Element {
   return (
     <div style={{ borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 8, ...pane(t) }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span style={{ width: 110, fontSize: 15, fontWeight: 700 }}>{name}</span>
+        <span style={{ width: 110, fontSize: 14, fontWeight: 700 }}>{name}</span>
         <span style={{ flex: '1 1 200px', fontSize: 14, color: a.installed > 0 ? t.text : t.sub }}>{autoDetectText(a)}</span>
         <button
           type="button" className="ag-chip" disabled={busy} onClick={() => void scan()}

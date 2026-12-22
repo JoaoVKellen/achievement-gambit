@@ -56,8 +56,8 @@ function WeekCard({ c, onSwap, busy, onOpenBacklog }: { c: ChallengeView; onSwap
       <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
         <Ring p={c.target > 0 ? c.progress / c.target : 0} done={done} />
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>{c.title}</span>
-          <span style={{ fontSize: 12.5, color: t.sub, lineHeight: 1.4 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{c.title}</span>
+          <span style={{ fontSize: 13, color: t.sub, lineHeight: 1.4 }}>
             {c.description}
             {c.kind === 'acabar-backlog' && onOpenBacklog && !done && (
               <>
@@ -71,7 +71,7 @@ function WeekCard({ c, onSwap, busy, onOpenBacklog }: { c: ChallengeView; onSwap
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' }}>
-        <span style={{ fontSize: 12.5, color: t.sub, flex: 1 }}>{done ? 'Cumprido' : progressText(c)}</span>
+        <span style={{ fontSize: 13, color: t.sub, flex: 1 }}>{done ? 'Cumprido' : progressText(c)}</span>
         <span style={{ padding: '3px 9px', borderRadius: 999, background: done ? t.greenSoft : t.accentSoft, color: done ? t.green : t.accentText, fontSize: 12, fontWeight: 700 }}>
           +{fmtNum(c.xp)} XP
         </span>
@@ -152,7 +152,7 @@ export function Challenges({ data, onOpenBacklog }: { data: ChallengesView | nul
               <WeekCard key={c.id} c={c} busy={busy} onSwap={() => swap(c.id)} onOpenBacklog={onOpenBacklog} />
             ))}
           </div>
-          {error && <span role="alert" style={{ fontSize: 12.5, color: t.warn }}>{error}</span>}
+          {error && <span role="alert" style={{ fontSize: 13, color: t.warn }}>{error}</span>}
         </>
       )}
       {v.month && <MonthCard c={v.month} endsAt={v.monthEndsAt} t={t} />}

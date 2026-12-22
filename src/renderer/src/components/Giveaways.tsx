@@ -26,7 +26,7 @@ function GiveawayCard({ g, nowSec }: { g: Giveaway; nowSec: number }): JSX.Eleme
         <span style={{ position: 'absolute', top: 10, left: 10, padding: '4px 10px', borderRadius: 999, background: 'rgba(18,20,26,0.6)', color: '#fff', fontSize: 11, fontWeight: 700 }}>{GIVEAWAY_STORE_NAMES[g.store]}</span>
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-        <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{g.title}</span>
+        <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>{g.title}</span>
         <span style={{ fontSize: 13, color: t.sub }}>
           {fmtEnd(g.endsAt, nowSec)}{g.worth !== null ? ` · valia ${g.worth.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $` : ''}
         </span>

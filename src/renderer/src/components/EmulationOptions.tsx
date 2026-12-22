@@ -30,7 +30,7 @@ export function EmulationOptions({ game }: { game: GameView }): JSX.Element | nu
   const options = [...new Set((data?.emulators ?? []).filter((e) => e.systems.includes(emu.system)).map((e) => e.id))]
   const chosen = data?.choices[emu.system] ?? ''
 
-  const input = { height: 38, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, minWidth: 0, flex: 1 } as const
+  const input = { height: 38, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, minWidth: 0, flex: 1 } as const
   const btn = { height: 38, padding: '0 16px', borderRadius: 999, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
   const row = { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } as const
   const label = { fontSize: 13, color: t.sub, width: 170 } as const

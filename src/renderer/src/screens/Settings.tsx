@@ -396,7 +396,7 @@ export function NotificationsSection({ value }: { value: NotificationsView }): J
           <div
             role="radiogroup" aria-label="Posição do pop-up"
             style={{
-              position: 'relative', width: 200, height: 112, borderRadius: 10, boxSizing: 'border-box', padding: 8,
+              position: 'relative', width: 200, height: 112, borderRadius: 12, boxSizing: 'border-box', padding: 8,
               border: `2px solid ${t.edge}`, background: t.fill, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: '1fr 1fr', gap: 8
             }}
           >
@@ -513,7 +513,7 @@ function NotificationSound({ n, customSound, save }: { n: NotificationSettings; 
       setError('Não foi possível guardar o ficheiro.')
     }
   }
-  const btn = { height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: off ? 'default' : 'pointer' } as const
+  const btn = { height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: off ? 'default' : 'pointer' } as const
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, opacity: off ? 0.5 : 1 }}>
       <span style={{ fontSize: 14, fontWeight: 600 }}>Som</span>
@@ -606,7 +606,7 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
         {onOpen && (
           <div>
             <button type="button" className="ag-btn" onClick={onOpen}
-              style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+              style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
               Abrir o Big Picture
             </button>
           </div>
@@ -655,13 +655,13 @@ function HotkeyField({ label, value, fallback, buttonLabel, testId, onSave }: {
           onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
           // ao sair do botão (clique noutro sítio, Tab) deixa de esperar pelas teclas
           onBlur={() => setListening(false)}
-          style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
+          style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: listening ? t.accentText : t.text, cursor: 'pointer' }}
         >
           {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
         </button>
         {current !== fallback && (
           <button type="button" className="ag-btn" onClick={() => save(fallback)}
-            style={{ height: 34, padding: '0 12px', borderRadius: 10, border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
+            style={{ height: 34, padding: '0 12px', borderRadius: 12, border: 0, background: 'transparent', font: 'inherit', fontSize: 13, color: t.accentText, cursor: 'pointer' }}>
             Repor {hotkeyLabel(fallback)}
           </button>
         )}
@@ -722,7 +722,7 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
         </table>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <button type="button" className="ag-btn" onClick={() => void api().arrangeOverlay()}
-            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+            style={{ ...glass(t, true), height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
             Arrumar widgets
           </button>
           <span style={{ fontSize: 13, color: t.sub }}>Abre o overlay para arrastares cada widget para onde quiseres.</span>
@@ -769,7 +769,7 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 13 }}>Minimizados: {l.minimized.map((id) => WIDGET_LABELS[id]).join(', ')}</span>
               <button type="button" className="ag-btn" onClick={() => save({ ...l, minimized: [] })}
-                style={{ ...glass(t, true), height: 30, padding: '0 12px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
+                style={{ ...glass(t, true), height: 30, padding: '0 12px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, color: t.text, cursor: 'pointer' }}>
                 Mostrar todos
               </button>
             </div>
@@ -835,7 +835,7 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
     setSource('windows')
     setMsg({ ok: true, text: 'Spotify desligado. A ilha volta à música do Windows.' })
   }
-  const btn = { height: 34, padding: '0 14px', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
   const code = { padding: '1px 6px', borderRadius: 6, background: t.fill, fontSize: 12, userSelect: 'all' } as const
   return (
     <section id="musica" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -877,7 +877,7 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <input
                 aria-label="Client ID do Spotify" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID (32 letras e números)" spellCheck={false}
-                style={{ flex: '1 1 260px', height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
+                style={{ flex: '1 1 260px', height: 34, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
               />
               <button type="button" className="ag-btn" disabled={busy || clientId.trim() === ''} onClick={() => void connect()}
                 style={{ ...btn, border: 0, background: t.accentBtn, color: '#fff', opacity: busy || clientId.trim() === '' ? 0.6 : 1 }}>

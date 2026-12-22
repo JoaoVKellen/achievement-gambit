@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ExploreGenre, ExploreItem, ExplorePage, ExplorePreset, ExploreQuery, ExploreSort, ExploreStore } from '../../../shared/api'
 import { IconHeart } from './Icons'
 import { usePlatformNode } from './PlatformLabel'
-import { Slider } from './motion'
+import { Slider, usePop } from './motion'
 import { Empty, SectionTitle } from './ui'
 import { api } from '../data'
 import { fmtNum, fmtPrice } from '../format'
@@ -124,7 +124,7 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
   const inApp = it.appId !== null && onOpenGame !== undefined
   const badge = { display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 7px', borderRadius: 999, background: 'rgba(8,10,16,0.72)', color: '#FFFFFF', fontSize: 10, fontWeight: 700 }
   return (
-    <div data-testid="explore-card" className="ag-lift" style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
+    <div data-testid="explore-card" className="ag-lift" style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', display: 'flex', flexDirection: 'column', ...glass(t) }}>
       <button
         type="button"
         onClick={() => (inApp && onOpenGame ? onOpenGame({ appId: it.appId as number, title: it.name, imageUrl: it.imageUrl }) : open(it.key))}
@@ -166,7 +166,7 @@ function Card({ it, onOpenGame }: { it: ExploreItem; onOpenGame?: (g: StoreGameO
           {line.shop ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, color: line.keys ? t.accentText : undefined }}>
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>na {line.shop}</span>
-              {line.keys && <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 9, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: '1px solid currentColor', opacity: 0.85 }}>KEY</span>}
+              {line.keys && <span title="Loja de keys (revenda)" style={{ flex: '0 0 auto', fontSize: 10, fontWeight: 800, letterSpacing: '.06em', padding: '1px 5px', borderRadius: 4, border: '1px solid currentColor', opacity: 0.85 }}>KEY</span>}
             </span>
           ) : (
             <span>{it.soon ? 'Preço ainda por anunciar' : 'Sem preço'}</span>
@@ -201,8 +201,9 @@ function Seg<T extends string>({ label, options, value, onChange }: { label: str
 }
 
 function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) => void; onClose: () => void }): JSX.Element {
+  const pop = usePop()
   const t = useTheme()
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose() }
     const click = (e: MouseEvent): void => { if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[data-more-toggle]')) onClose() }
@@ -213,7 +214,7 @@ function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) 
   const item = (on: boolean, label: string, onClick: () => void): JSX.Element => (
     <button
       type="button" role="menuitemcheckbox" aria-checked={on} onClick={onClick}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 32, padding: '0 10px', borderRadius: 9, border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 32, padding: '0 10px', borderRadius: 8, border: 0, background: on ? t.accentSoft : 'transparent', color: on ? t.accentText : t.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' }}
     >
       <span style={{ flex: 1 }}>{label}</span>
       {on && <span aria-hidden="true">✓</span>}
@@ -221,7 +222,7 @@ function MoreMenu({ f, set, onClose }: { f: Filters; set: (x: Partial<Filters>) 
   )
   const cap = { fontSize: 10, fontWeight: 700, letterSpacing: '.08em', color: t.sub, padding: '0 4px' }
   return (
-    <div ref={ref} role="menu" aria-label="Mais filtros" style={{ position: 'absolute', left: 0, top: 40, zIndex: 20, width: 340, maxWidth: '90vw', borderRadius: 16, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t, true) }}>
+    <div ref={(el) => { ref.current = el; pop(el) }} role="menu" aria-label="Mais filtros" style={{ position: 'absolute', left: 0, top: 40, zIndex: 20, width: 340, maxWidth: '90vw', borderRadius: 16, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, ...glass(t, true) }}>
       <span style={cap}>LISTAS</span>
       {item(f.preset === 'pre', 'Pré-compras', () => set({ preset: f.preset === 'pre' ? 'promo' : 'pre' }))}
       {item(f.preset === 'low', 'Mínimo histórico', () => set({ preset: f.preset === 'low' ? 'promo' : 'low' }))}
@@ -410,9 +411,9 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
           </select>
         </label>
       </div>
-      {note && <div role="note" style={{ padding: '10px 14px', borderRadius: 14, fontSize: 13, color: t.sub, ...glass(t) }}>{note}</div>}
+      {note && <div role="note" style={{ padding: '10px 14px', borderRadius: 12, fontSize: 13, color: t.sub, ...glass(t) }}>{note}</div>}
       {problems.length > 0 && (
-        <div role="note" style={{ padding: '10px 14px', borderRadius: 14, fontSize: 13, color: t.sub, ...glass(t) }}>
+        <div role="note" style={{ padding: '10px 14px', borderRadius: 12, fontSize: 13, color: t.sub, ...glass(t) }}>
           {problems.map((p) => PROBLEM_NAMES[p]).join(' e ')} não {problems.length === 1 ? 'respondeu' : 'responderam'} agora. Mostramos o resto e voltamos a tentar daqui a pouco.
         </div>
       )}
@@ -424,7 +425,7 @@ export function Explore({ term = '', onOpenGame }: { term?: string; onOpenGame?:
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>
           {unique.map((it) => <Card key={it.key} it={it} onOpenGame={onOpenGame} />)}
           {loading && Array.from({ length: pages.length === 0 ? 8 : 4 }, (_, i) => (
-            <div key={`s${i}`} aria-hidden="true" style={{ borderRadius: 18, overflow: 'hidden', ...glass(t) }}>
+            <div key={`s${i}`} aria-hidden="true" style={{ borderRadius: 20, overflow: 'hidden', ...glass(t) }}>
               <div className="ag-skel" style={{ aspectRatio: '460 / 215', background: t.fill }} />
               <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ height: 12, width: '70%', borderRadius: 6, background: t.fill }} />

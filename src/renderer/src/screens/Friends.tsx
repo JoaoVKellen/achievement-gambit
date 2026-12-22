@@ -82,20 +82,20 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
     <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <Avatar url={friend.avatarUrl} name={friend.name} emblem={null} size={28} />
-        <strong style={{ flex: 1, fontSize: 15, color: t.text }}>{friend.name}</strong>
-        <button type="button" aria-label="Fechar conversa" onClick={onClose} style={{ border: 0, background: 'none', color: t.sub, fontSize: 18, cursor: 'pointer' }}>×</button>
+        <strong style={{ flex: 1, fontSize: 14, color: t.text }}>{friend.name}</strong>
+        <button type="button" aria-label="Fechar conversa" onClick={onClose} style={{ border: 0, background: 'none', color: t.sub, fontSize: 20, cursor: 'pointer' }}>×</button>
       </div>
       <div ref={list} role="log" aria-label={`Conversa com ${friend.name}`} style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{msgs.length === 0 ? `Sem mensagens para mostrar. ${CHAT_LIMIT}` : CHAT_LIMIT}</p>
         {msgs.map((m) => (
-          <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '7px 12px', borderRadius: 14, background: m.mine ? '#5865F2' : t.fill, color: m.mine ? '#FFFFFF' : t.text, fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '7px 12px', borderRadius: 12, background: m.mine ? '#5865F2' : t.fill, color: m.mine ? '#FFFFFF' : t.text, fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {m.text}
           </div>
         ))}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); submit(send) }} style={{ display: 'flex', gap: 8 }}>
         <input aria-label="Mensagem" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={sending ? 'A enviar…' : `Mensagem para ${friend.name}`}
-          style={{ flex: 1, minWidth: 0, height: 38, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
+          style={{ flex: 1, minWidth: 0, height: 38, padding: '0 12px', borderRadius: 12, border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
         <button type="submit" style={{ height: 38, padding: '0 16px', borderRadius: 999, border: 0, background: '#5865F2', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Enviar</button>
       </form>
       {error && <p role="status" style={{ margin: 0, fontSize: 13, color: t.warn }}>{error}</p>}
@@ -111,10 +111,10 @@ function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; 
     <li style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: `1px solid ${t.sep}` }}>
       <span style={{ position: 'relative' }}>
         <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={36} />
-        <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: 99, background: dot, border: `2px solid ${t.surface}` }} />
+        <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: dot, border: `2px solid ${t.surface}` }} />
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{f.name}</div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{f.name}</div>
         <div style={{ fontSize: 13, color: t.sub }}>
           {f.playing ? `A jogar ${f.playing.name} · ${since(f.playing.since, now)}` : STATUS_LABEL[f.status]}
         </div>
@@ -155,7 +155,7 @@ export function Friends(): JSX.Element {
       <PageTitle>Amigos</PageTitle>
       {view.status !== 'ligado' ? (
         <Panel style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 15, color: t.text }}>Entra com o Discord para veres os teus amigos, falares com eles e abrires o perfil Ourox de quem também usa a app.</p>
+          <p style={{ margin: 0, fontSize: 14, color: t.text }}>Entra com o Discord para veres os teus amigos, falares com eles e abrires o perfil Ourox de quem também usa a app.</p>
           <DiscordConnect view={view} />
         </Panel>
       ) : (

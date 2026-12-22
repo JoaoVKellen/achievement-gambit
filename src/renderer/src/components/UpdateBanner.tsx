@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, useData } from '../data'
 import { glass } from '../glass'
 import { useTheme } from '../theme'
+import { usePop } from './motion'
 import { ProgressBar } from './ProgressBar'
 
 /** Aviso fixo assim que há uma versão nova: mostra o download e, quando pronta, o botão para instalar. */
@@ -15,14 +16,14 @@ export function UpdateBanner(): JSX.Element | null {
   return (
     <div
       role="status"
-      className="ag-pop"
+      className="ag-recap"
       style={{
         ...glass(t, true),
-        position: 'fixed', right: 24, bottom: 24, zIndex: 50, width: 340, padding: 16, borderRadius: 18,
+        position: 'fixed', right: 24, bottom: 24, zIndex: 50, width: 340, padding: 16, borderRadius: 20,
         display: 'flex', flexDirection: 'column', gap: 10, color: t.text
       }}
     >
-      <div style={{ fontWeight: 700, fontSize: 15 }}>{u.ready ? `Versão ${u.version} pronta` : `Há uma versão nova: ${u.version}`}</div>
+      <div style={{ fontWeight: 700, fontSize: 14 }}>{u.ready ? `Versão ${u.version} pronta` : `Há uma versão nova: ${u.version}`}</div>
       {u.ready ? (
         <div style={{ fontSize: 13, color: t.sub }}>
           Já está descarregada. Instala agora (a app reinicia sozinha) ou fecha a app quando quiseres e ela atualiza-se.
@@ -55,7 +56,6 @@ export function UpdateBanner(): JSX.Element | null {
 
 /** Novidades da versão instalada, uma vez depois de atualizar. */
 export function WhatsNew(): JSX.Element | null {
-  const t = useTheme()
   const wn = useData((a) => a.getWhatsNew(), [])
   const [closed, setClosed] = useState(false)
   const n = wn.data
@@ -64,19 +64,25 @@ export function WhatsNew(): JSX.Element | null {
     setClosed(true)
     void api().dismissWhatsNew()
   }
+  return <WhatsNewDialog version={n.version} items={n.items} onClose={close} />
+}
+
+function WhatsNewDialog({ version, items, onClose }: { version: string; items: string[]; onClose: () => void }): JSX.Element {
+  const t = useTheme()
+  const pop = usePop()
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}>
+    <div className="ag-scrim" style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}>
       <div
-        role="dialog" aria-modal="true" aria-label={`Novidades da versão ${n.version}`} className="ag-pop"
-        style={{ ...glass(t, true), width: 440, maxWidth: 'calc(100vw - 48px)', padding: 24, borderRadius: 24, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
+        role="dialog" aria-modal="true" aria-label={`Novidades da versão ${version}`} ref={pop}
+        style={{ ...glass(t, true), width: 440, maxWidth: 'calc(100vw - 48px)', padding: 24, borderRadius: 20, display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
-        <div style={{ fontSize: 20, fontWeight: 700 }}>Novidades da versão {n.version}</div>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>Novidades da versão {version}</div>
         <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
-          {n.items.map((x) => <li key={x}>{x}</li>)}
+          {items.map((x) => <li key={x}>{x}</li>)}
         </ul>
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
-            type="button" autoFocus onClick={close}
+            type="button" autoFocus onClick={onClose}
             style={{ height: 36, padding: '0 18px', borderRadius: 999, border: 'none', background: t.accentBtn, color: '#fff', font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
           >
             Fixe
