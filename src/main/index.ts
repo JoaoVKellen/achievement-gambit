@@ -32,6 +32,7 @@ import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './pla
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
 import { createToaster } from './notify/toaster'
+import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
 import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
@@ -642,6 +643,8 @@ if (!app.requestSingleInstanceLock()) {
     .then(() => {
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
       repo.closeOrphanSessions(db)
+      // antes de a app usar os ids dos jogos: repetidos de versões antigas, com cópia de segurança
+      mergeDuplicateGames(db, { backupDir: join(app.getPath('userData'), 'copias'), nowMs: Date.now(), log: console.warn })
       protocol.handle(COVER_SCHEME, (req) => {
         try {
           const img = readCustomCover(coversDir(), req.url)
