@@ -14,7 +14,7 @@ const recent = [
   card({ id: 3, name: 'Celeste', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 100 })
 ]
 
-function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' | 'playstation' | 'switch' = 'xbox') {
+function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' | 'playstation' | 'switch' = 'xbox', connected = true) {
   const api = installFakeApi({
     getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], profile }),
     getLibrary: async () => recent,
@@ -25,7 +25,7 @@ function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' 
   const onExit = vi.fn()
   render(
     <LaunchProvider>
-      <BigPicture actionRef={ref} padKind={padKind} padConnected switchConfirm="direita" solid={false} onExit={onExit} />
+      <BigPicture actionRef={ref} padKind={padKind} padConnected={connected} switchConfirm="direita" solid={false} onExit={onExit} />
     </LaunchProvider>
   )
   const press = (a: PadEvent): void => { act(() => ref.current?.(a)) }
@@ -33,6 +33,13 @@ function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' 
 }
 
 describe('Big Picture', () => {
+  it('sem comando ligado não mostra as teclas do comando', async () => {
+    setup({}, 'xbox', false)
+    expect(await screen.findByRole('button', { name: 'Sair do Big Picture' })).toBeTruthy()
+    expect(screen.queryByTestId('bp-legend')).toBeNull()
+    expect(screen.queryByText('Centro de controlo')).toBeNull()
+  })
+
   it('o foco anda pela fila do Início e o destaque segue-o', async () => {
     const { press } = setup()
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Dark Souls')
