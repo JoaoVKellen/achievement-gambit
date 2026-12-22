@@ -76,7 +76,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
   const btn = { height: 40, padding: '0 20px', border: 0, borderRadius: 11, font: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' } as const
   return (
     <section
-      aria-roledescription="carrossel" aria-label="Destaques"
+      aria-roledescription="carrossel" aria-label="Destaques" data-game-art={s.kind === 'game' ? s.game.id : undefined}
       onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       style={{ position: 'relative', height: 340, borderRadius: 22, overflow: 'hidden', border: `1px solid ${t.edge}`, boxShadow: '0 18px 40px rgba(0,0,0,0.30)', background: solidFor(gameId), color: '#FFFFFF' }}
     >

@@ -46,9 +46,9 @@ export function bannerImage(banner: BannerView): string | null {
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getProfile(), [])
-  const page = useData((a) => a.getProfilePage(), [])
-  const settings = useData((a) => a.getSettings(), [])
+  const { data } = useData((a) => a.getProfile(), [], 'profile')
+  const page = useData((a) => a.getProfilePage(), [], 'profilePage')
+  const settings = useData((a) => a.getSettings(), [], 'settings')
   const [editing, setEditing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)

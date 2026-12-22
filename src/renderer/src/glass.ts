@@ -30,9 +30,14 @@ export function pane(t: Theme): CSSProperties {
  * linhas deslizam, botões e filtros crescem. Com "reduzir movimento" ficam estáticos.
  */
 export const GLASS_CSS = `
-.ag-ambient{animation:ag-ambient-in .8s ease both;will-change:opacity}
-@keyframes ag-ambient-in{from{opacity:0}}
-@media (prefers-reduced-motion: reduce){.ag-ambient{animation:none}}
+.ag-ambient{transition:opacity .8s ease;will-change:opacity}
+@media (prefers-reduced-motion: reduce){.ag-ambient{transition:none}}
+
+::view-transition{pointer-events:none}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+::view-transition-group(game-art){animation-duration:.36s;animation-timing-function:cubic-bezier(.22,.8,.24,1);overflow:clip;border-radius:20px}
+::view-transition-image-pair(game-art){position:absolute;inset:0}
+::view-transition-old(game-art),::view-transition-new(game-art){width:100%;height:100%;object-fit:cover;animation-duration:.24s}
 
 .ag-scroll{scrollbar-gutter:stable}
 .ag-scroll::-webkit-scrollbar{width:10px;height:10px}

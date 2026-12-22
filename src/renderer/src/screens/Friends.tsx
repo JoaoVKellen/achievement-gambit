@@ -129,7 +129,7 @@ function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; 
 /** Amigos do Discord: quem está a jogar no Gambit, online e offline, com chat e perfil Gambit. */
 export function Friends(): JSX.Element {
   const t = useTheme()
-  const { data: view, reload } = useData((a) => a.getDiscord(), [])
+  const { data: view, reload } = useData((a) => a.getDiscord(), [], 'discord')
   const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string; text?: string } | null>(null)
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
