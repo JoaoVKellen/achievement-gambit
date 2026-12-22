@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.21.0
+
+- A app chama-se agora Ourox. Os teus jogos, conquistas, contas e definições ficam como estavam.
+- O atalho do menu Iniciar e do ambiente de trabalho passa a dizer Ourox.
+
 ## 0.20.0
 
 - Overlay vivo: o vidro dos widgets fica claro ou escuro conforme a luz do jogo, com o texto sempre legível. A app reduz o ecrã a 32 por 18 pontos, só na memória: nada é guardado nem enviado. Desliga-se em Definições, na secção do overlay, em "Seguir a luz do jogo".

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.21.0',
+    items: [
+      'A app chama-se agora Ourox. Os teus jogos, conquistas, contas e definições ficam como estavam.',
+      'O atalho do menu Iniciar e do ambiente de trabalho passa a dizer Ourox.'
+    ]
+  },
+  {
     version: '0.20.0',
     items: [
       'Overlay vivo: o vidro dos widgets fica claro ou escuro conforme a luz do jogo, com o texto sempre legível. A app reduz o ecrã a 32 por 18 pontos, só na memória: nada é guardado nem enviado. Desliga-se em Definições, na secção do overlay, em "Seguir a luz do jogo".',
