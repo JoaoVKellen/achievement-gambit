@@ -11,6 +11,12 @@ lendo o save do próprio jogo: quando a regra passa, a conquista fica desbloquea
 - **Nunca** se lêem ficheiros de cracks ou emuladores da Steam (CODEX, RUNE, Goldberg, `steam_settings`,
   `steam_emu.ini`, etc.). O motor ignora esses caminhos mesmo que um pacote aponte para eles.
 
+## Jogos incluídos
+
+| Jogo | AppID | O que confirma | De onde vem a certeza |
+| --- | --- | --- | --- |
+| VVVVVV | 70300 | 19 conquistas (final, modos especiais, mortes, contra-relógio, Super Gravitron) | As regras são as do código público do jogo, que ao arrancar dá as conquistas a partir do mesmo save. Os saves de teste foram gravados por esse código. |
+
 ## Pacotes
 
 Cada jogo tem um pacote (um objeto JSON), escrito uma vez. Os pacotes da app estão em
