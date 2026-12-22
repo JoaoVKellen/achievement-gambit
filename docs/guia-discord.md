@@ -9,8 +9,8 @@ Os tokens e as chaves vão só para os segredos do GitHub e nunca para uma mensa
 ## 1. Aplicação no Discord (5 min)
 
 1. Abre <https://discord.com/developers/applications> e entra com a tua conta do Discord.
-2. Carrega em **New Application**, escreve `Achievement Gambit`, aceita os termos e carrega em **Create**.
-3. Na barra da esquerda, na secção **Discord Social SDK**, abre **Getting Started**. Preenche o formulário (nome: Achievement Gambit; plataforma: Windows; motor: outro/próprio) e carrega em **Submit**.
+2. Carrega em **New Application**, escreve `Ourox`, aceita os termos e carrega em **Create**.
+3. Na barra da esquerda, na secção **Discord Social SDK**, abre **Getting Started**. Preenche o formulário (nome: Ourox; plataforma: Windows; motor: outro/próprio) e carrega em **Submit**.
 4. Abre **OAuth2**:
    - ativa **Public Client**;
    - em **Redirects**, carrega em **Add Redirect** e escreve `http://127.0.0.1/callback`;

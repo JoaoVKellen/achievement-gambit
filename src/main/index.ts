@@ -661,7 +661,7 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(() => {
       logFile = installLogFile(app.getPath('userData'))
-      console.info(`Gambit ${app.getVersion()} a arrancar (${process.platform} ${process.arch})`)
+      console.info(`Ourox ${app.getVersion()} a arrancar (${process.platform} ${process.arch})`)
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
       repo.closeOrphanSessions(db)
       // antes de a app usar os ids dos jogos: repetidos de versões antigas, com cópia de segurança
