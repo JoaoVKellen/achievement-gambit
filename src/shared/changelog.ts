@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.22.1',
+    items: [
+      'Steam Family: corrigida a ligação da conta, em que a janela da Steam podia ficar aberta sem nunca acabar. Agora fecha sozinha um ou dois segundos depois de entrares.',
+      'A sessão renova-se sozinha, sem pedir o login todos os dias. Ao entrar, deixa marcada a opção de a Steam se lembrar de ti.',
+      'Se algo falhar, o aviso diz o quê: sem ligação, acesso recusado, conta que não está em nenhuma família ou Steam sem resposta.'
+    ]
+  },
+  {
     version: '0.22.0',
     items: [
       'Ao carregar em Jogar, a arte do jogo cresce do cartão até encher a janela e fica até o jogo abrir. Esc, um clique ou o botão de voltar do comando mostram a app outra vez, e o jogo continua a abrir.',

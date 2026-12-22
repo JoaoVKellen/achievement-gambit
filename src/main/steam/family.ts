@@ -190,7 +190,7 @@ export async function syncSteamFamily(d: FamilySyncDeps): Promise<boolean> {
       r = await fetchFamily(token, d.http)
     } catch (e) {
       if (!(e instanceof AccountExpiredError)) throw e
-      // recusado antes do prazo: tenta uma vez com um acesso novo, antes de pedir ao João para entrar outra vez
+      // recusado antes do prazo: tenta uma vez com um acesso novo, antes de pedir para entrar outra vez
       const fresh = await renewed(d)
       if (!fresh || fresh === token) throw e
       r = await fetchFamily(fresh, d.http)
