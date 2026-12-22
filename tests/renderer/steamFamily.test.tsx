@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { SteamFamilySection, familyStatusText } from '../../src/renderer/src/screens/SteamFamily'
 import { GameCard } from '../../src/renderer/src/components/GameCard'
+import { isAllowedExternal } from '../../src/main/externalLinks'
 import { card, installFakeApi } from './fakeApi'
 
 describe('Steam Family', () => {
@@ -29,6 +30,26 @@ describe('Steam Family', () => {
     expect(familyStatusText({ status: 'ligado', name: 'Casa', gameCount: 12, members: 3 })).toBe('Família "Casa" · 12 jogos partilhados')
     expect(familyStatusText({ status: 'ligado', name: null, gameCount: 1, members: 2 })).toBe('Ligada · 1 jogo partilhado')
     expect(familyStatusText({ status: 'sem-familia', name: null, gameCount: 0, members: null })).toContain('nenhuma família')
+  })
+
+  it('o guia diz o que fazer, por ordem, com a ligação para a Steam', () => {
+    installFakeApi()
+    render(<SteamFamilySection f={{ status: 'desligado', name: null, gameCount: null, members: null }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Guia da Steam Family' }))
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      '1. Na Steam: ter uma família', '2. Aqui: ligar a tua conta', '3. Ver os jogos', 'Se correr mal'
+    ])
+    const href = screen.getByRole('link', { name: 'gestão da família na Steam' }).getAttribute('href') ?? ''
+    expect(isAllowedExternal(href)).toBe(true)
+    expect(screen.getByText(/Espera que a janela feche sozinha/)).toBeTruthy()
+  })
+
+  it('com a conta já ligada, o guia não manda ligar de novo', () => {
+    installFakeApi()
+    render(<SteamFamilySection f={{ status: 'sem-familia', name: null, gameCount: 0, members: null }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Guia da Steam Family' }))
+    expect(screen.getByText(/a tua conta está ligada/)).toBeTruthy()
+    expect(screen.queryByText(/Espera que a janela feche/)).toBeNull()
   })
 
   it('o cartão de um jogo da família tem a etiqueta Família', () => {
