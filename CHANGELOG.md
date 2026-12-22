@@ -5,6 +5,7 @@ As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atua
 ## 0.21.0
 
 - A app chama-se agora Ourox. Os teus jogos, conquistas, contas e definições ficam como estavam.
+- Logótipo novo: os chifres de ouro, na janela, na barra de tarefas, junto ao relógio e nos atalhos.
 - O atalho do menu Iniciar e do ambiente de trabalho passa a dizer Ourox.
 
 ## 0.20.0

@@ -4,6 +4,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
     version: '0.21.0',
     items: [
       'A app chama-se agora Ourox. Os teus jogos, conquistas, contas e definições ficam como estavam.',
+      'Logótipo novo: os chifres de ouro, na janela, na barra de tarefas, junto ao relógio e nos atalhos.',
       'O atalho do menu Iniciar e do ambiente de trabalho passa a dizer Ourox.'
     ]
   },
