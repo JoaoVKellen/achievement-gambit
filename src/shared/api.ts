@@ -567,7 +567,8 @@ export interface SteamFamilyView {
   gameCount: number | null
   members: number | null
 }
-export type ConnectSteamFamilyResult = { ok: true } | { ok: false; error: 'cancelado' | 'offline' | 'erro' }
+/** status: o que a primeira leitura encontrou (com a conta ligada pode não haver família) */
+export type ConnectSteamFamilyResult = { ok: true; status: SteamFamilyStatus } | { ok: false; error: 'cancelado' | 'offline' | 'recusado' | 'erro' }
 
 /** O que fazer quando se liga um comando: perguntar, mudar logo para o Big Picture ou nada. */
 export type ControllerChoice = 'perguntar' | 'sempre' | 'nunca'

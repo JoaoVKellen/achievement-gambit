@@ -53,7 +53,8 @@ import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
-import { STEAM_STORE_PARTITION, STEAM_TOKEN_URL, parseToken, steamFamilyLogin } from './steam/family'
+import { steamFamilyLogin } from './steam/family'
+import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import { DATA_CHANGED_CHANNEL, OVERLAY_EVENT_CHANNEL, type Appearance, type MediaKind, type ToastPayload } from '../shared/api'
@@ -301,17 +302,6 @@ async function resolveSteam(): Promise<SteamResolution> {
   }
 }
 
-/**
- * Steam Family: pede à loja um acesso novo com a sessão guardada do login (dura ~24 h; nunca é
- * guardado). null quando a sessão acabou e é preciso entrar outra vez.
- */
-async function steamFamilyToken(): Promise<string | null> {
-  const { session } = await import('electron')
-  const res = await session.fromPartition(STEAM_STORE_PARTITION).fetch(STEAM_TOKEN_URL, { credentials: 'include', signal: AbortSignal.timeout(15_000) })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return parseToken(await res.text())
-}
-
 async function cycle(): Promise<void> {
   const steam = await resolveSteam()
   const { errors } = await runSyncCycle({
@@ -330,7 +320,7 @@ async function cycle(): Promise<void> {
     },
     fallback: { http: storeFetch, sgdbKey: () => loadImageKey(fileSecretStore(app.getPath('userData')), electronCipher) },
     saves: savesConfig(),
-    steamFamily: { http: storeFetch, token: steamFamilyToken },
+    steamFamily: { http: storeFetch, token: steamStoreToken },
     retro: retroAccess
   })
   repo.setSyncState(db, 'steam_errors', JSON.stringify(errors))

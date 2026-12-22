@@ -18,6 +18,14 @@ describe('Steam Family', () => {
     expect(api.connectSteamFamily).toHaveBeenCalledTimes(1)
   })
 
+  it('entrou, mas a conta não está numa família: não diz que os jogos vão aparecer', async () => {
+    installFakeApi({ connectSteamFamily: async () => ({ ok: true, status: 'sem-familia' }) })
+    render(<SteamFamilySection f={{ status: 'desligado', name: null, gameCount: null, members: null }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ligar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('não está em nenhuma família')
+  })
+
   it('janela fechada: diz que nada foi guardado', async () => {
     installFakeApi({ connectSteamFamily: async () => ({ ok: false, error: 'cancelado' }) })
     render(<SteamFamilySection f={{ status: 'expirada', name: null, gameCount: null, members: null }} />)

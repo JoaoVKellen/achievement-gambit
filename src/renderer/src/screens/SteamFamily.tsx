@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { ConnectSteamFamilyResult, SteamFamilyView } from '../../../shared/api'
+import type { ConnectSteamFamilyResult, SteamFamilyStatus, SteamFamilyView } from '../../../shared/api'
 import { api } from '../data'
 import { pane } from '../glass'
 import { useTheme } from '../theme'
@@ -7,7 +7,15 @@ import { useTheme } from '../theme'
 const ERRORS: Record<Extract<ConnectSteamFamilyResult, { ok: false }>['error'], string> = {
   cancelado: 'A janela da Steam foi fechada antes do fim. Nada foi guardado.',
   offline: 'Sem ligação à Steam. Tenta outra vez daqui a pouco.',
+  recusado: 'Entraste, mas a Steam recusou mostrar a família. Carrega em Ligar outra vez.',
   erro: 'Não foi possível ligar a Steam Family. Tenta outra vez.'
+}
+
+/** Depois de entrar: a conta ficou ligada, mas pode não haver família ou a Steam pode não ter respondido. */
+function connectedFeedback(status: SteamFamilyStatus): { ok: boolean; text: string } {
+  if (status === 'sem-familia') return { ok: false, text: 'A conta ficou ligada, mas não está em nenhuma família da Steam. Entraste com a conta certa? Vê o passo 1 do Guia.' }
+  if (status === 'erro') return { ok: false, text: 'A conta ficou ligada, mas a Steam não respondeu ao pedido dos jogos. A app volta a tentar sozinha.' }
+  return { ok: true, text: 'Steam Family ligada. Os jogos partilhados aparecem na Biblioteca com a etiqueta Família.' }
 }
 
 export function familyStatusText(f: SteamFamilyView): string {
@@ -54,8 +62,8 @@ function FamilyGuide({ f }: { f: SteamFamilyView }): JSX.Element {
       ) : (
         <ol style={list}>
           <li>Carrega em <strong>{connect}</strong>, aqui em cima, e depois em <strong>Continuar</strong>.</li>
-          <li>Abre-se uma janela com a página oficial da Steam. Entra com a tua conta, a que está na família, e confirma no Steam Guard se a Steam pedir.</li>
-          <li>Espera que a janela feche sozinha. Se a fechares antes, a ligação não fica feita.</li>
+          <li>Abre-se uma janela com a página oficial da Steam. Entra com a tua conta, a que está na família, deixa marcada a opção de a Steam se lembrar de ti e confirma no Steam Guard se a Steam pedir.</li>
+          <li>Espera que a janela feche sozinha, um ou dois segundos depois de entrares. Se a fechares antes, a ligação não fica feita.</li>
         </ol>
       )}
 
@@ -91,7 +99,7 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
     let r: ConnectSteamFamilyResult
     try { r = await api().connectSteamFamily() } catch { r = { ok: false, error: 'erro' } }
     setBusy(false)
-    setFeedback(r.ok ? { ok: true, text: 'Steam Family ligada. Os jogos partilhados aparecem na Biblioteca com a etiqueta Família.' } : { ok: false, text: ERRORS[r.error] })
+    setFeedback(r.ok ? connectedFeedback(r.status) : { ok: false, text: ERRORS[r.error] })
   }
   async function disconnect(): Promise<void> {
     setBusy(true)

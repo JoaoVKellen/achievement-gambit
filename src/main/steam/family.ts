@@ -6,30 +6,44 @@ import * as repo from '../db/repo'
 /**
  * Steam Family: jogos que a família partilha contigo. A Steam só os dá a quem tem sessão iniciada
  * no site (a chave da Steam não serve), por isso o login é feito na página oficial da loja, numa
- * sessão do navegador guardada só neste PC. Em cada recolha a app pede à loja um acesso novo
- * (dura cerca de 24 h) e lê a biblioteca da família; o acesso nunca é guardado nem registado.
+ * sessão do navegador guardada só neste PC. O acesso (dura cerca de 24 h) é lido da própria sessão,
+ * do cookie da loja; quando acaba, a sessão renova-se sozinha (storeSession.ts). A app nunca o copia
+ * para a base de dados nem para os registos.
+ * Até dezembro de 2026 vinha de pointssummary/ajaxgetasyncconfig, que deixou de devolver JSON.
  */
 export const STEAM_STORE_PARTITION = 'persist:steam-store'
-export const STEAM_TOKEN_URL = 'https://store.steampowered.com/pointssummary/ajaxgetasyncconfig'
+export const STEAM_STORE_URL = 'https://store.steampowered.com/'
+export const STEAM_SESSION_COOKIE = 'steamLoginSecure'
 const API = 'https://api.steampowered.com/IFamilyGroupsService'
 
-/** Login na página da Steam; no fim abre a página do acesso e lê-o dali. */
+/** Login na página da Steam: acaba assim que a loja tem a sessão aberta, seja qual for a página onde pára. */
 export const steamFamilyLogin: LoginTarget = {
   id: 'steamfamily',
   loginUrl: 'https://store.steampowered.com/login/?redir=about',
   allowedHosts: ['steampowered.com', 'steamcommunity.com'],
   partition: STEAM_STORE_PARTITION,
-  afterLogin: { matches: (url) => /^https:\/\/store\.steampowered\.com\/about\/?(\?|#|$)/.test(url), next: STEAM_TOKEN_URL },
   captureCode: () => null,
-  codePage: { matches: (url) => url.startsWith(STEAM_TOKEN_URL), parse: parseToken }
+  sessionCookie: { url: STEAM_STORE_URL, name: STEAM_SESSION_COOKIE, parse: (value) => parseSessionCookie(value) }
 }
 
-/** Lê o acesso da resposta da loja ({"success":1,"data":{"webapi_token":"…"}}); null sem sessão. */
-export function parseToken(text: string): string | null {
+/** O cookie da sessão é "SteamID||acesso"; null se não for isso ou se o acesso já acabou (ou está a acabar). */
+export function parseSessionCookie(value: string, nowMs = Date.now()): string | null {
+  let text: string
   try {
-    const j = JSON.parse(text) as { success?: unknown; data?: { webapi_token?: unknown } }
-    const t = j?.data?.webapi_token
-    return typeof t === 'string' && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(t) ? t : null
+    text = decodeURIComponent(value)
+  } catch {
+    return null
+  }
+  const [id, token] = text.split('||')
+  if (!token || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) || tokenSteamId(token) !== id) return null
+  const exp = claims(token)?.exp
+  return typeof exp === 'number' && exp * 1000 > nowMs + 60_000 ? token : null
+}
+
+function claims(token: string): { sub?: unknown; exp?: unknown } | null {
+  try {
+    const part = token.split('.')[1]
+    return part ? (JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as { sub?: unknown; exp?: unknown }) : null
   } catch {
     return null
   }
@@ -37,14 +51,8 @@ export function parseToken(text: string): string | null {
 
 /** SteamID64 de quem tem a sessão (vem dentro do próprio acesso). */
 export function tokenSteamId(token: string): string | null {
-  try {
-    const part = token.split('.')[1]
-    if (!part) return null
-    const json = JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as { sub?: unknown }
-    return typeof json.sub === 'string' && /^\d{17}$/.test(json.sub) ? json.sub : null
-  } catch {
-    return null
-  }
+  const sub = claims(token)?.sub
+  return typeof sub === 'string' && /^\d{17}$/.test(sub) ? sub : null
 }
 
 export interface FamilyApp {
@@ -148,9 +156,17 @@ export function mergeFamilyGames(db: Db, apps: FamilyApp[]): void {
 export interface FamilySyncDeps {
   db: Db
   http: Fetch
-  /** pede à loja um acesso novo com a sessão guardada; null se a sessão acabou */
-  token(): Promise<string | null>
+  /** acesso da sessão guardada (renew: pede um novo, porque a Steam recusou o atual); null se a sessão acabou */
+  token(renew?: boolean): Promise<string | null>
   log: (msg: string) => void
+}
+
+async function renewed(d: FamilySyncDeps): Promise<string | null> {
+  try {
+    return await d.token(true)
+  } catch (e) {
+    throw new AccountOfflineError(e instanceof Error ? e.message : String(e))
+  }
 }
 
 /** Recolha da Steam Family (só com a ligação feita). Nunca lança. */
@@ -169,7 +185,16 @@ export async function syncSteamFamily(d: FamilySyncDeps): Promise<boolean> {
     return true
   }
   try {
-    const r = await fetchFamily(token, d.http)
+    let r: FamilyResult
+    try {
+      r = await fetchFamily(token, d.http)
+    } catch (e) {
+      if (!(e instanceof AccountExpiredError)) throw e
+      // recusado antes do prazo: tenta uma vez com um acesso novo, antes de pedir para entrar outra vez
+      const fresh = await renewed(d)
+      if (!fresh || fresh === token) throw e
+      r = await fetchFamily(fresh, d.http)
+    }
     if (r.kind === 'sem-familia') {
       mergeFamilyGames(db, [])
       repo.setSyncState(db, KEY.status, 'sem-familia')

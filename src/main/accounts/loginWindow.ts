@@ -1,7 +1,11 @@
-import { hostAllowed, type AccountProvider } from './types'
+import { AccountOfflineError, hostAllowed, type AccountProvider } from './types'
 
 /** O que a janela de login precisa de saber (uma loja das Contas, ou o login da Steam Family). */
-export type LoginTarget = Pick<AccountProvider, 'loginUrl' | 'allowedHosts' | 'partition' | 'afterLogin' | 'captureCode' | 'codePage'> & { id: string }
+export type LoginTarget = Pick<AccountProvider, 'loginUrl' | 'allowedHosts' | 'partition' | 'afterLogin' | 'captureCode' | 'codePage'> & {
+  id: string
+  /** Steam Family: o login está feito quando este cookie da loja aparece com um valor que `parse` aceita. */
+  sessionCookie?: { url: string; name: string; parse(value: string): string | null }
+}
 
 /**
  * Janela de login isolada: só o domínio oficial da loja, numa sessão separada e sem o preload da app
@@ -25,7 +29,7 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
     webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true }
   })
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let done = false
     const finish = (code: string | null): void => {
       if (done) return
@@ -82,10 +86,30 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
     }
     win.webContents.on('did-finish-load', readPage)
     const poll = provider.codePage?.script ? setInterval(readPage, 1000) : null
+    // Steam: a sessão abre sem mudar de página (Steam Guard, código QR), por isso vê-se o cookie de segundo a segundo
+    const target = provider.sessionCookie
+    const readCookie = async (): Promise<void> => {
+      if (done || !target) return
+      const found = (await ses.cookies.get({ url: target.url, name: target.name })).map((c) => target.parse(c.value)).find((v) => v !== null)
+      if (!found) return
+      await ses.cookies.flushStore()
+      finish(found)
+    }
+    const cookiePoll = target ? setInterval(() => void readCookie().catch(() => undefined), 1000) : null
+    if (target) {
+      // sem rede a janela ficava em branco: fecha e diz que não há ligação (-3: navegação trocada por outra)
+      win.webContents.on('did-fail-load', (_e, code, reason, _url, mainFrame) => {
+        if (done || !mainFrame || code === -3) return
+        done = true
+        if (!win.isDestroyed()) win.close()
+        reject(new AccountOfflineError(reason))
+      })
+    }
     win.on('closed', () => {
       if (poll) clearInterval(poll)
+      if (cookiePoll) clearInterval(cookiePoll)
     })
     win.on('closed', () => finish(null))
-    void win.loadURL(provider.loginUrl)
+    win.loadURL(provider.loginUrl).catch(() => undefined)
   })
 }

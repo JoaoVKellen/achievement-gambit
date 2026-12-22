@@ -4,7 +4,7 @@ import { openDatabase } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
 import type { Fetch } from '../../src/main/accounts/types'
 import {
-  disconnectFamily, familyView, fetchFamily, mergeFamilyGames, parseToken, setFamilyConnected, steamFamilyLogin, syncSteamFamily, tokenSteamId, STEAM_TOKEN_URL
+  disconnectFamily, familyView, fetchFamily, mergeFamilyGames, parseSessionCookie, setFamilyConnected, steamFamilyLogin, syncSteamFamily, tokenSteamId
 } from '../../src/main/steam/family'
 import { libraryView } from '../../src/main/views'
 
@@ -33,21 +33,27 @@ beforeEach(() => {
 })
 
 describe('acesso da Steam', () => {
-  it('lê o webapi_token da página da loja e o SteamID de dentro dele', () => {
-    expect(parseToken(JSON.stringify({ success: 1, data: { webapi_token: TOKEN } }))).toBe(TOKEN)
-    expect(parseToken(JSON.stringify({ success: 1, data: { webapi_token: '' } }))).toBeNull()
-    expect(parseToken('<html>login</html>')).toBeNull()
+  it('lê o acesso do cookie da sessão da loja, e o SteamID de dentro dele', () => {
+    expect(parseSessionCookie(`${ME}%7C%7C${TOKEN}`)).toBe(TOKEN)
+    expect(parseSessionCookie(`${ME}||${TOKEN}`)).toBe(TOKEN)
     expect(tokenSteamId(TOKEN)).toBe(ME)
     expect(tokenSteamId('a.b.c')).toBeNull()
   })
 
-  it('o login só navega na Steam e, no fim, abre a página do acesso', () => {
+  it('recusa um cookie de outra conta, estragado ou com o acesso a acabar', () => {
+    expect(parseSessionCookie(`${MOM}%7C%7C${TOKEN}`)).toBeNull()
+    expect(parseSessionCookie('')).toBeNull()
+    expect(parseSessionCookie('%')).toBeNull()
+    expect(parseSessionCookie(`${ME}%7C%7Clixo`)).toBeNull()
+    const old = `${b64({})}.${b64({ sub: ME, exp: 1000 })}.x`
+    expect(parseSessionCookie(`${ME}%7C%7C${old}`, 900_000)).toBe(old)
+    expect(parseSessionCookie(`${ME}%7C%7C${old}`, 999_000)).toBeNull()
+  })
+
+  it('o login só navega na Steam e acaba quando a loja tem a sessão aberta', () => {
     expect(steamFamilyLogin.allowedHosts).toEqual(['steampowered.com', 'steamcommunity.com'])
-    expect(steamFamilyLogin.afterLogin?.matches('https://store.steampowered.com/about/')).toBe(true)
-    expect(steamFamilyLogin.afterLogin?.matches('https://store.steampowered.com/about/evil')).toBe(false)
-    expect(steamFamilyLogin.afterLogin?.next).toBe(STEAM_TOKEN_URL)
-    expect(steamFamilyLogin.codePage?.matches(STEAM_TOKEN_URL)).toBe(true)
-    expect(steamFamilyLogin.captureCode('https://store.steampowered.com/')).toBeNull()
+    expect(steamFamilyLogin.sessionCookie).toMatchObject({ url: 'https://store.steampowered.com/', name: 'steamLoginSecure' })
+    expect(steamFamilyLogin.sessionCookie?.parse(`${ME}%7C%7C${TOKEN}`)).toBe(TOKEN)
   })
 })
 
@@ -140,6 +146,23 @@ describe('syncSteamFamily', () => {
     await syncSteamFamily({ db, http: fakeHttp([{ match: /./, status: 401, body: {} }]), token: async () => TOKEN, log: () => undefined })
     expect(familyView(db).status).toBe('expirada')
     expect(libraryView(db, {}).map((g) => g.name)).toEqual(['Portal 2'])
+  })
+
+  it('acesso recusado antes do prazo: renova uma vez e continua ligada', async () => {
+    setFamilyConnected(db)
+    const NEW = `${TOKEN}2`
+    const asked: (boolean | undefined)[] = []
+    const picky: Fetch = async (url) => (url.includes(`${NEW}&`) ? http(url) : { ok: false, status: 401, json: async () => ({}) })
+    await syncSteamFamily({ db, http: picky, token: async (renew) => (asked.push(renew), renew ? NEW : TOKEN), log: () => undefined })
+    expect(asked).toEqual([undefined, true])
+    expect(familyView(db)).toMatchObject({ status: 'ligado', gameCount: 1 })
+  })
+
+  it('recusado e sem rede para renovar: não pede para ligar outra vez', async () => {
+    setFamilyConnected(db)
+    const refuse = fakeHttp([{ match: /./, status: 401, body: {} }])
+    await syncSteamFamily({ db, http: refuse, token: async (renew) => { if (renew) throw new Error('offline'); return TOKEN }, log: () => undefined })
+    expect(familyView(db).status).toBe('ligado')
   })
 
   it('sem ligação à loja: não muda nada', async () => {

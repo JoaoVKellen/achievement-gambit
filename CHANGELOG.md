@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.22.1
+
+- Steam Family: corrigida a ligação da conta, em que a janela da Steam podia ficar aberta sem nunca acabar. Agora fecha sozinha um ou dois segundos depois de entrares.
+- A sessão renova-se sozinha, sem pedir o login todos os dias. Ao entrar, deixa marcada a opção de a Steam se lembrar de ti.
+- Se algo falhar, o aviso diz o quê: sem ligação, acesso recusado, conta que não está em nenhuma família ou Steam sem resposta.
+
 ## 0.22.0
 
 - Ao carregar em Jogar, a arte do jogo cresce do cartão até encher a janela e fica até o jogo abrir. Esc, um clique ou o botão de voltar do comando mostram a app outra vez, e o jogo continua a abrir.
