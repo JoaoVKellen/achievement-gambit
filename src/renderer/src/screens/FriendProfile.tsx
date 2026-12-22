@@ -101,7 +101,8 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
   const t = useTheme()
   const pd = fp.page
   const c = fp.custom
-  const gameArt = pd.favorite ? artOf(pd.favorite) : null
+  // com a secção do jogo favorito escondida, a arte vem do perfil curto, que o traz na mesma
+  const gameArt = pd.favorite ? artOf(pd.favorite) : profile.favorite ? artOf({ steamAppId: profile.favorite.steamAppId, coverUrl: null }) : null
   useAmbientArt(gameArt)
   const bg = c.background
   useProfileScene({

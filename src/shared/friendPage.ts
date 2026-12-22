@@ -7,10 +7,15 @@
  * textos cortados, listas curtas, imagens só https ou data: de imagem.
  */
 import type {
-  AchievementView, BannerView, GameCard, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry
+  AchievementView, BannerView, GameCard, MediaKind, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry
 } from './api'
 import { parseProfileCustom, type ProfileCustom } from './profileCustom'
 import { BANNER_PRESETS, EMBLEMS, TAGS } from './profileLook'
+
+/** Imagens do perfil que se podem guardar inteiras no servidor (/v1/imagem). */
+export const PAGE_IMAGES: readonly MediaKind[] = ['banner', 'avatar', 'fundo']
+/** versão de uma imagem: os primeiros 32 caracteres do sha256 dos bytes */
+export const isImageVersion = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)
 
 export interface FriendPage {
   /** nome a mostrar (o escrito no perfil, ou o da Steam); null usa o nome do Discord */
@@ -25,6 +30,11 @@ export interface FriendPage {
   banner: BannerView
   /** imagem do fundo da página (miniatura), quando o fundo escolhido é "Imagem ou GIF teu" */
   backgroundUrl: string | null
+  /**
+   * imagens que não cabem na página (GIF e WebP grandes): seguem à parte, inteiras, e aqui vai só a
+   * versão de cada uma. Quem não as conseguir ler fica com o que está em banner, avatarUrl e backgroundUrl.
+   */
+  images?: Partial<Record<MediaKind, string>>
   custom: ProfileCustom
   /** lojas ligadas à conta (para os símbolos ao lado do nome) */
   linked: string[]
@@ -216,6 +226,8 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
   const banner: BannerView = bannerFile
     ? { kind: 'file', url: bannerFile }
     : { kind: 'preset', key: BANNER_PRESETS.some((p) => p.key === b.key) ? (b.key as string) : BANNER_PRESETS[0].key }
+  const im = obj(o.images)
+  const images = Object.fromEntries(PAGE_IMAGES.flatMap((k) => (isImageVersion(im[k]) ? [[k, im[k]]] : []))) as FriendPage['images'] & object
   const xpForNext = Math.max(1, int(o.xpForNext, 1e9))
   return {
     name: str(o.name, 40),
@@ -227,6 +239,7 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
     xpForNext,
     banner,
     backgroundUrl: imageUrl(o.backgroundUrl, Math.ceil(L.background * 1.4)),
+    ...(Object.keys(images).length > 0 ? { images } : {}),
     custom: parseProfileCustom(JSON.stringify(obj(o.custom))),
     linked: [...new Set(arr(o.linked, 12).filter((x): x is string => typeof x === 'string' && LINKABLE.includes(x)))],
     page: cleanProfilePage(o.page)

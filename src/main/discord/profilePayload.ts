@@ -3,7 +3,7 @@ import { profileView } from '../views'
 import { profilePageView } from '../profilePage'
 import type { ProfilePayload } from './profileServer'
 import * as repo from '../db/repo'
-import type { AchievementView, GameCard } from '../../shared/api'
+import type { AchievementView, GameCard, MediaKind } from '../../shared/api'
 import { FRIEND_PAGE_LIMITS, type FriendPage } from '../../shared/friendPage'
 import { parseProfileCustom } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
@@ -35,7 +35,9 @@ export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
 }
 
 /** As imagens do perfil, já reduzidas para partilhar (data: URL), ou null. */
-export type ProfileThumbs = (kind: 'banner' | 'avatar' | 'fundo') => string | null
+export type ProfileThumbs = (kind: MediaKind) => string | null
+/** A versão da imagem carregada pelo jogador (sha256 dos bytes, 32 caracteres), ou null se não houver. */
+export type ProfileImageVersion = (kind: MediaKind) => string | null
 
 const httpsOnly = (u: string | null | undefined): string | null => (u && /^https:\/\//.test(u) ? u : null)
 const shareGame = (g: GameCard): GameCard => ({ ...g, coverUrl: httpsOnly(g.coverUrl), installedPlatforms: [], installed: false, chosenPlatform: null, emulation: null })
@@ -43,27 +45,38 @@ const shareAch = (a: AchievementView): AchievementView => ({ ...a, iconUrl: http
 
 /**
  * A página do perfil para os amigos (0.16.2): o que o ecrã do Perfil mostra, sem nada do PC
- * (caminhos, capas locais, instalação). As imagens carregadas seguem em miniatura.
+ * (caminhos, capas locais, instalação). As imagens carregadas seguem em miniatura; as que não dá
+ * para reduzir (GIF e WebP) ou que não cabem seguem inteiras à parte, com a versão em `images`.
  */
-export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, linked: string[]): FriendPage {
+export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, linked: string[], version: ProfileImageVersion = () => null): FriendPage {
   const p = profileView(db)
   const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
   const page = profilePageView(db, { now: Math.floor(nowMs / 1000), running: null })
   const preset = repo.getSyncState(db, 'profile_banner')
   const bannerFile = preset === 'file' ? thumbs('banner') : null
+  const avatarFile = thumbs('avatar')
+  const backgroundFile = custom.background === 'imagem' ? thumbs('fundo') : null
+  const images: NonNullable<FriendPage['images']> = {}
+  const apart = (kind: MediaKind): void => {
+    const v = version(kind)
+    if (v) images[kind] = v
+  }
+  if (preset === 'file' && !bannerFile) apart('banner')
+  if (!avatarFile) apart('avatar')
+  if (custom.background === 'imagem' && !backgroundFile) apart('fundo')
   const L = FRIEND_PAGE_LIMITS
   // secções escondidas no editor não saem do PC (nem os dados delas)
   const hidden = new Set(custom.hidden)
   const out: FriendPage = {
     name: p.name,
-    avatarUrl: thumbs('avatar') ?? httpsOnly(p.avatarUrl),
+    avatarUrl: avatarFile ?? httpsOnly(p.avatarUrl),
     emblem: p.emblem,
     tags: p.tags,
     titleEffect: p.titleEffect ?? null,
     xpIntoLevel: p.xpIntoLevel,
     xpForNext: p.xpForNext,
     banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key },
-    backgroundUrl: custom.background === 'imagem' ? thumbs('fundo') : null,
+    backgroundUrl: backgroundFile,
     custom,
     linked,
     page: {
@@ -91,10 +104,20 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
     pg.completed = []
     pg.nearComplete = []
   }
-  // acima do limite do servidor (413), as imagens maiores saem primeiro, para o resto chegar aos amigos
+  // acima do limite do servidor (413), as imagens maiores passam a seguir à parte, para o resto caber
   const size = (): number => JSON.stringify(out).length
-  if (size() > L.body) out.backgroundUrl = null
-  if (size() > L.body && out.banner.kind === 'file') out.banner = { kind: 'preset', key: BANNER_PRESETS[0].key }
-  if (size() > L.body && out.avatarUrl?.startsWith('data:')) out.avatarUrl = httpsOnly(p.avatarUrl)
+  if (size() > L.body && out.backgroundUrl) {
+    out.backgroundUrl = null
+    apart('fundo')
+  }
+  if (size() > L.body && out.banner.kind === 'file') {
+    out.banner = { kind: 'preset', key: BANNER_PRESETS[0].key }
+    apart('banner')
+  }
+  if (size() > L.body && out.avatarUrl?.startsWith('data:')) {
+    out.avatarUrl = httpsOnly(p.avatarUrl)
+    apart('avatar')
+  }
+  if (Object.keys(images).length > 0) out.images = images
   return out
 }
