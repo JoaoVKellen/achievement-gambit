@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.19.4
+
+- Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.
+
 ## 0.19.3
 
 - O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.

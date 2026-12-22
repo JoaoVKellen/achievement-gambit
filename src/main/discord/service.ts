@@ -1,6 +1,6 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
-import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult, SharedPet } from '../../shared/api'
+import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, SendMessageResult } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
 import type { FriendPage } from '../../shared/friendPage'
@@ -269,26 +269,6 @@ export class DiscordService {
     const page = await this.deps.server.getPage(token, id)
     this.friendPages.set(id, { at: now, page })
     return page
-  }
-
-  /**
-   * Para as trocas de pets: o acesso, os amigos que têm o Gambit e o servidor. Só com o perfil
-   * partilhado, porque o servidor só aceita propostas a quem está na lista de amigos que vai com ele.
-   */
-  tradeLink(): { token: string; friendIds: string[]; server: ProfileServer } | null {
-    const token = this.deps.social.accessToken()
-    if (this.status !== 'ligado' || !token || !this.deps.server || !this.settings().shareProfile) return null
-    const ids = this.deps.social.friends().map((f) => f.id).filter((id) => this.friendProfiles.has(id))
-    return { token, friendIds: ids, server: this.deps.server }
-  }
-
-  /** amigos com pet partilhado (dos perfis já guardados) */
-  friendPets(): { friendId: string; friendName: string; pet: SharedPet }[] {
-    if (this.status !== 'ligado') return []
-    return this.deps.social.friends().flatMap((f) => {
-      const pet = this.friendProfiles.get(f.id)?.pet
-      return pet ? [{ friendId: f.id, friendName: f.name, pet }] : []
-    })
   }
 
   async friendProfile(id: string): Promise<FriendProfile | null> {

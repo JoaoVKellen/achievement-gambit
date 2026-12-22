@@ -35,12 +35,11 @@ export const AVATAR_FRAMES: (LookItem & { key: AvatarFrame })[] = [
   { key: 'aura', name: 'Aura animada', level: 50 }
 ]
 
-export type SectionKey = 'numeros' | 'pet' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
+export type SectionKey = 'numeros' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
 /** full: linha inteira; half: metade; small: ao lado de outra, fica com um terço */
 export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | 'half' | 'small' }[] = [
   { key: 'numeros', name: 'Números', size: 'full' },
   { key: 'destaque', name: 'Jogo favorito', size: 'half' },
-  { key: 'pet', name: 'Companheiro', size: 'small' },
   { key: 'vitrine', name: 'Vitrine', size: 'full' },
   { key: 'mapa', name: 'Mapa de atividade', size: 'full' },
   { key: 'rara', name: 'Conquista mais rara', size: 'small' },
@@ -49,8 +48,11 @@ export const PROFILE_SECTIONS: { key: SectionKey; name: string; size: 'full' | '
   { key: 'completos', name: 'Jogos a 100%', size: 'full' }
 ]
 const SECTION_KEYS = PROFILE_SECTIONS.map((s) => s.key)
-/** Secções que só aparecem se o jogador as ligar (o pet é opcional: só o tem quem quiser). */
-export const OPT_IN_SECTIONS: readonly SectionKey[] = ['pet']
+/**
+ * Secções que só aparecem se o jogador as ligar. Nenhuma de momento: o Companheiro (pet) era a única
+ * e saiu na 0.19.4. Um 'pet' guardado em order, hidden ou optIn ignora-se ao ler (chave desconhecida).
+ */
+export const OPT_IN_SECTIONS: readonly SectionKey[] = []
 const isOptIn = (k: SectionKey): boolean => OPT_IN_SECTIONS.includes(k)
 
 export const MAX_DISPLAY_NAME = 24
@@ -108,7 +110,7 @@ export function cleanOrder(order: unknown): SectionKey[] {
 /**
  * Lê o que está guardado sem nunca falhar: o que não se perceber volta ao de origem.
  * As secções opcionais só aparecem se estiverem em optIn. Guardado antes de haver optIn, conta
- * o que se passa em `had`: quem já tinha começado o pet (`had.pet`) continua a vê-lo.
+ * o que se passa em `had` (quem já usava a secção continua a vê-la).
  */
 export function parseProfileCustom(raw: string | null | undefined, had: Partial<Record<SectionKey, boolean>> = {}): ProfileCustom {
   let o: Record<string, unknown> = {}
