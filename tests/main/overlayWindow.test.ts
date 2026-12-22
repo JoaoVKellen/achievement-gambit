@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OVERLAY_LEAVE_MS } from '../../src/shared/overlayLayout'
 
 const shortcuts = new Map<string, () => void>()
 const windows: FakeWindow[] = []
@@ -14,6 +15,8 @@ class FakeWindow {
   setAlwaysOnTop = vi.fn()
   setVisibleOnAllWorkspaces = vi.fn()
   setBounds = vi.fn()
+  setIgnoreMouseEvents = vi.fn()
+  blur = vi.fn()
   loadFile = vi.fn(async () => undefined)
   loadURL = vi.fn(async () => undefined)
   on(ev: string, cb: () => void): this { this.handlers.set(ev, cb); return this }
@@ -37,7 +40,9 @@ vi.mock('electron', () => ({
 
 const { createOverlay, overlayHotkey, releaseOverlay } = await import('../../src/main/overlay/window')
 
-beforeEach(() => { shortcuts.clear(); windows.length = 0 })
+beforeEach(() => { shortcuts.clear(); windows.length = 0; vi.useFakeTimers() })
+afterEach(() => { vi.useRealTimers() })
+const leave = (): void => { vi.advanceTimersByTime(OVERLAY_LEAVE_MS) }
 
 describe('quick overlay', () => {
   it('o atalho fica registado e abre e fecha o overlay', () => {
@@ -66,6 +71,7 @@ describe('quick overlay', () => {
     const overlay = createOverlay({ preload: 'x.js', keepWindow: () => main })
     overlay.toggle()
     overlay.toggle()
+    leave()
     expect(windows[0].destroyed).toBe(false)
     // a janela principal fecha com o overlay aberto: fica aberto até ser escondido
     overlay.toggle()
@@ -73,11 +79,42 @@ describe('quick overlay', () => {
     releaseOverlay(overlay)
     expect(windows[0].destroyed).toBe(false)
     overlay.hide()
+    leave()
     expect(windows[0].destroyed).toBe(true)
     // o atalho ainda o abre (numa janela nova)
     overlay.toggle()
     expect(windows).toHaveLength(2)
     expect(overlay.isOpen()).toBe(true)
+  })
+
+  it('ao fechar, o rato volta logo ao jogo e a janela só se esconde depois da animação', () => {
+    const onHide = vi.fn()
+    const overlay = createOverlay({ preload: 'x.js', onHide })
+    overlay.toggle()
+    const w = windows[0]
+    overlay.toggle()
+    expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true)
+    expect(w.blur).toHaveBeenCalled()
+    expect(w.webContents.send).toHaveBeenLastCalledWith(expect.any(String), { kind: 'closing' })
+    expect(w.visible).toBe(true)
+    expect(onHide).not.toHaveBeenCalled()
+    leave()
+    expect(w.visible).toBe(false)
+    expect(onHide).toHaveBeenCalledTimes(1)
+  })
+
+  it('abrir e fechar depressa não deixa a janela presa', () => {
+    const overlay = createOverlay({ preload: 'x.js' })
+    overlay.toggle()
+    for (let i = 0; i < 5; i++) { overlay.toggle(); vi.advanceTimersByTime(100); overlay.toggle() }
+    leave()
+    expect(windows).toHaveLength(1)
+    expect(windows[0].visible).toBe(true)
+    expect(overlay.isOpen()).toBe(true)
+    expect(windows[0].setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
+    overlay.toggle()
+    leave()
+    expect(windows[0].visible).toBe(false)
   })
 
   it('ao fechar a janela principal, um overlay escondido fecha já', () => {

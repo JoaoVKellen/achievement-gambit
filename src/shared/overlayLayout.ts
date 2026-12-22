@@ -35,6 +35,8 @@ export interface OverlayLayout {
   minimized: OverlayWidgetId[]
   /** o vidro segue a luz do jogo (lê o ecrã em miniatura); desligado, usa só as cores da capa */
   followLight: boolean
+  /** a ilha fica no jogo: pílula com a nota em repouso, conquistas e mensagens quando chegam */
+  island: boolean
 }
 
 export const DEFAULT_CHAT_HOTKEY = 'CommandOrControl+Shift+Enter'
@@ -73,8 +75,11 @@ const DEFAULT_WIDGETS: Record<OverlayWidgetId, OverlayWidgetConfig> = {
 
 export function defaultOverlayLayout(): OverlayLayout {
   const widgets = Object.fromEntries(OVERLAY_WIDGETS.map((id) => [id, { ...DEFAULT_WIDGETS[id] }])) as OverlayLayout['widgets']
-  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [], followLight: true }
+  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [], followLight: true, island: true }
 }
+
+/** quanto demoram os widgets a voltar para a ilha, antes de a janela se esconder */
+export const OVERLAY_LEAVE_MS = 320
 
 /** só as posições de origem (o botão "Repor posições") */
 export function defaultPosition(id: OverlayWidgetId): { x: number; y: number } {
@@ -112,12 +117,13 @@ export function sanitizeOverlayLayout(raw: unknown, base: OverlayLayout = defaul
     minimized: Array.isArray(r.minimized)
       ? [...new Set(r.minimized.filter((id): id is OverlayWidgetId => OVERLAY_WIDGETS.includes(id as OverlayWidgetId)))]
       : base.minimized,
-    followLight: typeof r.followLight === 'boolean' ? r.followLight : base.followLight
+    followLight: typeof r.followLight === 'boolean' ? r.followLight : base.followLight,
+    island: typeof r.island === 'boolean' ? r.island : base.island
   }
 }
 
 /** algum widget fica fixo por cima do jogo */
 export const anyPinned = (l: OverlayLayout): boolean => OVERLAY_WIDGETS.some((id) => l.widgets[id].pinned)
 
-/** a janela dos fixos faz falta: há widgets fixos, ou as mensagens novas aparecem por cima do jogo */
-export const pinnedWanted = (l: OverlayLayout): boolean => anyPinned(l) || l.chatToasts
+/** a janela dos fixos faz falta: há widgets fixos, a ilha, ou as mensagens novas aparecem por cima do jogo */
+export const pinnedWanted = (l: OverlayLayout): boolean => anyPinned(l) || l.chatToasts || l.island

@@ -2,12 +2,13 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { OVERLAY_WIDGETS, WIDGET_LABELS, clampPct, defaultPosition, type OverlayLayout, type OverlayWidgetId } from '../../shared/overlayLayout'
 import { api } from './data'
 import { SCENE_CSS, useSceneLook, type LitProps } from './sceneLook'
 import { fmtLongDate } from './format'
 import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, ON_DARK, useMedia } from './components/MusicIsland'
+import { IslandNewsFace, NEWS_CSS, NEWS_SIZE, islandSide, useIslandNews } from './components/IslandNews'
 import { PlaylistBrowser, canBrowse, useMusicLibrary } from './components/Playlists'
 import {
   ChatWidget, FriendsWidget, NextAchievementWidget, SessionWidget, TimeWidget, WIDGET_CSS, rgba, slotStyle,
@@ -24,14 +25,21 @@ export const isOverlay = (search: string): boolean => overlayMode(search) === 'q
 
 const CSS = `
 html,body{margin:0;background:transparent;overflow:hidden}
-.ov-in.d1{animation-delay:.04s}.ov-in.d2{animation-delay:.08s}.ov-in.d3{animation-delay:.12s}
+/* os widgets saem da ilha e voltam para ela; por ser transição, fechar a meio dá meia volta sem saltos */
+.ov-slot{transition:transform .5s cubic-bezier(.3,1.2,.5,1),opacity .26s ease,--s .9s,--ink .5s,--sub .5s}
+.ov-slot.d1{transition-delay:.03s,.03s,0s,0s,0s}.ov-slot.d2{transition-delay:.06s,.06s,0s,0s,0s}.ov-slot.d3{transition-delay:.09s,.09s,0s,0s,0s}
+.ov-side{transition:opacity .3s ease,--s .9s,--ink .5s,--sub .5s}
+.ov-veil{position:absolute;inset:0;transition:opacity .3s ease;pointer-events:none}
+[data-fase=fora] .ov-slot{transition-duration:.28s,.24s,.9s,.5s,.5s;transition-timing-function:cubic-bezier(.5,0,.8,.4);transition-delay:0s}
+[data-fase=fora] .ov-slot:not([data-widget=musica]){opacity:0;transform:translate(var(--dx,0px),var(--dy,0px)) scale(.14)}
+[data-fase=fora] .ov-slot[data-widget=musica],[data-fase=fora] .ov-side,[data-fase=fora] .ov-veil{opacity:0}
 .ov-island{transition:width .4s cubic-bezier(.34,1.3,.64,1),height .4s cubic-bezier(.34,1.3,.64,1),border-radius .4s ease}
 .ov-isl{border-radius:26px}
 .ov-isl:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .ov-slot.arr{outline:2px dashed var(--acc);outline-offset:6px;border-radius:28px;cursor:grab;touch-action:none}
 .ov-slot.arr.drag{cursor:grabbing;outline-style:solid}
 .ov-tag{position:absolute;top:-34px;left:0;height:24px;padding:0 10px;border-radius:12px;background:var(--btn);color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap}
-@media (prefers-reduced-motion: reduce){.ov-island{transition:none}}
+@media (prefers-reduced-motion: reduce){.ov-island{transition:none}.ov-slot{transition:opacity .2s ease}[data-fase=fora] .ov-slot:not([data-widget=musica]){transform:none}}
 `
 
 /** Um widget no sítio guardado; a arrumar, arrasta-se com o rato ou com as setas. */
@@ -47,7 +55,7 @@ function Slot({ id, layout, arranging, onMove, onMoved, delay, lit, children }: 
   const base: CSSProperties = { ...lit.style, ...slotStyle(id, w.x, w.y), pointerEvents: 'auto' }
   if (!arranging) {
     return (
-      <div className={`ov-slot ov-in d${delay}`} data-widget={id} data-lit={lit['data-lit']} onClick={(e: MouseEvent) => e.stopPropagation()} style={base}>
+      <div className={`ov-slot d${delay}`} data-widget={id} data-lit={lit['data-lit']} onClick={(e: MouseEvent) => e.stopPropagation()} style={base}>
         {children}
       </div>
     )
@@ -105,6 +113,14 @@ export function OverlayView(): JSX.Element {
   // cada abertura volta a animar a entrada
   const [round, setRound] = useState(0)
   const [arranging, setArranging] = useState(false)
+  // fora: os widgets estão dentro da ilha; dentro: cada um no seu lugar
+  const [out, setOut] = useState(true)
+  useEffect(() => {
+    // um instante com tudo na ilha, para o navegador ter de onde partir
+    const h = setTimeout(() => setOut(false), 20)
+    return () => clearTimeout(h)
+  }, [round])
+  const { news, push, done } = useIslandNews(false)
   // o atalho do chat com o overlay aberto: mostra o chat (mesmo desligado no overlay) e escreve
   const [chatNow, setChatNow] = useState(false)
   const chatInput = useRef<HTMLInputElement>(null)
@@ -118,6 +134,7 @@ export function OverlayView(): JSX.Element {
         setOpen(false)
         setLists(false)
       } else {
+        setOut(true)
         setArranging(false)
         setChatNow(false)
       }
@@ -130,6 +147,9 @@ export function OverlayView(): JSX.Element {
     if (e.kind === 'arrange') setArranging(true)
     else if (e.kind === 'chat') { setArranging(false); setChatNow(true); setTimeout(() => chatInput.current?.focus(), 0) }
     else if (e.kind === 'message') chat.reload()
+    else if (e.kind === 'closing') { setOut(true); setOpen(false); setLists(false) }
+    else if (e.kind === 'opening') setOut(false)
+    else if (e.kind === 'news') for (const toast of e.items) push({ kind: 'toast', toast })
   })
 
   const close = (): void => { void api().closeOverlay() }
@@ -169,7 +189,11 @@ export function OverlayView(): JSX.Element {
     </div>
   )
 
-  const music = !media ? (
+  const music = news && news.kind === 'toast' ? (
+    <div className="ov-w is-box" onClick={stop} style={{ width: NEWS_SIZE.toast.w, height: NEWS_SIZE.toast.h, borderRadius: 28, flex: '0 0 auto' }}>
+      <IslandNewsFace news={news} view={view} friend={null} hint="" onDone={done} />
+    </div>
+  ) : !media ? (
     <div onMouseLeave={() => { if (lists) closeIsland() }} onBlur={leaveIsland} style={{ position: 'relative' }}>
       <IdleIsland height={40} wide={198} fontSize={13} color="var(--ink, #FFFFFF)" sub="var(--sub, rgba(255,255,255,0.72))"
         className="ov-w" style={{ borderRadius: 20 }} expanded={lists}
@@ -184,9 +208,9 @@ export function OverlayView(): JSX.Element {
       onMouseEnter={() => setOpen(true)} onMouseLeave={closeIsland}
       onFocus={() => setOpen(true)} onBlur={leaveIsland}
       onClick={(e) => { stop(e); setOpen(true) }}
-      style={{ position: 'relative', cursor: 'default', width: 'fit-content' }}
+      style={{ position: 'relative', cursor: 'default', width: 'fit-content', flex: '0 0 auto' }}
     >
-      <div className="ov-island ov-w" style={{ overflow: 'hidden', width: open ? 420 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}>
+      <div className="ov-island ov-w" style={{ overflow: 'hidden', width: out ? 40 : open ? 420 : 280, height: open ? 112 : 40, borderRadius: open ? 26 : 20 }}>
         {!open ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, padding: '0 14px 0 8px', boxSizing: 'border-box' }}>
             <Cover src={media.cover} size={26} radius={13} />
@@ -205,7 +229,7 @@ export function OverlayView(): JSX.Element {
 
   const content: Record<OverlayWidgetId, () => ReactNode> = {
     hora: () => <TimeWidget now={now} date={fmtLongDate(now)} />,
-    musica: () => music,
+    musica: () => <div style={{ display: 'flex', justifyContent: islandSide(layout.widgets.musica.x) }}>{music}</div>,
     sessao: () => <SessionWidget view={view} now={now} />,
     conquista: () => <NextAchievementWidget view={view} />,
     chat: () => <ChatWidget chat={chat} inputRef={chatInput} />,
@@ -216,18 +240,29 @@ export function OverlayView(): JSX.Element {
     if (arranging) return w.overlay || w.pinned
     return w.overlay || (id === 'chat' && chatNow)
   }
-  // o vidro e o texto seguem a luz do que está no ecrã; sem leitura, ficam as cores da capa
+  // de onde sai cada widget: o centro da ilha (ou o topo do ecrã, sem ela)
   const root = useRef<HTMLDivElement>(null)
-  const { light, lit } = useSceneLook(root, palette, { enabled: layout.followLight, trigger: `${round}|${arranging}` })
+  useLayoutEffect(() => {
+    const slots = [...(root.current?.querySelectorAll<HTMLElement>('.ov-slot') ?? [])]
+    const isl = slots.find((s) => s.dataset.widget === 'musica')
+    const box = isl?.offsetParent as HTMLElement | null | undefined
+    const from = isl ? { x: isl.offsetLeft + isl.offsetWidth / 2, y: isl.offsetTop + 20 } : { x: ((box ?? root.current)?.clientWidth ?? 0) / 2, y: 0 }
+    for (const s of slots) {
+      s.style.setProperty('--dx', `${Math.round(from.x - s.offsetLeft - s.offsetWidth / 2)}px`)
+      s.style.setProperty('--dy', `${Math.round(from.y - s.offsetTop - s.offsetHeight / 2)}px`)
+    }
+  })
+  // o vidro e o texto seguem a luz do que está no ecrã; sem leitura, ficam as cores da capa
+  const { light, lit } = useSceneLook(root, palette, { enabled: layout.followLight, trigger: `${round}|${arranging}|${news?.id ?? 0}` })
   const btn: CSSProperties = { height: 40, padding: '0 16px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }
 
   return (
     <div
-      key={round} ref={root} data-testid="overlay" onClick={arranging ? undefined : close}
-      style={{ ...vars, position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none',
-        background: light ? 'transparent' : `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }}
+      ref={root} data-testid="overlay" data-fase={out ? 'fora' : 'dentro'} onClick={arranging ? undefined : close}
+      style={{ ...vars, position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}
     >
-      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS}</style>
+      <div className="ov-veil" aria-hidden="true" style={{ background: light ? 'transparent' : `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }} />
+      <style>{WIDGET_CSS + SCENE_CSS + CSS + ISLAND_CSS + NEWS_CSS}</style>
 
       <div data-testid="overlay-widgets" style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {OVERLAY_WIDGETS.filter(shown).map((id, i) => (
@@ -238,11 +273,11 @@ export function OverlayView(): JSX.Element {
       </div>
 
       {/* Arrumar e fechar ficam sempre no canto, por cima dos widgets */}
-      <div data-peca="botoes" {...lit('botoes')} style={{ ...lit('botoes').style, position: 'absolute', top: 'clamp(20px,4vh,44px)', right: 'clamp(24px,3.2vw,56px)', display: 'flex', gap: 10, zIndex: 10 }}>
+      <div className="ov-side" data-peca="botoes" {...lit('botoes')} style={{ ...lit('botoes').style, position: 'absolute', top: 'clamp(20px,4vh,44px)', right: 'clamp(24px,3.2vw,56px)', display: 'flex', gap: 10, zIndex: 10 }}>
         {!arranging && (
-          <button type="button" className="ov-btn ov-w ov-in" onClick={(e) => { stop(e); setArranging(true) }} style={btn}>Arrumar widgets</button>
+          <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); setArranging(true) }} style={btn}>Arrumar widgets</button>
         )}
-        <button type="button" className="ov-btn ov-w ov-in" onClick={(e) => { stop(e); close() }} style={btn}>
+        <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); close() }} style={btn}>
           Fechar · {view?.hotkey ?? 'Ctrl+Shift+G'}
         </button>
       </div>

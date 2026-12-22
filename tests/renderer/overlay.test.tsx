@@ -285,7 +285,7 @@ describe('quick overlay: chat do Discord', () => {
 
 describe('widgets fixos por cima do jogo', () => {
   it('mostra só os fixos, pequenos e com a opacidade escolhida (como pílulas, sem encolher)', async () => {
-    const layout = { ...defaultOverlayLayout(), collapse: false }
+    const layout = { ...defaultOverlayLayout(), collapse: false, island: false }
     layout.opacity = 55
     installFakeApi({ getOverlayLayout: async () => layout })
     render(<PinnedView />)
@@ -301,7 +301,7 @@ describe('widgets fixos por cima do jogo', () => {
 
   it('mensagem nova aparece 6 s no sítio do chat; o atalho abre a caixa de escrever', async () => {
     const ev = withEvents()
-    const api = installFakeApi({ ...ev.over, getDiscordChat: async () => [{ id: 'm1', mine: false, text: 'Estás aí?', at: 1 }] })
+    const api = installFakeApi({ ...ev.over, getOverlayLayout: async () => ({ ...defaultOverlayLayout(), island: false }), getDiscordChat: async () => [{ id: 'm1', mine: false, text: 'Estás aí?', at: 1 }] })
     render(<PinnedView />)
     await screen.findByRole('group', { name: 'Chat do Discord' })
     ev.emit({ kind: 'message', friendId: '333333333333' })
@@ -350,7 +350,7 @@ describe('widgets fixos por cima do jogo', () => {
 
 describe('widgets fixos que se encolhem (v15)', () => {
   it('encolhidos por defeito; passar o rato abre, apanha os cliques e sair devolve-os ao jogo', async () => {
-    const layout = { ...defaultOverlayLayout(), opacity: 60 }
+    const layout = { ...defaultOverlayLayout(), opacity: 60, island: false }
     const api = installFakeApi({ getOverlayLayout: async () => layout })
     render(<PinnedView />)
     const bubble = await screen.findByRole('group', { name: 'Música: Midnight Drive' })
@@ -512,5 +512,71 @@ describe('overlay vivo: luz do jogo', () => {
     const el = document.querySelector('[data-widget="chat"]') as HTMLElement
     expect(el.style.opacity).toBe('1')
     expect(el.style.getPropertyValue('--s')).toContain('0.7')
+  })
+})
+
+describe('ilha no jogo', () => {
+  const unlock = (name: string, xp = 50) => ({ kind: 'unlock' as const, gameName: 'Dark Souls', name, description: null, iconUrl: null, xp, rarityTier: 'rara' as const, rarityPct: 4.2, dark: true })
+  const events = () => {
+    const cbs: ((e: OverlayEvent) => void)[] = []
+    return { emit: (e: OverlayEvent) => act(() => { for (const cb of cbs) cb(e) }), over: { onOverlayEvent: (cb: (e: OverlayEvent) => void) => { cbs.push(cb); return () => undefined } } }
+  }
+
+  it('em repouso é só a nota musical; o rato abre a música e deixa clicar', async () => {
+    const api = installFakeApi({ getMedia: async () => null })
+    render(<PinnedView />)
+    const isl = await screen.findByTestId('ilha')
+    expect(isl.textContent).toBe('')
+    expect(isl.querySelector('svg')).toBeTruthy()
+    fireEvent.pointerEnter(isl)
+    expect(await within(isl).findByRole('region', { name: 'Música' })).toBeTruthy()
+    expect(api.setPinnedInteractive).toHaveBeenLastCalledWith(true)
+    fireEvent.pointerLeave(isl)
+    expect(api.setPinnedInteractive).toHaveBeenLastCalledWith(false)
+    await waitFor(() => expect(within(isl).queryByRole('region', { name: 'Música' })).toBeNull())
+  })
+
+  it('a conquista cresce na ilha com o XP', async () => {
+    const ev = events()
+    installFakeApi({ ...ev.over, getMedia: async () => null })
+    render(<PinnedView />)
+    await screen.findByTestId('ilha')
+    ev.emit({ kind: 'news', items: [unlock('Fim da saga')] })
+    const st = await screen.findByRole('status', { name: 'Conquista' })
+    expect(st.textContent).toContain('Fim da saga')
+    expect(st.textContent).toContain('4,2% dos jogadores têm')
+    expect(within(st).getByLabelText('+50 XP')).toBeTruthy()
+  })
+
+  it('a mensagem mostra quem escreveu e responde a essa pessoa', async () => {
+    const ev = events()
+    const api = installFakeApi({ ...ev.over, getMedia: async () => null, getDiscordChat: async () => [{ id: 'm1', mine: false, text: 'Bora?', at: 1 }] })
+    render(<PinnedView />)
+    await screen.findByRole('group', { name: 'Chat do Discord' })
+    ev.emit({ kind: 'message', friendId: '333333333333' })
+    const st = await screen.findByRole('status', { name: 'Mensagem nova' })
+    expect(st.textContent).toContain('Rita')
+    expect(st.textContent).toContain('Bora?')
+    fireEvent.click(within(st).getByRole('button', { name: 'Já vou' }))
+    await waitFor(() => expect(api.sendDiscordMessage).toHaveBeenCalledWith('333333333333', 'Já vou'))
+    expect(await within(st).findByText('Enviada')).toBeTruthy()
+    // com o chat aberto para escrever, a ilha sai da frente
+    ev.emit({ kind: 'chat' })
+    expect(screen.queryByRole('status', { name: 'Mensagem nova' })).toBeNull()
+  })
+
+  it('no overlay aberto, a conquista aparece na ilha e os widgets saem e voltam', async () => {
+    const ev = events()
+    installFakeApi(ev.over)
+    render(<OverlayView />)
+    const root = screen.getByTestId('overlay')
+    expect(root.dataset.fase).toBe('fora')
+    await waitFor(() => expect(root.dataset.fase).toBe('dentro'))
+    ev.emit({ kind: 'news', items: [unlock('Lenda')] })
+    expect((await screen.findByRole('status', { name: 'Conquista' })).textContent).toContain('Lenda')
+    ev.emit({ kind: 'closing' })
+    expect(root.dataset.fase).toBe('fora')
+    ev.emit({ kind: 'opening' })
+    expect(root.dataset.fase).toBe('dentro')
   })
 })

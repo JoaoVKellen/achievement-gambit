@@ -11,7 +11,8 @@ import { fmtLongDate, fmtNum } from './format'
 import { Avatar } from './look'
 import { SCENE_CSS, useSceneLook } from './sceneLook'
 import { IconChat, IconTrophy } from './components/Icons'
-import { Cover, Eq, ISLAND_CSS, IslandPanel, useMedia } from './components/MusicIsland'
+import { IslandNewsFace, NEWS_CSS, NEWS_SIZE, islandSide, useIslandNews } from './components/IslandNews'
+import { Cover, Eq, ISLAND_CSS, IslandPanel, NoteIcon, useMedia } from './components/MusicIsland'
 import {
   ChatWidget, LABEL, Pill, WIDGET_CSS, clock, duration, slotStyle, useDiscordChat, useNow, useOverlayData, useOverlayEvents, useOverlayLayout
 } from './components/OverlayWidgets'
@@ -44,6 +45,7 @@ export function PinnedView(): JSX.Element {
   const [open, setOpen] = useState<OverlayWidgetId | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const interactive = useRef(false)
+  const [overIsland, setOverIsland] = useState(false)
   const setInteractive = (on: boolean): void => {
     if (interactive.current === on) return
     interactive.current = on
@@ -54,7 +56,7 @@ export function PinnedView(): JSX.Element {
   const leave = (): void => {
     setInteractive(false)
     cancelClose()
-    closeTimer.current = setTimeout(() => { closeTimer.current = null; setOpen(null) }, CLOSE_MS)
+    closeTimer.current = setTimeout(() => { closeTimer.current = null; setOpen(null); setOverIsland(false) }, CLOSE_MS)
   }
   // rede de segurança: se o rato sair sem passar pelo fim do widget, os cliques voltam logo ao jogo
   const leaveRef = useRef(leave)
@@ -75,6 +77,7 @@ export function PinnedView(): JSX.Element {
   const minimize = (id: OverlayWidgetId): void => {
     cancelClose()
     setOpen(null)
+    setOverIsland(false)
     setInteractive(false)
     if (!layout.minimized.includes(id)) saveLayout({ ...layout, minimized: [...layout.minimized, id] })
   }
@@ -89,15 +92,22 @@ export function PinnedView(): JSX.Element {
   const input = useRef<HTMLInputElement>(null)
   const toastsOn = useRef(layout.chatToasts)
   toastsOn.current = layout.chatToasts
+  // a ilha: em repouso só a nota musical; cresce quando há novidade e volta a encolher
+  const { news: islandNews, push, done, noMessages } = useIslandNews(overIsland)
+  const islandOn = useRef(layout.island)
+  islandOn.current = layout.island
 
   useOverlayEvents((e) => {
     if (e.kind === 'chat') {
       setChatting(true)
       setUnread(0)
       setToast(null)
+      noMessages()
       setTimeout(() => input.current?.focus(), 0)
     } else if (e.kind === 'chat-end') {
       setChatting(false)
+    } else if (e.kind === 'news') {
+      for (const t of e.items) push({ kind: 'toast', toast: t })
     } else if (e.kind === 'message') {
       // a próxima resposta vai para quem escreveu
       chat.pick(e.friendId)
@@ -106,7 +116,9 @@ export function PinnedView(): JSX.Element {
       if (!toastsOn.current) return
       void api().getDiscordChat(e.friendId).then((msgs) => {
         const last = [...msgs].reverse().find((m) => !m.mine)
-        if (last) setToast({ friendId: e.friendId, text: last.text, at: Date.now() })
+        if (!last) return
+        if (islandOn.current) push({ kind: 'message', friendId: e.friendId, text: last.text })
+        else setToast({ friendId: e.friendId, text: last.text, at: Date.now() })
       }).catch(() => undefined)
     }
   })
@@ -121,8 +133,19 @@ export function PinnedView(): JSX.Element {
   // música nova também é novidade (com "só com novidades", aparece uns segundos)
   const track = media ? `${media.title}|${media.artist ?? ''}` : null
   useEffect(() => {
-    if (track) setNewsUntil(Date.now() + NEWS_MS)
-  }, [track])
+    if (!track) return
+    setNewsUntil(Date.now() + NEWS_MS)
+    push({ kind: 'track' })
+  }, [track, push])
+  // o jogo acabou de abrir: a ilha diz o nome, uma vez por sessão
+  const greeted = useRef<number | null>(null)
+  const session = view?.running ? view.sessionStartedAt : null
+  const gameName = view?.game?.name ?? null
+  useEffect(() => {
+    if (session === null || !gameName || greeted.current === session) return
+    greeted.current = session
+    if (Date.now() / 1000 - session < 90) push({ kind: 'game', name: gameName })
+  }, [session, gameName, push])
 
   const news = now.getTime() < newsUntil || !!toast
   const showPinned = !layout.onlyNews || news
@@ -290,15 +313,48 @@ export function PinnedView(): JSX.Element {
 
   // o vidro segue a luz do jogo; aos fixos basta ler de vez em quando, e logo que algo abre ou chega
   const root = useRef<HTMLDivElement>(null)
-  const { lit } = useSceneLook(root, palette, { enabled: layout.followLight, every: SCENE_PINNED_MS, opacity: layout.opacity, trigger: `${open}|${toast?.at ?? 0}|${chatting}|${showPinned}` })
+  const { lit } = useSceneLook(root, palette, { enabled: layout.followLight, every: SCENE_PINNED_MS, opacity: layout.opacity, trigger: `${open}|${toast?.at ?? 0}|${chatting}|${showPinned}|${islandNews?.id ?? 0}` })
   // com a luz do jogo, a opacidade escolhida fica no vidro e o texto mantém-se inteiro
   const fade = (id: string): number => (lit(id)['data-lit'] ? 1 : layout.opacity / 100)
 
-  const visible = (id: OverlayWidgetId): boolean => layout.widgets[id].pinned && !(id === 'chat' && toast)
+  const visible = (id: OverlayWidgetId): boolean => layout.widgets[id].pinned && !(id === 'chat' && toast) && !(id === 'musica' && layout.island)
+  // com a ilha minimizada ou "só com novidades", ela só aparece quando tem o que contar
+  const islandRests = showPinned && !layout.minimized.includes('musica')
+  const mx = layout.widgets.musica.x, my = layout.widgets.musica.y
+  const side = islandSide(mx)
+  const panel = overIsland && (!islandNews || islandNews.kind === 'track' || islandNews.kind === 'game')
+  const size = islandNews ? NEWS_SIZE[islandNews.kind] : { w: 40, h: 40 }
+  const island = layout.island && !chatting && (islandNews || islandRests) && (
+    <div className="ov-fade" data-widget="musica" {...lit('musica')} style={{ ...lit('musica').style, ...pos('musica'), height: 40, zIndex: 3, opacity: islandNews || overIsland ? 1 : fade('musica') }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, [my > 55 ? 'bottom' : 'top']: 0, display: 'flex', justifyContent: side }}>
+        <div data-hit="" data-testid="ilha" style={{ pointerEvents: 'auto', flex: '0 0 auto' }}
+          onPointerEnter={() => { cancelClose(); setOverIsland(true); setInteractive(true) }}
+          onPointerLeave={leave}>
+          {panel ? cards.musica() : (
+            <div className="ov-w is-box" role="group" aria-label={media ? `Música: ${media.title}` : 'Ilha do Gambit'}
+              style={{ width: size.w, height: size.h, borderRadius: size.h > 60 ? 28 : size.h / 2 }}>
+              {islandNews ? (
+                <IslandNewsFace news={islandNews} view={view} hint={hotkeyLabel(layout.chatHotkey)} onDone={done}
+                  friend={islandNews.kind === 'message' ? chat.discord?.friends.find((f) => f.id === islandNews.friendId) ?? null : null}
+                  track={media && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: '100%', padding: '0 14px 0 7px', fontSize: 13, fontWeight: 600 }}>
+                      <Cover src={media.cover} size={26} radius={13} />
+                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{media.title}{media.artist && <span style={{ color: 'var(--sub, rgba(255,255,255,0.7))', fontWeight: 500 }}> · {media.artist}</span>}</span>
+                      {media.playing && <Eq height={14} />}
+                    </div>
+                  )} />
+              ) : <div className="is-face" style={{ height: '100%', display: 'grid', placeItems: 'center' }}><NoteIcon size={18} /></div>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
   return (
     <div ref={root} data-testid="pinned" style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
-      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS}</style>
+      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS + NEWS_CSS}</style>
       <div style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
+        {island}
         {/* com uma mensagem à vista, ela ocupa o lugar da pílula do chat */}
         {showPinned && !chatting && OVERLAY_WIDGETS.filter((id) => visible(id) && !layout.minimized.includes(id)).map((id) => {
           if (!layout.collapse) {
@@ -321,7 +377,7 @@ export function PinnedView(): JSX.Element {
         })}
 
         {/* minimizados: uma lingueta na borda do ecrã; clicar volta a mostrar */}
-        {showPinned && !chatting && layout.minimized.filter((id) => layout.widgets[id].pinned).map((id) => {
+        {showPinned && !chatting && layout.minimized.filter((id) => layout.widgets[id].pinned || (id === 'musica' && layout.island)).map((id) => {
           const left = layout.widgets[id].x <= 50
           return (
             <button key={id} type="button" data-hit="" className="pn-tab ov-fade" data-tab={id} aria-label={`Mostrar ${WIDGET_LABELS[id]}`} title={WIDGET_LABELS[id]}

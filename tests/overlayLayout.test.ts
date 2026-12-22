@@ -47,13 +47,14 @@ describe('overlay à medida: disposição', () => {
     expect(clampPct(NaN, 7)).toBe(7)
   })
 
-  it('a janela dos fixos só faz falta com fixos ou com as mensagens por cima do jogo', () => {
+  it('a janela dos fixos só faz falta com fixos, com a ilha ou com as mensagens por cima do jogo', () => {
     const l = defaultOverlayLayout()
     expect(anyPinned(l)).toBe(true)
     for (const id of OVERLAY_WIDGETS) l.widgets[id].pinned = false
     expect(anyPinned(l)).toBe(false)
     expect(pinnedWanted(l)).toBe(true)
-    expect(pinnedWanted({ ...l, chatToasts: false })).toBe(false)
+    expect(pinnedWanted({ ...l, chatToasts: false })).toBe(true)
+    expect(pinnedWanted({ ...l, chatToasts: false, island: false })).toBe(false)
   })
 
   it('o atalho do chat pode usar Enter', () => {

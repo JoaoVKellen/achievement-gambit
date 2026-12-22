@@ -52,7 +52,7 @@ import { STEAM_STORE_PARTITION, STEAM_TOKEN_URL, parseToken, steamFamilyLogin } 
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import type { Fetch } from './accounts/types'
-import { DATA_CHANGED_CHANNEL, type Appearance } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, type Appearance, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
@@ -162,7 +162,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     log: console.warn,
     changed: () => notifyDataChanged(),
     // mensagem nova: os fixos mostram-na por cima do jogo durante uns segundos
-    onMessage: (friendId) => pinned.send({ kind: 'message', friendId })
+    onMessage: (friendId) => { pinned.send({ kind: 'message', friendId }); overlay.send({ kind: 'message', friendId }) }
   })
   discord = svc
   onReady(svc)
@@ -360,6 +360,14 @@ function startChat(): void {
 }
 const toaster = createToaster({ position: () => readNotificationSettings(db).position, preload: join(__dirname, '../preload/index.js') })
 
+/** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
+function showUnlocks(items: ToastPayload[]): void {
+  const l = readOverlayLayout(db)
+  if (l.island && overlay.isOpen() && l.widgets.musica.overlay) overlay.send({ kind: 'news', items })
+  else if (l.island && !overlay.isOpen() && pinned.isVisible()) pinned.send({ kind: 'news', items })
+  else toaster.show(items)
+}
+
 /**
  * Pop-ups das conquistas desbloqueadas desde a última vez. prime: a primeira recolha completa
  * só marca o que já existe como visto (a biblioteca inteira não vira centenas de pop-ups).
@@ -375,7 +383,7 @@ function flushNotifications(prime = false): void {
       ...(items.length > 0 ? toastsFor(items, dark) : []),
       ...done.map((c) => ({ kind: 'challenge' as const, title: c.title, xp: c.xp, rewardTitle: c.rewardTitle, dark }))
     ]
-    if (toasts.length > 0) toaster.show(toasts)
+    if (toasts.length > 0) showUnlocks(toasts)
   } catch (e) {
     console.warn('Notificações falharam', e)
   }

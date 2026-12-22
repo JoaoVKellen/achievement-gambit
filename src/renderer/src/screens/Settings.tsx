@@ -708,6 +708,14 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
           <span style={{ fontSize: 13, color: t.sub }}>Abre o overlay para arrastares cada widget para onde quiseres.</span>
         </div>
         <label style={check}>
+          <input type="checkbox" checked={l.island} onChange={(e) => save({ ...l, island: e.target.checked })} />
+          Ilha no jogo
+        </label>
+        <p style={sub}>
+          Uma pílula com a nota musical fica por cima do jogo, no sítio do widget da música. Cresce para mostrar conquistas, mensagens do Discord e a música que começa.
+          Desligada, as conquistas aparecem no pop-up do canto.
+        </p>
+        <label style={check}>
           <input type="checkbox" checked={l.followLight} onChange={(e) => save({ ...l, followLight: e.target.checked })} />
           Seguir a luz do jogo
         </label>
@@ -752,7 +760,7 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
           <span style={{ fontSize: 14, fontWeight: 600 }}>Chat do Discord</span>
           <label style={check}>
             <input type="checkbox" checked={l.chatToasts} onChange={(e) => save({ ...l, chatToasts: e.target.checked })} />
-            Mostrar mensagens novas por cima do jogo durante 6 s
+            Mostrar mensagens novas por cima do jogo durante uns segundos
           </label>
           <HotkeyField label="Escrever no chat" value={l.chatHotkey} fallback={DEFAULT_CHAT_HOTKEY} buttonLabel="Mudar atalho do chat" testId="chat-hotkey"
             onSave={async (a) => {

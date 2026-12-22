@@ -1,5 +1,6 @@
 import { BrowserWindow, globalShortcut, screen } from 'electron'
 import { join } from 'path'
+import { OVERLAY_LEAVE_MS } from '../../shared/overlayLayout'
 import { DATA_CHANGED_CHANNEL, OVERLAY_EVENT_CHANNEL, type OverlayEvent } from '../../shared/api'
 
 export interface Overlay {
@@ -8,6 +9,7 @@ export interface Overlay {
   open(e?: OverlayEvent): void
   hide(): void
   isOpen(): boolean
+  send(e: OverlayEvent): void
   /** fecha de vez (a janela principal fechou) */
   destroy(): void
   /** o ecrã onde está à vista, ou null */
@@ -28,6 +30,9 @@ export function createOverlay(opts: {
   keepWindow?(): boolean
 }): Overlay {
   let win: BrowserWindow | null = null
+  /** a fechar: a janela ainda se vê enquanto os widgets voltam para a ilha, mas já não apanha nada */
+  let leaving: ReturnType<typeof setTimeout> | null = null
+  const stay = (): boolean => { if (!leaving) return false; clearTimeout(leaving); leaving = null; return true }
 
   function make(): BrowserWindow {
     const w = new BrowserWindow({
@@ -46,7 +51,7 @@ export function createOverlay(opts: {
       thickFrame: false,
       show: false,
       title: 'Achievement Gambit',
-      webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
+      webPreferences: { preload: opts.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' }
     })
     w.setAlwaysOnTop(true, 'screen-saver')
     w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
@@ -57,7 +62,7 @@ export function createOverlay(opts: {
     })
     // clicar noutra janela (o jogo) fecha o overlay, como no iOS
     w.on('blur', () => hide())
-    w.on('closed', () => { if (win === w) win = null })
+    w.on('closed', () => { if (win === w) { stay(); win = null } })
     const dev = process.env['ELECTRON_RENDERER_URL']
     if (dev) void w.loadURL(`${dev}?overlay=1`)
     else void w.loadFile(join(__dirname, '../renderer/index.html'), { search: 'overlay=1' })
@@ -67,12 +72,21 @@ export function createOverlay(opts: {
   function show(then?: () => void): void {
     if (!win || win.isDestroyed()) win = make()
     const w = win
+    if (stay()) {
+      // voltou a abrir a meio da saída: os widgets dão meia volta, na mesma janela
+      w.setIgnoreMouseEvents(false)
+      send({ kind: 'opening' })
+      w.focus()
+      then?.()
+      return
+    }
     const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
     w.setBounds(bounds)
     // os dados (sessão, conquistas) refrescam a cada abertura
     w.webContents.send(DATA_CHANGED_CHANNEL)
     const reveal = (): void => {
       if (w.isDestroyed()) return
+      w.setIgnoreMouseEvents(false)
       w.show()
       // no Windows, com escalas diferentes entre ecrãs, o tamanho dado à janela escondida pode sair
       // errado (fica maior que o ecrã e o conteúdo sai pelas bordas): volta a pôr depois de mostrar
@@ -87,24 +101,40 @@ export function createOverlay(opts: {
 
   function hide(): void {
     if (!win || win.isDestroyed()) return
+    if (leaving) return
+    if (!win.isVisible()) { gone(); return }
+    const w = win
+    leaving = setTimeout(gone, OVERLAY_LEAVE_MS)
+    send({ kind: 'closing' })
+    // o rato e o teclado voltam logo ao jogo, sem esperar pela animação
+    w.setIgnoreMouseEvents(true)
+    w.blur()
+  }
+
+  /** acabou a saída: esconde a janela (ou fecha-a de vez, sem janela principal) */
+  function gone(): void {
+    leaving = null
+    if (!win || win.isDestroyed()) return
+    const seen = win.isVisible()
     if (opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; opts.onHide?.(); return }
-    if (win.isVisible()) { win.hide(); opts.onHide?.() }
+    if (seen) { win.hide(); opts.onHide?.() }
   }
 
   const send = (e: OverlayEvent): void => { if (win && !win.isDestroyed()) win.webContents.send(OVERLAY_EVENT_CHANNEL, e) }
 
   return {
     toggle() {
-      if (win && !win.isDestroyed() && win.isVisible()) hide()
+      if (win && !win.isDestroyed() && win.isVisible() && !leaving) hide()
       else show()
     },
     open(e) {
-      if (win && !win.isDestroyed() && win.isVisible()) { win.focus(); if (e) send(e) }
+      if (win && !win.isDestroyed() && win.isVisible() && !leaving) { win.focus(); if (e) send(e) }
       else show(e ? () => send(e) : undefined)
     },
     hide,
-    isOpen: () => !!win && !win.isDestroyed() && win.isVisible(),
-    destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null },
+    isOpen: () => !!win && !win.isDestroyed() && win.isVisible() && !leaving,
+    send,
+    destroy() { stay(); if (win && !win.isDestroyed()) win.destroy(); win = null },
     displayId: () => (win && !win.isDestroyed() && win.isVisible() ? screen.getDisplayMatching(win.getBounds()).id : null)
   }
 }

@@ -354,6 +354,10 @@ export interface OverlayView {
  * message = chegou uma mensagem do Discord.
  */
 export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'chat-end' } | { kind: 'message'; friendId: string }
+  /** o overlay vai fechar (os widgets voltam para a ilha) ou voltou a abrir a meio */
+  | { kind: 'closing' } | { kind: 'opening' }
+  /** conquistas e desafios para a ilha mostrar */
+  | { kind: 'news'; items: ToastPayload[] }
 
 export type MediaCommand = 'toggle' | 'next' | 'previous'
 /** O que está a tocar, lido da sessão de multimédia do Windows. */
