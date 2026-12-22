@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
+import { earnedTag } from '../../shared/profileTags'
 import { useTheme } from './theme'
 
 const icons = import.meta.glob('./assets/perfil/icones/*.webp', { eager: true, import: 'default' }) as Record<string, string>
@@ -10,16 +11,16 @@ export const emblemSrc = (key: string): string | undefined => icons[`./assets/pe
 export const medalSrc = (key: string): string | undefined => medals[`./assets/perfil/medalhas/${key}.webp`]
 export const bannerSrc = (key: string): string | undefined => banners[`./assets/perfil/banners/${key}.webp`]
 export const emblemName = (key: string): string => EMBLEMS.find((e) => e.key === key)?.name ?? key
-export const tagName = (key: string): string => TAGS.find((e) => e.key === key)?.name ?? key
+export const tagName = (key: string): string => TAGS.find((e) => e.key === key)?.name ?? earnedTag(key)?.name ?? key
 
-/** Etiqueta pequena: cápsula de 24 px com contorno colorido e fundo transparente. */
-export function Tag({ k }: { k: string }): JSX.Element {
+/** Etiqueta pequena: cápsula de 24 px com contorno colorido e fundo transparente. As mais difíceis têm um brilho a passar (still: parada). */
+export function Tag({ k, still = false }: { k: string; still?: boolean }): JSX.Element {
   const t = useTheme()
   const c = TAG_COLORS[k] ?? '#A3A8B5'
   // no tema claro o texto escurece para manter o contraste
   const fg = t.dark ? c : `color-mix(in srgb, ${c} 45%, #1E2128)`
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: 999, boxSizing: 'border-box', border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg, fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
+    <span className={!still && earnedTag(k)?.hard ? 'ag-tag-hard' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: 999, boxSizing: 'border-box', border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg, fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
       <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: c }} />
       {tagName(k)}
     </span>

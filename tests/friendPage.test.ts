@@ -7,7 +7,7 @@ import { buildFriendPage } from '../src/main/discord/profilePayload'
 describe('cleanFriendPage', () => {
   it('fica só com o que se conhece, com limites', () => {
     const p = cleanFriendPage({
-      name: 'x'.repeat(100), emblem: 'coroa', tags: ['bronze-folha', 'nao-existe', 'bronze-folha'],
+      name: 'x'.repeat(100), emblem: 'coroa', tags: ['bronze-folha', 'nao-existe', 'coruja'],
       custom: { accent: 'violeta', background: 'imagem', order: ['vitrine', 'pet'], hidden: ['mapa', 'qualquer', 'pet'] },
       banner: { kind: 'file', url: 'javascript:alert(1)' }, avatarUrl: 'https://avatars.steamstatic.com/a.jpg',
       backgroundUrl: 'data:image/svg+xml;base64,PHN2Zz4=', linked: ['steam', 'caixa'], steamKey: 'nunca',
@@ -21,7 +21,7 @@ describe('cleanFriendPage', () => {
     })!
     expect(p.name).toHaveLength(40)
     expect(p.emblem).toBe('coroa')
-    expect(p.tags).toEqual(['bronze-folha'])
+    expect(p.tags).toEqual(['bronze-folha', 'coruja'])
     expect(p.custom).toMatchObject({ accent: 'violeta', background: 'imagem', hidden: ['mapa'] })
     // amigos com versões até à 0.19.3 ainda mandam a secção do pet: ignora-se
     expect(p.custom.order).not.toContain('pet')
@@ -74,7 +74,7 @@ describe('buildFriendPage', () => {
   it('toda a personalização chega igual ao amigo', () => {
     const db = openDatabase(':memory:')
     const custom = {
-      accent: '#12ABEF', background: 'banner', blur: 12, frame: 'metal', bannerY: 80, bannerDark: 40, displayName: 'Kellen',
+      accent: '#12ABEF', background: 'banner', blur: 12, frame: 'metal', bannerY: 80, bannerDark: 40, bannerFx: 'brasas', displayName: 'Kellen',
       order: ['vitrine', 'numeros', 'completos', 'destaque', 'mapa', 'rara', 'lojas', 'atividade'], hidden: ['mapa'], optIn: []
     }
     repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))

@@ -1,10 +1,14 @@
 /** Emblemas, etiquetas, títulos, medalhas e banners do perfil (imagens feitas com o Nano Banana, dentro da app). */
 
+import { EARNED_TAGS } from './profileTags'
+
 export interface LookItem {
   key: string
   name: string
   /** nível a partir do qual fica disponível */
   level: number
+  /** em vez do nível, abre com esta etiqueta ganha */
+  tag?: string
 }
 
 export const EMBLEMS: LookItem[] = [
@@ -40,6 +44,9 @@ export const TAGS: LookItem[] = [
   { key: 'aurora-cometa', name: 'Lendário', level: 25 },
   { key: 'platina-diamante', name: 'Platina', level: 30 }
 ]
+
+/** Todas as etiquetas que um perfil pode mostrar: as do nível e as ganhas a jogar. */
+export const isTag = (key: unknown): key is string => TAGS.some((t) => t.key === key) || EARNED_TAGS.some((t) => t.key === key)
 
 export const MAX_TAGS = 3
 
@@ -77,9 +84,13 @@ export const TITLE_EFFECTS: LookItem[] = [
   { key: 'liso', name: 'Liso', level: 1 },
   { key: 'metal', name: 'Metálico', level: 10 },
   { key: 'halo', name: 'Halo', level: 20 },
+  { key: 'neon', name: 'Néon', level: 15 },
   { key: 'brilho', name: 'Brilho', level: 30 },
+  { key: 'gelo', name: 'Gelado', level: 40 },
   { key: 'brasa', name: 'Brasa', level: 50 },
-  { key: 'prisma', name: 'Prismático', level: 80 }
+  { key: 'prisma', name: 'Prismático', level: 80 },
+  { key: 'falha', name: 'Falha', level: 1, tag: 'meia-noite' },
+  { key: 'ouro', name: 'Ouro líquido', level: 1, tag: 'fora-de-serie' }
 ]
 
 export const MAX_CUSTOM_TITLE = 24
@@ -105,7 +116,8 @@ export const TAG_COLORS: Record<string, string> = {
   'gelo-floco': '#9BD3FF',
   'lava-chama': '#FF9A5C',
   'aurora-cometa': '#6FD6C4',
-  'platina-diamante': '#DDE3EE'
+  'platina-diamante': '#DDE3EE',
+  ...Object.fromEntries(EARNED_TAGS.map((t) => [t.key, t.color]))
 }
 
 /** Ficheiros aceites para banner e avatar: até 8 MB. */

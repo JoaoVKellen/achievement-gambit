@@ -85,3 +85,13 @@ describe('som do pop-up', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('pop-up das etiquetas', () => {
+  it('uma mostra o nome; várias juntam-se num só aviso', () => {
+    const { rerender } = render(<ToastView toast={{ kind: 'tag', names: ['Coruja'], dark: true }} />)
+    expect(screen.getByRole('status').textContent).toContain('Etiqueta novaCoruja')
+    rerender(<ToastView toast={{ kind: 'tag', names: ['Coruja', 'Coroado'], dark: true }} />)
+    expect(screen.getByRole('status').textContent).toContain('Ganhaste 2 etiquetas')
+    expect(readToast(`?toast=${encodeURIComponent('{"kind":"tag","names":["Coruja"],"dark":true}')}`)).toMatchObject({ kind: 'tag' })
+  })
+})

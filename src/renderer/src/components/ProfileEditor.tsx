@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MediaKind, ProfileView } from '../../../shared/api'
 import {
-  ACCENT_SWATCHES, AVATAR_FRAMES, DEFAULT_PROFILE_CUSTOM, MAX_DISPLAY_NAME, MAX_PAGE_BLUR, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
+  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, DEFAULT_PROFILE_CUSTOM, MAX_DISPLAY_NAME, MAX_PAGE_BLUR, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
   type AvatarFrame, type ProfileCustom, type SectionKey
 } from '../../../shared/profileCustom'
 import { BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
+import { EARNED_TAGS, TAG_GROUPS, isOpen, needText, type EarnedTag, type Unlockable } from '../../../shared/profileTags'
 import { api } from '../data'
+import { fmtNum } from '../format'
 import { glass } from '../glass'
 import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc } from '../look'
 import { useTheme, type Theme } from '../theme'
 import { IconImage, IconLock } from './Icons'
 import { Slider as SlidingPill } from './motion'
+import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
 import { TITLE_BAR_HEIGHT } from './TitleBar'
 
 /** Gradientes dos banners pré-definidos (o "montanhas" é uma imagem). */
@@ -42,13 +45,23 @@ export function levelMetal(level: number): string | null {
 }
 
 /** Moldura à volta da foto: fundo do anel e se gira. Molduras bloqueadas caem para "Cor do perfil". */
-export function frameLook(frame: AvatarFrame, t: Theme, level: number): { background: string; spin: boolean; glow: string } {
+export function frameLook(frame: AvatarFrame, t: Theme, level: number): { background: string; spin: boolean; glow: string; seconds?: number } {
   const f = AVATAR_FRAMES.find((x) => x.key === frame)
   const k = f && f.level <= level ? frame : 'cor'
   if (k === 'nenhuma') return { background: 'transparent', spin: false, glow: 'none' }
   if (k === 'metal') {
     const [a, b] = METALS[levelMetal(level) ?? ''] ?? METALS.Prata
     return { background: `linear-gradient(140deg, ${a} 0%, ${b} 45%, ${a} 70%, ${b} 100%)`, spin: false, glow: '0 4px 14px rgba(0,0,0,0.35)' }
+  }
+  if (k === 'orbita') return { background: `${t.accentText}66`, spin: false, glow: 'none' }
+  if (k === 'fogo') {
+    return { background: 'conic-gradient(#FF6A2B,#FFD36B,#FF6A2B,#C22E10,#FFB443,#FF6A2B,#FFE6A8,#C22E10,#FF6A2B)', spin: true, seconds: 3, glow: '0 0 22px rgba(255,110,40,0.75)' }
+  }
+  if (k === 'gelo') {
+    return { background: 'conic-gradient(#fff,#9BD3FF,#4F8FCB,#E8F6FF,#9BD3FF,#fff,#5FA3DA,#D5EEFF,#fff)', spin: true, seconds: 14, glow: '0 0 20px rgba(155,211,255,0.6)' }
+  }
+  if (k === 'chifres') {
+    return { background: 'conic-gradient(#94701F,#FFEBB0,#C9962F,#94701F,#F7D774,#FFF7DA,#94701F)', spin: false, glow: '0 0 18px rgba(232,194,106,0.5)' }
   }
   if (k === 'aura') {
     return { background: `conic-gradient(from 0deg, ${t.accentText}, ${t.accentBtn}, rgba(255,255,255,0.85), ${t.accentText})`, spin: true, glow: `0 0 22px ${t.accentText}66` }
@@ -62,7 +75,7 @@ export const EDITOR_CSS = `
 .pf-range{width:100%;accent-color:var(--pf-acc)}
 .pf-sec[data-drag="1"]{opacity:.55}
 @media (prefers-reduced-motion: reduce){.pf-spin{animation:none}}
-`
+${EFFECTS_CSS}`
 
 export function readAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -78,6 +91,16 @@ export function readAsBase64(file: File): Promise<string> {
 
 function selected(t: Theme, on: boolean): CSSProperties {
   return { border: `1px solid ${on ? t.ring : t.sep}`, background: on ? t.accentSoft : 'transparent' }
+}
+
+/** O que abre esta escolha (nível ou etiqueta), com cadeado enquanto está fechada. */
+function Need({ x, locked, text }: { x: Unlockable; locked: boolean; text?: string }): JSX.Element {
+  const t = useTheme()
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>
+      {locked && <IconLock size={11} />}{!locked && text ? text : x.tag || x.level > 1 ? needText(x) : 'Sempre'}
+    </span>
+  )
 }
 
 function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): JSX.Element {
@@ -125,9 +148,10 @@ function Slider({ label, value, min, max, unit, disabled = false, onChange }: {
 const TABS = [
   { key: 'aspeto', name: 'Aspeto' },
   { key: 'titulo', name: 'Título' },
+  { key: 'etiquetas', name: 'Etiquetas' },
   { key: 'seccoes', name: 'Secções' }
 ] as const
-type Tab = (typeof TABS)[number]['key']
+export type EditorTab = (typeof TABS)[number]['key']
 
 export interface EditorProps {
   data: ProfileView
@@ -143,13 +167,15 @@ export interface EditorProps {
   removeMedia: (kind: MediaKind) => void
   /** arte do jogo favorito, para a amostra "Do jogo" */
   gameArt: string | null
+  /** separador com que abre */
+  startTab?: EditorTab
   onDone: () => void
 }
 
 /** Editor do perfil (v14): painel à direita, com o perfil à vista ao lado. */
 export function ProfileEditor(p: EditorProps): JSX.Element {
   const t = useTheme()
-  const [tab, setTab] = useState<Tab>('aspeto')
+  const [tab, setTab] = useState<EditorTab>(p.startTab ?? 'aspeto')
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const onTabKey = (e: React.KeyboardEvent, i: number): void => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -168,7 +194,7 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
       <section id="personalizar" aria-labelledby="pers-h" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', borderRadius: 20, overflow: 'hidden', ...glass(t), ['--pf-acc' as string]: t.accentText }}>
         <div style={{ padding: '18px 18px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <h2 id="pers-h" style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>Personalizar perfil</h2>
-          <span style={{ fontSize: 12, color: t.sub }}>Vês cada mudança logo no perfil. O que estiver bloqueado abre com o nível.</span>
+          <span style={{ fontSize: 12, color: t.sub }}>Vês cada mudança logo no perfil. O que estiver bloqueado abre com o nível ou com uma etiqueta.</span>
         </div>
         <div role="tablist" aria-label="Partes do perfil" style={{ position: 'relative', display: 'flex', gap: 4, margin: '0 18px', padding: 3, borderRadius: 12, background: t.dark ? 'rgba(0,0,0,0.25)' : 'rgba(20,26,40,0.07)' }}>
           <SlidingPill style={{ borderRadius: 8, background: t.accentBtn }} />
@@ -189,6 +215,7 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 22 }}>
           {tab === 'aspeto' && <LookTab {...p} />}
           {tab === 'titulo' && <TitleTab {...p} />}
+          {tab === 'etiquetas' && <TagsTab {...p} />}
           {tab === 'seccoes' && <SectionsTab {...p} />}
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${t.sep}` }}>
@@ -293,6 +320,22 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
         <Slider label="Escurecer" value={custom.bannerDark} min={0} max={70} unit="%" onChange={(v) => set({ bannerDark: v })} />
       </Block>
 
+      <Block title="Efeito do banner">
+        <div role="radiogroup" aria-label="Efeito do banner" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {BANNER_EFFECTS.map((f) => {
+            const locked = !isOpen(f, data.level, data.earnedTags)
+            const on = custom.bannerFx === f.key
+            return (
+              <button key={f.key} type="button" role="radio" aria-checked={on} disabled={locked} aria-label={locked ? `${f.name}: abre com ${needText(f)}` : f.name} onClick={() => set({ bannerFx: f.key })}
+                style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px', borderRadius: 12, ...selected(t, on), color: locked ? t.sub : t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.6 : 1 }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>{f.name}</span>
+                <Need x={f} locked={locked} />
+              </button>
+            )
+          })}
+        </div>
+      </Block>
+
       <Block title="Foto">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" aria-pressed={!data.customAvatarUrl} onClick={() => removeMedia('avatar')}
@@ -306,26 +349,24 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
       <Block title="Moldura da foto">
         <div role="radiogroup" aria-label="Moldura da foto" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {AVATAR_FRAMES.map((f) => {
-            const locked = f.level > data.level
+            const locked = !isOpen(f, data.level, data.earnedTags)
             const on = custom.frame === f.key
             const look = frameLook(f.key, t, Math.max(data.level, f.level))
             const metal = f.key === 'metal' ? levelMetal(data.level) : null
             return (
               <button
                 key={f.key} type="button" role="radio" aria-checked={on} disabled={locked}
-                aria-label={locked ? `${f.name}: abre no nível ${f.level}` : f.name}
+                aria-label={locked ? (f.tag ? `${f.name}: abre com ${needText(f)}` : `${f.name}: abre no nível ${f.level}`) : f.name}
                 onClick={() => set({ frame: f.key })}
                 style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, ...selected(t, on), color: locked ? t.sub : t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.55 : 1 }}
               >
-                <span aria-hidden="true" style={{ position: 'relative', width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', boxShadow: look.glow }}>
-                  <span className={look.spin ? 'pf-spin' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: look.background, border: f.key === 'nenhuma' ? `1px dashed ${t.sep}` : 0, boxSizing: 'border-box' }} />
+                <span aria-hidden="true" style={{ position: 'relative', width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', boxShadow: look.glow, border: f.key === 'nenhuma' ? `1px dashed ${t.sep}` : 0, boxSizing: 'border-box' }}>
+                  <FrameRing frame={f.key} look={look} size={34} />
                   <span style={{ position: 'absolute', inset: 4, borderRadius: '50%', background: t.dark ? '#2A2E38' : '#C9CED8' }} />
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <span style={{ fontSize: 13, fontWeight: 600 }}>{f.name}</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>
-                    {locked ? <><IconLock size={11} />Nível {f.level}</> : metal ? metal : f.level > 1 ? `Nível ${f.level}` : 'Sempre'}
-                  </span>
+                  <Need x={f} locked={locked} text={metal ?? undefined} />
                 </span>
               </button>
             )
@@ -336,7 +377,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
   )
 }
 
-/* ───────────── Título: nome, título, efeito, emblema, etiquetas ───────────── */
+/* ───────────── Título: nome, título, efeito, emblema ───────────── */
 
 function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorProps): JSX.Element {
   const t = useTheme()
@@ -345,10 +386,6 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
   const [own, setOwn] = useState(data.titleCustom && data.title ? data.title : '')
   const shownTitle = data.title ?? ''
   const saveName = (): void => { if (name.trim() !== custom.displayName) onCustom({ ...custom, displayName: name.trim() }) }
-  const toggleTag = (k: string): void => {
-    if (tags.includes(k)) onLook(emblem, tags.filter((x) => x !== k))
-    else if (tags.length < MAX_TAGS) onLook(emblem, [...tags, k])
-  }
   const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '0 10px', borderRadius: 12, font: 'inherit', fontSize: 13, textAlign: 'left' }
   return (
     <>
@@ -400,19 +437,17 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
       <Block title="Efeito do título">
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {TITLE_EFFECTS.map((e) => {
-            const locked = e.level > data.level
+            const locked = !isOpen(e, data.level, data.earnedTags)
             const on = data.titleEffect === e.key
             return (
               <button
                 key={e.key} type="button" disabled={locked} aria-pressed={on}
-                aria-label={locked ? `Efeito ${e.name}: abre no nível ${e.level}` : `Usar o efeito ${e.name}`}
+                aria-label={locked ? (e.tag ? `Efeito ${e.name}: abre com ${needText(e)}` : `Efeito ${e.name}: abre no nível ${e.level}`) : `Usar o efeito ${e.name}`}
                 onClick={() => run(api().setTitleEffect(e.key), 'o efeito')}
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '10px 12px', borderRadius: 12, ...selected(t, on), color: t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.6 : 1 }}
               >
                 <TitleText text={e.name} effect={e.key} size={15} />
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: t.sub }}>
-                  {locked && <IconLock size={11} />}{e.level > 1 ? `Nível ${e.level}` : 'Sempre'}
-                </span>
+                <Need x={e} locked={locked} />
               </button>
             )
           })}
@@ -438,19 +473,60 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
           })}
         </div>
       </Block>
+    </>
+  )
+}
 
-      <Block title="Etiquetas" hint={`${tags.length} de ${MAX_TAGS} escolhidas`}>
+/* ───────────── Etiquetas: as do nível e as que se ganham a jogar ───────────── */
+
+function TagsTab({ data, emblem, tags, onLook }: EditorProps): JSX.Element {
+  const t = useTheme()
+  const toggleTag = (k: string): void => {
+    // com as três escolhidas, a nova entra e sai a mais antiga
+    onLook(emblem, tags.includes(k) ? tags.filter((x) => x !== k) : [...tags, k].slice(-MAX_TAGS))
+  }
+  const row = (g: EarnedTag): JSX.Element => {
+    const earned = data.earnedTags.includes(g.key)
+    const hidden = !earned && g.group === 'secretas'
+    const on = tags.includes(g.key)
+    const now = data.tagProgress[g.key] ?? 0
+    const left = `${fmtNum(now)} de ${fmtNum(g.target)}`
+    return (
+      <button
+        key={g.key} type="button" role="checkbox" aria-checked={on} disabled={!earned}
+        aria-label={hidden ? 'Etiqueta secreta, por descobrir' : earned ? g.name : `${g.name}: ${g.how}, ${left}`}
+        onClick={() => toggleTag(g.key)}
+        style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderRadius: 12, ...selected(t, on), color: t.text, font: 'inherit', textAlign: 'left', cursor: earned ? 'pointer' : 'not-allowed' }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+          {hidden
+            ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: 999, boxSizing: 'border-box', border: `1px dashed ${t.sep}`, fontSize: 12, fontWeight: 600, color: t.sub }}><IconLock size={11} />Secreta</span>
+            : <span style={{ opacity: earned ? 1 : 0.55, filter: earned ? undefined : 'grayscale(0.7)' }}><Tag k={g.key} still={!earned} /></span>}
+          {!hidden && <span style={{ fontSize: 11, color: earned ? t.green : t.sub, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{earned ? 'Ganha' : left}</span>}
+        </span>
+        <span style={{ fontSize: 12, lineHeight: 1.35, color: t.sub }}>{hidden ? 'Descobre-se a jogar.' : g.how}</span>
+      </button>
+    )
+  }
+  return (
+    <>
+      <p style={{ margin: 0, fontSize: 12, color: t.sub }}>{tags.length} de {MAX_TAGS} no perfil · {data.earnedTags.length} de {EARNED_TAGS.length} ganhas a jogar</p>
+      {TAG_GROUPS.map((group) => (
+        <Block key={group.key} title={group.name}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{EARNED_TAGS.filter((g) => g.group === group.key).map(row)}</div>
+        </Block>
+      ))}
+      <Block title="Com o nível">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {TAGS.map((g) => {
             const locked = g.level > data.level
             const on = tags.includes(g.key)
-            const full = !on && tags.length >= MAX_TAGS
             return (
               <button
-                key={g.key} type="button" role="checkbox" aria-checked={on} disabled={locked || full}
+                key={g.key} type="button" role="checkbox" aria-checked={on} disabled={locked}
                 aria-label={locked ? `${g.name}: abre no nível ${g.level}` : g.name}
                 onClick={() => toggleTag(g.key)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 4, borderRadius: 999, border: 0, background: on ? t.accentSoft : 'transparent', boxShadow: on ? `inset 0 0 0 1px ${t.ring}` : 'none', cursor: locked || full ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : full ? 0.6 : 1, filter: locked ? 'grayscale(0.8)' : undefined, font: 'inherit', color: t.sub, fontSize: 11 }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 4, borderRadius: 999, border: 0, background: on ? t.accentSoft : 'transparent', boxShadow: on ? `inset 0 0 0 1px ${t.ring}` : 'none', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.45 : 1, filter: locked ? 'grayscale(0.8)' : undefined, font: 'inherit', color: t.sub, fontSize: 11 }}
               >
                 <Tag k={g.key} />{locked && <span style={{ paddingRight: 6 }}>Nv. {g.level}</span>}
               </button>

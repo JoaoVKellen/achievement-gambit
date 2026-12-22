@@ -9,6 +9,7 @@ import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Rarest, RecentFeed, Showcase, StoreHours, artOf
 } from '../components/ProfileSections'
 import { EDITOR_CSS, frameLook } from '../components/ProfileEditor'
+import { FrameRing } from '../components/ProfileEffects'
 import { IconChat } from '../components/Icons'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { pane } from '../glass'
@@ -142,7 +143,7 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
       {back}
       <section aria-label={`Perfil de ${name}`} style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
-          <Banner banner={fp.banner} y={c.bannerY} dark={c.bannerDark} editing={false} onFrame={() => undefined} />
+          <Banner banner={fp.banner} y={c.bannerY} dark={c.bannerDark} fx={c.bannerFx} editing={false} onFrame={() => undefined} />
           {medals.length > 0 && (
             <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
@@ -153,7 +154,7 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
         </div>
         <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
           <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', boxShadow: frame.glow }}>
-            <div aria-hidden="true" className={frame.spin ? 'pf-spin' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: frame.background }} />
+            <FrameRing frame={c.frame} look={frame} size={102} />
             <div style={{ position: 'relative' }}>
               <Avatar url={fp.avatarUrl ?? profile.discordAvatarUrl ?? friend.avatarUrl} name={name} emblem={fp.emblem} size={96} />
             </div>

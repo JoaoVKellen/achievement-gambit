@@ -225,6 +225,25 @@ describe('perfil v2', () => {
     expect((await h.getProfile()).titleEffect).toBe('liso')
   })
 
+  it('o que abre com uma etiqueta só se usa depois de a ganhar', async () => {
+    const custom = (await h.getProfile()).custom
+    await expect(h.setProfileLook({ emblem: null, tags: ['coroado'] })).rejects.toThrow('Etiqueta não disponível')
+    await expect(h.setTitleEffect('ouro')).rejects.toThrow()
+    await expect(h.setProfileCustom({ ...custom, bannerFx: 'ouro' })).rejects.toThrow('Etiqueta Coroado')
+    await expect(h.setProfileCustom({ ...custom, frame: 'chifres' })).rejects.toThrow('Etiqueta Realeza')
+    await expect(h.setProfileCustom({ ...custom, bannerFx: 'estrelas' })).rejects.toThrow('Nível 15')
+    await h.setProfileCustom({ ...custom, bannerFx: 'neve' })
+    repo.setSyncState(db, 'tags_earned', JSON.stringify(['coroado', 'realeza', 'fora-de-serie']))
+    repo.setSyncState(db, 'tags_unseen', JSON.stringify(['coroado']))
+    await h.setProfileLook({ emblem: null, tags: ['coroado'] })
+    await h.setTitleEffect('ouro')
+    await h.setProfileCustom({ ...custom, bannerFx: 'ouro', frame: 'chifres' })
+    const p = await h.getProfile()
+    expect(p).toMatchObject({ tags: ['coroado'], titleEffect: 'ouro', custom: { bannerFx: 'ouro', frame: 'chifres' }, newTags: ['coroado'] })
+    await h.markTagsSeen()
+    expect((await h.getProfile()).newTags).toEqual([])
+  })
+
   it('banner pré-definido, ficheiro do jogador e avatar', async () => {
     const { mkdtempSync, readdirSync } = await import('fs')
     const { tmpdir } = await import('os')

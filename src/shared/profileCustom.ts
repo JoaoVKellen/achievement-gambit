@@ -4,6 +4,7 @@
  */
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import type { LookItem } from './profileLook'
+import { isOpen, needText } from './profileTags'
 
 export interface AccentSwatch { key: string; name: string; text: string; button: string }
 
@@ -27,12 +28,27 @@ export const PAGE_BACKGROUNDS: { key: PageBackground; name: string }[] = [
   { key: 'imagem', name: 'Imagem ou GIF teu' }
 ]
 
-export type AvatarFrame = 'nenhuma' | 'cor' | 'metal' | 'aura'
+export type AvatarFrame = 'nenhuma' | 'cor' | 'metal' | 'aura' | 'orbita' | 'gelo' | 'fogo' | 'chifres'
 export const AVATAR_FRAMES: (LookItem & { key: AvatarFrame })[] = [
   { key: 'nenhuma', name: 'Nenhuma', level: 1 },
   { key: 'cor', name: 'Cor do perfil', level: 1 },
   { key: 'metal', name: 'Metal do nível', level: 10 },
-  { key: 'aura', name: 'Aura animada', level: 50 }
+  { key: 'orbita', name: 'Órbita', level: 20 },
+  { key: 'aura', name: 'Aura animada', level: 50 },
+  { key: 'gelo', name: 'Gelo', level: 1, tag: 'olho-de-lince' },
+  { key: 'fogo', name: 'Fogo', level: 1, tag: 'mes-de-ferro' },
+  { key: 'chifres', name: 'Chifres de ouro', level: 1, tag: 'realeza' }
+]
+
+/** O que cai ou brilha por cima do banner. */
+export type BannerEffect = 'nada' | 'neve' | 'estrelas' | 'chuva' | 'brasas' | 'ouro'
+export const BANNER_EFFECTS: (LookItem & { key: BannerEffect })[] = [
+  { key: 'nada', name: 'Nenhum', level: 1 },
+  { key: 'neve', name: 'Neve', level: 1 },
+  { key: 'estrelas', name: 'Estrelas', level: 15 },
+  { key: 'chuva', name: 'Chuva', level: 1, tag: 'coruja' },
+  { key: 'brasas', name: 'Brasas', level: 1, tag: 'semana-cheia' },
+  { key: 'ouro', name: 'Chuva de ouro', level: 1, tag: 'coroado' }
 ]
 
 export type SectionKey = 'numeros' | 'destaque' | 'rara' | 'vitrine' | 'mapa' | 'lojas' | 'atividade' | 'completos'
@@ -69,6 +85,7 @@ export interface ProfileCustom {
   bannerY: number
   /** escurecer o banner, 0 a 70 % */
   bannerDark: number
+  bannerFx: BannerEffect
   /** vazio: usa o nome da Steam */
   displayName: string
   order: SectionKey[]
@@ -78,7 +95,7 @@ export interface ProfileCustom {
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
-  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: []
+  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: []
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -127,6 +144,7 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     frame: AVATAR_FRAMES.some((f) => f.key === o.frame) ? (o.frame as AvatarFrame) : d.frame,
     bannerY: clamp(o.bannerY, 0, 100, d.bannerY),
     bannerDark: clamp(o.bannerDark, 0, 70, d.bannerDark),
+    bannerFx: BANNER_EFFECTS.some((f) => f.key === o.bannerFx) ? (o.bannerFx as BannerEffect) : d.bannerFx,
     displayName: cleanDisplayName(o.displayName),
     order: cleanOrder(o.order),
     hidden: [...new Set([...hiddenSaved, ...OPT_IN_SECTIONS.filter((k) => !optIn.includes(k))])],
@@ -134,15 +152,18 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
   }
 }
 
-/** Valida o que vem do ecrã antes de guardar; recusa molduras ainda bloqueadas. */
-export function checkProfileCustom(c: unknown, level: number): ProfileCustom {
+/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. */
+export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = []): ProfileCustom {
   if (!c || typeof c !== 'object') throw new Error('Personalização inválida')
   const o = c as Record<string, unknown>
   if (!isAccent(o.accent)) throw new Error('Cor inválida')
   if (!PAGE_BACKGROUNDS.some((b) => b.key === o.background)) throw new Error('Fundo inválido')
   const frame = AVATAR_FRAMES.find((f) => f.key === o.frame)
   if (!frame) throw new Error('Moldura inválida')
-  if (frame.level > level) throw new Error(`A moldura ${frame.name} abre no nível ${frame.level}`)
+  if (!isOpen(frame, level, earned)) throw new Error(frame.tag ? `A moldura ${frame.name} abre com: ${needText(frame)}` : `A moldura ${frame.name} abre no nível ${frame.level}`)
+  const fx = BANNER_EFFECTS.find((f) => f.key === (o.bannerFx ?? 'nada'))
+  if (!fx) throw new Error('Efeito do banner inválido')
+  if (!isOpen(fx, level, earned)) throw new Error(`O efeito ${fx.name} abre com: ${needText(fx)}`)
   if (typeof o.displayName === 'string' && o.displayName.trim().length > MAX_DISPLAY_NAME) throw new Error(`O nome tem no máximo ${MAX_DISPLAY_NAME} caracteres`)
   // o ecrã liga e desliga as secções só por hidden: as opcionais que não estão lá ficam ligadas
   const hidden = Array.isArray(o.hidden) ? o.hidden : []

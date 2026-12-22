@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { BannerEffect } from '../../../shared/profileCustom'
 import type { AccountId, BannerView, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
 import { MAX_BIO } from '../../../shared/api'
 import { ProgressBar } from '../components/ProgressBar'
@@ -7,9 +8,10 @@ import type { ScreenName } from '../components/Sidebar'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
 } from '../components/ProfileSections'
-import { BANNER_GRADIENTS, EDITOR_CSS, ProfileEditor, frameLook, readAsBase64 } from '../components/ProfileEditor'
+import { BANNER_GRADIENTS, EDITOR_CSS, ProfileEditor, frameLook, readAsBase64, type EditorTab } from '../components/ProfileEditor'
+import { BannerFx, FrameRing } from '../components/ProfileEffects'
 import { useAmbientArt, useProfileScene } from '../ambient'
-import { MAX_MEDIA_BYTES, recentMedals } from '../../../shared/profileLook'
+import { MAX_MEDIA_BYTES, MAX_TAGS, recentMedals } from '../../../shared/profileLook'
 import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
 import { pane } from '../glass'
 import { Avatar, Tag, TitleText, bannerSrc, medalSrc } from '../look'
@@ -49,6 +51,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const page = useData((a) => a.getProfilePage(), [], 'profilePage')
   const settings = useData((a) => a.getSettings(), [], 'settings')
   const [editing, setEditing] = useState(false)
+  const [startTab, setStartTab] = useState<EditorTab>('aspeto')
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)
   const [tags, setTags] = useState<string[]>([])
@@ -155,9 +158,22 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     <Screen gap={gap} top={24}>
       <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS}</style>
       {message && <p role="alert" style={{ margin: 0, fontSize: 13, color: t.warn }}>{message}</p>}
+      {data.newTags.length > 0 && !editing && (
+        <NewTags
+          keys={data.newTags}
+          // com lugar livre, uma só etiqueta vai logo para o perfil; senão escolhe-se no editor
+          direct={data.newTags.length === 1 && tags.length < MAX_TAGS}
+          onUse={(direct) => {
+            if (direct) saveLook(emblem, [...tags, data.newTags[0]])
+            else { setStartTab('etiquetas'); setEditing(true) }
+            void api().markTagsSeen().catch(() => undefined)
+          }}
+          onClose={() => void api().markTagsSeen().catch(() => undefined)}
+        />
+      )}
       <section aria-label="Cabeçalho do perfil" style={{ borderRadius: 20, overflow: 'hidden', ...pane(t) }}>
         <div style={{ position: 'relative' }}>
-          <Banner banner={data.banner} y={c.bannerY} dark={c.bannerDark} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
+          <Banner banner={data.banner} y={c.bannerY} dark={c.bannerDark} fx={c.bannerFx} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />
           {medals.length > 0 && (
             <div role="group" aria-label="Medalhas de nível" style={{ position: 'absolute', right: 16, top: 14, display: 'flex', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(8,9,12,0.45)', border: '1px solid rgba(255,255,255,0.12)', WebkitBackdropFilter: 'blur(12px)', backdropFilter: 'blur(12px)' }}>
               {medals.map((m) => (
@@ -168,7 +184,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
         </div>
         <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
           <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: -44, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', boxShadow: frame.glow }}>
-            <div aria-hidden="true" className={frame.spin ? 'pf-spin' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: frame.background }} />
+            <FrameRing frame={c.frame} look={frame} size={102} />
             <div style={{ position: 'relative' }}>
               <Avatar url={data.customAvatarUrl ?? data.avatarUrl} name={name} emblem={emblem} size={96} />
             </div>
@@ -186,7 +202,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           <div style={{ paddingTop: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, marginLeft: 'auto' }}>
             <button
               type="button" aria-expanded={editing} aria-controls="personalizar"
-              onClick={() => { setEditing((e) => !e); setMessage(null) }}
+              onClick={() => { setStartTab('aspeto'); setEditing((e) => !e); setMessage(null) }}
               style={{ height: 36, padding: '0 16px', borderRadius: 12, border: `1px solid ${t.edge}`, background: editing ? t.accentBtn : t.fill, color: editing ? '#FFFFFF' : t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               {editing ? 'Concluir' : 'Editar perfil'}
@@ -214,10 +230,28 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     {editing && (
       <ProfileEditor
         data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
-        run={run} upload={upload} removeMedia={removeMedia} gameArt={gameArt} onDone={() => { setEditing(false); setMessage(null) }}
+        run={run} upload={upload} removeMedia={removeMedia} gameArt={gameArt} startTab={startTab} onDone={() => { setEditing(false); setMessage(null) }}
       />
     )}
     </>
+  )
+}
+
+/** Aviso no topo do perfil: etiquetas ganhas que ainda não se viram. */
+function NewTags({ keys, direct, onUse, onClose }: { keys: string[]; direct: boolean; onUse: (direct: boolean) => void; onClose: () => void }): JSX.Element {
+  const t = useTheme()
+  const shown = keys.slice(0, 6)
+  const btn: React.CSSProperties = { height: 34, padding: '0 14px', borderRadius: 12, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }
+  return (
+    <section aria-label="Etiquetas novas" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderRadius: 16, ...pane(t) }}>
+      <b style={{ fontSize: 14 }}>{keys.length === 1 ? 'Ganhaste uma etiqueta' : `Ganhaste ${keys.length} etiquetas`}</b>
+      <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 200px', alignItems: 'center' }}>
+        {shown.map((k) => <Tag key={k} k={k} />)}
+        {keys.length > shown.length && <span style={{ fontSize: 12, color: t.sub }}>e mais {keys.length - shown.length}</span>}
+      </span>
+      <button type="button" onClick={() => onUse(direct)} style={{ ...btn, border: 0, background: t.accentBtn, color: '#FFFFFF' }}>{direct ? 'Pôr no perfil' : 'Escolher para o perfil'}</button>
+      <button type="button" onClick={onClose} style={{ ...btn, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text }}>Agora não</button>
+    </section>
   )
 }
 
@@ -270,7 +304,7 @@ function BioAndStatus({ page, editing }: { page: ProfilePageView; editing: boole
 }
 
 /** Banner com enquadramento e escurecer; a editar, arrasta-se para cima e para baixo para enquadrar. */
-export function Banner({ banner, y, dark, editing, onFrame }: { banner: BannerView; y: number; dark: number; editing: boolean; onFrame: (y: number) => void }): JSX.Element {
+export function Banner({ banner, y, dark, fx = 'nada', editing, onFrame }: { banner: BannerView; y: number; dark: number; fx?: BannerEffect; editing: boolean; onFrame: (y: number) => void }): JSX.Element {
   const t = useTheme()
   const key = banner.kind === 'preset' ? banner.key : null
   const img = bannerImage(banner)
@@ -295,6 +329,7 @@ export function Banner({ banner, y, dark, editing, onFrame }: { banner: BannerVi
       {img && <img src={img} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${shownY}%`, display: 'block', userSelect: 'none' }} />}
       {dark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${dark / 100})` }} />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
+      <BannerFx fx={fx} />
       {editing && img && (
         <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 14, height: 28, padding: '0 12px', display: 'inline-flex', alignItems: 'center', borderRadius: 999, background: 'rgba(8,9,12,0.55)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', fontSize: 12, fontWeight: 600, pointerEvents: 'none' }}>
           Arrasta para enquadrar

@@ -10,7 +10,7 @@ import type {
   AchievementView, BannerView, GameCard, MediaKind, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry
 } from './api'
 import { parseProfileCustom, type ProfileCustom } from './profileCustom'
-import { BANNER_PRESETS, EMBLEMS, TAGS } from './profileLook'
+import { BANNER_PRESETS, EMBLEMS, isTag } from './profileLook'
 
 /** Imagens do perfil que se podem guardar inteiras no servidor (/v1/imagem). */
 export const PAGE_IMAGES: readonly MediaKind[] = ['banner', 'avatar', 'fundo']
@@ -233,7 +233,7 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
     name: str(o.name, 40),
     avatarUrl: imageUrl(o.avatarUrl, Math.ceil(L.avatar * 1.4)),
     emblem: EMBLEMS.some((e) => e.key === o.emblem) ? (o.emblem as string) : null,
-    tags: [...new Set(arr(o.tags, 3).filter((t): t is string => TAGS.some((x) => x.key === t)))],
+    tags: [...new Set(arr(o.tags, 3).filter(isTag))],
     titleEffect: str(o.titleEffect, 20),
     xpIntoLevel: Math.min(int(o.xpIntoLevel, 1e9), xpForNext),
     xpForNext,

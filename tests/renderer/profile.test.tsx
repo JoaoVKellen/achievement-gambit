@@ -6,7 +6,7 @@ import { completedLayout } from '../../src/renderer/src/components/ProfileSectio
 import { installFakeApi, profile } from './fakeApi'
 
 /** A personalização só aparece depois de carregar em "Editar perfil". */
-async function openEditor(tab?: 'Aspeto' | 'Título' | 'Secções'): Promise<void> {
+async function openEditor(tab?: 'Aspeto' | 'Título' | 'Etiquetas' | 'Secções'): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
   if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }))
 }
@@ -325,5 +325,52 @@ describe('Perfil à medida (v14)', () => {
     render(<Profile />)
     await openEditor()
     expect(screen.getByLabelText('Fundo da página: carregar imagem ou GIF').getAttribute('type')).toBe('file')
+  })
+})
+
+describe('etiquetas ganhas a jogar', () => {
+  it('o editor mostra o que falta, tapa as secretas e deixa escolher as ganhas', async () => {
+    const api = installFakeApi({ getProfile: async () => ({ ...profile, earnedTags: ['coroado'], tagProgress: { coroado: 10, realeza: 12 } }) })
+    render(<Profile />)
+    await openEditor('Etiquetas')
+    expect((screen.getByRole('checkbox', { name: 'Realeza: 25 jogos a 100%, 12 de 25' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByRole('checkbox', { name: 'Etiqueta secreta, por descobrir' })).toHaveLength(3)
+    expect(editor().textContent).not.toContain('Meia-Noite')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Coroado' }))
+    expect(api.setProfileLook).toHaveBeenCalledWith({ emblem: 'coroa', tags: ['ouro-coroa', 'coroado'] })
+  })
+
+  it('com três no perfil, a nova entra e sai a mais antiga', async () => {
+    const api = installFakeApi({ getProfile: async () => ({ ...profile, tags: ['ouro-coroa', 'coruja', 'coroado'], earnedTags: ['coruja', 'coroado', 'viajante'] }) })
+    render(<Profile />)
+    await openEditor('Etiquetas')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Viajante' }))
+    expect(api.setProfileLook).toHaveBeenCalledWith({ emblem: 'coroa', tags: ['coruja', 'coroado', 'viajante'] })
+  })
+
+  it('uma etiqueta nova põe-se logo no perfil', async () => {
+    const api = installFakeApi({ getProfile: async () => ({ ...profile, earnedTags: ['coruja'], newTags: ['coruja'] }) })
+    render(<Profile />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pôr no perfil' }))
+    expect(api.setProfileLook).toHaveBeenCalledWith({ emblem: 'coroa', tags: ['ouro-coroa', 'coruja'] })
+    expect(api.markTagsSeen).toHaveBeenCalled()
+  })
+
+  it('várias etiquetas novas abrem o editor nas etiquetas', async () => {
+    installFakeApi({ getProfile: async () => ({ ...profile, earnedTags: ['coruja', 'coroado'], newTags: ['coruja', 'coroado'] }) })
+    render(<Profile />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Escolher para o perfil' }))
+    expect(within(editor()).getByRole('tab', { name: 'Etiquetas' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('o efeito do banner aparece logo e os fechados dizem com que etiqueta abrem', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    await openEditor('Aspeto')
+    expect((screen.getByRole('radio', { name: 'Chuva de ouro: abre com Etiqueta Coroado' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByTestId('banner-fx')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Neve' }))
+    expect(screen.getByTestId('banner-fx').getAttribute('data-fx')).toBe('neve')
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ bannerFx: 'neve' })))
   })
 })

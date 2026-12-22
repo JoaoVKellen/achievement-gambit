@@ -7,6 +7,7 @@ import { IconFlag, IconTag, IconTrophy } from './components/Icons'
 import { fmtNum, fmtPrice } from './format'
 import { DEFAULT_APPEARANCE, RARITY, makeTheme, type Theme } from './theme'
 import { playChosenSound } from './sound'
+import { tagToastTitle } from './toastText'
 
 /** Lê o conteúdo do pop-up do endereço da janela (?toast=...). */
 export function readToast(search: string): ToastPayload | null {
@@ -14,7 +15,7 @@ export function readToast(search: string): ToastPayload | null {
     const raw = new URLSearchParams(search).get('toast')
     if (!raw) return null
     const p = JSON.parse(raw) as ToastPayload
-    if (p && (p.kind === 'unlock' || p.kind === 'summary' || p.kind === 'price' || p.kind === 'challenge')) return p
+    if (p && (p.kind === 'unlock' || p.kind === 'summary' || p.kind === 'price' || p.kind === 'challenge' || p.kind === 'tag')) return p
   } catch {
     // endereço estranho: nada a mostrar
   }
@@ -89,6 +90,19 @@ export function ToastView({ toast }: { toast: ToastPayload }): JSX.Element {
           )}
         </div>
         <Xp t={t} xp={toast.xp} />
+      </div>
+    )
+  }
+  if (toast.kind === 'tag') {
+    return (
+      <div className="ag-toast" role="status" style={card}>
+        <style>{TOAST_CSS}</style>
+        <Badge t={t} bg={t.accentSoft} fg={t.accentText} icon={<IconTag size={26} />} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>{toast.names.length === 1 ? 'Etiqueta nova' : 'Etiquetas novas'}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tagToastTitle(toast.names)}</div>
+          <div style={{ fontSize: 12, color: t.sub }}>Abre o Perfil para a{toast.names.length === 1 ? '' : 's'} mostrares.</div>
+        </div>
       </div>
     )
   }

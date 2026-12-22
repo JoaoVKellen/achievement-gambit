@@ -46,6 +46,8 @@ import { createSpotifyOpener } from './music/spotifyApp'
 import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadRetroCredentials, loadSteamKey, type SecretStore } from './secrets'
 import { discoverDue, refreshDiscover } from './discover/discover'
 import { takeNewlyCompleted } from './challenges'
+import { takeNewTags } from './xp/tags'
+import { earnedTag } from '../shared/profileTags'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
@@ -389,11 +391,13 @@ function flushNotifications(prime = false): void {
     const items = takeNewUnlocks(db, Math.floor(Date.now() / 1000), { prime })
     // desafios cumpridos: marcados como vistos mesmo com os pop-ups desligados
     const done = takeNewlyCompleted(db)
+    const tags = takeNewTags(db).map((k) => earnedTag(k)?.name ?? k)
     if (!readNotificationSettings(db).enabled) return
     const dark = readAppearance(db).mode !== 'claro'
     const toasts = [
       ...(items.length > 0 ? toastsFor(items, dark) : []),
-      ...done.map((c) => ({ kind: 'challenge' as const, title: c.title, xp: c.xp, rewardTitle: c.rewardTitle, dark }))
+      ...done.map((c) => ({ kind: 'challenge' as const, title: c.title, xp: c.xp, rewardTitle: c.rewardTitle, dark })),
+      ...(tags.length > 0 ? [{ kind: 'tag' as const, names: tags, dark }] : [])
     ]
     if (toasts.length > 0) showUnlocks(toasts)
   } catch (e) {

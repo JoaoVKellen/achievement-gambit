@@ -5,7 +5,8 @@ import { api } from '../data'
 import { fmtNum, fmtPct } from '../format'
 import { Avatar } from '../look'
 import { playChosenSound } from '../sound'
-import { IconFlag, IconTrophy } from './Icons'
+import { tagToastTitle } from '../toastText'
+import { IconFlag, IconTag, IconTrophy } from './Icons'
 
 /** tamanho da ilha para cada novidade, em px */
 export const NEWS_SIZE: Record<IslandItem['kind'], { w: number; h: number }> = {
@@ -87,8 +88,8 @@ function ToastFace({ news, view }: { news: IslandNews & { kind: 'toast' }; view:
   const [grow, setGrow] = useState(false)
   useEffect(() => { const h = setTimeout(() => setGrow(true), 350); return () => clearTimeout(h) }, [])
   if (toast.kind === 'price') return null
-  const title = toast.kind === 'unlock' ? toast.name : toast.kind === 'challenge' ? toast.title : `E mais ${fmtNum(toast.count)} ${toast.count === 1 ? 'conquista' : 'conquistas'}`
-  const line = toast.kind === 'unlock'
+  const title = toast.kind === 'tag' ? tagToastTitle(toast.names) : toast.kind === 'unlock' ? toast.name : toast.kind === 'challenge' ? toast.title : `E mais ${fmtNum(toast.count)} ${toast.count === 1 ? 'conquista' : 'conquistas'}`
+  const line = toast.kind === 'tag' ? `Etiqueta${toast.names.length === 1 ? ' nova' : 's novas'} no teu perfil` : toast.kind === 'unlock'
     ? (toast.rarityPct !== null ? `${fmtPct(toast.rarityPct)} dos jogadores têm` : 'Conquista desbloqueada')
     : toast.kind === 'challenge' ? (toast.rewardTitle ? `Desafio cumprido · título «${toast.rewardTitle}»` : 'Desafio cumprido') : 'Conquistas desbloqueadas'
   const icon = toast.kind === 'unlock' ? toast.iconUrl : null
@@ -96,15 +97,15 @@ function ToastFace({ news, view }: { news: IslandNews & { kind: 'toast' }; view:
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, height: '100%', padding: '0 18px 0 16px' }}>
       {icon && !broken
         ? <img src={icon} alt="" width={48} height={48} onError={() => setBroken(true)} style={{ borderRadius: 14, flex: '0 0 auto', objectFit: 'cover' }} />
-        : <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 14, flex: '0 0 auto', display: 'grid', placeItems: 'center', background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)' }}>{toast.kind === 'challenge' ? <IconFlag size={24} /> : <IconTrophy size={24} />}</span>}
+        : <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 14, flex: '0 0 auto', display: 'grid', placeItems: 'center', background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)' }}>{toast.kind === 'challenge' ? <IconFlag size={24} /> : toast.kind === 'tag' ? <IconTag size={24} /> : <IconTrophy size={24} />}</span>}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700, ...ELLIPSIS }}>{title}</div>
         <div style={SUB}>{line}</div>
-        {pct !== null && toast.kind !== 'challenge' && (
+        {pct !== null && toast.kind !== 'challenge' && toast.kind !== 'tag' && (
           <div className="is-bar" style={{ marginTop: 7 }}><span style={{ transform: `scaleX(${grow ? pct : Math.max(0, pct - 1 / ach!.total)})` }} /></div>
         )}
       </div>
-      <CountUp to={toast.xp} />
+      {toast.kind !== 'tag' && <CountUp to={toast.xp} />}
     </div>
   )
 }

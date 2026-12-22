@@ -7,7 +7,7 @@ import type {
 
 export const profile: ProfileView = {
   name: 'João', avatarUrl: null, title: 'Completista', level: 12, xpTotal: 6000, xpIntoLevel: 840, xpForNext: 1200,
-  featuredBadges: [], badges: [], availableTitles: ['Completista'], emblem: 'coroa', tags: ['ouro-coroa'],
+  featuredBadges: [], badges: [], availableTitles: ['Completista'], emblem: 'coroa', tags: ['ouro-coroa'], earnedTags: [], tagProgress: {}, newTags: [],
   titleCustom: false, titleEffect: 'liso', banner: { kind: 'preset', key: 'montanhas' }, customAvatarUrl: null,
   steamName: 'João', custom: DEFAULT_PROFILE_CUSTOM, backgroundUrl: null,
   stats: { games: 3, hoursPlayed: 120, achievements: 10, legendary: 1 }
@@ -222,6 +222,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     disconnectAccount: vi.fn(async () => undefined),
     setProfileLook: vi.fn(async () => undefined),
     setProfileCustom: vi.fn(async () => undefined),
+    markTagsSeen: vi.fn(async () => undefined),
     getUpdateState: vi.fn(async () => null),
     getWhatsNew: vi.fn(async () => null),
     dismissWhatsNew: vi.fn(async () => undefined),

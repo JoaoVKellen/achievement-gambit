@@ -104,6 +104,20 @@ export const GLASS_CSS = `
 @keyframes agPrisma{from{background-position:0 0}to{background-position:300% 0}}
 .ag-fx-brasa{background:linear-gradient(0deg,#FF6A2B 0%,#FFB443 60%,#FFE6A8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,120,40,.45));animation:agBrasa 1.4s ease-in-out infinite alternate}
 @keyframes agBrasa{from{filter:drop-shadow(0 0 3px rgba(255,120,40,.30))}to{filter:drop-shadow(0 0 9px rgba(255,140,40,.65))}}
+.ag-fx-neon{color:#fff;text-shadow:0 0 4px #FF5FC4,0 0 12px #FF3DB4,0 0 24px #FF3DB4;animation:agNeon 3s infinite}
+@keyframes agNeon{0%,18%,22%,60%,64%,100%{opacity:1}20%,62%{opacity:.45}}
+.ag-fx-gelo{background:linear-gradient(180deg,#fff,#BFE6FF 45%,#5FA9E6);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 14px rgba(155,211,255,.45)}
+.ag-fx-falha{color:#fff;text-shadow:-1px 0 #FF2E63,1px 0 #1FE5FF;animation:agFalha 2.6s steps(1) infinite}
+@keyframes agFalha{0%,100%{text-shadow:-1px 0 #FF2E63,1px 0 #1FE5FF}84%{text-shadow:-4px 0 #FF2E63,4px 1px #1FE5FF;transform:translateX(2px)}88%{text-shadow:3px 0 #FF2E63,-3px -1px #1FE5FF;transform:translateX(-2px)}92%{text-shadow:-1px 0 #FF2E63,1px 0 #1FE5FF;transform:none}}
+.ag-fx-ouro{background:linear-gradient(100deg,#94701F,#FFEBB0,#D9A845,#FFF7DA,#94701F,#FFEBB0,#94701F);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:agOuro 5s linear infinite}
+@keyframes agOuro{to{background-position:-300% 0}}
+.ag-tag-hard{position:relative;overflow:hidden}
+.ag-tag-hard::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-120%);animation:agTagShine 3.6s infinite}
+@keyframes agTagShine{0%{transform:translateX(-120%)}45%,100%{transform:translateX(320%)}}
+[data-theme=light] .ag-fx-neon{color:#B0157A;text-shadow:0 0 10px rgba(255,61,180,.45)}
+[data-theme=light] .ag-fx-gelo{background-image:linear-gradient(180deg,#2F7DB8,#1D5C91);text-shadow:none}
+[data-theme=light] .ag-fx-falha{color:#1B1E25}
+[data-theme=light] .ag-fx-ouro{background-image:linear-gradient(100deg,#6E500F,#B07C1C,#6E500F,#C08A24,#6E500F,#B07C1C,#6E500F)}
 [data-theme=light] .ag-fx-metal,[data-theme=light] .ag-fx-brilho{background-image:linear-gradient(100deg,#8A6414 0%,#8A6414 38%,#D9A845 50%,#8A6414 62%,#8A6414 100%)}
 [data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
 [data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
@@ -118,7 +132,7 @@ export const GLASS_CSS = `
 .ag-indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:currentColor;animation:agIndet 1.4s ease-in-out infinite}
 @keyframes agIndet{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 @media (prefers-reduced-motion: reduce){
-.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa,.ag-indeterminate::after{animation:none!important}
+.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa,.ag-fx-neon,.ag-fx-falha,.ag-fx-ouro,.ag-tag-hard::after,.ag-indeterminate::after{animation:none!important}
 .ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-grow,.ag-shine::after{transition:none!important}
 .ag-lift:hover,.ag-lift:focus-within,.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop,.ag-chip:hover,.ag-nav:hover,.ag-btn:hover:not(:disabled){transform:none!important}
 .ag-shine:hover::after{transform:translateX(-130%)}

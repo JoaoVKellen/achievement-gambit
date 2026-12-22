@@ -51,6 +51,8 @@ import { newsUrl, steamNews } from './news'
 import { levelFromXp } from './xp/rules'
 import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected, syncSteamFamily } from './steam/family'
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
+import { isOpen } from '../shared/profileTags'
+import { earnedTags, markTagsSeen } from './xp/tags'
 import { checkProfileCustom, parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
@@ -1610,6 +1612,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async setProfileLook(look) {
       const lv = level()
+      const earned = earnedTags(db)
       const emblem = look?.emblem ?? null
       const tags = Array.isArray(look?.tags) ? [...new Set(look.tags)] : []
       if (emblem !== null) {
@@ -1619,7 +1622,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (tags.length > MAX_TAGS) throw new Error(`No máximo ${MAX_TAGS} etiquetas`)
       for (const k of tags) {
         const x = TAGS.find((y) => y.key === k)
-        if (!x || x.level > lv) throw new Error(`Etiqueta não disponível: ${String(k)}`)
+        if (x ? x.level > lv : !earned.includes(k)) throw new Error(`Etiqueta não disponível: ${String(k)}`)
       }
       repo.setSyncState(db, 'profile_emblem', emblem ?? '')
       repo.setSyncState(db, 'profile_tags', JSON.stringify(tags))
@@ -1627,7 +1630,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
 
     async setProfileCustom(c) {
-      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level())))
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db))))
+      deps.onChanged?.()
+    },
+
+    async markTagsSeen() {
+      markTagsSeen(db)
       deps.onChanged?.()
     },
 
@@ -1649,7 +1657,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setTitleEffect(effect) {
       const e = TITLE_EFFECTS.find((x) => x.key === effect)
-      if (!e || e.level > level()) throw new Error('Efeito não disponível')
+      if (!e || !isOpen(e, level(), earnedTags(db))) throw new Error('Efeito não disponível')
       repo.setSyncState(db, 'title_effect', e.key)
       deps.onChanged?.()
     },

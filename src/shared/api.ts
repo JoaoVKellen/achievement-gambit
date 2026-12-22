@@ -260,6 +260,12 @@ export interface ProfileView {
   emblem: string | null
   /** até 3 etiquetas */
   tags: string[]
+  /** etiquetas ganhas a jogar (chaves de EARNED_TAGS) */
+  earnedTags: string[]
+  /** quanto já se fez para cada etiqueta, até ao alvo */
+  tagProgress: Record<string, number>
+  /** ganhas e ainda por ver no perfil */
+  newTags: string[]
   /** true se o título foi escrito pelo jogador */
   titleCustom: boolean
   /** efeito aplicado ao título */
@@ -617,6 +623,8 @@ export type ToastPayload =
   | { kind: 'summary'; count: number; xp: number; dark: boolean }
   | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }
   | { kind: 'challenge'; title: string; xp: number; rewardTitle: string | null; dark: boolean }
+  /** etiquetas do perfil ganhas (várias de uma vez juntam-se num só aviso) */
+  | { kind: 'tag'; names: string[]; dark: boolean }
 
 export type LaunchResult = {
   ok: boolean
@@ -1125,6 +1133,8 @@ export interface GambitApi {
   setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
   /** cor, fundo, moldura, banner, nome a mostrar e secções do perfil */
   setProfileCustom(c: ProfileCustom): Promise<void>
+  /** as etiquetas novas já foram vistas no perfil */
+  markTagsSeen(): Promise<void>
   /** atualização encontrada (a descarregar ou pronta), ou null */
   getUpdateState(): Promise<UpdateState | null>
   /** novidades da versão instalada, se ainda não foram vistas */
@@ -1389,6 +1399,7 @@ export const INVOKE_METHODS = [
   'disconnectAccount',
   'setProfileLook',
   'setProfileCustom',
+  'markTagsSeen',
   'getUpdateState',
   'getWhatsNew',
   'dismissWhatsNew',
