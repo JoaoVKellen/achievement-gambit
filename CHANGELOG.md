@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.23.0
+
+- 28 etiquetas novas para o perfil, ganhas a jogar: jogos a 100%, conquistas raras, horas, dias seguidos, desafios e três secretas. Contam o que já fizeste. Estão em Editar perfil › Etiquetas, com o que falta para cada uma.
+- Quando ganhas uma etiqueta, a app avisa-te e o Perfil deixa-te pô-la logo à vista. O perfil mostra até três.
+- O banner do perfil pode ter neve, estrelas, chuva, brasas ou chuva de ouro. Há quatro molduras novas para a foto (Órbita, Gelo, Fogo e Chifres de ouro) e quatro efeitos para o título (Néon, Gelado, Falha e Ouro líquido). Abrem com o nível ou com uma etiqueta.
+- Os teus amigos precisam desta versão para verem as etiquetas e os efeitos novos.
+
 ## 0.22.1
 
 - Steam Family: corrigida a ligação da conta, em que a janela da Steam podia ficar aberta sem nunca acabar. Agora fecha sozinha um ou dois segundos depois de entrares.
