@@ -4,6 +4,7 @@ import { WIDGET_SIZE, defaultOverlayLayout, type OverlayLayout, type OverlayWidg
 import { api } from '../data'
 import { fmtNum, fmtPct } from '../format'
 import { Avatar } from '../look'
+import { useSendQueue } from '../sendQueue'
 import { IconChat, IconTrophy } from './Icons'
 
 /** Peças do quick overlay e dos widgets fixos por cima do jogo (proposta v13). */
@@ -181,27 +182,25 @@ export function useDiscordChat(): DiscordChat {
 }
 
 /** Escrever ao amigo escolhido; Enter envia. */
-export function ChatInput({ chat, inputRef, onSent, autoFocus = false }: { chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; onSent?: () => void; autoFocus?: boolean }): JSX.Element {
-  const [text, setText] = useState('')
-  const [err, setErr] = useState<string | null>(null)
+export function ChatInput({ chat, inputRef, autoFocus = false }: { chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; autoFocus?: boolean }): JSX.Element {
+  const { text, setText, error, sending, submit } = useSendQueue()
   const name = chat.friend?.name ?? ''
   return (
     <>
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void chat.send(text).then((problem) => {
-            setErr(problem)
-            if (!problem) { setText(''); onSent?.() }
-          })
+          submit(chat.send)
+          // depois de carregar em "Enviar", o teclado volta à caixa para a mensagem seguinte
+          e.currentTarget.querySelector('input')?.focus()
         }}
         style={{ display: 'flex', gap: 8 }}
       >
         <input ref={inputRef} className="ov-input" aria-label="Mensagem" value={text} maxLength={2000} autoFocus={autoFocus}
-          onChange={(e) => setText(e.target.value)} placeholder={name ? `Mensagem para ${name}` : 'Mensagem'} />
+          onChange={(e) => setText(e.target.value)} placeholder={sending ? 'A enviar…' : name ? `Mensagem para ${name}` : 'Mensagem'} />
         <button type="submit" className="ov-btn" style={{ height: 36, padding: '0 14px', background: '#5865F2', color: '#FFFFFF', fontSize: 13, fontWeight: 600 }}>Enviar</button>
       </form>
-      {err && <div role="status" style={{ fontSize: 12, color: '#FFB4A8' }}>{err}</div>}
+      {error && <div role="status" style={{ fontSize: 12, color: '#FFB4A8' }}>{error}</div>}
     </>
   )
 }
@@ -224,8 +223,8 @@ export function discordEmpty(d: DiscordView | null): string | null {
 }
 
 /** Chat do Discord: amigos online em cima, a conversa e a caixa de escrever. */
-export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
-  chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; onSent?: () => void; autoFocus?: boolean; maxMsgs?: number
+export function ChatWidget({ chat, inputRef, autoFocus, maxMsgs = 8 }: {
+  chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; autoFocus?: boolean; maxMsgs?: number
 }): JSX.Element {
   const list = useRef<HTMLDivElement>(null)
   const empty = discordEmpty(chat.discord)
@@ -267,7 +266,7 @@ export function ChatWidget({ chat, inputRef, onSent, autoFocus, maxMsgs = 8 }: {
             {chat.msgs.length === 0 && <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.66)' }}>Ainda não há mensagens. O que escreveres aparece também no Discord.</div>}
             {chat.msgs.slice(-maxMsgs).map((m) => <Bubble key={m.id} m={m} />)}
           </div>
-          <ChatInput chat={chat} inputRef={inputRef} onSent={onSent} autoFocus={autoFocus} />
+          <ChatInput chat={chat} inputRef={inputRef} autoFocus={autoFocus} />
         </>
       )}
     </section>

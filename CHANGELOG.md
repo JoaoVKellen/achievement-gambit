@@ -2,12 +2,27 @@
 
 As novidades de cada versão do Achievement Gambit, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
-## 0.19.3
+## 0.19.6
 
 - Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.
 - Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don't have access".
 - Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.
 - A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.
+
+## 0.19.5
+
+- A ilha da música tem controlo de volume, na barra de cima, no overlay e no widget fixo. O altifalante corta e repõe o som.
+- Com o Spotify, muda o volume do aparelho onde está a tocar. Com a música do Windows, muda só o da app que toca, não o do PC.
+
+## 0.19.4
+
+- Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.
+
+## 0.19.3
+
+- O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.
+- Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.
+- Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.
 
 ## 0.19.2
 

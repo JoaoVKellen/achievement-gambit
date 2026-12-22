@@ -33,7 +33,7 @@ export interface Pinned {
 /**
  * Widgets fixos por cima do jogo (proposta v13): uma janela transparente do tamanho do ecrã, sempre por
  * cima, que nunca fica com o foco nem apanha os cliques (passam para o jogo). Só o atalho do chat a
- * deixa apanhar o teclado, até enviar, carregar em Esc ou voltar ao jogo.
+ * deixa apanhar o teclado, até carregar em Esc ou voltar ao jogo.
  */
 export function createPinned(opts: { preload: string; /** false sem janela principal: escondida, a janela fecha de vez */ keepWindow?(): boolean }): Pinned {
   let win: BrowserWindow | null = null

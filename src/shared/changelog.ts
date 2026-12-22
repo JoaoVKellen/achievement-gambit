@@ -1,12 +1,33 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
-    version: '0.19.3',
+    version: '0.19.6',
     items: [
       'Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.',
       'Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don\'t have access".',
       'Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.',
       'A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.'
+    ]
+  },
+  {
+    version: '0.19.5',
+    items: [
+      'A ilha da música tem controlo de volume, na barra de cima, no overlay e no widget fixo. O altifalante corta e repõe o som.',
+      'Com o Spotify, muda o volume do aparelho onde está a tocar. Com a música do Windows, muda só o da app que toca, não o do PC.'
+    ]
+  },
+  {
+    version: '0.19.4',
+    items: [
+      'Os pets saíram da app. O Companheiro deixa de aparecer no teu perfil e no dos amigos, e as lutas e as trocas acabaram. O que tinhas fica guardado no PC.'
+    ]
+  },
+  {
+    version: '0.19.3',
+    items: [
+      'O chat do overlay (Ctrl+Shift+Enter) fica aberto depois de enviares, para continuares a conversa. Esc volta ao jogo.',
+      'Carregar várias vezes em Enter já não envia a mesma mensagem repetida, no overlay e no ecrã Amigos. Se uma mensagem falhar, o texto volta à caixa.',
+      'Steam Family: o guia passa a dizer o que fazer, passo a passo, e o que fazer se correr mal.'
     ]
   },
   {

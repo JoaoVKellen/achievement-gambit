@@ -503,7 +503,6 @@ function SectionsTab({ custom, onCustom }: EditorProps): JSX.Element {
           )
         })}
       </ol>
-      <span style={{ fontSize: 12, color: t.sub }}>O Companheiro (o pet) é opcional: só aparece se o ligares aqui.</span>
       <button type="button" onClick={() => onCustom({ ...custom, order: [...DEFAULT_PROFILE_CUSTOM.order], hidden: OPT_IN_SECTIONS.filter((k) => custom.hidden.includes(k)) })}
         style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
         Repor a ordem original

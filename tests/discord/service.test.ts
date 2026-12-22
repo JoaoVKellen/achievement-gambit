@@ -68,10 +68,7 @@ function fakeServer(): ProfileServer & { puts: ProfilePayload[]; friends: string
       srv.removed++
       return true
     },
-    get: async (_t: string, ids: string[]) => Object.fromEntries(ids.filter((id) => srv.stored[id]).map((id) => [id, srv.stored[id]])),
-    getTrades: async () => ({ recebidas: [], respostas: [], lidas: [] }),
-    putProposals: async () => ({ ok: true as const }),
-    putAnswers: async () => ({ ok: true as const })
+    get: async (_t: string, ids: string[]) => Object.fromEntries(ids.filter((id) => srv.stored[id]).map((id) => [id, srv.stored[id]]))
   }
   return srv
 }
@@ -113,6 +110,8 @@ describe('Discord', () => {
     expect(v.status).toBe('ligado')
     expect(v.me).toEqual(ME)
     expect(server.puts).toHaveLength(1)
+    // os pets saíram na 0.19.4: o perfil partilhado já não leva o pet
+    expect(server.puts[0]).not.toHaveProperty('pet')
     expect(v.friends.map((f) => [f.name, f.playing?.name ?? null, f.hasGambit])).toEqual([
       ['Diogo', 'Peggle', true],
       ['Ana', null, false],
@@ -234,6 +233,13 @@ describe('cliente do servidor de perfis', () => {
       ['https://perfis.example/v1/perfil', 'PUT'],
       ['https://perfis.example/v1/perfis?ids=222222222222', undefined]
     ])
+  })
+  it('os pets saíram (0.19.4): o pet que amigos com versões antigas ainda mandam é ignorado', async () => {
+    const old = { ...profile(), pet: { speciesId: 'ouro', nickname: null, level: 30, phase: 'adulto' } }
+    const http = async () => ({ ok: true, status: 200, json: async () => ({ perfis: { '222222222222': old } }) })
+    const got = await createProfileServer('https://perfis.example', http).get('t', ['222222222222'])
+    expect(got['222222222222']).not.toHaveProperty('pet')
+    expect(got['222222222222'].level).toBe(old.level)
   })
 })
 
