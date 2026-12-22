@@ -1,5 +1,7 @@
 import type { Db } from './db/database'
 import type { ActivityTracker } from './activities'
+import { resetExtraArtChecks } from './library/extraArt'
+import { GiveawayService, searchCatalog as searchCatalogNames } from './store/giveaways'
 import { DEFAULT_SOUND, readNotificationSettings, saveNotificationSettings } from './notify/feed'
 import { cleanSoundName, clearSoundFile, loadSoundFileUrl, saveSoundFile, soundFor } from './notify/sound'
 import { SOUND_CHOICES, type SoundChoice } from '../shared/sounds'
@@ -596,6 +598,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   /** appids vistos nas últimas pesquisas (só esses, as promoções e a lista abrem na loja) */
   const searched = new Set<number>()
   let explore: ExploreService | null = null
+  let giveaways: GiveawayService | null = null
   const exploreService = (): ExploreService | null => {
     if (!deps.http) return null
     explore ??= new ExploreService({ db, http: deps.http, now: deps.now, keys: priceKeys, changed: () => deps.onChanged?.(), log: console.warn })
@@ -667,6 +670,20 @@ export function createHandlers(deps: IpcDeps): Handlers {
         searched.add(r.appId)
       }
       return res
+    },
+    async getGiveaways() {
+      if (!deps.http) return { items: [], problem: true }
+      giveaways ??= new GiveawayService({ http: deps.http, now: deps.now })
+      return giveaways.list()
+    },
+    async openGiveaway(id) {
+      const url = typeof id === 'number' ? giveaways?.urlOf(id) : null
+      if (!url) throw new Error('Oferta desconhecida')
+      return deps.opener.openExternal(url)
+    },
+    async searchCatalog(term) {
+      if (typeof term !== 'string') return []
+      return searchCatalogNames(db, term.replace(/\s+/g, ' ').trim().slice(0, 80))
     },
     async getExplore(q) {
       const query = readExploreQuery(q)
@@ -935,6 +952,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       // os jogos sem capa voltam a ser procurados já, agora também na SteamGridDB
       resetCoverChecks(db)
+      resetExtraArtChecks(db)
       deps.onChanged?.()
       fireCycle()
       return { ok: true, checked: check === 'ok' }

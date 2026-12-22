@@ -63,6 +63,7 @@ export const GLASS_CSS = `
 .ag-btn:hover:not(:disabled){transform:scale(1.05);box-shadow:0 10px 26px rgba(10,108,255,.40)}
 .ag-play{opacity:0;transform:translateY(10px) scale(.94);transition:opacity .25s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
 .ag-lift:hover .ag-play,.ag-lift:focus-within .ag-play{opacity:1;transform:none}
+.ag-lift:hover .ag-box,.ag-lift:focus-within .ag-box{transform:rotateY(-8deg)!important}
 .ag-fx{display:inline-block}
 .ag-fx-liso{color:inherit}
 .ag-fx-metal{background:linear-gradient(180deg,#FFEBB0 0%,#E2B24E 55%,#B98A2E 100%);-webkit-background-clip:text;background-clip:text;color:transparent}

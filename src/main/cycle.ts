@@ -1,5 +1,6 @@
 import type { Db } from './db/database'
 import * as repo from './db/repo'
+import { findExtraArt } from './library/extraArt'
 import { refreshLibrary } from './library/refresh'
 import type { Detector, FileSystem, RegistryReader } from './platform/types'
 import type { SteamApi } from './steam/api'
@@ -146,7 +147,8 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   }
   if (deps.fallback) {
     const n = await findCovers({ db, http: deps.fallback.http, nowSec, log: deps.log, sgdbKey: deps.fallback.sgdbKey?.() ?? null })
-    if (n > 0) step(deps)
+    const art = await findExtraArt({ db, http: deps.fallback.http, nowSec, log: deps.log, sgdbKey: deps.fallback.sgdbKey?.() ?? null })
+    if (n > 0 || art > 0) step(deps)
   }
   await confirmBySaves(deps, nowSec)
   try {

@@ -363,3 +363,26 @@ describe('Início › Desafios', () => {
     expect(endsLabel(Math.floor(new Date(2026, 11, 27, 23, 59, 59).getTime() / 1000), new Date(2026, 11, 27, 9).getTime())).toBe('Terminam domingo, 27 dez · último dia')
   })
 })
+
+describe('Loja › Jogos grátis e mais jogos na pesquisa', () => {
+  it('mostra as ofertas com a loja e a data, e abre a oferta', async () => {
+    const endsAt = Math.floor(Date.now() / 1000) + 3 * 24 * 3600
+    const api = installFakeApi({ getGiveaways: vi.fn(async () => ({ problem: false, items: [{ id: 7, title: 'Hades', store: 'epic' as const, worth: 24.99, imageUrl: null, endsAt, url: 'https://www.gamerpower.com/open/hades' }] })) })
+    render(<Discover />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Jogos grátis' }))
+    expect(await screen.findByText('Hades')).toBeTruthy()
+    expect(screen.getByText(/valia 24,99 \$/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Obter na Epic Games ↗' }))
+    await waitFor(() => expect(api.openGiveaway).toHaveBeenCalledWith(7))
+  })
+
+  it('ao pesquisar, junta os jogos do catálogo da Allkeyshop com o mesmo nome', async () => {
+    const api = installFakeApi({ searchCatalog: vi.fn(async () => [{ name: 'Peggle Deluxe', url: 'https://www.allkeyshop.com/blog/buy-peggle-deluxe-cd-key-compare-prices/' }]) })
+    render(<Discover />)
+    const box = await screen.findByRole('searchbox')
+    fireEvent.change(box, { target: { value: 'peggle' } })
+    const link = await screen.findByRole('link', { name: 'Peggle Deluxe ↗' }, { timeout: 2000 })
+    expect(link.getAttribute('href')).toContain('allkeyshop.com')
+    expect(api.searchCatalog).toHaveBeenCalledWith('peggle')
+  })
+})

@@ -97,6 +97,8 @@ export interface GameCard {
   family: boolean
   /** jogo de consola aberto por um emulador do jogador: sistema e emulador ("PS2 · PCSX2") */
   emulation?: GameEmulation | null
+  /** arte das vistas da Biblioteca para jogos sem Steam: capa ao alto e logótipo (SteamGridDB) */
+  art?: { tall?: string; logo?: string }
 }
 
 export interface GameEmulation {
@@ -813,6 +815,30 @@ export interface ExploreItem {
   wishlistId: number | null
 }
 
+/** Loja › Jogos grátis: oferta de uma loja por tempo limitado */
+export type GiveawayStore = 'epic' | 'steam' | 'gog' | 'ubisoft' | 'itch' | 'battlenet' | 'ea' | 'prime' | 'outra'
+export interface Giveaway {
+  id: number
+  title: string
+  store: GiveawayStore
+  /** valor normal em dólares, como a fonte o dá; null sem valor */
+  worth: number | null
+  imageUrl: string | null
+  /** segundos; null quando a loja não diz quando acaba */
+  endsAt: number | null
+  url: string
+}
+export interface GiveawaysView {
+  items: Giveaway[]
+  /** a fonte não respondeu (mostra-se a última lista lida) */
+  problem: boolean
+}
+/** jogo do catálogo da Allkeyshop que a pesquisa das lojas não encontrou */
+export interface CatalogMatch {
+  name: string
+  url: string
+}
+
 export interface ExplorePage {
   items: ExploreItem[]
   /** jogos no catálogo com estes filtros (aproximado quando junta lojas) */
@@ -915,6 +941,11 @@ export interface GambitApi {
   setWishlistAlert(id: number, on: boolean): Promise<void>
   /** pesquisa na loja da Steam, para juntar à lista de desejos */
   searchStore(term: string): Promise<StoreSearchResult[]>
+  /** Loja › Jogos grátis */
+  getGiveaways(): Promise<GiveawaysView>
+  openGiveaway(id: number): Promise<void>
+  /** jogos do catálogo da Allkeyshop com este nome (para lá do que as lojas devolvem) */
+  searchCatalog(term: string): Promise<CatalogMatch[]>
   /** Descobrir › Explorar: uma página do catálogo das lojas (os preços das keys chegam a seguir) */
   getExplore(q: ExploreQuery): Promise<ExplorePage>
   openDiscoverLink(link: DiscoverLink): Promise<void>
@@ -1235,6 +1266,9 @@ export const INVOKE_METHODS = [
   'setWishlistTarget',
   'setWishlistAlert',
   'searchStore',
+  'getGiveaways',
+  'openGiveaway',
+  'searchCatalog',
   'getExplore',
   'openDiscoverLink',
   'getBacklog',

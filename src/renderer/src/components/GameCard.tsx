@@ -7,6 +7,8 @@ import { PLATFORM_SHORT, solidFor, useTheme } from '../theme'
 import { IconPlay } from './Icons'
 import { ProgressBar } from './ProgressBar'
 import { PlatformLabel, emulationText } from './PlatformLabel'
+import { GameArt } from './GameArt'
+import type { LibraryViewKind } from '../../../shared/libraryView'
 
 /** "46 h (Steam)" ou "12 h (medido pela app)". */
 export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>): string {
@@ -16,8 +18,10 @@ export function hoursLabel(g: Pick<GameCardData, 'hoursPlayed' | 'hoursSource'>)
 
 /** Cartão de jogo em vidro: sobe e brilha ao passar o cursor e mostra o botão Jogar em vidro. */
 export function GameCard({
-  game, onOpen, onPlay, focusPlatform
+  game, onOpen, onPlay, focusPlatform, view = 'banner'
 }: {
+  /** vista da Biblioteca (Banner, Capa, Caixa 3D, Disco, Logótipo) */
+  view?: LibraryViewKind
   game: GameCardData
   onOpen: (id: number) => void
   onPlay?: (game: GameCardData) => void
@@ -37,29 +41,38 @@ export function GameCard({
   return (
     <article className="ag-lift ag-shine" style={{ display: 'flex', flexDirection: 'column', borderRadius: 22, overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto 320px' }}>
       <div style={{ position: 'relative' }}>
-        <button
-          type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`}
-          style={{
-            width: '100%', height: 150, position: 'relative', border: 0, padding: 14, boxSizing: 'border-box', cursor: 'pointer',
-            display: 'flex', alignItems: 'flex-end', textAlign: 'left', font: 'inherit',
-            filter: game.installed ? undefined : 'saturate(0.55) brightness(0.85)',
-            background: !art && game.coverUrl
-              // capa da caixa de um jogo de consola: inteira, à direita, sobre a cor do cartão
-              ? game.emulation && game.coverUrl.includes('/Named_Boxarts/')
-                ? `right 14px center / auto 84% no-repeat url("${game.coverUrl}"), ${solidFor(game.id)}`
-                : `center / cover url("${game.coverUrl}") ${solidFor(game.id)}`
-              : solidFor(game.id)
-          }}
-        >
-          {art && (
-            <img
-              src={art} alt="" data-testid="card-art" onError={() => setArtFailed(true)}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          )}
-          <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
-          <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 18, fontWeight: 700, lineHeight: 1.15, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
-        </button>
+        {view !== 'banner' ? (
+          <button
+            type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`}
+            style={{ display: 'block', width: '100%', border: 0, padding: 0, background: 'transparent', cursor: 'pointer', font: 'inherit', filter: game.installed ? undefined : 'saturate(0.55) brightness(0.85)' }}
+          >
+            <GameArt g={game} view={view} />
+          </button>
+        ) : (
+          <button
+            type="button" onClick={() => onOpen(game.id)} aria-label={`Abrir ${game.name}`}
+            style={{
+              width: '100%', height: 150, position: 'relative', border: 0, padding: 14, boxSizing: 'border-box', cursor: 'pointer',
+              display: 'flex', alignItems: 'flex-end', textAlign: 'left', font: 'inherit',
+              filter: game.installed ? undefined : 'saturate(0.55) brightness(0.85)',
+              background: !art && game.coverUrl
+                // capa da caixa de um jogo de consola: inteira, à direita, sobre a cor do cartão
+                ? game.emulation && game.coverUrl.includes('/Named_Boxarts/')
+                  ? `right 14px center / auto 84% no-repeat url("${game.coverUrl}"), ${solidFor(game.id)}`
+                  : `center / cover url("${game.coverUrl}") ${solidFor(game.id)}`
+                : solidFor(game.id)
+            }}
+          >
+            {art && (
+              <img
+                src={art} alt="" data-testid="card-art" onError={() => setArtFailed(true)}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            )}
+            <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
+            <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 18, fontWeight: 700, lineHeight: 1.15, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
+          </button>
+        )}
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
           {focused && <Pill><PlatformLabel p={focused} size={12} /></Pill>}
           {platform && (
@@ -87,6 +100,7 @@ export function GameCard({
         )}
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {view !== 'banner' && <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={game.name}>{game.name}</span>}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: t.sub }}>
           <span>{hoursLabel(game)}</span>
           <span>{game.achievementsTotal > 0 ? `${game.achievementsUnlocked} / ${game.achievementsTotal} conquistas` : 'Sem conquistas'}</span>
