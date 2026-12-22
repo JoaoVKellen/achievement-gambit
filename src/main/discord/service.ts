@@ -40,11 +40,16 @@ export interface DiscordServiceDeps {
   onMessage?(friendId: string): void
 }
 
+/** o máximo que o Discord dá por conversa (e só das últimas 72 horas) */
+const MAX_HISTORY = 200
+
 export class DiscordService {
   private status: DiscordStatus = 'desligado'
   private detail: string | null = null
   private friendProfiles = new Map<string, FriendProfile>()
   private friendsAt = 0
+  /** última leitura de cada conversa, só em memória */
+  private lastChats = new Map<string, ChatMessage[]>()
   private lastPush = { at: 0, hash: '', friends: '' }
   private lastPage = { at: 0, hash: '' }
   private friendPages = new Map<string, { at: number; page: FriendPage | null }>()
@@ -289,8 +294,17 @@ export class DiscordService {
   async chat(friendId: string): Promise<ChatMessage[]> {
     if (!this.isFriend(friendId)) return []
     const meId = this.deps.social.me()?.id
-    const list = await this.deps.social.messages(friendId, 50).catch(() => [])
-    return list.map((m) => ({ id: m.id, mine: m.authorId === meId, text: m.text, at: m.at })).sort((a, b) => a.at - b.at)
+    const key = `${meId}:${friendId}`
+    try {
+      const list = await this.deps.social.messages(friendId, MAX_HISTORY)
+      const chat = list.map((m) => ({ id: m.id, mine: m.authorId === meId, text: m.text, at: m.at })).sort((a, b) => a.at - b.at)
+      this.lastChats.set(key, chat)
+      return chat
+    } catch (e) {
+      // uma leitura que falha não apaga a conversa que já estava à vista
+      this.deps.log(`Discord: conversa não lida (${e instanceof Error ? e.message : String(e)})`)
+      return this.lastChats.get(key) ?? []
+    }
   }
 
   async send(friendId: string, text: unknown): Promise<SendMessageResult> {

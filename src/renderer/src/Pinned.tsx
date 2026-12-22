@@ -348,7 +348,7 @@ export function PinnedView(): JSX.Element {
         {/* a escrever (atalho do chat): a caixa apanha o teclado até Esc ou voltar ao jogo; enviar não a fecha */}
         {chatting && (
           <div className="ov-fade" style={{ ...slotStyle('chat', layout.widgets.chat.x, layout.widgets.chat.y), pointerEvents: 'auto' }}>
-            <ChatWidget chat={chat} inputRef={input} autoFocus maxMsgs={5} />
+            <ChatWidget chat={chat} inputRef={input} autoFocus />
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 8, textAlign: 'right', textShadow: '0 1px 8px rgba(0,0,0,0.6)' }}>Enter envia · Esc volta ao jogo</div>
           </div>
         )}
