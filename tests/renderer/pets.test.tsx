@@ -194,3 +194,47 @@ describe('Pet no perfil', () => {
     expect(within(dex).getAllByLabelText('Espécie por descobrir')).toHaveLength(23)
   })
 })
+
+describe('Trocas de pets', () => {
+  const pet = card()
+  const other = card({ id: 'p2', speciesId: 'kitsu', speciesName: 'Kitsu', name: 'Kitsu', level: 8, phase: 'cria' })
+  const offered = card({ id: 'troca-t1', speciesId: 'geada', speciesName: 'Geada', name: 'Gelo', nickname: 'Gelo', level: 20 })
+  const friends = [{ friendId: '222', friendName: 'Diogo', speciesName: 'Musgo', element: 'natureza', pet: { speciesId: 'musgo', nickname: null, level: 9, phase: 'cria' as const, genes: { hp: 1, atk: 1, def: 1, spd: 1 }, rare: false } }]
+
+  it('aceitar dá o pet escolhido; o ativo não aparece para trocar', async () => {
+    const api = installFakeApi({
+      getPets: async () => started(pet, { pets: [pet, other], friends, trades: { available: true, incoming: [{ id: 't1', fromName: 'Diogo', pet: offered, at: 1 }], outgoing: [], pending: [], log: [] } }),
+      answerPetTrade: vi.fn(async () => started(pet, { pets: [pet, offered] }))
+    })
+    render(<PetSection />)
+    await open('Trocas')
+    expect(screen.getByRole('tab', { name: 'Trocas (1)' })).toBeTruthy()
+    expect(screen.getByText('Gelo')).toBeTruthy()
+    expect(screen.getByText('Diogo propõe-te')).toBeTruthy()
+    const give = screen.getByRole('combobox', { name: 'O pet que dás a Diogo' })
+    expect(within(give).queryByRole('option', { name: /Brasa/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Aceitar' }))
+    await waitFor(() => expect(api.answerPetTrade).toHaveBeenCalledWith('t1', true, 'p2'))
+  })
+
+  it('propor e cancelar uma troca', async () => {
+    const v = started(pet, { pets: [pet, other], friends, trades: { available: true, incoming: [], outgoing: [{ id: 't9', toName: 'Diogo', pet: other, cancelling: false, at: 1 }], pending: [], log: [{ at: 1, text: 'Diogo recusou a troca: Kitsu voltou.' }] } })
+    const api = installFakeApi({ getPets: async () => v, proposePetTrade: vi.fn(async () => v), cancelPetTrade: vi.fn(async () => v) })
+    render(<PetSection />)
+    await open('Trocas')
+    fireEvent.click(screen.getByRole('button', { name: 'Propor troca' }))
+    await waitFor(() => expect(api.proposePetTrade).toHaveBeenCalledWith('p2', '222'))
+    expect(await screen.findByText('Proposto a Diogo, à espera de resposta')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(api.cancelPetTrade).toHaveBeenCalledWith('t9'))
+    expect(screen.getByText('Diogo recusou a troca: Kitsu voltou.')).toBeTruthy()
+  })
+
+  it('sem Discord ligado, explica como ligar', async () => {
+    installFakeApi({ getPets: async () => started(pet, { pets: [pet, other], trades: { available: false, incoming: [], outgoing: [], pending: [], log: [] } }) })
+    render(<PetSection />)
+    await open('Trocas')
+    expect(screen.getByText(/Liga o Discord em Definições/)).toBeTruthy()
+    expect(screen.getByText(/Quando os teus amigos do Discord tiverem um pet/)).toBeTruthy()
+  })
+})

@@ -14,7 +14,12 @@ import { ELEMENT_NAMES } from '../shared/pets/elements'
 import { SPECIES, speciesById } from '../shared/pets/species'
 import { pick, randInt, type Rng } from '../shared/pets/rng'
 import { parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
-import type { FriendPetView, PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetsView, SharedPet } from '../shared/api'
+import {
+  answerTrade, answersWire, applyPull, cancelTrade, dropProposal, markAnswersSent, openIncoming, petFromTrade, proposalsWire, proposeTrade,
+  rejectAnswer, tradesOf, type IncomingTrade
+} from '../shared/pets/trade'
+import type { TradeAnswer, TradePull, TradeProposal } from '../shared/petTrade'
+import type { FriendPetView, PetBattleView, PetCardView, PetFighterView, PetMoveView, PetOpponent, PetTradesView, PetsView, SharedPet } from '../shared/api'
 
 /** Estado dos pets no sync_state (um só JSON) e a luta em curso (só em memória). */
 export const PETS_KEY = 'pets'
@@ -26,7 +31,30 @@ export interface PetsDeps {
   /** XP total do jogador */
   playerXp(): number
   friendPets(): { friendId: string; friendName: string; pet: SharedPet }[]
+  /** ligação para as trocas com amigos; null sem Discord ligado ou sem servidor de perfis */
+  tradeLink?(): TradeLink | null
+  /** uma troca mudou sem o ecrã pedir (proposta nova, troca feita): o ecrã volta a ler */
+  changed?(): void
+  /** id novo para uma troca */
+  newTradeId?(): string
 }
+
+/** O que as trocas precisam do Discord e do servidor de perfis. */
+export interface TradeLink {
+  token: string
+  /** amigos que podem ter propostas ou respostas para mim (os que têm o Gambit) */
+  friendIds: string[]
+  server: {
+    getTrades(token: string, ids: string[]): Promise<TradePull | null>
+    putProposals(token: string, list: TradeProposal[]): Promise<TradePutResultLike>
+    putAnswers(token: string, list: TradeAnswer[]): Promise<TradePutResultLike>
+  }
+}
+
+type TradePutResultLike = { ok: true } | { ok: false; error: string; id?: string }
+
+/** de quanto em quanto tempo o ecrã aberto volta a perguntar pelas trocas (segundos) */
+export const TRADE_SYNC_SEC = 120
 
 interface Session {
   battle: Battle
@@ -185,8 +213,129 @@ export function createPets(deps: PetsDeps) {
       homes: HOMES.map((h) => ({ id: h.id, name: h.name, level: h.level, unlocked: open.has(h.id) })),
       battlesWithXpLeft: Math.max(0, BATTLE_XP_PER_DAY - used),
       friends: friendList(),
-      battle: battleView()
+      battle: battleView(),
+      trades: tradesView(s, t)
     }
+  }
+
+  // ---------- trocas com amigos ----------
+
+  /** propostas recebidas na última leitura do servidor */
+  let incoming: IncomingTrade[] = []
+  let lastSync = 0
+  let syncing: Promise<string | null> | null = null
+  let pushedProposals = ''
+  let pushedAnswers = ''
+
+  function tradesView(s: PetState, t: number): PetTradesView {
+    const tr = tradesOf(s)
+    const link = deps.tradeLink?.() ?? null
+    // o ecrã aberto pergunta pelas trocas de 2 em 2 minutos, sem esperar pela resposta
+    if (link && t - lastSync >= TRADE_SYNC_SEC && !syncing) void syncTrades().catch(() => undefined)
+    return {
+      available: !!link,
+      incoming: openIncoming(s, incoming).flatMap((r) => {
+        const pet = petFromTrade(r.pet, `troca-${r.id}`, t)
+        return pet ? [{ id: r.id, fromName: r.deNome, pet: cardOf(pet, t), at: r.em }] : []
+      }),
+      outgoing: tr.out.map((o) => ({ id: o.id, toName: o.toName, pet: cardOf(o.pet, t), cancelling: o.cancelAt !== null, at: o.at })),
+      pending: tr.answers.filter((a) => !a.sent).map((a) => ({ id: a.id, fromName: a.fromName })),
+      log: [...tr.log].reverse()
+    }
+  }
+
+  function syncTrades(): Promise<string | null> {
+    if (!syncing) syncing = doSync().finally(() => { syncing = null })
+    return syncing
+  }
+
+  /** depois de uma ação: espera pela leitura em curso e faz outra, para a ação seguir já */
+  async function syncAfterAction(): Promise<string | null> {
+    if (syncing) await syncing.catch(() => null)
+    return syncTrades()
+  }
+
+  /**
+   * Guarda as respostas e as propostas no servidor e lê o que os amigos mandaram.
+   * Devolve uma mensagem para mostrar quando uma resposta minha já não serviu.
+   */
+  async function doSync(): Promise<string | null> {
+    const link = deps.tradeLink?.() ?? null
+    if (!link) return null
+    let notify = false
+    let message: string | null = null
+    /** ok: tudo guardado; outra: uma resposta ou proposta saiu, tenta-se o resto; falhou: sem rede */
+    const push = async (): Promise<'ok' | 'outra' | 'falhou'> => {
+      // 1) respostas: as que estão por guardar ficam guardadas e trazem o pet do amigo
+      const answers = answersWire(load())
+      const unsent = tradesOf(load()).answers.filter((a) => !a.sent).map((a) => a.id)
+      const aJson = JSON.stringify(answers)
+      if (unsent.length > 0 || aJson !== pushedAnswers) {
+        const r = await link.server.putAnswers(link.token, answers)
+        if (r.ok) {
+          pushedAnswers = aJson
+          if (unsent.length > 0) {
+            savePets(db, markAnswersSent(load(), unsent, now()))
+            notify = true
+          }
+        } else if (r.error === 'troca-acabou' && r.id) {
+          const a = tradesOf(load()).answers.find((x) => x.id === r.id)
+          savePets(db, rejectAnswer(load(), r.id, now()))
+          message = `A troca com ${a?.fromName ?? 'o teu amigo'} já tinha sido cancelada.`
+          notify = true
+          return 'outra'
+        } else return 'falhou'
+      }
+      // 2) propostas abertas (as que estão a cancelar saem daqui)
+      const proposals = proposalsWire(load())
+      const pJson = JSON.stringify(proposals)
+      if (pJson !== pushedProposals) {
+        const r = await link.server.putProposals(link.token, proposals)
+        if (r.ok) pushedProposals = pJson
+        else if (r.error === 'nao-amigo' && r.id) {
+          savePets(db, dropProposal(load(), r.id, now()))
+          message = 'Essa pessoa já não está na tua lista de amigos do Discord.'
+          notify = true
+          return 'outra'
+        } else return 'falhou'
+      }
+      return 'ok'
+    }
+    try {
+      // uma resposta recusada pelo servidor sai e tenta-se outra vez com o resto
+      let r = await push()
+      for (let i = 0; i < 3 && r === 'outra'; i++) r = await push()
+      if (r !== 'ok') return message
+      const t = tradesOf(load())
+      const ids = [...new Set([...link.friendIds, ...t.out.map((o) => o.to), ...t.answers.map((a) => a.from)])]
+      const pull = await link.server.getTrades(link.token, ids)
+      if (!pull) return message
+      lastSync = now()
+      const res = applyPull(load(), pull, now())
+      if (res.changed) {
+        savePets(db, res.state)
+        notify = true
+        await push()
+      }
+      const before = incoming.map((r) => r.id).join()
+      incoming = pull.recebidas
+      if (incoming.map((r) => r.id).join() !== before) notify = true
+      return message
+    } finally {
+      if (notify) deps.changed?.()
+    }
+  }
+
+  function tradeFriend(friendId: unknown): FriendPetView {
+    const f = typeof friendId === 'string' ? friendList().find((x) => x.friendId === friendId) : undefined
+    if (!f) throw new PetError('Esse amigo não tem um pet partilhado no Gambit.')
+    return f
+  }
+
+  function requireLink(): TradeLink {
+    const link = deps.tradeLink?.() ?? null
+    if (!link) throw new PetError('Liga o Discord em Definições para trocar pets com amigos.')
+    return link
   }
 
   function update(fn: (s: PetState) => PetState): PetsView {
@@ -260,6 +409,42 @@ export function createPets(deps: PetsDeps) {
         const picked = MOVE_KINDS.filter((k) => moves.includes(k))
         return replacePet(s, { ...p, moves: picked })
       })
+    },
+
+    async proposeTrade(petId: unknown, friendId: unknown): Promise<PetsView> {
+      requireLink()
+      const f = tradeFriend(friendId)
+      if (typeof petId !== 'string') throw new PetError('Pet inválido.')
+      const id = deps.newTradeId?.() ?? `t${now().toString(36)}${Math.floor(deps.rng() * 1e9).toString(36)}`
+      savePets(db, proposeTrade(load(), petId, f.friendId, f.friendName, id, now()))
+      const msg = await syncAfterAction()
+      if (msg) throw new PetError(msg)
+      return view()
+    },
+
+    async answerTrade(tradeId: unknown, accept: unknown, petId: unknown = undefined): Promise<PetsView> {
+      requireLink()
+      const inc = incoming.find((r) => r.id === tradeId)
+      if (!inc) throw new PetError('Esta troca já não está disponível.')
+      if (typeof accept !== 'boolean') throw new PetError('Resposta inválida.')
+      if (accept && typeof petId !== 'string') throw new PetError('Escolhe o pet que dás em troca.')
+      savePets(db, answerTrade(load(), inc, accept, accept ? (petId as string) : null, now()))
+      const msg = await syncAfterAction()
+      if (msg) throw new PetError(msg)
+      return view()
+    },
+
+    async cancelTrade(tradeId: unknown): Promise<PetsView> {
+      if (typeof tradeId !== 'string') throw new PetError('Troca inválida.')
+      savePets(db, cancelTrade(load(), tradeId, now()))
+      await syncAfterAction()
+      return view()
+    },
+
+    /** pergunta já pelas trocas (o ecrã abriu o separador) */
+    async syncTrades(): Promise<PetsView> {
+      await syncTrades()
+      return view()
     },
 
     breed(a: unknown, b: unknown): PetsView {
