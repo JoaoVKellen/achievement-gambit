@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../data'
-import { glass, rad } from '../glass'
+import { rowButton } from './SettingRows'
 import { useTheme } from '../theme'
 
 /** Pede um novo ciclo de recolha; fica desativado enquanto espera. */
@@ -27,8 +27,8 @@ export function RefreshButton(): JSX.Element {
 
   return (
     <button
-      type="button" disabled={busy} onClick={() => void run()} className="ag-chip"
-      style={{ height: 40, padding: '0 18px', borderRadius: rad(999), ...glass(t), color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
+      type="button" disabled={busy} onClick={() => void run()} className="ag-btn"
+      style={{ ...rowButton(t), cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
     >
       {busy ? 'A atualizar…' : 'Atualizar'}
     </button>

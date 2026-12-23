@@ -38,7 +38,7 @@ const RADIUS: Record<CornersKey, { r: string; pill: string }> = {
 export function rootStyle(s: AppStyle): CSSProperties {
   const f = FONT_STACKS[s.font]
   const c = RADIUS[s.corners]
-  return { fontFamily: f.body, '--ag-title': f.title, '--ag-r': c.r, '--ag-pill': c.pill } as CSSProperties
+  return { fontFamily: f.body, '--ag-title': f.title, '--ag-body': f.body, '--ag-r': c.r, '--ag-pill': c.pill } as CSSProperties
 }
 
 const FILES = import.meta.glob<string>('./assets/icones/*.webp', { eager: true, import: 'default' })

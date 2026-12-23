@@ -52,6 +52,25 @@ describe('aparência', () => {
     expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'claro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'pedra', platformLabels: 'nome' })
     expect(root.getAttribute('data-theme')).toBe('light')
   })
+  it('com um tema completo posto, escolher um tom traz a app de sempre nesse tom', async () => {
+    const { applyTheme } = await import('../../src/shared/appStyle')
+    const api = installFakeApi({ getSettings: async () => ({ ...settings, appearance: applyTheme({ ...settings.appearance, darkTone: 'ardosia' }, 'neon') }) })
+    render(<App />)
+    // o tema muda o menu quando as definições chegam: só depois se carrega nele
+    await waitFor(() => expect(screen.getByTestId('app-root').getAttribute('data-palette')).toBe('neon'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
+    // o tom escolhido antes do tema continua guardado, mas não está em uso
+    expect((await screen.findByRole('radio', { name: 'Tons do escuro: Ardósia' })).getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(screen.getByRole('radio', { name: 'Tema De sempre' }))
+    expect(screen.getByRole('radio', { name: 'Tons do escuro: Ardósia' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Tema Néon' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tons do escuro: Ameixa' }))
+    expect(api.setAppearance).toHaveBeenLastCalledWith(expect.objectContaining({
+      mode: 'escuro', darkTone: 'ameixa', colors: 'jogo', look: 'vidro',
+      custom: expect.objectContaining({ palette: 'sempre', accent: 'sempre', backdrop: 'nenhum', font: 'atual', corners: 'suaves', menu: 'lado' })
+    }))
+  })
   it('a barra de cima já não tem pesquisa e os Distintivos saíram da barra lateral', async () => {
     installFakeApi()
     render(<App />)

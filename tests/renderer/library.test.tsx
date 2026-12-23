@@ -65,10 +65,12 @@ describe('Vistas da Biblioteca', () => {
     lib.unmount()
 
     const settings = render(<Settings initialTab="aparencia" />)
-    const group = await screen.findByRole('group', { name: 'Jogos na Biblioteca' })
-    expect(within(group).getByRole('button', { name: 'Banner' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(within(group).getByRole('button', { name: 'Caixa 3D' }))
-    expect(within(group).getByRole('button', { name: 'Caixa 3D' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(await screen.findByRole('button', { name: 'Biblioteca' }))
+    const list = screen.getByRole('combobox', { name: 'Jogos na Biblioteca' })
+    expect(list.textContent).toBe('Banner')
+    fireEvent.click(list)
+    fireEvent.click(screen.getByRole('option', { name: 'Caixa 3D' }))
+    expect(list.textContent).toBe('Caixa 3D')
     settings.unmount()
 
     render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>)

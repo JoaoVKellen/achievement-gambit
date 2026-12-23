@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { AddEmulatorResult, AddRomFolderResult, EmulationView } from '../../../shared/api'
 import { EMULATORS, SYSTEMS, emulatorInfo, systemInfo, type EmulatorId, type SystemId } from '../../../shared/emulation'
 import type { ConnectRetroResult, RetroView } from '../../../shared/retro'
+import { Dropdown, rowButton } from '../components/SettingRows'
 import { Panel, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { pane, rad } from '../glass'
@@ -34,10 +35,9 @@ export function EmulationSection(): JSX.Element {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [newSystem, setNewSystem] = useState<SystemId | ''>('')
 
-  const btn = { height: 32, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' } as const
-  const primary = { height: 36, padding: '0 16px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { ...rowButton(t), height: 32 }
+  const primary = rowButton(t, 'principal')
   const mono = { fontSize: 12, color: t.sub, fontFamily: 'ui-monospace, Consolas, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
-  const select = { height: 32, padding: '0 10px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 } as const
 
   const view: EmulationView = data ?? { emulators: [], folders: [], choices: {}, games: {}, retro: { status: 'desligado', user: null, games: null, withFile: null, lastSync: null } }
   const supported = (s: SystemId): EmulatorId[] => [...new Set(view.emulators.filter((e) => e.systems.includes(s)).map((e) => e.id))]
@@ -83,14 +83,14 @@ export function EmulationSection(): JSX.Element {
     <>
       <section id="emuladores" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Emuladores</SectionTitle>
-        <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
           Joga os teus jogos de consola pelos emuladores que já tens. A app encontra sozinha os que estão instalados ou em pastas com o nome
           deles (por exemplo D:\Emuladores\PCSX2). A app nunca descarrega jogos, BIOS, firmware ou chaves, nem lê as pastas onde os emuladores os guardam.
         </p>
-        <Panel style={{ padding: '6px 16px 12px', ...pane(t) }}>
-          <ul aria-label="Emuladores neste PC" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        <Panel style={{ padding: '4px 18px 16px', borderRadius: rad(16), ...pane(t) }}>
+          <ul aria-label="Emuladores neste PC" className="ag-rows" style={{ listStyle: 'none', margin: 0, padding: 0, '--ag-sep': t.sep } as CSSProperties}>
             {view.emulators.map((e) => (
-              <li key={e.exePath} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: `1px solid ${t.sep}` }}>
+              <li key={e.exePath} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0' }}>
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span style={{ fontSize: 14, fontWeight: 600 }}>{e.name}</span>
                   <span style={{ fontSize: 12, color: t.sub }}>
@@ -121,17 +121,17 @@ export function EmulationSection(): JSX.Element {
 
       <section id="pastas-emulacao" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <SectionTitle>Pastas dos jogos</SectionTitle>
-        <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+        <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
           Escolhe a pasta onde tens os jogos de cada consola. A app lê só os nomes dos ficheiros (até duas subpastas abaixo), e cada jogo
           passa a aparecer na Biblioteca, com a capa da caixa. Jogar abre o jogo no emulador, em ecrã inteiro, e as horas contam enquanto o emulador estiver aberto.
         </p>
-        <Panel style={{ padding: '6px 16px 14px', ...pane(t) }}>
-          <ul aria-label="Pastas dos jogos por consola" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        <Panel style={{ padding: '4px 18px 16px', borderRadius: rad(16), ...pane(t) }}>
+          <ul aria-label="Pastas dos jogos por consola" className="ag-rows" style={{ listStyle: 'none', margin: 0, padding: 0, '--ag-sep': t.sep } as CSSProperties}>
             {systemsWithFolders.map((s) => {
               const ids = supported(s.id)
               const n = view.games[s.id] ?? 0
               return (
-                <li key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 0', borderTop: `1px solid ${t.sep}` }}>
+                <li key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 0' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</span>
                     <span style={{ fontSize: 12, color: t.sub }}>{plural(n, 'jogo', 'jogos')}</span>
@@ -141,10 +141,10 @@ export function EmulationSection(): JSX.Element {
                     ) : ids.length === 1 ? (
                       <span style={{ fontSize: 12, color: t.sub }}>Abre no {emulatorInfo(ids[0]).name}</span>
                     ) : (
-                      <select aria-label={`Emulador para ${s.name}`} value={view.choices[s.id] ?? ''} onChange={(e) => void choose(s.id, e.target.value)} style={select}>
-                        <option value="">Perguntar ao jogar</option>
-                        {ids.map((id) => <option key={id} value={id}>{emulatorInfo(id).name}</option>)}
-                      </select>
+                      <Dropdown
+                        label={`Emulador para ${s.name}`} value={view.choices[s.id] ?? 'perguntar'} onChange={(v) => void choose(s.id, v === 'perguntar' ? '' : v)}
+                        options={[{ value: 'perguntar', label: 'Perguntar ao jogar' }, ...ids.map((id) => ({ value: id, label: emulatorInfo(id).name }))]}
+                      />
                     )}
                   </div>
                   {view.folders.filter((f) => f.system === s.id).map((f) => (
@@ -163,10 +163,7 @@ export function EmulationSection(): JSX.Element {
             })}
           </ul>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-            <label htmlFor="emu-new-system" style={{ fontSize: 13, color: t.sub }}>Consola</label>
-            <select id="emu-new-system" value={pick} onChange={(e) => setNewSystem(e.target.value as SystemId)} style={select}>
-              {SYSTEMS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            <Dropdown label="Consola" value={pick} onChange={setNewSystem} options={SYSTEMS.map((s) => ({ value: s.id, label: s.name }))} width={240} />
             <button type="button" className="ag-btn" disabled={busy} onClick={() => void addFolder(pick)} style={primary}>
               Escolher a pasta dos jogos
             </button>
@@ -211,7 +208,7 @@ export function RetroSection({ view, onChange }: { view: RetroView; onChange: ()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const input = { height: 34, boxSizing: 'border-box', padding: '0 10px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, minWidth: 0 } as const
-  const primary = { height: 34, padding: '0 16px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
+  const primary = rowButton(t, 'principal')
   const linked = view.status === 'ligado' || view.status === 'erro'
 
   async function connect(): Promise<void> {
@@ -234,19 +231,19 @@ export function RetroSection({ view, onChange }: { view: RetroView; onChange: ()
   return (
     <section id="retroachievements" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>RetroAchievements</SectionTitle>
-      <p style={{ margin: 0, fontSize: 14, color: t.sub, lineHeight: 1.5 }}>
+      <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
         Conquistas para os jogos de consola antigos. O emulador deteta o desbloqueio enquanto jogas; a app lê a tua conta do
         RetroAchievements e junta as conquistas aos jogos da Biblioteca, com raridade, XP e o pop-up. Os jogos que jogaste noutro PC
         entram em Emulação, por instalar, e ligas o ficheiro em Opções do jogo.
       </p>
-      <Panel style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+      <Panel style={{ padding: 18, borderRadius: rad(16), display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
         {linked && view.user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 14, fontWeight: 600 }}>Ligado como {view.user}</span>
             <span style={{ fontSize: 13, color: view.status === 'erro' ? t.warn : t.sub }}>{retroStatusText(view)}</span>
             <span style={{ flex: 1 }} />
             <button type="button" onClick={() => void api().disconnectRetro().catch(() => undefined).finally(onChange)}
-              style={{ height: 32, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+              style={rowButton(t)}>
               Desligar
             </button>
           </div>

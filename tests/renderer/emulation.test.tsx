@@ -79,10 +79,11 @@ describe('Definições › Emulação', () => {
     // só o juntado à mão se pode tirar
     expect(screen.getByRole('button', { name: 'Tirar DuckStation' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Tirar PCSX2' })).toBeNull()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Emulador para PlayStation' }), { target: { value: 'duckstation' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Emulador para PlayStation' }))
+    fireEvent.click(screen.getByRole('option', { name: 'DuckStation' }))
     await waitFor(() => expect(api.setSystemEmulator).toHaveBeenCalledWith('ps1', 'duckstation'))
     // sugere o primeiro sistema com emulador e ainda sem pasta (o RetroArch tem o núcleo da SNES)
-    expect((screen.getByLabelText('Consola') as HTMLSelectElement).value).toBe('snes')
+    expect(screen.getByRole('combobox', { name: 'Consola' }).textContent).toBe('Super Nintendo')
   })
 
   it('explica porque não junta uma pasta de BIOS', async () => {

@@ -492,7 +492,8 @@ describe('Definições › Overlay', () => {
     const saved: OverlayLayout[] = []
     const api = installFakeApi({ setOverlayLayout: async (l) => { saved.push(l); return l } })
     render(<Settings initialTab="jogo" />)
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Amigos online no overlay' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Widgets' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Amigos online no overlay' }))
     await waitFor(() => expect(saved.length).toBe(1))
     expect(saved[0].widgets.amigos.overlay).toBe(true)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Hora fixo no jogo' }))

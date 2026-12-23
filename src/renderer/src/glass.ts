@@ -41,6 +41,16 @@ export const GLASS_CSS = `
 .ag-full-brilho::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,250,220,.6) 50%,transparent 62%);transform:translateX(-120%);animation:agFolha 6s ease-in-out infinite}
 @keyframes agFolha{0%,40%{transform:translateX(-120%)}80%,100%{transform:translateX(120%)}}
 @media (prefers-reduced-motion: reduce){.ag-full-brilho::after{animation:none}}
+.ag-rows>*+*{border-top:1px solid var(--ag-sep)}
+.ag-chevron{transition:transform .2s ease}
+.ag-fold:hover,.ag-drop:hover:not(:disabled){box-shadow:inset 0 0 0 999px rgba(127,127,150,.08)}
+.ag-fold:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+.ag-switch{appearance:none;flex:none;position:relative;width:42px;height:24px;margin:0;box-sizing:border-box;border:1px solid var(--sw-edge);border-radius:var(--ag-pill,999px);background:var(--sw-off);cursor:pointer;transition:background-color .2s ease,border-color .2s ease}
+.ag-switch::before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:var(--ag-pill,999px);background:var(--sw-knob-off);transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .2s ease}
+.ag-switch:checked{background:var(--sw-on);border-color:var(--sw-on)}
+.ag-switch:checked::before{transform:translateX(18px);background:var(--sw-knob-on)}
+.ag-switch:focus-visible{outline:2px solid var(--sw-ring);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.ag-chevron,.ag-switch,.ag-switch::before{transition:none}}
 .ag-ambient{transition:opacity .8s ease;will-change:opacity}
 .ag-hero-art{transition:opacity .7s ease}
 .ag-hero-text{animation:agHeroText .35s cubic-bezier(.2,.8,.2,1) both}

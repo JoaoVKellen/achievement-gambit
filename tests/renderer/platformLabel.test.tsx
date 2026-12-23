@@ -55,9 +55,10 @@ describe('lojas com nome, ícone e nome, ou só ícone', () => {
   it('Definições › Aparência guarda a escolha e mostra o exemplo', async () => {
     const api = installFakeApi()
     render(<Settings initialTab="aparencia" />)
-    const group = await screen.findByRole('group', { name: 'Lojas' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Biblioteca' }))
     expect(screen.getByTestId('platform-label-preview').querySelector('svg')).toBeNull()
-    fireEvent.click(within(group).getByRole('button', { name: 'Só ícone' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Lojas' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Só ícone' }))
     await waitFor(() => expect(api.setAppearance).toHaveBeenCalledWith(expect.objectContaining({ platformLabels: 'icone' })))
   })
 })

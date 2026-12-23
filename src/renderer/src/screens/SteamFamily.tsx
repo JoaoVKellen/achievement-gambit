@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { ConnectSteamFamilyResult, SteamFamilyStatus, SteamFamilyView } from '../../../shared/api'
 import { api } from '../data'
-import { pane, rad } from '../glass'
+import { rad } from '../glass'
 import { useTheme } from '../theme'
 
 const ERRORS: Record<Extract<ConnectSteamFamilyResult, { ok: false }>['error'], string> = {
@@ -91,7 +91,7 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null)
-  const btn = { height: 36, padding: '0 16px', borderRadius: rad(999), font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const
+  const btn = { height: 36, padding: '0 14px', borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
 
   async function connect(): Promise<void> {
     setConfirming(false)
@@ -110,19 +110,19 @@ export function SteamFamilySection({ f }: { f: SteamFamilyView }): JSX.Element {
   const bad = f.status === 'expirada' || f.status === 'erro'
   const action = f.status === 'desligado' ? 'Ligar' : f.status === 'expirada' ? 'Ligar outra vez' : null
   return (
-    <section id="steam-family" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ borderRadius: rad(20), padding: 16, display: 'flex', flexDirection: 'column', gap: 12, ...pane(t) }}>
+    <section id="steam-family">
+      <div style={{ padding: '12px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ width: 110, fontSize: 14, fontWeight: 700 }}>Steam Family</span>
-          <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 14, color: bad ? t.warn : f.status === 'ligado' ? t.text : t.sub }}>{familyStatusText(f)}</span>
-          <button type="button" className="ag-chip" aria-label="Guia da Steam Family" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Guia</button>
+          <span style={{ width: 130, fontSize: 14, fontWeight: 700 }}>Steam Family</span>
+          <span role={bad ? 'status' : undefined} style={{ flex: '1 1 200px', fontSize: 13, color: bad ? t.warn : f.status === 'ligado' ? t.text : t.sub }}>{familyStatusText(f)}</span>
+          <button type="button" className="ag-chip" aria-label="Guia da Steam Family" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.fill, color: t.text }}>Guia</button>
           {action && (
             <button type="button" className="ag-btn" disabled={busy} onClick={() => setConfirming(true)} style={{ ...btn, border: 0, background: t.accentBtn, color: t.onAccent, opacity: busy ? 0.6 : 1 }}>
               {busy ? 'A ligar…' : action}
             </button>
           )}
           {f.status !== 'desligado' && (
-            <button type="button" className="ag-chip" disabled={busy} onClick={() => void disconnect()} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.glass, color: t.text }}>Desligar</button>
+            <button type="button" className="ag-chip" disabled={busy} onClick={() => void disconnect()} style={{ ...btn, border: `1px solid ${t.edge}`, background: t.fill, color: t.text }}>Desligar</button>
           )}
         </div>
         {confirming && (
