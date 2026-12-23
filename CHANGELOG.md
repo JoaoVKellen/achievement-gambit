@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.24.1
+
+- Definições arrumadas: cada opção na sua linha, com listas pendentes, interruptores e grupos que abrem e fecham.
+- Os cinco tons escuros e os cinco claros voltam para cima em Definições › Aparência, logo por baixo dos temas completos. Escolher um tom sai do tema e traz a app de sempre nessa cor.
+- Numa janela estreita, os separadores das Definições passam a uma lista pendente.
+
 ## 0.24.0
 
 - Temas completos em Definições › Aparência: Ourox, Néon, Terminal, BD, Cartucho e Abismo. Um toque muda cores, fundo, letra, cantos e menu, e depois afinas cada parte. Um código passa o teu tema a um amigo.
