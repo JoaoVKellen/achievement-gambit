@@ -9,12 +9,14 @@ export interface PinnedState {
   wanted: boolean
   /** o quick overlay está aberto (mostra os mesmos widgets) */
   overlayOpen: boolean
+  /** o jogo está à frente (com outra app à frente, os fixos escondem-se) */
+  front: boolean
 }
 
-/** Os fixos aparecem com um jogo aberto e o overlay fechado; a escrever no chat, aparecem sempre. */
+/** Os fixos aparecem com um jogo aberto e à frente, e o overlay fechado; a escrever no chat, aparecem sempre. */
 export function pinnedShouldShow(s: PinnedState, chatting: boolean): boolean {
   if (s.overlayOpen) return false
-  return chatting || (s.game && s.wanted)
+  return chatting || (s.game && s.wanted && s.front)
 }
 
 export interface Pinned {
@@ -33,7 +35,7 @@ export interface Pinned {
 }
 
 /**
- * Widgets fixos por cima do jogo (proposta v13): uma janela transparente do tamanho do ecrã, sempre por
+ * Widgets fixos por cima do jogo (proposta v13): uma janela transparente quase do tamanho do ecrã, sempre por
  * cima, que nunca fica com o foco nem apanha os cliques (passam para o jogo). Só o atalho do chat a
  * deixa apanhar o teclado, até carregar em Esc ou voltar ao jogo.
  */
@@ -43,7 +45,7 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
   let interactive = false
   /** a janela deixa passar os cliques (com os movimentos do rato, para saber quando entra num widget) */
   const passThrough = (w: BrowserWindow): void => { interactive = false; w.setIgnoreMouseEvents(true, { forward: true }) }
-  const state: PinnedState = { game: false, wanted: false, overlayOpen: false }
+  const state: PinnedState = { game: false, wanted: false, overlayOpen: false, front: true }
 
   function make(): BrowserWindow {
     const w = new BrowserWindow({
@@ -83,7 +85,9 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
 
   function place(w: BrowserWindow): void {
     const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    w.setBounds(bounds)
+    // menos um ponto em baixo: uma janela sempre à frente que cobre o ecrã todo passa por ecrã inteiro,
+    // mesmo transparente, e o Windows põe a barra de tarefas atrás das outras janelas
+    w.setBounds({ ...bounds, height: bounds.height - 1 })
   }
 
   function apply(): void {
@@ -91,7 +95,9 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
     if (!show) {
       if (!win || win.isDestroyed()) return
       if (interactive) passThrough(win)
-      if (opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; return }
+      // com o jogo ainda aberto, só espera escondida que ele volte à frente
+      const waiting = state.game && state.wanted && !state.front
+      if (!waiting && opts.keepWindow && !opts.keepWindow()) { win.destroy(); win = null; return }
       if (win.isVisible()) win.hide()
       return
     }

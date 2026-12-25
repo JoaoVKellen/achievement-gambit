@@ -36,6 +36,8 @@ interface Watched {
   dir: string
   deadline: number
   sessionId: number | null
+  /** processos do jogo na última leitura */
+  pids?: number[]
   /** última vez (segundos) que ficou gravado que o jogo continua aberto */
   seenAt?: number
 }
@@ -170,6 +172,11 @@ export class SessionWatcher {
     return [...this.watched].filter(([, w]) => w.sessionId !== null).map(([id]) => id)
   }
 
+  /** Processos dos jogos com sessão aberta, na última leitura. */
+  runningPids(): number[] {
+    return [...this.watched.values()].flatMap((w) => (w.sessionId !== null ? w.pids ?? [] : []))
+  }
+
   /** Há algum jogo à espera de arrancar ou com sessão aberta. */
   hasActive(): boolean {
     return this.watched.size > 0
@@ -213,7 +220,8 @@ export class SessionWatcher {
       }
       for (const [gameId, w] of [...this.watched]) {
         // relatórios de erro, launchers e serviços na pasta do jogo não o mantêm "aberto"
-        const running = procs.some((p) => !notTheGame(p) && ((p.path && isInside(p.path, w.dir)) || owner(p) === gameId))
+        w.pids = procs.filter((p) => !notTheGame(p) && ((p.path && isInside(p.path, w.dir)) || owner(p) === gameId)).map((p) => p.pid)
+        const running = w.pids.length > 0
         if (w.sessionId === null) {
           if (running) {
             w.sessionId = startSession(this.deps.db, gameId, nowSec)

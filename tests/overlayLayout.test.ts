@@ -66,11 +66,12 @@ describe('overlay à medida: disposição', () => {
 
 describe('widgets fixos: quando aparecem', () => {
   it('com um jogo aberto e fixos escolhidos; nunca com o overlay aberto; a escrever, sempre', () => {
-    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: false }, false)).toBe(true)
-    expect(pinnedShouldShow({ game: false, wanted: true, overlayOpen: false }, false)).toBe(false)
-    expect(pinnedShouldShow({ game: true, wanted: false, overlayOpen: false }, false)).toBe(false)
-    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: true }, false)).toBe(false)
-    expect(pinnedShouldShow({ game: false, wanted: false, overlayOpen: false }, true)).toBe(true)
-    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: true }, true)).toBe(false)
+    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: false, front: true }, false)).toBe(true)
+    expect(pinnedShouldShow({ game: false, wanted: true, overlayOpen: false, front: true }, false)).toBe(false)
+    expect(pinnedShouldShow({ game: true, wanted: false, overlayOpen: false, front: true }, false)).toBe(false)
+    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: true, front: true }, false)).toBe(false)
+    expect(pinnedShouldShow({ game: false, wanted: false, overlayOpen: false, front: true }, true)).toBe(true)
+    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: true, front: true }, true)).toBe(false)
+    expect(pinnedShouldShow({ game: true, wanted: true, overlayOpen: false, front: false }, false)).toBe(false)
   })
 })
