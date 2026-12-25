@@ -17,6 +17,7 @@ import { createOverlay, overlayHotkey, releaseOverlay } from './overlay/window'
 import { createLightWindow } from './overlay/lightWindow'
 import { createSceneReader } from './overlay/scene'
 import { chatHotkey, createPinned } from './overlay/pinned'
+import { FRONT_CHECK_MS, createGameFront, loadForegroundPid } from './overlay/foreground'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
 import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
@@ -566,6 +567,18 @@ function startBackground(): void {
   }, LIVE_SYNC_INTERVAL_MS)
 
   setInterval(() => void watchTick(), WATCH_INTERVAL_MS)
+
+  // os fixos escondem-se quando o jogo não está à frente (sem esta leitura, ficam à vista como antes)
+  void loadForegroundPid().then((foregroundPid) => {
+    if (!foregroundPid) return
+    const gameFront = createGameFront({
+      foregroundPid,
+      gamePids: () => watcher.runningPids(),
+      ownPid: process.pid,
+      appFocused: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()
+    })
+    setInterval(() => pinned.update({ front: gameFront() }), FRONT_CHECK_MS)
+  })
 }
 
 // powershell é caro: nunca sobrepor ticks

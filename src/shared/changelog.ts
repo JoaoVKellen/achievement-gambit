@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.24.2',
+    items: [
+      'A barra de tarefas do Windows já não deve ficar atrás das outras janelas com um jogo aberto.',
+      'A ilha e os widgets fixos escondem-se quando mudas para outra app e voltam com o jogo.'
+    ]
+  },
+  {
     version: '0.24.1',
     items: [
       'Definições arrumadas: cada opção na sua linha, com listas pendentes, interruptores e grupos que abrem e fecham.',

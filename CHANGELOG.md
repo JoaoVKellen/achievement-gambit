@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.24.2
+
+- A barra de tarefas do Windows já não deve ficar atrás das outras janelas com um jogo aberto.
+- A ilha e os widgets fixos escondem-se quando mudas para outra app e voltam com o jogo.
+
 ## 0.24.1
 
 - Definições arrumadas: cada opção na sua linha, com listas pendentes, interruptores e grupos que abrem e fecham.

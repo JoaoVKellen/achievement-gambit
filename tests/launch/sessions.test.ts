@@ -64,6 +64,20 @@ describe('SessionWatcher', () => {
     expect(w.hasActive()).toBe(false)
   })
 
+  it('runningPids: os processos do jogo aberto, sem os relatórios de erro', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [
+      { pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' },
+      { pid: 2, name: 'crashreportclient.exe', path: 'C:\\Games\\DS\\crashreportclient.exe' },
+      { pid: 3, name: 'discord.exe', path: 'C:\\Discord\\discord.exe' }
+    ]
+    await w.tick()
+    expect(w.runningPids()).toEqual([1])
+    procs = []
+    await w.tick()
+    expect(w.runningPids()).toEqual([])
+  })
+
   it('status e runningGames: à espera → a correr → sem vigia', async () => {
     expect(w.status(gameId)).toBeNull()
     w.watch(gameId, 'C:\\Games\\DS')
