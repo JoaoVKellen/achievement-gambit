@@ -57,6 +57,10 @@ export class DiscordService {
   private lastChats = new Map<string, ChatMessage[]>()
   private lastPush = { at: 0, hash: '', friends: '' }
   private lastPage = { at: 0, hash: '' }
+  /** o envio da página em curso (com imagens grandes pode levar minutos) */
+  private pageRun: Promise<void> | null = null
+  /** muda quando o envio em curso deixa de valer (partilha desligada ou saída do Discord) */
+  private pageTurn = 0
   private friendPages = new Map<string, { at: number; page: FriendPage | null }>()
   /** imagens inteiras dos amigos, por "id:tipo:versão" */
   private friendImages = new Map<string, string>()
@@ -102,14 +106,19 @@ export class DiscordService {
     if (!cur.presence && next.presence) await this.applyActivity()
     const token = this.deps.social.accessToken()
     if (cur.shareProfile && !next.shareProfile && token && this.deps.server) {
-      // partilha desligada: o perfil sai do servidor
-      await this.deps.server.remove(token)
+      // partilha desligada: o perfil sai do servidor, e o envio em curso para
+      this.pageTurn++
+      const server = this.deps.server
+      // o pedido que já ia a caminho pode chegar depois de apagar: apaga outra vez no fim
+      void this.pageRun?.catch(() => undefined).then(() => (this.settings().shareProfile ? undefined : server.remove(token)))
+        .catch((e) => this.deps.log(`Discord: perfil não apagado (${String(e)})`))
+      await server.remove(token)
       this.lastPush = { at: 0, hash: '', friends: '' }
       this.lastPage = { at: 0, hash: '' }
     }
     if (!cur.shareProfile && next.shareProfile) {
       await this.pushProfile(true)
-      await this.pushPage(true)
+      this.pushPageLater()
     }
     return next
   }
@@ -147,6 +156,7 @@ export class DiscordService {
     if (this.status === 'indisponivel') return this.view()
     await this.deps.social.setActivity(null).catch(() => undefined)
     await this.deps.social.disconnect().catch(() => undefined)
+    this.pageTurn++
     this.status = 'desligado'
     this.detail = null
     this.friendProfiles.clear()
@@ -161,7 +171,8 @@ export class DiscordService {
   private async afterConnect(): Promise<void> {
     await this.applyActivity()
     await this.pushProfile(true)
-    await this.pushPage(true)
+    // sem esperar: uma imagem grande numa ligação lenta não atrasa os perfis dos amigos
+    this.pushPageLater()
     await this.refreshFriendProfiles(true)
   }
 
@@ -228,10 +239,25 @@ export class DiscordService {
 
   /** envia a página do perfil se mudou (no máximo a cada 30 min; ao ligar segue logo) */
   async pushPage(force = false): Promise<void> {
+    while (this.pageRun) {
+      if (!force) return
+      await this.pageRun.catch(() => undefined)
+    }
+    const run = this.sendPage(force).finally(() => { this.pageRun = null })
+    this.pageRun = run
+    await run
+  }
+
+  private pushPageLater(): void {
+    void this.pushPage(true).catch((e) => this.deps.log(`Discord: página do perfil não enviada (${String(e)})`))
+  }
+
+  private async sendPage(force: boolean): Promise<void> {
     const token = this.deps.social.accessToken()
     if (this.status !== 'ligado' || !token || !this.deps.server || !this.deps.buildPage || !this.settings().shareProfile) return
     const now = this.deps.now()
     if (!force && now - this.lastPage.at < PAGE_EVERY_MS) return
+    const turn = this.pageTurn
     let page: FriendPage
     try {
       page = this.deps.buildPage()
@@ -240,13 +266,15 @@ export class DiscordService {
       return
     }
     // as imagens vão antes da página, para os amigos não a lerem sem elas
-    await this.pushImages(token, page)
+    await this.pushImages(token, page, turn)
+    if (turn !== this.pageTurn) return
     const hash = JSON.stringify(page)
     if (hash === this.lastPage.hash) {
       this.lastPage.at = now
       return
     }
     const r = await this.deps.server.putPage(token, page)
+    if (turn !== this.pageTurn) return
     if (r === 'ok') this.lastPage = { at: now, hash }
     else {
       // falhou: volta a tentar no próximo intervalo, não a cada minuto (a página leva imagens)
@@ -256,7 +284,7 @@ export class DiscordService {
   }
 
   /** envia as imagens inteiras que o servidor ainda não tem nesta versão; uma falha volta a tentar-se com a página */
-  private async pushImages(token: string, page: FriendPage): Promise<void> {
+  private async pushImages(token: string, page: FriendPage, turn: number): Promise<void> {
     const kinds = PAGE_IMAGES.filter((k) => page.images?.[k])
     if (kinds.length === 0 || !this.deps.server || !this.deps.readImage) return
     const have = await this.deps.server.imageVersions(token)
@@ -265,6 +293,7 @@ export class DiscordService {
       return
     }
     for (const kind of kinds) {
+      if (turn !== this.pageTurn) return
       const version = page.images?.[kind]
       const bytes = version && have[kind] !== version ? this.deps.readImage(kind) : null
       if (!version || !bytes) continue

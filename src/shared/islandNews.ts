@@ -62,8 +62,9 @@ export function nextNews(q: IslandQueue, now: number): IslandQueue {
   return { ...q, current: waiting[0] ?? null, waiting: waiting.slice(1) }
 }
 
-/** Tira as mensagens (o chat abriu e mostra-as). */
-export function dropMessages(q: IslandQueue, now: number): IslandQueue {
-  const r = { ...q, waiting: q.waiting.filter((n) => n.kind !== 'message') }
-  return q.current?.kind === 'message' ? nextNews(r, now) : r
+/** Tira as mensagens (o chat abriu e mostra-as): todas, ou só as de um amigo. */
+export function dropMessages(q: IslandQueue, now: number, friendId?: string): IslandQueue {
+  const seen = (n: IslandNews): boolean => n.kind === 'message' && (friendId === undefined || n.friendId === friendId)
+  const r = { ...q, waiting: q.waiting.filter((n) => !seen(n)) }
+  return q.current && seen(q.current) ? nextNews(r, now) : r
 }

@@ -378,6 +378,8 @@ export interface OverlayView {
 export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'chat-end' } | { kind: 'message'; friendId: string }
   /** o overlay vai fechar (os widgets voltam para a ilha) ou voltou a abrir a meio */
   | { kind: 'closing' } | { kind: 'opening' }
+  /** aos fixos: a conversa com este amigo já se viu no overlay */
+  | { kind: 'seen'; friendId: string }
   /** conquistas e desafios para a ilha mostrar */
   | { kind: 'news'; items: ToastPayload[] }
   /** à janela da app: abre a página deste jogo (botão do overlay) */
@@ -1054,6 +1056,8 @@ export interface GambitApi {
   endPinnedChat(): Promise<void>
   /** o rato está por cima de um widget fixo: a janela dos fixos apanha os cliques (false: voltam ao jogo) */
   setPinnedInteractive(on: boolean): Promise<void>
+  /** a conversa com este amigo está à vista no overlay: os fixos não a voltam a mostrar como nova */
+  markChatSeen(friendId: string): Promise<void>
   /** "Responder" no chat fixo: abre a caixa de escrever, como o atalho */
   startPinnedChat(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
@@ -1362,6 +1366,7 @@ export const INVOKE_METHODS = [
   'arrangeOverlay',
   'endPinnedChat',
   'setPinnedInteractive',
+  'markChatSeen',
   'startPinnedChat',
   'setMusicSource',
   'connectSpotify',

@@ -240,6 +240,17 @@ export function OverlayView(): JSX.Element {
     if (arranging) return w.overlay || w.pinned
     return w.overlay || (id === 'chat' && chatNow)
   }
+  // a conversa que está à vista já se leu: os fixos não a mostram outra vez como nova ao fechar o overlay
+  const chatShown = !arranging && shown('chat')
+  const seenFriend = chat.friend?.id
+  const lastMsg = chat.msgs[chat.msgs.length - 1]?.id
+  useEffect(() => {
+    if (!chatShown || !seenFriend || !lastMsg) return
+    const mark = (): void => { if (document.visibilityState === 'visible') void api().markChatSeen(seenFriend).catch(() => undefined) }
+    mark()
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
+  }, [chatShown, seenFriend, lastMsg])
   // de onde sai cada widget: o centro da ilha (ou o topo do ecrã, sem ela)
   const root = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {

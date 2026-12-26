@@ -147,6 +147,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     arrangeOverlay: vi.fn(async () => undefined),
     endPinnedChat: vi.fn(async () => undefined),
     setPinnedInteractive: vi.fn(async () => undefined),
+    markChatSeen: vi.fn(async () => undefined),
     startPinnedChat: vi.fn(async () => undefined),
     setMusicSource: vi.fn(async () => undefined),
     getMusicLibrary: vi.fn(async (): Promise<MusicLibrary> => ({ state: 'windows' })),

@@ -191,12 +191,13 @@ function rewriteJson(db: Db, key: string, change: (v: unknown) => unknown): void
   if (next !== raw) repo.setSyncState(db, key, next)
 }
 
-/** O que guarda o id do jogo fora das tabelas dele: favorito, vitrine, backlog, RetroAchievements, desafios, arte. */
+/** O que guarda o id do jogo fora das tabelas dele: favorito, vitrine, estante, backlog, RetroAchievements, desafios, arte. */
 function rewriteReferences(db: Db, keep: number, drop: number, achievements: Map<number, number>): void {
   const swap = (id: unknown): unknown => (id === drop ? keep : id)
   const swapList = (v: unknown): unknown => (Array.isArray(v) ? [...new Set(v.map(swap))] : v)
   if (repo.getSyncState(db, 'profile_favorite') === String(drop)) repo.setSyncState(db, 'profile_favorite', String(keep))
   rewriteJson(db, 'backlog_hidden', swapList)
+  rewriteJson(db, 'profile_custom', (v) => (v && typeof v === 'object' && 'shelf' in v ? { ...v, shelf: swapList(v.shelf) } : v))
   rewriteJson(db, 'ra_map', (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, id]) => [k, swap(id)])) : v))
   rewriteJson(db, 'profile_showcase', (v) => {
     if (!Array.isArray(v)) return v

@@ -27,7 +27,7 @@ export const NEWS_CSS = `
 `
 
 /** Fila das novidades. Para o relógio com o rato por cima (paused) ou com a janela escondida. */
-export function useIslandNews(paused: boolean): { news: IslandNews | null; push(i: IslandItem): void; done(): void; noMessages(): void } {
+export function useIslandNews(paused: boolean): { news: IslandNews | null; push(i: IslandItem): void; done(): void; noMessages(friendId?: string): void } {
   const [q, setQ] = useState<IslandQueue>(EMPTY_QUEUE)
   const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden')
   useEffect(() => {
@@ -55,7 +55,7 @@ export function useIslandNews(paused: boolean): { news: IslandNews | null; push(
     news: cur,
     push: useCallback((i: IslandItem) => setQ((s) => pushNews(s, i, Date.now())), []),
     done: useCallback(() => setQ((s) => nextNews(s, Date.now())), []),
-    noMessages: useCallback(() => setQ((s) => dropMessages(s, Date.now())), [])
+    noMessages: useCallback((friendId?: string) => setQ((s) => dropMessages(s, Date.now(), friendId)), [])
   }
 }
 

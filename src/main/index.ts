@@ -833,6 +833,7 @@ if (!app.requestSingleInstanceLock()) {
             arrange: () => overlay.open({ kind: 'arrange' }),
             endChat: () => pinned.endChat(),
             setPinnedInteractive: (on) => pinned.setInteractive(on),
+            chatSeen: (friendId) => pinned.send({ kind: 'seen', friendId }),
             startChat: () => pinned.startChat()
           },
           discover: { refresh: refreshDiscoverNow },

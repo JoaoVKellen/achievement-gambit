@@ -24,7 +24,9 @@ type Stored = Record<string, GenreKey[]>
 function read(db: Db): Stored {
   try {
     const v: unknown = JSON.parse(repo.getSyncState(db, KEY) ?? '{}')
-    return v && typeof v === 'object' ? (v as Stored) : {}
+    if (!v || typeof v !== 'object') return {}
+    // até à 0.24.2, uma resposta vazia da Steam ficava guardada como "sem géneros": sem nenhum género, pede-se outra vez
+    return Object.values(v).some((g) => Array.isArray(g) && g.length > 0) ? (v as Stored) : {}
   } catch {
     return {}
   }
@@ -54,7 +56,11 @@ export async function refreshGenres(db: Db, http: Fetch, appIds: number[]): Prom
     const input = { ids: ids.map((appid) => ({ appid })), context: { language: 'english', country_code: 'PT' }, data_request: { include_tag_count: 20 } }
     const res = await http(`${URL_BASE}?input_json=${encodeURIComponent(JSON.stringify(input))}`)
     if (!res.ok) throw new Error(`Steam respondeu ${res.status}`)
-    const got = parseGenres(await res.json())
+    const json = (await res.json()) as { response?: { store_items?: unknown } } | null
+    const items = json?.response?.store_items
+    // resposta sem jogos nenhuns é uma falha da Steam: este grupo pede-se da próxima vez
+    if (!Array.isArray(items) || items.length === 0) continue
+    const got = parseGenres(json)
     // um jogo sem página na loja fica com a lista vazia, para não se pedir sempre
     for (const id of ids) stored[id] = got[id] ?? []
     repo.setSyncState(db, KEY, JSON.stringify(stored))
