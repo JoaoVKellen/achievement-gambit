@@ -3,6 +3,7 @@ import * as repo from '../db/repo'
 import { EARNED_TAGS, type TagMetric } from '../../shared/profileTags'
 import { RARE_PCT } from '../backlog'
 import { longestStreakDays } from './badges'
+import { CONFIRMED, unlockDates } from './dates'
 
 /**
  * Etiquetas ganhas a jogar. Mede tudo a partir das conquistas confirmadas, das horas e dos desafios;
@@ -12,13 +13,9 @@ import { longestStreakDays } from './badges'
 
 export type TagMetrics = Record<TagMetric, number>
 
-/** de fora ficam as da app e as "por confirmar" */
-const CONFIRMED = "a.origin != 'app' AND (a.fallback = 0 OR a.save_state = 'confirmed')"
 const DAY = 86400
 /** jogos com muito poucas conquistas não contam para "De Rajada" nem "Por um Fio" */
 const MIN_LIST = 5
-/** tantas conquistas no mesmo segundo só acontecem quando a loja não dá a data */
-const SAME_SECOND = 5
 
 const K = { earned: 'tags_earned', progress: 'tags_progress', unseen: 'tags_unseen', toast: 'tags_toast' } as const
 
@@ -37,17 +34,8 @@ export function measureTags(db: Db): TagMetrics {
     )
     .all() as Row[]
 
-  // sem data da loja, a recolha grava a hora a que leu: muitas (ou de jogos diferentes) no mesmo segundo
-  const seconds = new Map<number, { n: number; game: number; mixed: boolean }>()
-  for (const r of rows) {
-    const s = seconds.get(r.at)
-    if (!s) seconds.set(r.at, { n: 1, game: r.gameId, mixed: false })
-    else { s.n++; if (s.game !== r.gameId) s.mixed = true }
-  }
-  const hasDate = (r: Row): boolean => {
-    const s = seconds.get(r.at)!
-    return r.dated === 1 && r.at > 0 && !s.mixed && s.n < SAME_SECOND
-  }
+  const isDated = unlockDates(db)
+  const hasDate = (r: Row): boolean => r.dated === 1 && isDated(r.at)
 
   const m: TagMetrics = {
     completos: 0, rajada: 0, 'falta-uma': 0, raras: 0, lendarias: 0, 'completo-lendario': 0, 'melhor-dia': 0, madrugada: 0, manha: 0,

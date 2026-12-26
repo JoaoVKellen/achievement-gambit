@@ -268,8 +268,8 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
           {tab === 'seccoes' && <SectionsTab {...p} />}
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${t.sep}` }}>
-          <button type="button" onClick={() => p.onCustom({ ...DEFAULT_PROFILE_CUSTOM })}
-            title="Volta tudo o que está neste painel, menos o título e as etiquetas, ao de origem"
+          <button type="button" onClick={() => p.onCustom({ ...DEFAULT_PROFILE_CUSTOM, song: p.custom.song, topFive: p.custom.topFive, shelf: p.custom.shelf })}
+            title="Volta tudo o que está neste painel, menos o título e as etiquetas, ao de origem. A música, os meus cinco e a ordem da estante ficam"
             style={{ height: 36, padding: '0 14px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Repor tudo
           </button>

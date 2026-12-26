@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { GENRE_NAMES, type LifeMark, type MusicSearch, type ProfilePageView } from '../../../shared/api'
-import { MAX_SHELF, MAX_TOP_ITEM, MAX_TOP_TITLE, cleanSong, shelfOrder, type ProfileSong, type TopFive } from '../../../shared/profileCustom'
+import { MAX_SHELF, MAX_TOP_ITEM, MAX_TOP_TITLE, cleanSong, cleanTopFive, shelfOrder, type ProfileSong, type TopFive } from '../../../shared/profileCustom'
 import { recentMedals } from '../../../shared/profileLook'
 import { api, useData } from '../data'
 import { fmtNum } from '../format'
@@ -116,9 +116,21 @@ export function GenreDna({ genres }: { genres: ProfilePageView['genres'] }): JSX
 export function TopFiveList({ value, onChange }: { value: TopFive; onChange?: (v: TopFive) => void }): JSX.Element {
   const t = useTheme()
   const [draft, setDraft] = useState(value)
-  const key = JSON.stringify(value)
-  useEffect(() => setDraft(value), [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (): void => { if (JSON.stringify(draft) !== key) onChange?.(draft) }
+  const key = JSON.stringify(cleanTopFive(value))
+  // a lista que se mandou guardar volta com os campos ainda a ser escritos: não os apaga
+  const sent = useRef<string | null>(null)
+  useEffect(() => {
+    if (sent.current === key) return
+    sent.current = null
+    setDraft(value)
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (): void => {
+    const next = cleanTopFive(draft)
+    const nextKey = JSON.stringify(next)
+    if (nextKey === key) return
+    sent.current = nextKey
+    onChange?.(next)
+  }
   const heading = value.title ? `Os meus cinco: ${value.title}` : 'Os meus cinco'
   return (
     <section aria-labelledby="cinco-h" style={box(t)}>

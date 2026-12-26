@@ -230,6 +230,8 @@ export interface IpcDeps {
     endChat?(): void
     /** a janela dos fixos apanha os cliques (rato por cima de um widget) ou deixa-os passar */
     setPinnedInteractive?(on: boolean): void
+    /** a conversa com este amigo já se viu no overlay */
+    chatSeen?(friendId: string): void
     /** abre a caixa de escrever nos fixos */
     startChat?(): void
   }
@@ -864,6 +866,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     async setPinnedInteractive(on) {
       deps.overlay?.setPinnedInteractive?.(on === true)
+    },
+    async markChatSeen(friendId) {
+      if (typeof friendId === 'string') deps.overlay?.chatSeen?.(friendId)
     },
     async startPinnedChat() {
       deps.overlay?.startChat?.()

@@ -1,3 +1,4 @@
+import { unlockDates } from './xp/dates'
 import { readExtraArt } from './library/extraArt'
 import { matchesSearch } from '../shared/search'
 import { emulationLabel, emulationLinks } from './emulation/config'
@@ -338,12 +339,14 @@ export function onThisDay(db: Db, now: number, games: GameCard[]): OnThisDayItem
   const sameDay = (column: string): string => `strftime('%m-%d', ${column}, 'unixepoch', 'localtime') = strftime('%m-%d', ?, 'unixepoch', 'localtime')`
   const years = (at: number): number => today.getFullYear() - new Date(at * 1000).getFullYear()
   const out: OnThisDayItem[] = []
+  // sem data da loja fica a hora da leitura, que não é o dia em que se ganhou
+  const dated = unlockDates(db)
   const complete = new Set(games.filter((g) => g.achievementsTotal > 0 && g.achievementsUnlocked >= g.achievementsTotal).map((g) => g.id))
   const last = db.prepare(
     `SELECT a.game_id AS gameId, g.name AS gameName, MAX(u.unlocked_at) AS at FROM unlocks u JOIN achievements a ON a.id = u.achievement_id
      JOIN games g ON g.id = a.game_id WHERE a.origin <> 'app' GROUP BY a.game_id HAVING ${sameDay('MAX(u.unlocked_at)')}`
   ).all(now) as { gameId: number; gameName: string; at: number }[]
-  for (const r of last) if (complete.has(r.gameId)) out.push({ kind: 'complete', ...r, years: years(r.at), name: null })
+  for (const r of last) if (complete.has(r.gameId) && dated(r.at)) out.push({ kind: 'complete', ...r, years: years(r.at), name: null })
   const first = db.prepare(
     `SELECT s.game_id AS gameId, g.name AS gameName, MIN(s.started_at) AS at FROM sessions s JOIN games g ON g.id = s.game_id
      GROUP BY s.game_id HAVING ${sameDay('MIN(s.started_at)')}`
@@ -355,7 +358,7 @@ export function onThisDay(db: Db, now: number, games: GameCard[]): OnThisDayItem
      ORDER BY a.rarity_pct IS NULL, a.rarity_pct, u.unlocked_at DESC`
   ).all(now) as { gameId: number; gameName: string; name: string; at: number }[]
   for (const r of unlocks) {
-    if (!out.some((o) => o.gameId === r.gameId && o.years === years(r.at))) out.push({ kind: 'unlock', ...r, years: years(r.at) })
+    if (dated(r.at) && !out.some((o) => o.gameId === r.gameId && o.years === years(r.at))) out.push({ kind: 'unlock', ...r, years: years(r.at) })
   }
   const weight = { complete: 0, first: 1, unlock: 2 }
   return out.filter((o) => o.years > 0).sort((a, b) => weight[a.kind] - weight[b.kind] || b.years - a.years).slice(0, 4)

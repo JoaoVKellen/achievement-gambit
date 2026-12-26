@@ -205,7 +205,7 @@ export function cleanSong(v: unknown): ProfileSong | null {
   }
 }
 
-function cleanTopFive(v: unknown): TopFive {
+export function cleanTopFive(v: unknown): TopFive {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<TopFive>
   const items = (Array.isArray(o.items) ? o.items : []).slice(0, 5).map((x) => line(x, MAX_TOP_ITEM))
   while (items.length > 0 && items[items.length - 1] === '') items.pop()

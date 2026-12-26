@@ -1,3 +1,4 @@
+import { unlockDates } from './xp/dates'
 import type { Db } from './db/database'
 import * as repo from './db/repo'
 import { achievements, cards } from './views'
@@ -93,18 +94,19 @@ const TIMELINE_MAX = 8
 
 /** Linha da vida: a primeira conquista, o primeiro jogo a 100% e os números redondos, com a data de cada um. */
 export function timeline(db: Db, completed: ProfilePageView['completed']): LifeMark[] {
-  const nth = db.prepare(
+  const dated = unlockDates(db)
+  const rows = (db.prepare(
     `SELECT u.unlocked_at AS at, g.name AS gameName FROM unlocks u JOIN achievements a ON a.id = u.achievement_id JOIN games g ON g.id = a.game_id
-     WHERE a.origin <> 'app' AND u.unlocked_at > 0 ORDER BY u.unlocked_at, a.id LIMIT 1 OFFSET ?`
-  )
+     WHERE a.origin <> 'app' AND u.unlocked_at > 0 ORDER BY u.unlocked_at, a.id`
+  ).all() as { at: number; gameName: string }[]).filter((r) => dated(r.at))
   const out: LifeMark[] = []
   const mark = (kind: 'first' | 'count', n: number): void => {
-    const r = nth.get(n - 1) as { at: number; gameName: string } | undefined
+    const r = rows[n - 1]
     if (r) out.push({ kind, at: r.at, gameName: r.gameName, n })
   }
   mark('first', 1)
   COUNT_MARKS.forEach((n) => mark('count', n))
-  const perfect = completed.filter((c): c is { game: GameCard; at: number } => !!c.at).sort((a, b) => a.at - b.at)
+  const perfect = completed.filter((c): c is { game: GameCard; at: number } => dated(c.at)).sort((a, b) => a.at - b.at)
   for (const n of [1, ...PERFECT_MARKS]) {
     const c = perfect[n - 1]
     if (c) out.push({ kind: n === 1 ? 'complete' : 'perfect', at: c.at, gameName: c.game.name, n })

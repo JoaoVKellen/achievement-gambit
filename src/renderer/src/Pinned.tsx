@@ -88,7 +88,11 @@ export function PinnedView(): JSX.Element {
   const [chatting, setChatting] = useState(false)
   const [toast, setToast] = useState<{ friendId: string; text: string; at: number } | null>(null)
   const [newsUntil, setNewsUntil] = useState(0)
-  const [unread, setUnread] = useState(0)
+  const [unreadBy, setUnreadBy] = useState<Record<string, number>>({})
+  const unread = Object.values(unreadBy).reduce((a, b) => a + b, 0)
+  const addUnread = (id: string): void => setUnreadBy((all) => ({ ...all, [id]: (all[id] ?? 0) + 1 }))
+  /** quantas vezes se viu no overlay a conversa com cada amigo */
+  const seen = useRef(new Map<string, number>())
   const input = useRef<HTMLInputElement>(null)
   /** quem escreveu enquanto se falava com outro: passa a escolhido quando a caixa fechar */
   const nextFriend = useRef<string | null>(null)
@@ -103,7 +107,7 @@ export function PinnedView(): JSX.Element {
   useOverlayEvents((e) => {
     if (e.kind === 'chat') {
       setChatting(true)
-      setUnread(0)
+      setUnreadBy({})
       setToast(null)
       noMessages()
       setTimeout(() => input.current?.focus(), 0)
@@ -112,20 +116,28 @@ export function PinnedView(): JSX.Element {
       if (nextFriend.current) { chat.pick(nextFriend.current); nextFriend.current = null }
     } else if (e.kind === 'news') {
       for (const t of e.items) push({ kind: 'toast', toast: t })
+    } else if (e.kind === 'seen') {
+      seen.current.set(e.friendId, (seen.current.get(e.friendId) ?? 0) + 1)
+      setUnreadBy((all) => ({ ...all, [e.friendId]: 0 }))
+      setToast((x) => (x?.friendId === e.friendId ? null : x))
+      noMessages(e.friendId)
     } else if (e.kind === 'message') {
       if (chatting) {
         // a escrever: a conversa aberta já mostra a mensagem, e a de outro amigo não muda o destinatário a meio
         if (e.friendId === chat.friend?.id) return
         nextFriend.current = e.friendId
-        setUnread((u) => u + 1)
+        addUnread(e.friendId)
         return
       }
       // a próxima resposta vai para quem escreveu
       chat.pick(e.friendId)
-      setUnread((u) => u + 1)
+      addUnread(e.friendId)
       setNewsUntil(Date.now() + NEWS_MS)
       if (!toastsOn.current) return
+      const views = seen.current.get(e.friendId)
       void api().getDiscordChat(e.friendId).then((msgs) => {
+        // viu-se no overlay enquanto se lia o texto
+        if (seen.current.get(e.friendId) !== views) return
         const last = [...msgs].reverse().find((m) => !m.mine)
         if (!last) return
         if (islandOn.current) push({ kind: 'message', friendId: e.friendId, text: last.text })
@@ -300,7 +312,7 @@ export function PinnedView(): JSX.Element {
             <div key={m.id} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '85%', padding: '5px 10px', borderRadius: 12, fontSize: 12, lineHeight: 1.35, background: m.mine ? 'var(--cta, var(--btn))' : 'var(--track, rgba(255,255,255,0.12))', color: m.mine ? 'var(--on-cta, #FFFFFF)' : 'var(--ink, #FFFFFF)', overflowWrap: 'anywhere' }}>{m.text}</div>
           ))}
         </div>
-        <button type="button" className="ov-btn" onClick={() => { setOpen(null); setInteractive(false); setUnread(0); void api().startPinnedChat() }}
+        <button type="button" className="ov-btn" onClick={() => { setOpen(null); setInteractive(false); setUnreadBy({}); void api().startPinnedChat() }}
           style={{ height: 32, borderRadius: 10, background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)', fontSize: 13, fontWeight: 600 }}>
           Responder · {hotkeyLabel(layout.chatHotkey)}
         </button>

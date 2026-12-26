@@ -186,7 +186,7 @@ export const CHAT_LIMIT = 'O Discord só deixa ver aqui as últimas 72 horas, co
 
 /** Escrever ao amigo escolhido; Enter envia. */
 export function ChatInput({ chat, inputRef, autoFocus = false }: { chat: DiscordChat; inputRef?: React.RefObject<HTMLInputElement>; autoFocus?: boolean }): JSX.Element {
-  const { text, setText, error, sending, submit } = useSendQueue()
+  const { text, setText, error, sending, submit } = useSendQueue('', chat.friend?.id)
   const name = chat.friend?.name ?? ''
   return (
     <>

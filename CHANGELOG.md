@@ -2,6 +2,16 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.24.3
+
+- Chat do overlay: se uma mensagem falhar, o texto volta à conversa certa, e cada amigo tem o seu rascunho. As conversas que já leste no overlay deixam de aparecer outra vez como novas na ilha.
+- Perfil: "Repor tudo" já não apaga a música, os meus cinco nem a ordem da estante, e o que escreves nos meus cinco já não desaparece a meio.
+- Desligar a partilha do perfil a meio de um envio apaga mesmo tudo do servidor.
+- Com uma imagem grande no perfil, os perfis dos teus amigos carregam logo, sem esperar por ela.
+- Neste dia e linha da vida só contam conquistas com data certa. Nas lojas que não dão a data, a app usava o dia em que as leu.
+- ADN de jogador: uma falha da Steam já não deixa jogos sem género para sempre.
+- Estante de troféus: um jogo mantém o lugar quando a app junta os repetidos.
+
 ## 0.24.2
 
 - A barra de tarefas do Windows já não deve ficar atrás das outras janelas com um jogo aberto.
