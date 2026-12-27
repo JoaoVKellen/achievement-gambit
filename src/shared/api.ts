@@ -987,7 +987,25 @@ export type SetSteamKeyResult = {
   error?: 'formato' | 'cifra' | 'sem-conta' | 'chave' | 'perfil-privado' | 'offline' | 'erro'
 }
 
+/** Definições › Telemóvel: telemóveis ligados a este PC e o código para ligar outro. */
+export interface MobileView {
+  /** false sem a cifra do sistema: as chaves não se podiam guardar em segurança */
+  available: boolean
+  devices: { id: string; name: string | null; linkedAt: number; seenAt: number | null }[]
+  /** já não cabem mais telemóveis */
+  full: boolean
+  /** until: milissegundos */
+  pairing: { code: string; link: string; until: number } | null
+  problem: 'rede' | null
+}
+
 export interface GambitApi {
+  getMobile(): Promise<MobileView>
+  /** pergunta ao servidor se o código já foi lido e quando cada telemóvel recebeu dados */
+  refreshMobile(): Promise<MobileView>
+  startMobilePairing(): Promise<MobileView>
+  cancelMobilePairing(): Promise<MobileView>
+  unlinkMobile(id: string): Promise<MobileView>
   getHome(): Promise<HomeView>
   /** Descobrir: lista de desejos, promoções e destaque (dados guardados; atualiza em segundo plano) */
   getDiscover(): Promise<DiscoverView>
@@ -1329,6 +1347,11 @@ export interface ChatMessage {
 export type SendMessageResult = { ok: true } | { ok: false; error: 'vazio' | 'nao-amigo' | 'desligado' | 'limite' | 'falhou' }
 
 export const INVOKE_METHODS = [
+  'getMobile',
+  'refreshMobile',
+  'startMobilePairing',
+  'cancelMobilePairing',
+  'unlinkMobile',
   'getHome',
   'getDiscover',
   'refreshDiscover',

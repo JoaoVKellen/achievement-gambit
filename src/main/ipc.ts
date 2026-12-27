@@ -98,6 +98,7 @@ import {
   type DiscordView,
   type BigPictureSettings,
   type ControllerChoice,
+  type MobileView,
   type ConnectSteamFamilyResult,
   CONTROLLER_CHOICES
 } from '../shared/api'
@@ -112,6 +113,7 @@ import { steamAppUrl, steamImage } from './discover/steamStore'
 import { ExploreService, readExploreQuery } from './discover/explore'
 import { isAllowedExternal } from './externalLinks'
 import type { DiscordService } from './discord/service'
+import type { MobileService } from './mobile/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
@@ -149,6 +151,8 @@ function profileCustomOf(db: Db): ProfileCustom {
 export interface IpcDeps {
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
   discord?: DiscordService
+  /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
+  mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
   db: Db
   opener: Opener
   watcher: { watch(gameId: number, installDir: string): void }
@@ -248,6 +252,8 @@ export interface IpcDeps {
   /** mostra a janela da app na página de um jogo */
   openInApp?(gameId: number): void
 }
+
+const NO_MOBILE: MobileView = { available: false, devices: [], full: false, pairing: null, problem: null }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged' | 'onOverlayEvent'>
 
@@ -1195,6 +1201,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!g || !deps.openPath) return
       const dir = g.exePath ? gameFolderOf(g.exePath) : g.platforms.find((p) => p.platform === 'native')?.installDir
       if (dir) await deps.openPath(dir)
+    },
+
+    getMobile: async () => deps.mobile?.view() ?? NO_MOBILE,
+    refreshMobile: async () => deps.mobile?.refresh() ?? NO_MOBILE,
+    startMobilePairing: async () => deps.mobile?.startPairing() ?? NO_MOBILE,
+    cancelMobilePairing: async () => deps.mobile?.cancelPairing() ?? NO_MOBILE,
+    async unlinkMobile(id) {
+      if (typeof id !== 'string') throw new Error('Telemóvel inválido')
+      return deps.mobile?.unlink(id) ?? NO_MOBILE
     },
 
     async getDiscord() {

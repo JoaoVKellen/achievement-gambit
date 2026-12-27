@@ -70,6 +70,10 @@ import { loadCredentials } from './accounts/credentials'
 import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
+import { MobileService } from './mobile/service'
+import { createMobileClient } from './mobile/client'
+import { buildSnapshot } from './mobile/snapshot'
+import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
 import { cards } from './views'
 import { installLogFile } from './logFile'
@@ -199,6 +203,43 @@ function discordPlaying(gameId: number | null): void {
   const c = gameId === null ? null : cards(db).find((x) => x.id === gameId)
   void discord.setPlaying(c ? { name: c.name, unlocked: c.achievementsUnlocked, total: c.achievementsTotal } : null).catch(() => undefined)
 }
+let mobile: MobileService | null = null
+/** Cores da arte do último jogo, para o telemóvel ficar com as mesmas; guarda-se a última. */
+let lastPalette: { url: string; palette: AmbientPalette | null } | null = null
+async function paletteOf(url: string): Promise<AmbientPalette | null> {
+  if (lastPalette?.url === url) return lastPalette.palette
+  const px = await artPixels(url).catch(() => undefined)
+  // sem rede não se guarda: na próxima volta a tentar
+  if (px === undefined) return null
+  const palette = px ? ambientFromPixels(px.data, px.order) : null
+  lastPalette = { url, palette }
+  return palette
+}
+/** Ourox no telemóvel: envia o resumo cifrado aos telemóveis ligados. */
+function startMobile(store: SecretStore): MobileService {
+  const svc = new MobileService({
+    store,
+    cipher: electronCipher,
+    site: PROFILE_SERVER_URL,
+    client: createMobileClient(PROFILE_SERVER_URL, storeFetch),
+    async build() {
+      const last = [...cards(db)].sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0]
+      const art = last?.steamAppId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${last.steamAppId}/header.jpg` : last?.coverUrl
+      return buildSnapshot(db, {
+        now: Date.now(),
+        appearance: readAppearance(db),
+        palette: isArtUrl(art) ? await paletteOf(art) : null,
+        thumbs: profileThumb,
+        linked: linkedStores(store)
+      })
+    },
+    now: Date.now,
+    log: console.warn,
+    changed: () => notifyDataChanged()
+  })
+  setInterval(() => void svc.tick().catch((e) => console.warn('Telemóvel: atualização falhou', e)), 60_000)
+  return svc
+}
 let activities: ActivityTracker
 
 /** Bibliotecas da Steam, guardadas 1 minuto (o progresso da instalação lê-se a cada 1,5 s). */
@@ -269,6 +310,7 @@ let changedTimer: ReturnType<typeof setTimeout> | null = null
  * e cada um fazia cada ecrã voltar a ler tudo: agora juntam-se num só a cada 200 ms.
  */
 function notifyDataChanged(): void {
+  mobile?.changed()
   if (changedTimer) return
   changedTimer = setTimeout(() => {
     changedTimer = null
@@ -744,8 +786,10 @@ if (!app.requestSingleInstanceLock()) {
       startBackground()
       const store = fileSecretStore(app.getPath('userData'))
       forgetItadKey(store)
+      mobile = startMobile(store)
       registerIpc(
         createHandlers((ipcDeps = {
+          mobile,
           db,
           opener: electronOpener,
           watcher,
