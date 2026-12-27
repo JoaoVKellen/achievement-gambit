@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { TOAST_POSITIONS, type Appearance, type ManualCheck, type MusicSource, type SettingsView, type NotificationSettings, type NotificationsView, type SteamStatus, type ToastPosition } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Dropdown, Fold, Row, Rows, Switch, SwitchRow, rowButton } from '../components/SettingRows'
+import { DevicesSection } from './DeviceSettings'
+import { MobileSection } from './MobileSettings'
 import { Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
@@ -39,7 +41,7 @@ export const STEAM_ERROR_MESSAGES: Record<string, string> = {
   erro: 'Erro inesperado ao falar com a Steam.'
 }
 
-export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'musica' | 'precos'
+export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'musica' | 'telemovel' | 'precos'
 export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'geral', label: 'Geral' },
   { key: 'aparencia', label: 'Aparência' },
@@ -47,6 +49,7 @@ export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'emulacao', label: 'Emulação' },
   { key: 'jogo', label: 'No jogo' },
   { key: 'musica', label: 'Música e Discord' },
+  { key: 'telemovel', label: 'Aparelhos' },
   { key: 'precos', label: 'Preços e imagens' }
 ]
 /** numa janela muito larga, os controlos ficavam longe demais do nome */
@@ -142,6 +145,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
             <DiscordSection />
           </>
         )}
+
+        {tab === 'telemovel' && <><DevicesSection /><MobileSection /></>}
 
         {tab === 'precos' && (
           <>

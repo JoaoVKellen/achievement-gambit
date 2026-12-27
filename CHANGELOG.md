@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.28.0
+
+- O mesmo Ourox no PC e na Steam Deck: as horas, as conquistas e o nível ficam iguais nos dois. No PC, abre Definições › Aparelhos e carrega em Mostrar código. Na Steam Deck, escreve-o em Big Picture › Definições › Ligar a outro aparelho.
+- Antes de juntar vês o que vai mudar e a app guarda uma cópia. Podes desfazer a ligação mais tarde e ficas só com o que jogaste nesse aparelho.
+- Ourox no telemóvel: vê a tua biblioteca, as conquistas e o perfil no iPhone ou no Android. Liga-se em Definições › Aparelhos, com um código QR.
+- Os dados seguem cifrados e só os teus aparelhos os abrem. A chave da Steam e as contas das lojas nunca saem de cada um.
+
 ## 0.27.0
 
 - Na Steam Deck, mantém os botões do overlay carregados e passas do jogo para o Ourox sem o fechar. Para voltar, faz o mesmo ou carrega em "Voltar a" no Big Picture.

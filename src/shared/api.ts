@@ -992,7 +992,66 @@ export type SetSteamKeyResult = {
   error?: 'formato' | 'cifra' | 'sem-conta' | 'chave' | 'perfil-privado' | 'offline' | 'erro'
 }
 
+/** Definições › Aparelhos: telemóveis ligados a este PC e o código para ligar outro. */
+export interface MobileView {
+  /** false sem a cifra do sistema: as chaves não se podiam guardar em segurança */
+  available: boolean
+  devices: { id: string; name: string | null; linkedAt: number; seenAt: number | null }[]
+  /** já não cabem mais telemóveis */
+  full: boolean
+  /** until: milissegundos */
+  pairing: { code: string; link: string; until: number } | null
+  problem: 'rede' | null
+}
+
+/** Definições › Aparelhos: o mesmo Ourox no PC e na Steam Deck. */
+export interface DevicesView {
+  /** false sem a cifra do sistema: as chaves não se podiam guardar em segurança */
+  available: boolean
+  linked: boolean
+  /** os outros aparelhos; name null enquanto não enviou nada. Datas em milissegundos */
+  devices: { id: string; name: string | null; kind: 'pc' | 'deck' | null; sentAt: number | null }[]
+  /** já não cabem mais aparelhos */
+  full: boolean
+  /** código à espera de ser escrito no outro aparelho */
+  pairing: { code: string; until: number } | null
+  /** código já lido neste aparelho, à espera do sim */
+  preview: DevicesPreview | null
+  /** última vez que ficou tudo igual (milissegundos) */
+  syncedAt: number | null
+  problem: 'rede' | 'codigo' | 'cheio' | 'versao' | 'removido' | 'copia' | null
+}
+export interface DevicesPreview {
+  from: string[]
+  sessions: number
+  seconds: number
+  unlocks: number
+  appUnlocks: number
+  games: number
+  levelNow: number
+  levelAfter: number
+}
+
 export interface GambitApi {
+  getDevices(): Promise<DevicesView>
+  /** troca já o que houver de novo com os outros aparelhos */
+  syncDevices(): Promise<DevicesView>
+  /** mostra um código para escrever no outro aparelho */
+  startDevicePairing(): Promise<DevicesView>
+  cancelDevicePairing(): Promise<DevicesView>
+  /** escreve o código do outro aparelho: mostra o que vai mudar, sem mexer em nada */
+  enterDeviceCode(code: string): Promise<DevicesView>
+  confirmDeviceLink(): Promise<DevicesView>
+  cancelDeviceLink(): Promise<DevicesView>
+  /** desliga este aparelho; undo tira também o que veio dos outros */
+  unlinkThisDevice(undo: boolean): Promise<DevicesView>
+  removeDevice(id: string): Promise<DevicesView>
+  getMobile(): Promise<MobileView>
+  /** pergunta ao servidor se o código já foi lido e quando cada telemóvel recebeu dados */
+  refreshMobile(): Promise<MobileView>
+  startMobilePairing(): Promise<MobileView>
+  cancelMobilePairing(): Promise<MobileView>
+  unlinkMobile(id: string): Promise<MobileView>
   getHome(): Promise<HomeView>
   /** Descobrir: lista de desejos, promoções e destaque (dados guardados; atualiza em segundo plano) */
   getDiscover(): Promise<DiscoverView>
@@ -1340,6 +1399,20 @@ export interface ChatMessage {
 export type SendMessageResult = { ok: true } | { ok: false; error: 'vazio' | 'nao-amigo' | 'desligado' | 'limite' | 'falhou' }
 
 export const INVOKE_METHODS = [
+  'getDevices',
+  'syncDevices',
+  'startDevicePairing',
+  'cancelDevicePairing',
+  'enterDeviceCode',
+  'confirmDeviceLink',
+  'cancelDeviceLink',
+  'unlinkThisDevice',
+  'removeDevice',
+  'getMobile',
+  'refreshMobile',
+  'startMobilePairing',
+  'cancelMobilePairing',
+  'unlinkMobile',
   'getHome',
   'getDiscover',
   'refreshDiscover',

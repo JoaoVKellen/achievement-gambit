@@ -1,0 +1,407 @@
+import { createHash } from 'node:crypto'
+import { gunzipSync, gzipSync } from 'node:zlib'
+import type { DevicesPreview, DevicesView } from '../../shared/api'
+import { fromBase64, newCode, normalizeCode, openBytes, pairingFrom, randomHex, randomKey, sealBytes, sha256Hex, toBase64 } from '../../shared/mobile/crypto'
+import { linkContext, PAIRING_MS } from '../../shared/mobile/protocol'
+import { DEVICE_CODE_LENGTH, deviceContext, MAX_DATA_BYTES, MAX_LINKED, type DeviceInvite } from '../../shared/devices/protocol'
+import type { Db } from '../db/database'
+import type { Cipher, SecretStore } from '../secrets'
+import type { Access, DeviceClient, Refusal, RemoteDevice } from './client'
+import { DATA_VERSION, exportData, importData, previewImport, undoImports, type DeviceData, type DeviceKind } from './merge'
+
+const FILE = 'aparelhos.bin'
+/** sem novidades, envia na mesma de vez em quando, para o servidor não apagar a conta (90 dias sem uso) */
+const KEEP_ALIVE_MS = 30 * 86_400_000
+/** IV e etiqueta do AES-GCM */
+const SEAL_BYTES = 28
+/** o que se aceita depois de descomprimir */
+const MAX_PLAIN_BYTES = 200 * 1024 * 1024
+
+interface Other { name: string; kind: DeviceKind; version: number }
+interface Link {
+  account: string
+  token: string
+  /** chave da conta, em base64 */
+  key: string
+  /** os outros aparelhos: nome e a última versão já junta */
+  others: Record<string, Other>
+  sentHash: string
+  sentAt: number
+  syncedAt: number | null
+}
+/** Guardado cifrado (safeStorage), como a chave da Steam. O id não muda ao desligar, para nada se contar duas vezes ao voltar a ligar. */
+interface State { id: string; link: Link | null }
+
+export interface DeviceDeps {
+  db: Db
+  store: SecretStore
+  cipher: Cipher
+  client: DeviceClient
+  me: { name: string; kind: DeviceKind }
+  /** cópia de segurança antes de juntar um aparelho novo; lança se não ficar boa */
+  backup(): void
+  now(): number
+  log(...args: unknown[]): void
+  /** entraram ou saíram dados */
+  changed(): void
+}
+
+/** Comprime até max bytes. Se não couber, os jogos com mais conquistas por fazer deixam de levar a lista toda. */
+export function packData(data: DeviceData, max: number): Uint8Array<ArrayBuffer> {
+  const pack = (d: DeviceData): Uint8Array<ArrayBuffer> => new Uint8Array(gzipSync(JSON.stringify(d)))
+  let out = pack(data)
+  if (out.length <= max) return out
+  const bySize = [...data.games].sort((a, b) => b.achievements.length - a.achievements.length)
+  for (let n = 16; ; n *= 4) {
+    const cut = new Set(bySize.slice(0, n))
+    out = pack({ ...data, games: data.games.map((g) => (cut.has(g) ? { ...g, partial: true as const, achievements: g.achievements.filter((a) => a.unlock) } : g)) })
+    if (out.length <= max) return out
+    if (n >= bySize.length) throw new Error('O histórico deste aparelho é grande demais para enviar')
+  }
+}
+
+class NewerVersion extends Error {}
+
+/** O mesmo Ourox em vários aparelhos: liga-os por um código e troca o histórico, cifrado, pelo servidor. */
+export class DeviceService {
+  private state: State | null
+  private seen: RemoteDevice[] = []
+  private pairing: { id: string; code: string; until: number; known: Set<string> } | null = null
+  /** código já lido: a ligação só fica guardada depois do sim */
+  private pending: { link: Link; from: { id: string; version: number; data: DeviceData }[]; preview: DevicesPreview } | null = null
+  private problem: DevicesView['problem'] = null
+  private queue: Promise<unknown> = Promise.resolve()
+
+  constructor(private readonly deps: DeviceDeps) {
+    this.state = this.load()
+  }
+
+  view(): DevicesView {
+    const link = this.state?.link ?? null
+    const p = this.pairing && this.pairing.until > this.deps.now() ? this.pairing : null
+    const ids = new Set([...Object.keys(link?.others ?? {}), ...this.seen.map((d) => d.id)])
+    ids.delete(this.state?.id ?? '')
+    return {
+      available: this.available(),
+      linked: link !== null,
+      devices: link === null ? [] : [...ids].map((id) => {
+        const o = link.others[id]
+        const version = this.seen.find((d) => d.id === id)?.version ?? o?.version ?? 0
+        return { id, name: o?.name ?? null, kind: o?.kind ?? null, sentAt: version || null }
+      }),
+      full: ids.size + 1 >= MAX_LINKED,
+      pairing: p ? { code: p.code, until: p.until } : null,
+      preview: this.pending?.preview ?? null,
+      syncedAt: link?.syncedAt ?? null,
+      problem: this.problem
+    }
+  }
+
+  /** Mostra um código para escrever no outro aparelho. O primeiro cria a conta. */
+  startPairing(): Promise<DevicesView> {
+    return this.serial(async () => {
+      if (!this.available()) return
+      await this.dropPairing()
+      await this.dropPending()
+      const fresh = !this.state?.link
+      const s = this.identity()
+      const link = (s.link ??= { account: randomHex(16), token: randomHex(32), key: toBase64(randomKey()), others: {}, sentHash: '', sentAt: 0, syncedAt: null })
+      this.problem = null
+      // o outro aparelho tem de encontrar já o histórico deste
+      if (await this.exchange()) {
+        const token = randomHex(32)
+        const invited = await this.deps.client.invite(this.access(link), await sha256Hex(token))
+        if (invited.ok) {
+          const code = newCode(DEVICE_CODE_LENGTH)
+          const keys = await pairingFrom(code)
+          const invite: DeviceInvite = { kind: 'aparelho', account: link.account, token, key: link.key }
+          const sealed = toBase64(await sealBytes(keys.key, new TextEncoder().encode(JSON.stringify(invite)), linkContext(keys.id)))
+          if (await this.deps.client.offer(keys.id, sealed)) {
+            this.pairing = { id: keys.id, code, until: this.deps.now() + PAIRING_MS, known: new Set(this.seen.map((d) => d.id)) }
+            return
+          }
+          this.problem = 'rede'
+        } else this.refused(invited.why)
+      }
+      if (fresh && this.state?.link === link) {
+        s.link = null
+        this.save()
+      }
+    })
+  }
+
+  cancelPairing(): Promise<DevicesView> {
+    return this.serial(async () => {
+      await this.dropPairing()
+      await this.leaveIfAlone()
+    })
+  }
+
+  /** Lê o código do outro aparelho e mostra o que vai mudar. Ainda não mexe em nada. */
+  enterCode(raw: string): Promise<DevicesView> {
+    return this.serial(async () => {
+      if (!this.available() || this.state?.link) return
+      await this.dropPending()
+      this.problem = null
+      const code = normalizeCode(raw, DEVICE_CODE_LENGTH)
+      if (!code) { this.problem = 'codigo'; return }
+      const keys = await pairingFrom(code)
+      const got = await this.deps.client.claim(keys.id)
+      if (!got.ok) { this.problem = 'rede'; return }
+      const invite = got.value === null ? null : await this.readInvite(keys.key, keys.id, got.value)
+      if (!invite) { this.problem = 'codigo'; return }
+      const { id } = this.identity()
+      const link: Link = { account: invite.account, token: invite.token, key: invite.key, others: {}, sentHash: '', sentAt: 0, syncedAt: null }
+      const list = await this.deps.client.list(this.access(link))
+      if (!list.ok) { this.refused(list.why); return }
+      try {
+        const from = await this.fetchNew(link, list.value)
+        this.seen = list.value
+        const { games, sessions, seconds, unlocks, appUnlocks, levelNow, levelAfter } = previewImport(this.deps.db, id, from, this.nowSec())
+        this.pending = { link, from, preview: { from: from.map((f) => f.data.name), games, sessions, seconds, unlocks, appUnlocks, levelNow, levelAfter } }
+      } catch (e) {
+        this.failed(e)
+        await this.deps.client.remove(this.access(link), id)
+      }
+    })
+  }
+
+  /** O sim: guarda uma cópia, junta e envia o que este tem. */
+  confirm(): Promise<DevicesView> {
+    return this.serial(async () => {
+      const p = this.pending
+      if (!p) return
+      this.problem = null
+      if (!this.merge(p.link, p.from)) return
+      this.pending = null
+      this.identity().link = p.link
+      this.save()
+      this.deps.changed()
+      await this.exchange()
+    })
+  }
+
+  cancelLink(): Promise<DevicesView> {
+    return this.serial(async () => {
+      this.problem = null
+      await this.dropPending()
+    })
+  }
+
+  /** Recebe o que os outros têm de novo e envia o que mudou neste. */
+  sync(): Promise<DevicesView> {
+    return this.serial(async () => {
+      if (!this.state?.link) return
+      if (this.pairing && this.pairing.until <= this.deps.now()) this.pairing = null
+      const together = Object.keys(this.state.link.others).length > 0
+      const ok = await this.exchange()
+      // o código já foi lido: há um aparelho que não estava
+      if (this.pairing && this.seen.some((d) => !this.pairing?.known.has(d.id))) this.pairing = null
+      if (!ok || this.pairing) return
+      await this.leaveIfAlone()
+      // os outros desligaram-se: a conta acabou
+      if (together && !this.state.link) {
+        this.problem = 'removido'
+        this.deps.changed()
+      }
+    })
+  }
+
+  /** Desliga este aparelho. Com undo, sai também o que veio dos outros. */
+  unlink(undo: boolean): Promise<DevicesView> {
+    return this.serial(async () => {
+      const s = this.state
+      if (!s?.link) return
+      this.problem = null
+      await this.dropPairing()
+      if (undo) {
+        try {
+          this.deps.backup()
+          undoImports(this.deps.db, this.nowSec())
+        } catch (e) {
+          this.deps.log('Aparelhos: não deu para desfazer', e)
+          this.problem = 'copia'
+          return
+        }
+      }
+      // sem rede, os dados cifrados deste aparelho saem do servidor ao fim de 90 dias, ou quando outro o tirar
+      await this.deps.client.remove(this.access(s.link), s.id)
+      s.link = null
+      this.seen = []
+      this.save()
+      this.deps.changed()
+    })
+  }
+
+  /** Tira outro aparelho da conta. O que ele já enviou fica. */
+  remove(id: string): Promise<DevicesView> {
+    return this.serial(async () => {
+      const link = this.state?.link
+      if (!link || id === this.state?.id) return
+      const r = await this.deps.client.remove(this.access(link), id)
+      if (!r.ok) { this.refused(r.why); return }
+      this.problem = null
+      delete link.others[id]
+      this.seen = this.seen.filter((d) => d.id !== id)
+      this.save()
+    })
+  }
+
+  // ---------- por dentro ----------
+
+  /** Um pedido de cada vez. */
+  private async serial(job: () => Promise<void>): Promise<DevicesView> {
+    const run = this.queue.then(job)
+    this.queue = run.catch(() => undefined)
+    await run
+    return this.view()
+  }
+
+  private available(): boolean {
+    return this.deps.cipher.isAvailable() && this.deps.store.isAvailable()
+  }
+  private nowSec(): number {
+    return Math.floor(this.deps.now() / 1000)
+  }
+  private identity(): State {
+    return (this.state ??= { id: randomHex(8), link: null })
+  }
+  private access(link: Link): Access {
+    return { account: link.account, token: link.token, device: this.identity().id }
+  }
+
+  private async exchange(): Promise<boolean> {
+    const link = this.state?.link
+    if (!link) return false
+    try {
+      const list = await this.deps.client.list(this.access(link))
+      // a conta ainda não existe (ou apagou-se por falta de uso): o envio cria-a
+      if (!list.ok && list.why !== 'conta') { this.refused(list.why); return false }
+      if (list.ok) {
+        this.seen = list.value
+        const from = await this.fetchNew(link, list.value)
+        if (from.length > 0) {
+          if (!this.merge(link, from)) return false
+          this.save()
+          this.deps.changed()
+        }
+        const live = new Set(list.value.map((d) => d.id))
+        for (const id of Object.keys(link.others)) if (!live.has(id)) delete link.others[id]
+      }
+      const now = this.deps.now()
+      const data = exportData(this.deps.db, this.deps.me)
+      const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex')
+      if (!list.ok || hash !== link.sentHash || now - link.sentAt >= KEEP_ALIVE_MS) {
+        const sealed = await sealBytes(fromBase64(link.key), packData(data, MAX_DATA_BYTES - SEAL_BYTES), deviceContext(link.account, this.identity().id))
+        const sent = await this.deps.client.send(this.access(link), sealed)
+        if (!sent.ok) { this.refused(sent.why); return false }
+        Object.assign(link, { sentHash: hash, sentAt: now })
+      }
+      link.syncedAt = now
+      this.problem = null
+      this.save()
+      return true
+    } catch (e) {
+      this.failed(e)
+      return false
+    }
+  }
+
+  /** Os dados dos outros aparelhos que mudaram desde a última vez. */
+  private async fetchNew(link: Link, list: RemoteDevice[]): Promise<{ id: string; version: number; data: DeviceData }[]> {
+    const out: { id: string; version: number; data: DeviceData }[] = []
+    for (const d of list) {
+      if (d.id === this.state?.id || d.version === 0 || link.others[d.id]?.version === d.version) continue
+      const r = await this.deps.client.read(this.access(link), d.id)
+      if (!r.ok) throw new Error(`o servidor não deu os dados (${r.why})`)
+      const plain = await openBytes(fromBase64(link.key), r.value, deviceContext(link.account, d.id))
+      const data = JSON.parse(gunzipSync(plain, { maxOutputLength: MAX_PLAIN_BYTES }).toString()) as DeviceData
+      if (data.v > DATA_VERSION) throw new NewerVersion()
+      out.push({ id: d.id, version: d.version, data })
+    }
+    return out
+  }
+
+  /** Junta; antes de entrar um aparelho novo, guarda uma cópia. false = não se mexeu em nada. */
+  private merge(link: Link, from: { id: string; version: number; data: DeviceData }[]): boolean {
+    if (from.some((f) => !link.others[f.id])) {
+      try {
+        this.deps.backup()
+      } catch (e) {
+        this.deps.log('Aparelhos: a cópia de segurança falhou', e)
+        this.problem = 'copia'
+        return false
+      }
+    }
+    importData(this.deps.db, this.identity().id, from, this.nowSec())
+    for (const f of from) link.others[f.id] = { name: f.data.name, kind: f.data.kind, version: f.version }
+    return true
+  }
+
+  private async readInvite(key: Uint8Array<ArrayBuffer>, id: string, sealed: string): Promise<DeviceInvite | null> {
+    try {
+      const v = JSON.parse(new TextDecoder().decode(await openBytes(key, fromBase64(sealed), linkContext(id)))) as DeviceInvite
+      return v.kind === 'aparelho' && /^[0-9a-f]{32}$/.test(v.account) && /^[0-9a-f]{64}$/.test(v.token) && typeof v.key === 'string' ? v : null
+    } catch {
+      return null
+    }
+  }
+
+  private refused(why: Refusal): void {
+    if (why === 'acesso' && this.state?.link) {
+      // outro aparelho tirou este da conta: o que já se juntou fica
+      this.state.link = null
+      this.seen = []
+      this.pairing = null
+      this.save()
+      this.problem = 'removido'
+      this.deps.changed()
+    } else this.problem = why === 'cheio' ? 'cheio' : why === 'acesso' || why === 'conta' ? 'codigo' : 'rede'
+  }
+
+  private failed(e: unknown): void {
+    this.problem = e instanceof NewerVersion ? 'versao' : 'rede'
+    this.deps.log('Aparelhos: troca falhou', e)
+  }
+
+  private async dropPairing(): Promise<void> {
+    const p = this.pairing
+    this.pairing = null
+    if (p) await this.deps.client.withdraw(p.id)
+  }
+
+  private async dropPending(): Promise<void> {
+    const p = this.pending
+    this.pending = null
+    if (p) await this.deps.client.remove(this.access(p.link), this.identity().id)
+  }
+
+  /** O código não chegou a servir e não há mais ninguém: nada fica no servidor. */
+  private async leaveIfAlone(): Promise<void> {
+    const s = this.state
+    if (!s?.link || Object.keys(s.link.others).length > 0) return
+    const list = await this.deps.client.list(this.access(s.link))
+    // sem resposta não se sabe se alguém entrou entretanto
+    if (!list.ok || list.value.some((d) => d.id !== s.id)) return
+    await this.deps.client.remove(this.access(s.link), s.id)
+    s.link = null
+    this.seen = []
+    this.save()
+  }
+
+  private load(): State | null {
+    if (!this.available()) return null
+    const data = this.deps.store.read(FILE)
+    if (!data) return null
+    try {
+      const s = JSON.parse(this.deps.cipher.decrypt(data)) as State
+      return typeof s.id === 'string' && (s.link === null || (typeof s.link?.account === 'string' && typeof s.link.key === 'string')) ? s : null
+    } catch {
+      return null
+    }
+  }
+
+  private save(): void {
+    if (this.state && this.available()) this.deps.store.write(FILE, this.deps.cipher.encrypt(JSON.stringify(this.state)))
+  }
+}

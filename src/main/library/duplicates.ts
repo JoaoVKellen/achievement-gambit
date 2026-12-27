@@ -1,6 +1,5 @@
-import { mkdirSync } from 'fs'
-import { join } from 'path'
-import { openReadOnly, type Db } from '../db/database'
+import { backupDb } from '../db/backup'
+import type { Db } from '../db/database'
 import type { Platform } from '../db/repo'
 import * as repo from '../db/repo'
 import { isCustomCover } from './customCovers'
@@ -236,21 +235,6 @@ function mergePair(db: Db, { keep, drop }: DuplicatePair): void {
   repo.deleteGame(db, drop)
 }
 
-/** Cópia inteira da base de dados, lida de volta para confirmar que está boa. Lança se não estiver. */
-function backup(db: Db, dir: string, nowMs: number): string {
-  mkdirSync(dir, { recursive: true })
-  const path = join(dir, `gambit-antes-de-juntar-${new Date(nowMs).toISOString().replace(/[:.]/g, '-')}.db`)
-  db.prepare('VACUUM INTO ?').run(path)
-  const count = (d: Db): number => (d.prepare('SELECT COUNT(*) AS n FROM games').get() as { n: number }).n
-  const copy = openReadOnly(path)
-  try {
-    if (copy.pragma('quick_check', { simple: true }) !== 'ok' || count(copy) !== count(db)) throw new Error('a cópia de segurança não ficou boa')
-  } finally {
-    copy.close()
-  }
-  return path
-}
-
 /**
  * Junta os jogos repetidos, com uma cópia de segurança antes. Ou junta tudo ou não mexe em nada; sem
  * cópia não junta. Devolve quantos repetidos saíram. Nunca lança.
@@ -259,7 +243,7 @@ export function mergeDuplicateGames(db: Db, o: { backupDir: string; nowMs: numbe
   try {
     const plan = planDuplicates(db)
     if (plan.length === 0) return 0
-    const path = backup(db, o.backupDir, o.nowMs)
+    const path = backupDb(db, o.backupDir, 'antes-de-juntar', o.nowMs)
     db.transaction(() => plan.forEach((p) => mergePair(db, p)))()
     o.log(`Jogos repetidos: ${plan.length} juntados (${plan.map((p) => p.name).join(', ')}). Cópia de segurança em ${path}`)
     return plan.length
