@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "build:movel": "vite build -c vite.movel.config.ts",
     "dist": "electron-vite build && electron-builder --win",
     "dist:linux": "electron-vite build && electron-builder --linux AppImage --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -24,6 +25,8 @@
     "electron-vite": "^6.0.0",
     "hls.js": "^1.7.5",
     "jsdom": "^31.3.0",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
