@@ -5,6 +5,7 @@ As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atua
 ## 0.25.0
 
 - Para o rato em cima de um amigo e vê o cartão dele: banner, foto, título, nível, etiquetas e o que está a jogar. Carrega no cartão para abrir o perfil.
+- Se o servidor de perfis falhar, os números que um amigo escondeu já não aparecem, e o perfil dele deixa-te tentar outra vez.
 
 ## 0.24.3
 
