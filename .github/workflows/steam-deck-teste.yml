@@ -36,6 +36,21 @@ jobs:
       - name: Testes
         run: npx vitest run
 
+      - name: Biblioteca do Discord para Linux (repositório privado gambit-discord-sdk)
+        # Como no Windows, só vai dentro da app. Sem o segredo ou sem o ficheiro, a versão sai com o Discord "indisponível".
+        run: |
+          mkdir -p build/discord
+          F=libdiscord_partner_sdk.so
+          if [ -z "$SDK_TOKEN" ]; then echo "::warning::Sem DISCORD_SDK_TOKEN: a versão da Deck sai sem o Discord."; exit 0; fi
+          CODE=$(curl -sSL -w '%{http_code}' -H "Authorization: Bearer $SDK_TOKEN" -H "Accept: application/vnd.github.raw" \
+            -o "build/discord/$F" "https://api.github.com/repos/${{ github.repository_owner }}/gambit-discord-sdk/contents/$F")
+          if [ "$CODE" = 404 ]; then rm "build/discord/$F"; echo "::warning::Falta $F no gambit-discord-sdk: a versão da Deck sai sem o Discord."; exit 0; fi
+          [ "$CODE" = 200 ] || { echo "::error::O GitHub respondeu $CODE"; exit 1; }
+          # tem de ser mesmo uma biblioteca de Linux de 64 bits, e não o zip ou a de outro sistema
+          file "build/discord/$F" | grep -q 'ELF 64-bit.*x86-64'
+        env:
+          SDK_TOKEN: ${{ secrets.DISCORD_SDK_TOKEN }}
+
       - name: Gerar o AppImage
         run: npm run dist:linux
 

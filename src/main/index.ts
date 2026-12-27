@@ -71,7 +71,7 @@ import { loadCredentials } from './accounts/credentials'
 import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
-import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
+import { DISCORD_APP_ID, PROFILE_SERVER_URL, sdkFile } from './discord/config'
 import { cards } from './views'
 import { installLogFile } from './logFile'
 import { isGameMode, isLinux } from './deck/env'
@@ -189,7 +189,7 @@ let discord: DiscordService | null = null
 async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) => void): Promise<void> {
   const social = await createNativeSocial({
     appId: DISCORD_APP_ID,
-    libraryPath: sdkLibraryPath(app.isPackaged ? process.resourcesPath : undefined, process.cwd(), SDK_DLL),
+    libraryPath: sdkLibraryPath(app.isPackaged ? process.resourcesPath : undefined, process.cwd(), sdkFile()),
     fs: nodeFileSystem,
     store,
     cipher: electronCipher,

@@ -1,4 +1,4 @@
-import { win32 } from 'node:path'
+import { posix, win32 } from 'node:path'
 import type { Cipher, SecretStore } from '../secrets'
 import type { FileSystem } from '../platform/types'
 import type { FriendStatus } from '../../shared/api'
@@ -10,7 +10,7 @@ const TOKEN_FILE = 'discord-token.bin'
 
 export interface NativeSocialDeps {
   appId: string
-  /** caminho do discord_partner_sdk.dll */
+  /** caminho da biblioteca do Social SDK (.dll no Windows, .so na Steam Deck) */
   libraryPath: string
   fs: FileSystem
   store: SecretStore
@@ -34,7 +34,7 @@ const avatarOf = (u: { id: string; avatar?: string }): string | null =>
 export async function createNativeSocial(deps: NativeSocialDeps): Promise<DiscordSocial> {
   if (!/^\d{15,25}$/.test(deps.appId)) return unavailableSocial('O Discord ainda não está configurado nesta versão.')
   if (!(await deps.fs.exists(deps.libraryPath).catch(() => false))) return unavailableSocial('Falta a biblioteca do Discord nesta instalação.')
-  if (!deps.cipher.isAvailable()) return unavailableSocial('O Windows não deixa guardar o acesso do Discord cifrado.')
+  if (!deps.cipher.isAvailable()) return unavailableSocial('O sistema não deixa guardar o acesso do Discord cifrado.')
 
   // antes de a biblioteca declarar os callbacks: tipos repetidos deixam de impedir o arranque
   const koffi = await import('koffi')
@@ -130,7 +130,8 @@ export async function createNativeSocial(deps: NativeSocialDeps): Promise<Discor
   }
 }
 
-/** onde está o discord_partner_sdk.dll: no instalador em resources\discord, em desenvolvimento em build\discord */
-export function sdkLibraryPath(resourcesPath: string | undefined, cwd: string, dll: string): string {
-  return resourcesPath && !/node_modules/i.test(resourcesPath) ? win32.join(resourcesPath, 'discord', dll) : win32.join(cwd, 'build', 'discord', dll)
+/** onde está a biblioteca do Social SDK: no instalador em resources\discord, em desenvolvimento em build\discord */
+export function sdkLibraryPath(resourcesPath: string | undefined, cwd: string, file: string): string {
+  const { join } = file.endsWith('.dll') ? win32 : posix
+  return resourcesPath && !/node_modules/i.test(resourcesPath) ? join(resourcesPath, 'discord', file) : join(cwd, 'build', 'discord', file)
 }

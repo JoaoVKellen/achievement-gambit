@@ -43,6 +43,10 @@ linux:
   extraResources:
     - from: build/icon.png
       to: tray.png
+    - from: build/discord
+      to: discord
+      filter:
+        - '*.so'
 appImage:
   # sem versão no nome: a atualização troca o ficheiro no mesmo sítio e o atalho da Steam continua a servir
   artifactName: "Ourox-SteamDeck.${ext}"
