@@ -84,6 +84,20 @@ describe('Cartão de um amigo ao passar o rato', () => {
     expect(api.getFriendPage).not.toHaveBeenCalledWith('333333333333')
   })
 
+  it('enquanto não se sabe se o amigo escondeu os números, não os mostra', async () => {
+    let arrive: (p: ReturnType<typeof page>) => void = () => undefined
+    installFakeApi({ getFriendProfile: vi.fn(async () => profile), getFriendPage: vi.fn(() => new Promise<ReturnType<typeof page>>((r) => { arrive = r })) })
+    render(<Friends />)
+    await screen.findByText('Diogo')
+    over('Diogo')
+    await wait(OPEN_MS + 20)
+    const card = screen.getByTestId('friend-card')
+    expect(within(card).getByText('Nível 42')).toBeTruthy()
+    expect(within(card).queryByText('410')).toBeNull()
+    await act(async () => arrive(page()))
+    expect(within(card).getByText('410')).toBeTruthy()
+  })
+
   it('sem ligação mostra o que se sabe e volta a pedir na passagem seguinte', async () => {
     const getFriendPage = vi.fn(async () => page())
     getFriendPage.mockRejectedValueOnce(new Error('rede'))

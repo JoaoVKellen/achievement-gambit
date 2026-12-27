@@ -45,8 +45,8 @@ function CardFace({ friend, info }: { friend: FriendView; info: CardInfo | undef
   const img = page ? bannerImage(page.banner) : null
   const preset = page?.banner.kind === 'preset' ? BANNER_GRADIENTS[page.banner.key] : undefined
   const dot = friend.status === 'online' ? t.green : friend.status === 'idle' ? t.gold : friend.status === 'dnd' ? t.warn : t.sub
-  // os números escondidos no perfil também não aparecem aqui
-  const stats = profile && !c.hidden.includes('numeros') ? profile.stats : null
+  // os números escondidos no perfil também não aparecem aqui: enquanto a página não chega, não se sabe e não se mostram
+  const stats = profile && info?.page !== undefined && !c.hidden.includes('numeros') ? profile.stats : null
   return (
     <ThemeContext.Provider value={t}>
       <style>{EDITOR_CSS}</style>

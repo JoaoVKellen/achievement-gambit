@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.25.0
+
+- Para o rato em cima de um amigo e vê o cartão dele: banner, foto, título, nível, etiquetas e o que está a jogar. Carrega no cartão para abrir o perfil.
+
 ## 0.24.3
 
 - Chat do overlay: se uma mensagem falhar, o texto volta à conversa certa, e cada amigo tem o seu rascunho. As conversas que já leste no overlay deixam de aparecer outra vez como novas na ilha.
