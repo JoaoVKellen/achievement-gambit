@@ -33,6 +33,10 @@ describe('heldActions', () => {
 })
 
 describe('glyphsFor', () => {
+  it('na Steam Deck os botões de cima são L1 e R1, mesmo vistos como um comando Xbox', () => {
+    expect(glyphsFor('xbox', 'direita', true)).toMatchObject({ confirm: 'A', lb: 'L1', rb: 'R1' })
+    expect(glyphsFor('playstation', 'direita', true).confirmShape).toBe('cross')
+  })
   it('mostra os símbolos de cada comando', () => {
     expect(glyphsFor('xbox')).toMatchObject({ confirm: 'A', back: 'B', lb: 'LB', rb: 'RB' })
     expect(glyphsFor('playstation')).toMatchObject({ confirmShape: 'cross', backShape: 'circle', lb: 'L1', rb: 'R1', menu: 'Options' })

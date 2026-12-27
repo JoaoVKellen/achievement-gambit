@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BTN_MENU, BTN_VIEW, ComboTracker, gamepadEvents, watchPadCombo } from '../../src/main/deck/pad'
+import { BTN_MENU, BTN_VIEW, ComboTracker, HOLD_MS, gamepadEvents, watchPadCombo } from '../../src/main/deck/pad'
 import type { PadCombo } from '../../src/shared/padCombo'
 
 const DEVICES = `I: Bus=0003 Vendor=28de Product=11ff Version=0001
@@ -76,6 +76,28 @@ describe('View + Menu na Steam Deck', () => {
       expect(closed).toContain(10)
       stop()
       expect(closed).toContain(9)
+    })
+    it('manter a combinação é outro pedido, feito uma vez; um toque curto não o faz', () => {
+      const queue: Buffer[] = []
+      const fired = vi.fn()
+      const held = vi.fn()
+      const stop = watchPadCombo(fired, {
+        onHold: held,
+        now: () => Date.now(),
+        io: { devices: () => DEVICES, open: () => 9, read: (_fd, buf) => { const b = queue.shift(); if (!b) return 0; b.copy(buf); return b.length }, close: () => undefined }
+      })
+      vi.advanceTimersByTime(50)
+      queue.push(key(BTN_VIEW, 1), key(BTN_MENU, 1))
+      vi.advanceTimersByTime(200)
+      queue.push(key(BTN_VIEW, 0), key(BTN_MENU, 0))
+      vi.advanceTimersByTime(HOLD_MS * 2)
+      expect(fired).toHaveBeenCalledTimes(1)
+      expect(held).not.toHaveBeenCalled()
+      queue.push(key(BTN_VIEW, 1), key(BTN_MENU, 1))
+      vi.advanceTimersByTime(HOLD_MS * 3)
+      expect(fired).toHaveBeenCalledTimes(2)
+      expect(held).toHaveBeenCalledTimes(1)
+      stop()
     })
   })
 })

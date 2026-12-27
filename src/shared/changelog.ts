@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.27.0',
+    items: [
+      'Na Steam Deck, mantém os botões do overlay carregados e passas do jogo para o Ourox sem o fechar. Para voltar, faz o mesmo ou carrega em "Voltar a" no Big Picture.',
+      'O Big Picture enche o ecrã da Steam Deck e de monitores 16:10, com os símbolos L1 e R1, a bateria ao lado das horas e um só toque para abrir um jogo.',
+      'Procurar na Biblioteca do Big Picture: carrega em X (□ na PlayStation). L2 e R2 saltam várias linhas de uma vez.'
+    ]
+  },
+  {
     version: '0.26.0',
     items: [
       'O Ourox chega à Steam Deck: os teus jogos da Steam, e os da Epic e da GOG pelo Heroic, com tempo de jogo e conquistas. A partir daqui atualiza-se ao mesmo tempo que a do Windows.',

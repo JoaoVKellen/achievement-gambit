@@ -1200,6 +1200,10 @@ export interface GambitApi {
   showLogFile(): Promise<void>
   /** Big Picture: ecrã inteiro ligado ou desligado */
   setBigPicture(on: boolean): Promise<void>
+  /** Steam Deck, Modo de Jogo: volta ao jogo que ficou aberto por trás; false se não deu */
+  returnToGame(): Promise<boolean>
+  /** Steam Deck, Modo de Jogo: abre o teclado da Steam por cima da app */
+  openSteamKeyboard(): Promise<void>
   setBigPictureSettings(p: Partial<BigPictureSettings>): Promise<BigPictureSettings>
   /** abre a janela do Windows para escolher uma pasta de jogos; devolve a pasta juntada ou null */
   addGameFolder(): Promise<string | null>
@@ -1462,6 +1466,8 @@ export const INVOKE_METHODS = [
   'setOpenAtLogin',
   'showLogFile',
   'setBigPicture',
+  'returnToGame',
+  'openSteamKeyboard',
   'setBigPictureSettings',
   'addGameFolder',
   'removeGameFolder',

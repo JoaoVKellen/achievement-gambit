@@ -21,6 +21,8 @@ const POLL_MS = 40
 const RESCAN_MS = 3000
 /** a Steam pode mostrar o mesmo comando duas vezes: dois toques seguidos contam como um */
 const DEBOUNCE_MS = 500
+/** manter a combinação carregada este tempo é outro pedido: trocar entre o jogo e o Ourox */
+export const HOLD_MS = 900
 
 /** Um código está no mapa de teclas do /proc/bus/input/devices (palavras de 64 bits, a última é a primeira). */
 export function hasKey(bitmap: string, code: number): boolean {
@@ -43,7 +45,8 @@ export function gamepadEvents(devices: string): string[] {
 /** Segue os botões de um comando e diz quando a combinação acabou de ficar completa. */
 export class ComboTracker {
   private held = new Set<number>()
-  private wasOn = false
+  /** a combinação está carregada neste momento */
+  on = false
 
   constructor(private combo: () => PadCombo = () => DEFAULT_PAD_COMBO) {}
 
@@ -55,8 +58,8 @@ export class ComboTracker {
       if (buf.readInt32LE(at + 20) === 0) this.held.delete(code)
       else this.held.add(code)
       const on = this.combo().every((b) => this.held.has(CODES[b]))
-      if (on && !this.wasOn) fired = true
-      this.wasOn = on
+      if (on && !this.on) fired = true
+      this.on = on
     }
     return fired
   }
@@ -86,7 +89,7 @@ export const nodePadIo: PadIo = {
 }
 
 /** Chama `onCombo` quando se carrega na combinação (View + Menu, se não se escolher outra), em qualquer comando ligado. Devolve quem o pára. */
-export function watchPadCombo(onCombo: () => void, opts: { combo?: () => PadCombo; io?: PadIo; now?: () => number; log?: (m: string) => void } = {}): () => void {
+export function watchPadCombo(onCombo: () => void, opts: { combo?: () => PadCombo; onHold?: () => void; io?: PadIo; now?: () => number; log?: (m: string) => void } = {}): () => void {
   const io = opts.io ?? nodePadIo
   const now = opts.now ?? Date.now
   const open = new Map<string, { fd: number; combo: ComboTracker }>()
@@ -94,6 +97,7 @@ export function watchPadCombo(onCombo: () => void, opts: { combo?: () => PadComb
   const buf = Buffer.alloc(EVENT_SIZE * 64)
   let scannedAt = Number.NEGATIVE_INFINITY
   let firedAt = Number.NEGATIVE_INFINITY
+  let heldFrom: number | null = null
 
   const drop = (path: string): void => {
     const d = open.get(path)
@@ -127,7 +131,11 @@ export function watchPadCombo(onCombo: () => void, opts: { combo?: () => PadComb
         drop(path)
       }
     }
-    if (fired && t - firedAt >= DEBOUNCE_MS) { firedAt = t; onCombo() }
+    if (fired && t - firedAt >= DEBOUNCE_MS) { firedAt = t; heldFrom = t; onCombo() }
+    if (heldFrom !== null) {
+      if (![...open.values()].some((d) => d.combo.on)) heldFrom = null
+      else if (t - heldFrom >= HOLD_MS) { heldFrom = null; opts.onHold?.() }
+    }
   }, POLL_MS)
   return () => {
     clearInterval(timer)
