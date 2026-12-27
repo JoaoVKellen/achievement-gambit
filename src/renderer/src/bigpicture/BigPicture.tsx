@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { AchievementView, GameCard, OverlayView, PadKind } from '../../../shared/api'
 import { glyphsFor, moveInGrid, type PadGlyphs, type SwitchConfirm } from '../../../shared/gamepad'
 import { api, useData } from '../data'
+import { useDevices } from '../devices'
 import { fmtAgo, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
 import { Slider, canMove, useFade } from '../components/motion'
 import { clipFrom, type OriginRect } from '../origin'
@@ -10,6 +11,7 @@ import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
 import type { PadEvent } from '../gamepad'
 import { BpProfileEditor } from './BpProfileEditor'
+import { BpDevices } from './BpDevices'
 import { BpSettings, useBpSettings } from './BpSettings'
 
 /**
@@ -234,7 +236,12 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     return out.slice(0, 3)
   }, [page.data, recent])
 
-  const settingRows = useBpSettings(onOpenSettings)
+  const devices = useDevices()
+  /** ligar ou desligar outro aparelho: a janela recebe os botões do comando */
+  const [linking, setLinking] = useState(false)
+  const linkAction = useRef<((a: PadEvent) => void) | null>(null)
+  const closeLinking = useCallback(() => setLinking(false), [])
+  const settingRows = useBpSettings(onOpenSettings, { view: devices.view, run: devices.run, open: () => setLinking(true) })
 
   // no Perfil o primeiro lugar é o botão de editar e os outros são a vitrine
   const counts = [recent.length, libList.length, unlocks.length, showcase.length + 1, settingRows.length]
@@ -306,6 +313,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       else if (a === 'confirm') ccActions[Math.min(ccIdx, ccActions.length - 1)].run()
       return
     }
+    if (linking) { linkAction.current?.(a); return }
     if (editing) { editorAction.current?.(a); return }
     if (gameId !== null) {
       if (a === 'left') setGameBtn(0)
@@ -360,7 +368,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     else if (a === 'confirm') openGame(gameAt(tab, cur))
     else if (a === 'option' && tab === 1) { setInstalledOnly((v) => !v); setCur(1, 0) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cc, ccIdx, editing, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit, query, behind])
+  }, [cc, ccIdx, linking, editing, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit, query, behind])
 
   // com o desenho e não depois dele: um botão carregado logo que os jogos aparecem já os encontra
   useLayoutEffect(() => {
@@ -375,13 +383,14 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       e.preventDefault()
       if (document.activeElement === searchRef.current && searchRef.current) searchRef.current.blur()
       else if (cc) setCc(false)
+      else if (linking) linkAction.current?.('back')
       else if (editing) setEditing(false)
       // na Deck o Esc pode vir de um botão da Steam: não fecha a app
       else if (!deck) exit()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [cc, editing, exit, deck])
+  }, [cc, linking, editing, exit, deck])
 
   // o comando foi desligado a meio: pergunta se volta ao modo normal
   const wasConnected = useRef(padConnected)
@@ -403,7 +412,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
   }
   const back = (): void => handle('back')
 
-  const contentOn = !cc && !editing && gameId === null && zone === 'content'
+  const contentOn = !cc && !editing && !linking && gameId === null && zone === 'content'
   const itemProps = (t: number, i: number, open: () => void): { onMouseEnter: () => void; onClick: (e: ReactMouseEvent) => void; ref?: (el: HTMLElement | null) => void } => ({
     onMouseEnter: () => { if (pointer && !cc) { setTab(t); setZone('content'); setCur(t, i) } },
     // com o dedo não há passar por cima: um toque abre logo
@@ -580,6 +589,8 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
         )}
 
         {gameId === null && tab === SETTINGS_TAB && <BpSettings rows={settingRows} on={(i) => contentOn && cur === i} item={(i) => itemProps(SETTINGS_TAB, i, () => undefined)} />}
+
+        {linking && devices.view && <BpDevices view={devices.view} busy={devices.busy} run={devices.run} deck={deck} actionRef={linkAction} onClose={closeLinking} />}
 
         {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { TOAST_POSITIONS, type ManualCheck, type NotificationSettings, type SettingsView } from '../../../shared/api'
+import { TOAST_POSITIONS, type DevicesView, type ManualCheck, type NotificationSettings, type SettingsView } from '../../../shared/api'
 import { OVERLAY_WIDGETS, WIDGET_LABELS } from '../../../shared/overlayLayout'
 import { PAD_BUTTONS, PAD_BUTTON_LABELS, type PadCombo } from '../../../shared/padCombo'
 import { api, useData } from '../data'
+import { DEVICE_PROBLEMS, deviceName } from '../devices'
+import { fmtAgo } from '../format'
 import { POSITION_LABELS } from '../screens/Settings'
 
 /**
@@ -37,7 +39,7 @@ function updateText(c: ManualCheck): string {
   }
 }
 
-export function useBpSettings(onOpenSettings: () => void): BpRow[] {
+export function useBpSettings(onOpenSettings: () => void, devices: { view: DevicesView | null; run: (job: () => Promise<DevicesView>) => void; open: () => void }): BpRow[] {
   const { data, reload } = useData((a) => a.getSettings(), [], 'settings')
   const [s, setS] = useState<SettingsView | null>(data)
   const [notes, setNotes] = useState<Record<string, string>>({})
@@ -75,6 +77,17 @@ export function useBpSettings(onOpenSettings: () => void): BpRow[] {
     return { next: { ...cur, padCombo: c }, send: () => api().setPadCombo(c) }
   })
 
+  const deviceRows = (): BpRow[] => {
+    const v = devices.view
+    if (!v?.available) return []
+    const bad = v.problem && DEVICE_PROBLEMS[v.problem]
+    if (!v.linked) return [button({ id: 'ligar', group: 'PC e Steam Deck', title: 'Ligar a outro aparelho', help: bad || 'As horas, as conquistas da app e o nível ficam iguais nos dois.' }, devices.open)]
+    return [
+      button({ id: 'trocar', group: 'PC e Steam Deck', title: v.devices.length > 0 ? `Ligado a ${v.devices.map(deviceName).join(', ')}` : 'À espera do outro aparelho', help: bad || (v.syncedAt === null ? 'Ainda não trocou dados.' : `Iguais ${fmtAgo(Math.floor(v.syncedAt / 1000))}. Carrega para atualizar agora.`) }, () => devices.run(() => api().syncDevices())),
+      button({ id: 'desligar', title: 'Desligar dos outros aparelhos' }, devices.open)
+    ]
+  }
+
   const deck = s.padCombo !== undefined
   const rows: BpRow[] = []
   if (s.padCombo) {
@@ -98,6 +111,7 @@ export function useBpSettings(onOpenSettings: () => void): BpRow[] {
     choice({ id: 'posicao', title: 'Onde aparecem', value: POSITION_LABELS[s.notifications.position] }, (d) => notif('posicao', (n) => ({ position: cycle(TOAST_POSITIONS, n.position, d) }))),
     choice({ id: 'volume', title: 'Volume do som', value: `${s.notifications.volume}%` }, (d) => notif('volume', (n) => ({ volume: Math.min(100, Math.max(0, n.volume + d * 10)) }))),
     button({ id: 'testar', title: 'Experimentar o aviso' }, () => act('testar', 'A mostrar…', async () => { await api().testNotification(); return 'É assim que vais ver cada conquista.' })),
+    ...deviceRows(),
     button({ id: 'biblioteca', group: 'App', title: 'Atualizar a biblioteca', help: 'Procura jogos e conquistas novos.' }, () => act('biblioteca', 'A atualizar…', async () => { await api().refresh(); return 'Biblioteca atualizada.' })),
     button({ id: 'versao', title: 'Procurar atualizações', help: s.appVersion ? `Tens a versão ${s.appVersion}.` : undefined }, () => act('versao', 'A procurar…', async () => updateText(await api().checkForUpdates()))),
     button({ id: 'todas', title: 'Todas as definições', help: 'Contas das lojas, aparência e o resto. Sai do Big Picture; usa o ecrã tátil ou o rato.' }, onOpenSettings)
