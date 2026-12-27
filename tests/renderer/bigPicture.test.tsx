@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
-import { BigPicture } from '../../src/renderer/src/bigpicture/BigPicture'
+import { BigPicture, stageFor } from '../../src/renderer/src/bigpicture/BigPicture'
 import { App } from '../../src/renderer/src/App'
 import { LaunchProvider } from '../../src/renderer/src/launch'
 import type { PadEvent } from '../../src/renderer/src/gamepad'
@@ -14,7 +14,7 @@ const recent = [
   card({ id: 3, name: 'Celeste', installed: true, installedPlatforms: ['steam'], lastPlayedAt: 100 })
 ]
 
-function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' | 'playstation' | 'switch' = 'xbox', connected = true) {
+function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' | 'playstation' | 'switch' = 'xbox', connected = true, deck = false) {
   const api = installFakeApi({
     getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }),
     getLibrary: async () => recent,
@@ -25,7 +25,7 @@ function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' 
   const onExit = vi.fn()
   render(
     <LaunchProvider>
-      <BigPicture actionRef={ref} padKind={padKind} padConnected={connected} switchConfirm="direita" solid={false} onExit={onExit} />
+      <BigPicture actionRef={ref} padKind={padKind} padConnected={connected} switchConfirm="direita" solid={false} deck={deck} onExit={onExit} />
     </LaunchProvider>
   )
   const press = (a: PadEvent): void => { act(() => ref.current?.(a)) }
@@ -231,6 +231,79 @@ describe('Big Picture', () => {
     await screen.findByRole('button', { name: 'Hades' })
     expect(screen.getByText('L1')).toBeTruthy()
     expect(screen.getByText('R1')).toBeTruthy()
+  })
+})
+
+describe('Big Picture na Steam Deck', () => {
+  const running = async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: null, coverUrl: null }, running: true, sessionStartedAt: 1, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '', padCombo: 'View + Menu' })
+
+  it('o palco enche o ecrã 16:10 e continua inteiro numa TV e num ecrã largo', () => {
+    expect(stageFor(1280, 800)).toEqual({ scale: 1280 / 1920, h: 1200 })
+    expect(stageFor(3840, 2160)).toEqual({ scale: 2, h: 1080 })
+    expect(stageFor(3440, 1440).h).toBe(1080)
+  })
+
+  it('com um jogo aberto por trás volta-se a ele, pelo botão ou pelo Centro de controlo', async () => {
+    const { api, press } = setup({ getOverlay: running }, 'xbox', true, true)
+    fireEvent.click(await screen.findByRole('button', { name: /Voltar a Dark Souls/ }))
+    expect(api.returnToGame).toHaveBeenCalledTimes(1)
+    press('menu')
+    press('confirm')
+    expect(api.returnToGame).toHaveBeenCalledTimes(2)
+  })
+
+  it('se não der para voltar, diz o que fazer', async () => {
+    setup({ getOverlay: running, returnToGame: async () => false }, 'xbox', true, true)
+    fireEvent.click(await screen.findByRole('button', { name: /Voltar a Dark Souls/ }))
+    expect((await screen.findByRole('alert')).textContent).toContain('botão STEAM')
+  })
+
+  it('fora da Deck não há botão de voltar ao jogo', async () => {
+    const getOverlay = vi.fn(running)
+    setup({ getOverlay })
+    await screen.findByRole('button', { name: 'Hades' })
+    await waitFor(() => expect(getOverlay).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /Voltar a/ })).toBeNull()
+  })
+
+  it('o Esc não fecha a app; "Fechar o Ourox" fecha', async () => {
+    const { onExit, press } = setup({}, 'xbox', true, true)
+    await screen.findByRole('button', { name: 'Hades' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onExit).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Sair do Big Picture' })).toBeNull()
+    press('menu')
+    fireEvent.click(await screen.findByRole('button', { name: 'Fechar o Ourox' }))
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it('procura na biblioteca com o teclado da Steam, sem ligar a acentos', async () => {
+    const { api, press } = setup({ getLibrary: async () => [...recent, card({ id: 9, name: 'Pokémon' })] }, 'xbox', true, true)
+    await screen.findByRole('button', { name: 'Hades' })
+    press('nextTab')
+    press('search')
+    const field = screen.getByRole('textbox', { name: 'Procurar na biblioteca' })
+    expect(document.activeElement).toBe(field)
+    expect(api.openSteamKeyboard).toHaveBeenCalled()
+    fireEvent.change(field, { target: { value: 'pokemon' } })
+    expect(screen.queryByRole('button', { name: 'Hades' })).toBeNull()
+    press('confirm')
+    expect(document.activeElement).not.toBe(field)
+    press('confirm')
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(9))
+    press('back')
+    press('back')
+    expect(screen.getByRole('button', { name: 'Hades' })).toBeTruthy()
+  })
+
+  it('L2 e R2 saltam várias linhas da biblioteca', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => card({ id: i + 1, name: `Jogo ${i + 1}`, lastPlayedAt: 100 - i }))
+    const { api, press } = setup({ getLibrary: async () => many }, 'xbox', true, true)
+    await screen.findByRole('button', { name: 'Hades' })
+    press('nextTab')
+    press('pageDown')
+    press('confirm')
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(13))
   })
 })
 

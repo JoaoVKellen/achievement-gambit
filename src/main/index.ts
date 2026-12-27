@@ -77,9 +77,11 @@ import { installLogFile } from './logFile'
 import { isGameMode, isLinux } from './deck/env'
 import { createLinuxOpener } from './deck/opener'
 import { createDeckOverlay, spawnOverlay, type DeckOverlay } from './deck/overlayHost'
-import { OVERLAY_FLAG } from './deck/overlayMessages'
+import { OVERLAY_FLAG, ROOT_DISPLAY } from './deck/overlayMessages'
 import { runOverlayProcess } from './deck/overlayProcess'
+import { createDeckFocus, ownAppId, type DeckFocus } from './deck/focus'
 import { watchPadCombo } from './deck/pad'
+import { openRootProps, xid } from './deck/x11'
 import { listLinuxProcesses } from './deck/processes'
 import { createLinuxRegistry } from './deck/steamRoot'
 import { createHeroicEpic, createHeroicGog, hasHeroic, hasHeroicFlatpak, linuxStoreTarget } from './deck/heroic'
@@ -408,6 +410,8 @@ const sceneReader = createSceneReader({
   grab: (id) => lightWindow.grab(id),
   displayId: lightDisplay
 })
+/** Steam Deck: trocar entre o jogo e o Ourox sem fechar nenhum */
+let deckFocus: DeckFocus | null = null
 /** Steam Deck: volta a ler os botões do overlay quando as Definições mudam */
 let onPadComboChange: (() => void) | null = null
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
@@ -903,6 +907,12 @@ if (process.argv.includes(OVERLAY_FLAG)) {
               if (on) mainWindow.focus()
             }
           },
+          deck: GAME_MODE
+            ? {
+                returnToGame: async () => (await deckFocus?.toGame()) ?? false,
+                keyboard: () => opener.openExternal('steam://open/keyboard')
+              }
+            : undefined,
           musicApp: createSpotifyOpener({ reg: winRegistry, openExternal: (u) => opener.openExternal(u) }),
           spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined
@@ -926,10 +936,28 @@ if (process.argv.includes(OVERLAY_FLAG)) {
         // no Modo de Jogo não há atalhos globais nem widgets fixos: dois botões do comando abrem e fecham o overlay
         let padCombo = readPadCombo(db)
         onPadComboChange = () => { padCombo = readPadCombo(db) }
-        const stop = watchPadCombo(() => {
-          if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused()) overlay.toggle()
-        }, { combo: () => padCombo, log: console.warn })
-        app.on('will-quit', () => { stop(); overlay.destroy() })
+        const inFront = (): boolean => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()
+        const stop = watchPadCombo(() => { if (!inFront()) overlay.toggle() }, {
+          combo: () => padCombo,
+          log: console.warn,
+          // manter os botões carregados troca entre o jogo e o Ourox
+          onHold: () => {
+            if (!deckFocus) return
+            if (inFront()) { void deckFocus.toGame(); return }
+            if (!mainWindow || mainWindow.isDestroyed()) return
+            overlay.hide()
+            void deckFocus.toOurox(xid(mainWindow.getNativeWindowHandle())).then((ok) => { if (!ok) console.warn('Ourox: não foi possível passar para a frente do jogo') })
+          }
+        })
+        openRootProps(ROOT_DISPLAY).then((props) => {
+          const focus = createDeckFocus(props, { own: ownAppId(process.env) })
+          deckFocus = focus
+          // o gamescope demora um instante a dizer quem ficou à frente
+          const learn = (): void => { setTimeout(() => { if (inFront()) focus.learnOwn() }, 1000) }
+          mainWindow?.on('focus', learn)
+          learn()
+        }).catch((e) => console.warn('Troca entre o jogo e o Ourox indisponível', e))
+        app.on('will-quit', () => { stop(); deckFocus?.stop(); overlay.destroy() })
       } else {
         hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
         const layout = readOverlayLayout(db)

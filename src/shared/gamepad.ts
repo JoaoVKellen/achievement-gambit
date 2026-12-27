@@ -10,7 +10,7 @@
 
 export type PadKind = 'xbox' | 'playstation' | 'switch' | 'generic'
 
-export type PadAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'menu' | 'view' | 'option' | 'prevTab' | 'nextTab'
+export type PadAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'menu' | 'view' | 'option' | 'search' | 'prevTab' | 'nextTab' | 'pageUp' | 'pageDown'
 
 /** Botão de confirmar na Switch: à direita (A, como a Nintendo faz) ou em baixo (como no Xbox). */
 export type SwitchConfirm = 'direita' | 'baixo'
@@ -38,6 +38,8 @@ export interface PadGlyphs {
   confirmShape: 'cross' | null
   backShape: 'circle' | null
   option: string
+  /** o outro botão de cima ou do lado: procurar */
+  search: string
   menu: string
   view: string
   lb: string
@@ -45,17 +47,19 @@ export interface PadGlyphs {
 }
 
 export const PAD_GLYPHS: Record<PadKind, PadGlyphs> = {
-  xbox: { name: 'Comando Xbox', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', menu: 'Menu', view: 'View', lb: 'LB', rb: 'RB' },
-  playstation: { name: 'Comando PlayStation', confirm: '✕', back: '○', confirmShape: 'cross', backShape: 'circle', option: '△', menu: 'Options', view: 'Share', lb: 'L1', rb: 'R1' },
+  xbox: { name: 'Comando Xbox', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', search: 'X', menu: 'Menu', view: 'View', lb: 'LB', rb: 'RB' },
+  playstation: { name: 'Comando PlayStation', confirm: '✕', back: '○', confirmShape: 'cross', backShape: 'circle', option: '△', search: '□', menu: 'Options', view: 'Share', lb: 'L1', rb: 'R1' },
   // o botão de opções é o 2 (o Y da Switch, à esquerda); com o confirmar em baixo passa ao 3 (o X, em cima)
-  switch: { name: 'Comando da Switch', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', menu: '+', view: '−', lb: 'L', rb: 'R' },
-  generic: { name: 'Comando', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', menu: 'Menu', view: 'View', lb: 'LB', rb: 'RB' }
+  switch: { name: 'Comando da Switch', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', search: 'X', menu: '+', view: '−', lb: 'L', rb: 'R' },
+  generic: { name: 'Comando', confirm: 'A', back: 'B', confirmShape: null, backShape: null, option: 'Y', search: 'X', menu: 'Menu', view: 'View', lb: 'LB', rb: 'RB' }
 }
 
 /** Glifos da Switch com o confirmar em baixo: as letras trocam (o de baixo é o B). */
-export function glyphsFor(kind: PadKind, switchConfirm: SwitchConfirm = 'direita'): PadGlyphs {
+export function glyphsFor(kind: PadKind, switchConfirm: SwitchConfirm = 'direita', deck = false): PadGlyphs {
   const g = PAD_GLYPHS[kind]
-  if (kind === 'switch' && switchConfirm === 'baixo') return { ...g, confirm: 'B', back: 'A', option: 'X' }
+  if (kind === 'switch' && switchConfirm === 'baixo') return { ...g, confirm: 'B', back: 'A', option: 'X', search: 'Y' }
+  // a Steam mostra os botões da Deck como um comando Xbox, mas neles está escrito L1 e R1
+  if (deck && kind !== 'switch' && kind !== 'playstation') return { ...g, name: 'Steam Deck', lb: 'L1', rb: 'R1' }
   return g
 }
 
@@ -75,14 +79,18 @@ export function heldActions(buttons: readonly boolean[], axes: readonly number[]
   if (b(nintendo ? 1 : 0)) out.add('confirm')
   if (b(nintendo ? 0 : 1)) out.add('back')
   if (b(nintendo ? 2 : 3)) out.add('option')
+  if (b(nintendo ? 3 : 2)) out.add('search')
   if (b(9)) out.add('menu')
   if (b(8)) out.add('view')
   if (b(4)) out.add('prevTab')
   if (b(5)) out.add('nextTab')
+  if (b(6)) out.add('pageUp')
+  if (b(7)) out.add('pageDown')
   return out
 }
 
-const DIRECTIONS: PadAction[] = ['up', 'down', 'left', 'right']
+/** as que repetem enquanto se mantém o botão */
+const DIRECTIONS: PadAction[] = ['up', 'down', 'left', 'right', 'pageUp', 'pageDown']
 
 /**
  * Transforma o que está carregado em ações: os botões disparam uma vez por toque; as direções

@@ -678,7 +678,7 @@ describe('ilha no jogo', () => {
     installFakeApi({ getOverlayLayout: async () => layout })
     render(<OverlayView viewOnly />)
     expect((await screen.findByRole('region', { name: 'Esta sessão' })).textContent).toContain('Dark Souls')
-    expect(screen.getByText('Fechar · View + Menu')).toBeTruthy()
+    expect(screen.getByText('Fechar · View + Menu · Mantém para voltar ao Ourox')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Chat do Discord' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Amigos online' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Arrumar widgets' })).toBeNull()

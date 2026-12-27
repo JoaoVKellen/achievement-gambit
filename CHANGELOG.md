@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.27.0
+
+- Na Steam Deck, mantém os botões do overlay carregados e passas do jogo para o Ourox sem o fechar. Para voltar, faz o mesmo ou carrega em "Voltar a" no Big Picture.
+- O Big Picture enche o ecrã da Steam Deck e de monitores 16:10, com os símbolos L1 e R1, a bateria ao lado das horas e um só toque para abrir um jogo.
+- Procurar na Biblioteca do Big Picture: carrega em X (□ na PlayStation). L2 e R2 saltam várias linhas de uma vez.
+
 ## 0.26.0
 
 - O Ourox chega à Steam Deck: os teus jogos da Steam, e os da Epic e da GOG pelo Heroic, com tempo de jogo e conquistas. A partir daqui atualiza-se ao mesmo tempo que a do Windows.

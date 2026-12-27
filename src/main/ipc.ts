@@ -246,6 +246,8 @@ export interface IpcDeps {
   discover?: { refresh(force: boolean): Promise<void> }
   /** Big Picture: põe a janela principal em ecrã inteiro (ou tira) */
   bigPicture?: { set(on: boolean): void }
+  /** Steam Deck, Modo de Jogo */
+  deck?: { returnToGame(): Promise<boolean>; keyboard(): Promise<void> }
   /** pop-up discreto de Instalar e Jogar */
   activities?: Pick<ActivityTracker, 'start' | 'list' | 'dismiss'> & { wake?(): void }
   /** resumo da última sessão */
@@ -1313,6 +1315,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setBigPicture(on) {
       if (typeof on !== 'boolean') throw new Error('Valor inválido')
       deps.bigPicture?.set(on)
+    },
+
+    async returnToGame() {
+      return (await deps.deck?.returnToGame()) ?? false
+    },
+    async openSteamKeyboard() {
+      await deps.deck?.keyboard()
     },
 
     async setBigPictureSettings(p) {

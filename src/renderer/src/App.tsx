@@ -322,7 +322,7 @@ export function App(): JSX.Element {
         <ProfileSceneContext.Provider value={setScene}>
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
-          <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} onOpenSettings={() => { exitBigPicture(); go('settings') }} onOpenProfile={() => { exitBigPicture(); go('profile') }} />
+          <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} deck={GAME_MODE} onExit={GAME_MODE ? () => window.close() : exitBigPicture} onOpenSettings={() => { exitBigPicture(); go('settings') }} onOpenProfile={() => { exitBigPicture(); go('profile') }} />
         )}
         {(!bigPicture || bpMoving) && (<>
         <TitleBar
@@ -351,7 +351,7 @@ export function App(): JSX.Element {
         </>)}
         {prompt && !bigPicture && (
           <ControllerPrompt
-            g={glyphsFor(prompt, bp.switchConfirm)} always={promptAlways} onAlways={setPromptAlways}
+            g={glyphsFor(prompt, bp.switchConfirm, GAME_MODE)} always={promptAlways} onAlways={setPromptAlways}
             onYes={() => answerPrompt(true, promptAlways)} onNo={() => answerPrompt(false, false)}
           />
         )}
