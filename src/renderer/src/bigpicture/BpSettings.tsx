@@ -21,7 +21,7 @@ export interface BpRow {
   press(): void
 }
 
-const onOff = (v: boolean): string => (v ? 'Ligado' : 'Desligado')
+export const onOff = (v: boolean): string => (v ? 'Ligado' : 'Desligado')
 /** o valor a seguir na lista, a dar a volta */
 export function cycle<T>(list: readonly T[], value: T, dir: -1 | 1): T {
   return list[(list.indexOf(value) + dir + list.length) % list.length]
@@ -105,15 +105,30 @@ export function useBpSettings(onOpenSettings: () => void): BpRow[] {
   return rows
 }
 
-export function BpSettings({ rows, on, item }: {
-  rows: BpRow[]; on: (i: number) => boolean
+interface RowsProps {
+  rows: BpRow[]
+  on: (i: number) => boolean
   item: (i: number) => { onMouseEnter: () => void; ref?: (el: HTMLElement | null) => void }
+}
+
+export function BpSettings(p: RowsProps): JSX.Element {
+  return <BpRows title="Definições" width={1240} {...p} />
+}
+
+/** Lista de escolhas por linhas, com o título da página por cima. */
+export function BpRows({ title, note, alert = false, width, rows, on, item }: RowsProps & {
+  title: string; width: number
+  /** uma frase ao lado do título; alert = é um erro */
+  note?: string; alert?: boolean
 }): JSX.Element {
   return (
-    <div style={{ position: 'absolute', left: 96, right: 96, top: 150, bottom: 100, display: 'flex', flexDirection: 'column', gap: 24 }}>
-      <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em' }}>Definições</span>
+    <div style={{ position: 'absolute', left: 96, width: width + 48, top: 150, bottom: 100, display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 24 }}>
+        <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em' }}>{title}</span>
+        {note && <span role={alert ? 'alert' : undefined} style={{ fontSize: 20, color: alert ? '#FFB4A8' : '#C9CED8' }}>{note}</span>}
+      </div>
       <div className="bp-scroll" style={{ flex: 1, minHeight: 0, padding: '14px 24px 24px', margin: '0 -24px' }}>
-        <div style={{ width: 1240, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ width, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {rows.map((r, i) => {
             const foc = on(i)
             const { ref, onMouseEnter } = item(i)

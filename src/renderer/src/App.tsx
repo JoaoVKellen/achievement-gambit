@@ -322,7 +322,7 @@ export function App(): JSX.Element {
         <ProfileSceneContext.Provider value={setScene}>
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
-          <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} onOpenSettings={() => { exitBigPicture(); go('settings') }} />
+          <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} onExit={exitBigPicture} onOpenSettings={() => { exitBigPicture(); go('settings') }} onOpenProfile={() => { exitBigPicture(); go('profile') }} />
         )}
         {(!bigPicture || bpMoving) && (<>
         <TitleBar

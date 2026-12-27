@@ -1,0 +1,240 @@
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { PROFILE_STATUSES, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
+import {
+  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_PAGE_BLUR, NAME_FONTS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
+  accentPalette, sectionLayout, type ProfileCustom
+} from '../../../shared/profileCustom'
+import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
+import { EARNED_TAGS, isOpen, type Unlockable } from '../../../shared/profileTags'
+import { EDITOR_CSS } from '../components/ProfileEditor'
+import { HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
+import { artOf } from '../components/ProfileSections'
+import { api } from '../data'
+import type { PadEvent } from '../gamepad'
+import { pane, rad } from '../glass'
+import { emblemName, tagName } from '../look'
+import { Banner, bannerImage } from '../screens/Profile'
+import { ThemeContext, useTheme, withAccent } from '../theme'
+import { BpRows, cycle, onOff, type BpRow } from './BpSettings'
+
+/**
+ * Editar o perfil no Big Picture, só com o comando: à esquerda as escolhas, uma por linha, à direita o perfil
+ * como fica. O que precisa de teclado, rato ou ficheiros (nome, bio, imagens, autocolantes, ordem das secções)
+ * continua no modo normal.
+ */
+
+/** o que se pode mudar aqui, tal como está no ecrã */
+interface Draft {
+  custom: ProfileCustom
+  emblem: string | null
+  tags: string[]
+  title: string | null
+  titleCustom: boolean
+  titleEffect: string
+  banner: ProfileView['banner']
+  status: ProfileStatus
+}
+/** cada parte guarda-se à parte, como no editor do modo normal */
+type Part = 'custom' | 'look' | 'title' | 'effect' | 'banner' | 'status'
+
+const draftOf = (p: ProfileView, page: ProfilePageView | null): Draft => ({
+  custom: p.custom, emblem: p.emblem, tags: p.tags, title: p.title || null, titleCustom: p.titleCustom, titleEffect: p.titleEffect, banner: p.banner, status: page?.status ?? 'auto'
+})
+
+const SEND: Record<Part, (d: Draft) => Promise<void>> = {
+  custom: (d) => api().setProfileCustom(d.custom),
+  look: (d) => api().setProfileLook({ emblem: d.emblem, tags: d.tags }),
+  title: (d) => api().setTitle(d.title, d.titleCustom),
+  effect: (d) => api().setTitleEffect(d.titleEffect),
+  banner: (d) => (d.banner.kind === 'preset' ? api().setBannerPreset(d.banner.key) : Promise.resolve()),
+  status: (d) => api().setProfileStatus(d.status)
+}
+/** passar depressa por várias escolhas guarda só a última */
+const SAVE_MS = 350
+
+const STATUS_NAME: Record<ProfileStatus, string> = { auto: 'Automático', ocupado: 'Ocupado', invisivel: 'Invisível' }
+const nameOf = <T extends string>(list: readonly { key: T; name: string }[], key: T): string => list.find((x) => x.key === key)?.name ?? key
+const keys = <T extends string>(list: readonly { key: T }[]): T[] => list.map((x) => x.key)
+
+export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, onOpenProfile }: {
+  profile: ProfileView
+  page: ProfilePageView | null
+  /** o Big Picture manda para aqui os botões do comando enquanto o editor está aberto */
+  actionRef: MutableRefObject<((a: PadEvent) => void) | null>
+  /** botões que saltam de grupo, com os nomes deste comando; null sem comando */
+  groupHint: string | null
+  onClose: () => void
+  /** abre o perfil do modo normal */
+  onOpenProfile: () => void
+}): JSX.Element {
+  const base = useTheme()
+  const [d, setD] = useState<Draft>(() => draftOf(profile, page))
+  const [error, setError] = useState<string | null>(null)
+  const [cur, setCur] = useState(0)
+  // o que o jogador escreveu ou escolheu no modo normal continua na lista depois de se passar por cima
+  const [own] = useState(() => ({ accent: profile.custom.accent.startsWith('#') ? profile.custom.accent : null, title: profile.titleCustom && profile.title ? profile.title : null }))
+
+  // toques seguidos partem sempre do último valor, e não do que ainda está a ser guardado
+  const latest = useRef(d)
+  const timers = useRef(new Map<Part, number>())
+  const sending = useRef(0)
+  const server = useRef(d)
+  const put = (next: Draft): void => { latest.current = next; setD(next) }
+  useEffect(() => {
+    server.current = draftOf(profile, page)
+    if (timers.current.size === 0 && sending.current === 0) put(server.current)
+  }, [profile, page])
+  const send = (part: Part): void => {
+    timers.current.delete(part)
+    sending.current++
+    SEND[part](latest.current)
+      .catch(() => { setError('Não foi possível guardar. Tenta outra vez.'); put(server.current) })
+      .finally(() => { sending.current-- })
+  }
+  const change = (part: Part, patch: Partial<Draft>): void => {
+    setError(null)
+    put({ ...latest.current, ...patch })
+    window.clearTimeout(timers.current.get(part))
+    timers.current.set(part, window.setTimeout(() => send(part), SAVE_MS))
+  }
+  const custom = (f: (c: ProfileCustom) => Partial<ProfileCustom>): void => change('custom', { custom: { ...latest.current.custom, ...f(latest.current.custom) } })
+  // ao fechar com mudanças por guardar, guarda já
+  useEffect(() => {
+    const waiting = timers.current
+    return () => { for (const [part, id] of waiting) { window.clearTimeout(id); void SEND[part](latest.current).catch(() => undefined) } waiting.clear() }
+  }, [])
+
+  const c = d.custom
+  // a cor escolhida só pinta a amostra; o resto do Big Picture fica como está
+  const palette = accentPalette(c.accent)
+  const t = palette ? withAccent(base, palette) : base
+
+  const open = (x: Unlockable): boolean => isOpen(x, profile.level, profile.earnedTags)
+  const row = (id: string, title: string, value: string, step: (dir: -1 | 1) => void, more: Partial<BpRow> = {}): BpRow => ({ id, title, value, step, press: () => step(1), ...more })
+  /** uma lista de chaves de ProfileCustom; as ainda fechadas não aparecem */
+  const pick = <K extends 'background' | 'frame' | 'bannerFx' | 'header' | 'nameFont' | 'material' | 'entrance'>(
+    k: K, title: string, list: readonly { key: ProfileCustom[K]; name: string }[], more: Partial<BpRow> = {}
+  ): BpRow => row(k, title, nameOf(list, c[k]), (dir) => custom((v) => ({ [k]: cycle(keys(list), v[k], dir) })), more)
+  const slide = (k: 'blur' | 'bannerY' | 'bannerDark', title: string, max: number, unit: string): BpRow =>
+    row(k, title, `${c[k]}${unit}`, (dir) => custom((v) => ({ [k]: Math.min(max, Math.max(0, v[k] + dir * 10)) })))
+  /** quantas escolhas ainda estão por abrir */
+  const locked = (list: readonly Unlockable[]): Partial<BpRow> => {
+    const n = list.filter((x) => !open(x)).length
+    return n > 0 ? { help: n === 1 ? 'Falta abrir 1, com o nível ou com uma etiqueta.' : `Faltam abrir ${n}, com o nível ou com etiquetas.` } : {}
+  }
+
+  const accents = ['jogo', ...(own.accent ? [own.accent] : []), ...keys(ACCENT_SWATCHES)]
+  const titles: (string | null)[] = [null, ...(own.title ? [own.title] : []), ...profile.availableTitles.filter((x) => x !== own.title)]
+  const openTags = [...EARNED_TAGS.filter((x) => profile.earnedTags.includes(x.key)), ...TAGS.filter(open)].map((x) => x.key)
+  const emblems = [null, ...keys(EMBLEMS.filter(open))]
+  const setTag = (at: number, dir: -1 | 1): void => {
+    const tags = latest.current.tags
+    const free: (string | null)[] = [null, ...openTags.filter((k) => !tags.includes(k) || tags[at] === k)]
+    const next = cycle(free, tags[at] ?? null, dir)
+    const out = tags.slice()
+    if (next === null) out.splice(at, 1)
+    else out[at] = next
+    change('look', { tags: out })
+  }
+
+  const rows: BpRow[] = [
+    row('status', 'Estado', STATUS_NAME[d.status], (dir) => change('status', { status: cycle(PROFILE_STATUSES, latest.current.status, dir) }), { group: 'Aspeto', help: 'O que os teus amigos veem.' }),
+    row('accent', 'Cor do perfil', c.accent === 'jogo' ? 'Do jogo favorito' : c.accent.startsWith('#') ? 'A tua cor' : nameOf(ACCENT_SWATCHES, c.accent), (dir) => custom((v) => ({ accent: cycle(accents, v.accent, dir) }))),
+    pick('header', 'Cabeçalho', HEADER_LAYOUTS),
+    pick('material', 'Cartões', CARD_MATERIALS),
+    pick('background', 'Fundo da página', PAGE_BACKGROUNDS.filter((b) => b.key !== 'imagem' || profile.backgroundUrl !== null)),
+    ...(c.background === 'liso' ? [] : [slide('blur', 'Desfoque do fundo', MAX_PAGE_BLUR, ' px')]),
+    pick('entrance', 'Entrada', ENTRANCES, { help: 'O que os amigos veem ao abrir o teu perfil.' }),
+
+    d.banner.kind === 'preset'
+      ? row('banner', 'Banner', nameOf(BANNER_PRESETS, d.banner.key), (dir) => {
+          const b = latest.current.banner
+          if (b.kind === 'preset') change('banner', { banner: { kind: 'preset', key: cycle(keys(BANNER_PRESETS), b.key, dir) } })
+        }, { group: 'Banner' })
+      // trocar por um pré-definido obrigava a carregar outra vez a imagem dele
+      : { id: 'banner', group: 'Banner', title: 'Banner', value: 'A tua imagem', help: 'Para a trocar, usa o perfil do modo normal.', press: () => undefined },
+    ...(bannerImage(d.banner) ? [slide('bannerY', 'Enquadrar', 100, '%')] : []),
+    slide('bannerDark', 'Escurecer', 70, '%'),
+    pick('bannerFx', 'Efeito do banner', BANNER_EFFECTS.filter(open), locked(BANNER_EFFECTS)),
+
+    pick('frame', 'Moldura da foto', AVATAR_FRAMES.filter(open), { group: 'Foto e nome', ...locked(AVATAR_FRAMES) }),
+    row('emblem', 'Emblema', d.emblem ? emblemName(d.emblem) : 'Nenhum', (dir) => change('look', { emblem: cycle(emblems, latest.current.emblem, dir) }), locked(EMBLEMS)),
+    pick('nameFont', 'Letra do nome', NAME_FONTS),
+    row('title', 'Título', d.title ?? 'Sem título', (dir) => {
+      const title = cycle(titles, latest.current.title, dir)
+      change('title', { title, titleCustom: title !== null && title === own.title })
+    }, { help: 'Ganhas um novo a cada 10 níveis.' }),
+    row('effect', 'Efeito do título', nameOf(TITLE_EFFECTS, d.titleEffect), (dir) => change('effect', { titleEffect: cycle(keys(TITLE_EFFECTS.filter(open)), latest.current.titleEffect, dir) }), locked(TITLE_EFFECTS)),
+
+    // uma linha por etiqueta escolhida e mais uma para juntar outra
+    ...Array.from({ length: Math.min(MAX_TAGS, d.tags.length + 1) }, (_, i) =>
+      row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { group: 'Etiquetas', help: `Tens ${openTags.length} para escolher.` } : {})),
+
+    ...c.order.map((k, i) => row(`sec-${k}`, nameOf(PROFILE_SECTIONS, k), onOff(!c.hidden.includes(k)),
+      () => custom((v) => ({ hidden: v.hidden.includes(k) ? v.hidden.filter((x) => x !== k) : [...v.hidden, k] })), i === 0 ? { group: 'Secções' } : {})),
+
+    { id: 'mais', group: 'Mais', title: 'Nome, bio e imagens', help: 'Abre o perfil no modo normal; usa o ecrã tátil ou o rato.', press: onOpenProfile }
+  ]
+  const at = Math.min(cur, rows.length - 1)
+
+  // com o desenho e não depois dele: um botão carregado logo a seguir já encontra as linhas certas
+  useLayoutEffect(() => {
+    actionRef.current = (a) => {
+      if (a === 'back') onClose()
+      else if (a === 'up') setCur(Math.max(0, at - 1))
+      else if (a === 'down') setCur(Math.min(rows.length - 1, at + 1))
+      else if (a === 'left') rows[at].step?.(-1)
+      else if (a === 'right') rows[at].step?.(1)
+      else if (a === 'confirm') rows[at].press()
+      else if (a === 'prevTab' || a === 'nextTab') {
+        const starts = rows.flatMap((r, i) => (r.group ? [i] : []))
+        const to = a === 'nextTab' ? starts.find((i) => i > at) : starts.filter((i) => i < at).pop()
+        if (to !== undefined) setCur(to)
+      }
+    }
+    return () => { actionRef.current = null }
+  })
+  const focused = useRef<HTMLElement | null>(null)
+  useEffect(() => { focused.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [at])
+
+  const favorite = page?.playing?.game ?? page?.favorite ?? null
+  const art = c.background === 'jogo' ? (favorite ? artOf(favorite) : null) : c.background === 'banner' ? bannerImage(d.banner) : c.background === 'imagem' ? profile.backgroundUrl : null
+  const name = profile.name ?? 'Jogador'
+  return (
+    <ThemeContext.Provider value={t}>
+      <style>{EDITOR_CSS + HEAD_CSS}</style>
+      <BpRows
+        title="Editar perfil" note={error ?? (groupHint ? `${groupHint} saltam de grupo.` : undefined)} alert={error !== null} width={760} rows={rows} on={(i) => at === i}
+        item={(i) => ({ onMouseEnter: () => setCur(i), ref: at === i ? (el) => { focused.current = el } : undefined })}
+      />
+      <div role="img" aria-label="Como fica o teu perfil" style={{ position: 'absolute', left: 920, top: 150, width: 904, height: 790, borderRadius: 32, overflow: 'hidden', background: t.bg, color: t.text, boxShadow: '0 30px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.14)' }}>
+        {art && <img src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: `blur(${c.blur / 2}px)`, transform: 'scale(1.12)', opacity: 0.6 }} />}
+        {/* o cabeçalho verdadeiro do perfil, à largura de uma janela e ampliado para se ler no sofá */}
+        <div style={{ position: 'absolute', left: 20, top: 20, width: 786, transform: 'scale(1.1)', transformOrigin: '0 0', pointerEvents: 'none' }}>
+          <Material kind={c.material}>
+            <ProfileHead
+              label="Cabeçalho do perfil" custom={c} name={name} title={d.title} titleEffect={d.titleEffect} level={profile.level}
+              xpIntoLevel={profile.xpIntoLevel} xpForNext={profile.xpForNext} avatarUrl={profile.customAvatarUrl ?? profile.avatarUrl} emblem={d.emblem} tags={d.tags}
+              banner={<Banner banner={d.banner} custom={c} />} actions={null}
+            >
+              {page?.bio && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45 }}>{page.bio}</p>}
+            </ProfileHead>
+            <Sections custom={c} />
+          </Material>
+        </div>
+      </div>
+    </ThemeContext.Provider>
+  )
+}
+
+/** As secções ligadas, só com o nome, no lugar que ocupam no perfil. */
+function Sections({ custom }: { custom: ProfileCustom }): JSX.Element {
+  const t = useTheme()
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12, marginTop: 14 }}>
+      {sectionLayout(custom.order, custom.hidden).map(({ key, span }) => (
+        <div key={key} style={{ gridColumn: `span ${span}`, padding: '14px 16px', borderRadius: rad(16), fontSize: 14, fontWeight: 600, ...pane(t) }}>{nameOf(PROFILE_SECTIONS, key)}</div>
+      ))}
+    </div>
+  )
+}
