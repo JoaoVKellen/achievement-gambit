@@ -1,6 +1,6 @@
 name: Servidor de perfis
 
-# Publica o servidor de perfis do Discord (server/) na conta da Cloudflare do João.
+# Publica o servidor de perfis do Discord e a app do telemóvel (server/ e src/movel) na conta da Cloudflare do João.
 # Precisa do segredo CLOUDFLARE_API_TOKEN (docs/guia-discord.md); o ID da conta está em server/wrangler.toml.
 on:
   push:
@@ -15,6 +15,18 @@ on:
       - 'src/shared/profileLook.ts'
       - 'src/shared/profileTags.ts'
       - 'src/shared/ambient.ts'
+      - 'src/shared/mobile/**'
+      # a app do telemóvel e o que ela usa da app do PC
+      - 'src/movel/**'
+      - 'src/shared/api.ts'
+      - 'src/shared/appStyle.ts'
+      - 'src/shared/tones.ts'
+      - 'src/shared/search.ts'
+      - 'src/renderer/src/theme.ts'
+      - 'src/renderer/src/look.tsx'
+      - 'src/renderer/src/appStyle.tsx'
+      - 'src/renderer/src/profileFrames.ts'
+      - 'vite.movel.config.ts'
       - '.github/workflows/servidor-perfis.yml'
   workflow_dispatch:
 
@@ -46,6 +58,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '7e696e28185b7fc4bdf401e27e2095ad' }}
+
+      - name: Fazer a app do telemóvel
+        if: steps.cfg.outputs.ok == '1'
+        run: |
+          npm ci --ignore-scripts
+          npm run build:movel
 
       - name: Publicar
         if: steps.cfg.outputs.ok == '1'

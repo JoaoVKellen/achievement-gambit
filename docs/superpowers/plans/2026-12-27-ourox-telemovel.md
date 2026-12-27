@@ -24,10 +24,10 @@
 5. Sem rede ou servidor em erro: continua a mostrar os últimos dados, com a hora.
 
 ## Tarefas
-- [ ] **1. Cifra e códigos** — `src/shared/mobile/crypto.ts` (`newCode`, `normalizeCode`, `formatCode`, `pairingFrom(code)`, `sealBytes`, `openBytes`, `b64`/`unb64`, `sha256Hex`). Teste: `tests/shared/mobileCrypto.test.ts`.
-- [ ] **2. Resumo** — `src/shared/mobile/snapshot.ts` (tipo `MobileSnapshot`, `parseSnapshot`) e `src/main/mobile/snapshot.ts` (`buildSnapshot`, `packSnapshot(s, max)`). Teste: `tests/mobile/snapshot.test.ts`, sem caminhos nem capas locais, limite de tamanho.
-- [ ] **3. Servidor** — `server/mobile.ts` (`mobileObject(storage, …)` e `routeMobile`), ligado em `server/worker.ts` antes de `whoIs`; `wrangler.toml` com Durable Object, ficheiros estáticos e limite de pedidos. Teste: `tests/server/mobile.test.ts`.
-- [ ] **4. Serviço no PC** — `src/main/mobile/service.ts` (`MobileService`: `view`, `startPairing`, `cancelPairing`, `unlink`, `changed`, `tick`) e `client.ts`. Teste: `tests/mobile/service.test.ts` contra o servidor verdadeiro em memória.
-- [ ] **5. Definições › Telemóvel** — API, IPC e `screens/settings/MobilePanel.tsx`. Teste: `tests/renderer/mobilePanel.test.tsx`.
-- [ ] **6. App do telemóvel** — `src/movel/` (ligação, dados guardados, quatro separadores, página do jogo, service worker) e `vite.movel.config.ts`. Testes: `tests/movel/*.test.ts(x)`.
-- [ ] **7. Publicação** — workflow com instalação e build; build e verificação em tamanho de telemóvel com Playwright.
+- [x] **1. Cifra e códigos** — `src/shared/mobile/crypto.ts` (`newCode`, `normalizeCode`, `formatCode`, `pairingFrom(code)`, `sealBytes`, `openBytes`, `b64`/`unb64`, `sha256Hex`). Teste: `tests/shared/mobileCrypto.test.ts`.
+- [x] **2. Resumo** — `src/shared/mobile/snapshot.ts` (tipo `MobileSnapshot`, `parseSnapshot`) e `src/main/mobile/snapshot.ts` (`buildSnapshot`, `packSnapshot(s, max)`). Teste: `tests/mobile/snapshot.test.ts`, sem caminhos nem capas locais, limite de tamanho.
+- [x] **3. Servidor** — `server/mobile.ts` (`mobileObject(storage, …)` e `routeMobile`), ligado em `server/worker.ts` antes de `whoIs`; `wrangler.toml` com Durable Object, ficheiros estáticos e limite de pedidos. Teste: `tests/server/mobile.test.ts`.
+- [x] **4. Serviço no PC** — `src/main/mobile/service.ts` (`MobileService`: `view`, `startPairing`, `cancelPairing`, `unlink`, `changed`, `tick`) e `client.ts`. Teste: `tests/mobile/service.test.ts` contra o servidor verdadeiro em memória.
+- [x] **5. Definições › Telemóvel** — API, IPC e `screens/settings/MobilePanel.tsx`. Teste: `tests/renderer/mobilePanel.test.tsx`.
+- [x] **6. App do telemóvel** — `src/movel/` (ligação, dados guardados, quatro separadores, página do jogo, service worker) e `vite.movel.config.ts`. Testes: `tests/movel/*.test.ts(x)`.
+- [x] **7. Publicação** — workflow com instalação e build; build e verificação em tamanho de telemóvel com Playwright.
