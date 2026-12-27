@@ -23,9 +23,9 @@ describe('peças do Início', () => {
     expect(list.map((x) => [x.item.id, x.text])).toEqual([[3, 'Sai amanhã'], [2, 'Previsto: 2027'], [1, 'Data por anunciar']])
   })
   it('amigos a jogar: só os que estão num jogo; sem nenhum, a peça não aparece', () => {
-    const { container } = render(<FriendsPiece friends={discordView.friends} onOpen={vi.fn()} now={1_766_000_000_000 + 40 * 60_000} />)
+    const { container } = render(<FriendsPiece friends={discordView.friends} onOpen={vi.fn()} onProfile={vi.fn()} now={1_766_000_000_000 + 40 * 60_000} />)
     expect(screen.getByText('Peggle, há 40 min')).toBeTruthy()
     expect(container.querySelectorAll('button')).toHaveLength(1)
-    expect(render(<FriendsPiece friends={[]} onOpen={vi.fn()} />).container.textContent).toBe('')
+    expect(render(<FriendsPiece friends={[]} onOpen={vi.fn()} onProfile={vi.fn()} />).container.textContent).toBe('')
   })
 })

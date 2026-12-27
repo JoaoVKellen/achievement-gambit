@@ -2,6 +2,7 @@ import type { AchievementView, FriendView, OnThisDayItem, WishlistItemView } fro
 import { fmtNum } from '../format'
 import { glass, rad } from '../glass'
 import { useTheme } from '../theme'
+import { useFriendCard } from './FriendCard'
 import { ProgressBar } from './ProgressBar'
 import { SectionTitle } from './ui'
 
@@ -67,7 +68,8 @@ export function ClosestPiece({ items, onOpenGame }: { items: AchievementView[]; 
   )
 }
 
-export function FriendsPiece({ friends, onOpen, now = Date.now() }: { friends: FriendView[]; onOpen: () => void; now?: number }): JSX.Element | null {
+export function FriendsPiece({ friends, onOpen, onProfile, now = Date.now() }: { friends: FriendView[]; onOpen: () => void; onProfile: (id: string) => void; now?: number }): JSX.Element | null {
+  const hover = useFriendCard(friends, onProfile)
   const playing = friends.filter((f) => f.playing)
   if (playing.length === 0) return null
   const since = (ms: number | null): string => {
@@ -75,9 +77,16 @@ export function FriendsPiece({ friends, onOpen, now = Date.now() }: { friends: F
     return min < 1 ? '' : min < 60 ? `, há ${min} min` : `, há ${Math.floor(min / 60)} h`
   }
   return (
-    <Piece title="Amigos a jogar">
-      {playing.slice(0, 6).map((f) => <Tile key={f.id} title={f.name} line={`${f.playing!.name}${since(f.playing!.since)}`} onClick={onOpen} />)}
-    </Piece>
+    <>
+      <Piece title="Amigos a jogar">
+        {playing.slice(0, 6).map((f) => (
+          <div key={f.id} {...hover.bind(f)} style={{ display: 'grid', minWidth: 0 }}>
+            <Tile title={f.name} line={`${f.playing!.name}${since(f.playing!.since)}`} onClick={onOpen} />
+          </div>
+        ))}
+      </Piece>
+      {hover.card}
+    </>
   )
 }
 

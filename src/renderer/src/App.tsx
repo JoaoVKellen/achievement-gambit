@@ -240,8 +240,14 @@ export function App(): JSX.Element {
       if (s === 'achievements') setAchTab('todas')
       if (s === 'discover' && screenRef.current === 'discover') setLojaKey((k) => k + 1)
       setSettingsTab(undefined)
+      setFriendId(null)
       setScreen(s)
     })
+  }, [show])
+  // do cartão de um amigo, no Início, para o perfil dele
+  const [friendId, setFriendId] = useState<string | null>(null)
+  const openFriend = useCallback((id: string) => {
+    show('friends', () => { setFriendId(id); setScreen('friends') })
   }, [show])
   const openBacklog = useCallback(() => {
     achTabNow.current = 'backlog'
@@ -325,12 +331,12 @@ export function App(): JSX.Element {
             </div>
           )}
           <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start', ...(style.menu === 'baixo' ? { boxSizing: 'border-box', padding: `0 0 ${DOCK_SPACE}px 12px` } : {}) }}>
-          {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenBacklog={openBacklog} />}
+          {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenFriend={openFriend} onOpenBacklog={openBacklog} />}
           {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} onTabChange={(t) => { achTabNow.current = t }} />}
           {screen === 'discover' && <Discover key={lojaKey} onOpenGame={openGame} onOpenSettings={openPriceSettings} />}
-          {screen === 'friends' && <Friends />}
+          {screen === 'friends' && <Friends openId={friendId} />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} />}
           </div>

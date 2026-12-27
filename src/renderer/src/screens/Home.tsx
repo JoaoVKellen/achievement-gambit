@@ -12,9 +12,11 @@ import { api, useData } from '../data'
 import { useLauncher } from '../launch'
 import { useTheme } from '../theme'
 
-export function Home({ onOpenGame, onNavigate, onOpenBacklog }: {
+export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   onOpenGame: (id: number) => void
   onNavigate: (s: 'library' | 'friends' | 'discover') => void
+  /** Amigos, já no perfil deste amigo */
+  onOpenFriend?: (id: string) => void
   /** Conquistas › Backlog (desafio "Acaba um jogo do backlog") */
   onOpenBacklog?: () => void
 }): JSX.Element {
@@ -71,7 +73,7 @@ export function Home({ onOpenGame, onNavigate, onOpenBacklog }: {
       </section>
     ),
     quase: <ClosestPiece items={data.closest} onOpenGame={onOpenGame} />,
-    amigos: <FriendsPiece friends={discord.data?.friends ?? []} onOpen={() => onNavigate('friends')} />,
+    amigos: <FriendsPiece friends={discord.data?.friends ?? []} onOpen={() => onNavigate('friends')} onProfile={(id) => (onOpenFriend ? onOpenFriend(id) : onNavigate('friends'))} />,
     breve: <SoonPiece items={discover.data?.wishlist ?? []} onOpen={() => onNavigate('discover')} />,
     dia: <DayPiece items={data.onThisDay} onOpenGame={onOpenGame} />
   }

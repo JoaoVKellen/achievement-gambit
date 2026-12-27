@@ -1,16 +1,16 @@
 import { rad } from '../glass'
 import { useEffect, useRef, useState } from 'react'
-import type { ChatMessage, DiscordView, FriendStatus, FriendView } from '../../../shared/api'
+import type { ChatMessage, DiscordView, FriendView } from '../../../shared/api'
 import { api, useData } from '../data'
 import { Avatar } from '../look'
 import { useTheme } from '../theme'
 import { IconChat, IconUser } from '../components/Icons'
 import { Empty, PageTitle, Panel, Screen, SectionTitle } from '../components/ui'
+import { STATUS_LABEL, useFriendCard } from '../components/FriendCard'
 import { CHAT_LIMIT } from '../components/OverlayWidgets'
 import { useSendQueue } from '../sendQueue'
 import { FriendProfileScreen } from './FriendProfile'
 
-const STATUS_LABEL: Record<FriendStatus, string> = { online: 'Online', idle: 'Ausente', dnd: 'Não incomodar', offline: 'Offline' }
 const SEND_ERRORS = {
   vazio: 'Escreve uma mensagem.',
   'nao-amigo': 'Só podes falar com amigos do Discord.',
@@ -104,34 +104,41 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
   )
 }
 
-function FriendRow({ f, now, onChat, onProfile }: { f: FriendView; now: number; onChat: () => void; onProfile: () => void }): JSX.Element {
+function FriendRow({ f, now, hover, onChat, onProfile }: { f: FriendView; now: number; hover: ReturnType<ReturnType<typeof useFriendCard>['bind']>; onChat: () => void; onProfile: () => void }): JSX.Element {
   const t = useTheme()
   const dot = f.status === 'online' ? t.green : f.status === 'idle' ? t.gold : f.status === 'dnd' ? t.warn : t.sep
   const small = { height: 32, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 } as const
   return (
     <li style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: `1px solid ${t.sep}` }}>
-      <span style={{ position: 'relative' }}>
-        <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={36} />
-        <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: rad(999), background: dot, border: `2px solid ${t.surface}` }} />
-      </span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{f.name}</div>
-        <div style={{ fontSize: 13, color: t.sub }}>
-          {f.playing ? `A jogar ${f.playing.name} · ${since(f.playing.since, now)}` : STATUS_LABEL[f.status]}
+      <div {...hover} style={{ flex: 1, minWidth: 0 }}>
+        <div data-friend-who="" style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'fit-content', maxWidth: '100%' }}>
+          <span style={{ position: 'relative' }}>
+            <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={36} />
+            <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: rad(999), background: dot, border: `2px solid ${t.surface}` }} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{f.name}</div>
+            <div style={{ fontSize: 13, color: t.sub }}>
+              {f.playing ? `A jogar ${f.playing.name} · ${since(f.playing.since, now)}` : STATUS_LABEL[f.status]}
+            </div>
+          </div>
         </div>
       </div>
-      <button type="button" onClick={onChat} style={small} aria-label={`Conversar com ${f.name}`}><IconChat size={14} />Conversar</button>
-      <button type="button" onClick={onProfile} style={small} aria-label={`Ver perfil de ${f.name}`}><IconUser size={14} />Ver perfil</button>
+      <div data-friend-actions="" style={{ display: 'flex', gap: 12 }}>
+        <button type="button" onClick={onChat} style={small} aria-label={`Conversar com ${f.name}`}><IconChat size={14} />Conversar</button>
+        <button type="button" onClick={onProfile} style={small} aria-label={`Ver perfil de ${f.name}`}><IconUser size={14} />Ver perfil</button>
+      </div>
     </li>
   )
 }
 
-/** Amigos do Discord: quem está a jogar no Ourox, online e offline, com chat e perfil Ourox. */
-export function Friends(): JSX.Element {
+/** Amigos do Discord: quem está a jogar no Ourox, online e offline, com chat e perfil Ourox. openId: abre logo no perfil deste amigo. */
+export function Friends({ openId = null }: { openId?: string | null } = {}): JSX.Element {
   const t = useTheme()
   const { data: view, reload } = useData((a) => a.getDiscord(), [], 'discord')
-  const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string; text?: string } | null>(null)
+  const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string; text?: string } | null>(openId ? { kind: 'perfil', id: openId } : null)
   const [now, setNow] = useState(Date.now())
+  const hover = useFriendCard(view?.friends ?? [], (id) => setOpen({ kind: 'perfil', id }))
   useEffect(() => {
     // os estados dos amigos mudam sem aviso: volta a ler de 30 em 30 s
     const id = setInterval(() => {
@@ -168,12 +175,13 @@ export function Friends(): JSX.Element {
               <SectionTitle>{title} · {list.length}</SectionTitle>
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {list.map((f) => (
-                  <FriendRow key={f.id} f={f} now={now} onChat={() => setOpen({ kind: 'chat', id: f.id })} onProfile={() => setOpen({ kind: 'perfil', id: f.id })} />
+                  <FriendRow key={f.id} f={f} now={now} hover={hover.bind(f)} onChat={() => setOpen({ kind: 'chat', id: f.id })} onProfile={() => setOpen({ kind: 'perfil', id: f.id })} />
                 ))}
               </ul>
             </section>
           ))}
           <p style={{ margin: 0, fontSize: 12, color: t.sub }}>O Discord só mostra o jogo dos amigos que também usam o Ourox. Dos outros vês se estão online.</p>
+          {hover.card}
         </>
       )}
     </Screen>

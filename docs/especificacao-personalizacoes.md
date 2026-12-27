@@ -24,4 +24,5 @@ Guarda-se tudo em `sync_state`, na chave `appearance_custom` (JSON validado em `
 - **Entrada** quando alguém abre o perfil: nenhuma, Cortina, Clarão ou Portal. Dura menos de 1,5 s e não aparece com "reduzir movimento".
 - **Secções novas**, desligadas de origem: Banda sonora, ADN de jogador, Estante de troféus, Os meus cinco e Linha da vida. A música só toca se quem visita carregar.
 - **Cartão de jogador**: bronze, prata (30), ouro (50) ou holograma (100), que se guarda como imagem.
+- **Cartão ao passar o rato** (27 dez): parar o rato num amigo, em Amigos ou em Início › Amigos a jogar, abre um cartão com banner, foto e moldura, nome, título, nível, etiquetas, estado ou jogo aberto e números (se não estiverem escondidos). Carregar abre o perfil. Quem não tem o Ourox aparece só com nome, foto e estado. Só pede o perfil quando o rato para.
 - Os amigos veem o mesmo, desde que tenham uma versão com estas opções. Numa versão antiga veem o perfil como dantes.
