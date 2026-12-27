@@ -4,7 +4,14 @@ import type { ToastPayload, ToastPosition } from '../../shared/api'
 import type { ToastLook } from '../../shared/appStyle'
 import { styledBounds } from './feed'
 
-const SHOW_MS = 6000
+export const SHOW_MS = 6000
+
+/** Endereço da página do aviso (lido em Toast.tsx). */
+export const toastSearch = (payload: ToastPayload, style: ToastLook['style'], color: string, position: ToastPosition): string =>
+  `toast=${encodeURIComponent(JSON.stringify(payload))}&estilo=${style}&cor=${color.slice(1)}&lado=${position.split('-')[1]}`
+
+/** O alerta de preço traz imagem e preço: fica sempre no cartão de sempre. */
+export const toastStyleFor = (payload: ToastPayload, look: ToastLook): ToastLook['style'] => (payload.kind === 'price' ? 'ilha' : look.style)
 
 /**
  * Mostra os pop-ups de conquista um a um, numa janela pequena sem moldura, sempre por cima
@@ -23,8 +30,7 @@ export function createToaster(opts: { position(): ToastPosition; look(): ToastLo
     try {
       const look = opts.look()
       const position = opts.position()
-      // o alerta de preço traz imagem e preço: fica sempre no cartão de sempre
-      const style = payload.kind === 'price' ? 'ilha' : look.style
+      const style = toastStyleFor(payload, look)
       const bounds = styledBounds(style, position, screen.getPrimaryDisplay().workArea)
       win = new BrowserWindow({
         ...bounds,
@@ -55,7 +61,7 @@ export function createToaster(opts: { position(): ToastPosition; look(): ToastLo
       win.setIgnoreMouseEvents(true)
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       win.webContents.on('will-navigate', (e) => e.preventDefault())
-      const search = `toast=${encodeURIComponent(JSON.stringify(payload))}&estilo=${style}&cor=${look.color.slice(1)}&lado=${position.split('-')[1]}`
+      const search = toastSearch(payload, style, look.color, position)
       const dev = process.env['ELECTRON_RENDERER_URL']
       if (dev) void win.loadURL(`${dev}?${search}`)
       else void win.loadFile(join(__dirname, '../renderer/index.html'), { search })

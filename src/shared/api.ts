@@ -663,7 +663,7 @@ export type ToastPayload =
 
 export type LaunchResult = {
   ok: boolean
-  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro'
+  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro' | 'sem-heroic' | 'so-windows'
   /** jogos de emulação: o sistema e, em 'escolher-emulador', os emuladores à escolha */
   system?: SystemId
   emulators?: { id: EmulatorId; name: string }[]

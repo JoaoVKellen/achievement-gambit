@@ -37,7 +37,7 @@ import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './pla
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
 import { activePalette, iconFile, styleOf, toastLook } from '../shared/appStyle'
-import { createToaster } from './notify/toaster'
+import { createToaster, toastStyleFor } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
 import { detectUbisoft } from './platform/ubisoft'
@@ -82,13 +82,15 @@ import { runOverlayProcess } from './deck/overlayProcess'
 import { watchPadCombo } from './deck/pad'
 import { listLinuxProcesses } from './deck/processes'
 import { createLinuxRegistry } from './deck/steamRoot'
+import { createHeroicEpic, createHeroicGog, hasHeroic, hasHeroicFlatpak, linuxStoreTarget } from './deck/heroic'
+import { ensureShortcut } from './deck/shortcut'
 
-// Steam Deck: em Linux, por agora, só a Steam; no Modo de Jogo a app abre no Big Picture e o overlay vive
+// Steam Deck: em Linux há a Steam e, pelo Heroic, a Epic e a GOG; no Modo de Jogo a app abre no Big Picture e o overlay vive
 // noutro processo (ver deck/overlayMessages.ts)
 const LINUX = isLinux()
 const GAME_MODE = isGameMode()
 const winRegistry = LINUX ? createLinuxRegistry(nodeFileSystem, homedir()) : windowsRegistry
-const opener = LINUX ? createLinuxOpener(electronOpener) : electronOpener
+const opener = LINUX ? createLinuxOpener(electronOpener, () => hasHeroicFlatpak(nodeFileSystem, homedir())) : electronOpener
 if (LINUX) {
   // sem um porta-chaves no Modo de Jogo, a cifra tem de ser a mesma nos dois modos (o X11 pede-o scripts/linux-x11.cjs)
   app.commandLine.appendSwitch('password-store', 'basic')
@@ -119,7 +121,7 @@ const detectEmulation = createEmulationDetector({
   env: process.env,
   extraRoots: () => (db ? [...readFolders(db, 'game_folders'), ...readFolders(db, 'game_folders_auto')] : [])
 })
-const DETECTORS = LINUX ? [detectSteam] : [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative, detectEmulation]
+const DETECTORS = LINUX ? [detectSteam, createHeroicEpic(homedir()), createHeroicGog(homedir())] : [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative, detectEmulation]
 
 let db: Db
 
@@ -412,12 +414,23 @@ function startChat(): void {
   if (overlay.isOpen()) overlay.open({ kind: 'chat' })
   else pinned.startChat()
 }
-const toaster = createToaster({ position: () => readNotificationSettings(db).position, look: () => toastLook(readAppearance(db)), preload: join(__dirname, '../preload/index.js') })
+const windowToaster = createToaster({ position: () => readNotificationSettings(db).position, look: () => toastLook(readAppearance(db)), preload: join(__dirname, '../preload/index.js') })
+
+// no Modo de Jogo uma janela solta tapava o jogo: os avisos saem pela janela do overlay, por cima dele
+const toaster: ReturnType<typeof createToaster> = deckOverlay
+  ? {
+      show(items) {
+        // com o overlay aberto, a conquista aparece na ilha dele
+        if (deckOverlay.isOpen()) return deckOverlay.send({ kind: 'news', items })
+        const look = toastLook(readAppearance(db))
+        const position = readNotificationSettings(db).position
+        for (const payload of items) deckOverlay.toast({ payload, style: toastStyleFor(payload, look), color: look.color, position })
+      }
+    }
+  : windowToaster
 
 /** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
 function showUnlocks(items: ToastPayload[]): void {
-  // no Modo de Jogo uma janela solta tapava o jogo: os avisos ficam para quando o overlay as mostrar
-  if (GAME_MODE) return
   const l = readOverlayLayout(db)
   // com um estilo próprio, o aviso é sempre o pop-up desse estilo
   if (styleOf(readAppearance(db)).toast !== 'ilha') toaster.show(items)
@@ -788,6 +801,7 @@ if (process.argv.includes(OVERLAY_FLAG)) {
         (handlers = createHandlers((ipcDeps = {
           db,
           opener,
+          storeTarget: LINUX ? (link, kind) => linuxStoreTarget(link, kind, () => hasHeroic(nodeFileSystem, homedir())) : undefined,
           watcher,
           store,
           cipher: electronCipher,
@@ -916,8 +930,13 @@ if (process.argv.includes(OVERLAY_FLAG)) {
         chatKey = chatHotkey(startChat, layout.chatHotkey)
         pinned.update({ wanted: pinnedWanted(layout) })
       }
-      // em Linux as versões de teste trocam-se à mão, até o AppImage sair com cada versão
-      if (!LINUX) void startUpdates(app.isPackaged, () => notifyDataChanged())
+      // em Linux só o AppImage se sabe atualizar (troca o seu próprio ficheiro)
+      const appImage = process.env['APPIMAGE']
+      if (!LINUX || appImage) void startUpdates(app.isPackaged, () => notifyDataChanged())
+      if (LINUX && app.isPackaged) {
+        ensureShortcut({ appImage, home: homedir(), icon: join(process.resourcesPath, 'tray.png') })
+          .catch((e) => console.warn('Atalho do Ourox: não foi possível criar', e))
+      }
     })
     .catch((e) => {
       dialog.showErrorBox('Ourox', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)

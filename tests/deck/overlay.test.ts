@@ -28,8 +28,9 @@ describe('Modo de Jogo', () => {
   })
   it('steam:// vai para o programa da Steam; sem ele, e o resto, pelo caminho normal', async () => {
     const base = { openExternal: vi.fn(async () => undefined), spawnDetached: vi.fn() }
+    let flatpak = true
     const exec = vi.fn(async () => undefined)
-    const o = createLinuxOpener(base, exec)
+    const o = createLinuxOpener(base, async () => flatpak, exec)
     await o.openExternal('steam://rungameid/620')
     expect(exec).toHaveBeenCalledWith('steam', ['steam://rungameid/620'])
     await o.openExternal('https://exemplo.pt')
@@ -37,6 +38,11 @@ describe('Modo de Jogo', () => {
     exec.mockRejectedValueOnce(new Error('ENOENT') as never)
     await o.openExternal('steam://rungameid/7')
     expect(base.openExternal).toHaveBeenLastCalledWith('steam://rungameid/7')
+    await o.openExternal('heroic://launch?appName=a')
+    expect(exec).toHaveBeenLastCalledWith('flatpak', ['run', 'com.heroicgameslauncher.hgl', 'heroic://launch?appName=a'])
+    flatpak = false
+    await o.openExternal('heroic://launch?appName=b')
+    expect(exec).toHaveBeenLastCalledWith('heroic', ['heroic://launch?appName=b'])
   })
   it('abre, espera pela janela, responde aos pedidos e recupera se ela morrer', async () => {
     const kids = [fakeChild(), fakeChild()]

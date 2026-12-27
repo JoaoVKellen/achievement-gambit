@@ -107,7 +107,7 @@ export async function checkNow(portable = isPortable(), log: (...a: unknown[]) =
 /** A release mais recente ainda não tem o latest.yml (está a ser publicada neste momento). */
 export function publishing(e: unknown): boolean {
   const msg = e instanceof Error ? e.message : String(e)
-  return /latest\.yml|HttpError: 404|status code 404/i.test(msg)
+  return /latest(-linux)?\.yml|HttpError: 404|status code 404/i.test(msg)
 }
 
 /** Fecha a app, instala e volta a abrir. */

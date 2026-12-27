@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, channelOf } from '../../shared/api'
 import { OVERLAY_LEAVE_MS } from '../../shared/overlayLayout'
 import { ROOT_DISPLAY, type FromOverlay, type ToOverlay } from './overlayMessages'
+import { createDeckToaster } from './overlayToasts'
 import { openOverlayProps, xid } from './x11'
 
 /** Processo da janela do overlay no Modo de Jogo (ver overlayMessages.ts). Não abre a base de dados nem a conta. */
@@ -49,6 +50,7 @@ export function runOverlayProcess(): void {
     const id = xid(win.getNativeWindowHandle())
     // marcada antes de aparecer, para o gamescope nunca a tomar por um jogo
     props.set(id, false)
+    const toasts = createDeckToaster(props, join(__dirname, '../preload/index.js'))
 
     let leaving: ReturnType<typeof setTimeout> | null = null
     const stay = (): void => { if (leaving) clearTimeout(leaving); leaving = null }
@@ -56,7 +58,10 @@ export function runOverlayProcess(): void {
     process.on('message', (m: ToOverlay) => {
       if (win.isDestroyed()) return
       switch (m.t) {
+        case 'toast': toasts.show(m.toast); return
         case 'show':
+          // o gamescope pode aceitar um overlay de cada vez
+          toasts.clear()
           if (leaving) { stay(); event({ kind: 'opening' }); return }
           win.webContents.send(DATA_CHANGED_CHANNEL)
           win.setBounds(screen.getPrimaryDisplay().bounds)

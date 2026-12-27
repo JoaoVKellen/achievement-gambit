@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import type { OverlayEvent } from '../../shared/api'
 import type { Overlay } from '../overlay/window'
 import { overlayEnv } from './env'
-import { OVERLAY_FLAG, ROOT_DISPLAY, type FromOverlay, type ToOverlay } from './overlayMessages'
+import { OVERLAY_FLAG, ROOT_DISPLAY, type DeckToasts, type FromOverlay, type ToOverlay } from './overlayMessages'
 
 /** O que se usa do processo filho (nos testes entra uma imitação). */
 export interface OverlayChild {
@@ -15,6 +15,8 @@ export interface OverlayChild {
 export interface DeckOverlay extends Overlay {
   /** os dados mudaram: a página do overlay volta a ler */
   dataChanged(): void
+  /** aviso por cima do jogo, com o overlay fechado */
+  toast(t: DeckToasts): void
 }
 
 export function spawnOverlay(appArgs: string[]): OverlayChild {
@@ -104,6 +106,7 @@ export function createDeckOverlay(opts: {
     },
     // a luz do jogo não se lê aqui: o ecrã é do gamescope
     displayId: () => null,
+    toast(t) { ensure(); post({ t: 'toast', toast: t }) },
     dataChanged() { if (open) post({ t: 'data' }) }
   }
 }

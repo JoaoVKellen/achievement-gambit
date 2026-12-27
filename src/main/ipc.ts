@@ -147,6 +147,8 @@ function profileCustomOf(db: Db): ProfileCustom {
 }
 
 export interface IpcDeps {
+  /** Linux: como abrir ou instalar um jogo de loja (Epic e GOG pelo Heroic); null = como no Windows */
+  storeTarget?(link: repo.PlatformLink, kind: 'play' | 'install'): Promise<LaunchTarget | 'sem-heroic' | 'so-windows' | null>
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
   discord?: DiscordService
   db: Db
@@ -599,7 +601,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const manualStoreExe = kind === 'play' && link.platform !== 'native' && link.installDir === null && game.exePath && repo.nativeOptions(db, id).exeManual
         ? game.exePath
         : null
-      if (manualStoreExe) {
+      const own = manualStoreExe ? null : (await deps.storeTarget?.(link, kind)) ?? null
+      if (typeof own === 'string') return { ok: false, error: own }
+      if (own) {
+        target = own
+      } else if (manualStoreExe) {
         target = { kind: 'exe', value: manualStoreExe }
       } else if (kind === 'play') {
         try {
