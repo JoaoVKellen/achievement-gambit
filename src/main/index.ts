@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, safeStorage, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, shell, Tray } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
@@ -690,6 +690,9 @@ function startBackground(): void {
   }, LIVE_SYNC_INTERVAL_MS)
 
   setInterval(() => void watchTick(), WATCH_INTERVAL_MS)
+  // suspender com o jogo aberto (o normal na Steam Deck) não é tempo de jogo
+  powerMonitor.on('suspend', () => watcher?.suspended())
+  powerMonitor.on('resume', () => { watcher?.resumed(); void watchTick() })
 
   // os fixos escondem-se quando o jogo não está à frente (sem esta leitura, ficam à vista como antes)
   void loadForegroundPid().then((foregroundPid) => {

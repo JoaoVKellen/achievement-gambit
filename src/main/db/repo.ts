@@ -188,7 +188,9 @@ export function upsertAchievement(db: Db, a: AchievementRow): number {
      VALUES (@gameId, @origin, @platform, @apiName, @name, @description, @iconUrl, @rarityPct, @xp, @fallback)
      ON CONFLICT(game_id, origin, api_name) DO UPDATE SET
        platform=excluded.platform, name=excluded.name, description=excluded.description,
-       icon_url=excluded.icon_url, rarity_pct=excluded.rarity_pct, xp=excluded.xp, fallback=excluded.fallback`
+       icon_url=excluded.icon_url, rarity_pct=excluded.rarity_pct, xp=excluded.xp, fallback=excluded.fallback,
+       -- a loja deste aparelho também a tem: deixa de ser só do outro (as da app recalculam-se)
+       device = CASE WHEN excluded.origin = 'app' THEN device END`
   ).run({ ...a, fallback: a.fallback ? 1 : 0 })
   const row = db
     .prepare('SELECT id FROM achievements WHERE game_id=? AND origin=? AND api_name=?')
@@ -211,6 +213,11 @@ export function unlock(
        progress_total = COALESCE(excluded.progress_total, progress_total),
        hardcore = MAX(hardcore, excluded.hardcore)`
   ).run(achievementId, at, progress?.current ?? null, progress?.total ?? null, hardcore ? 1 : 0)
+  // tinha vindo de outro aparelho e a conta deste confirmou-a: passa a ser daqui, com a data daqui guardada para quando se desfizer
+  db.prepare(
+    `UPDATE unlocks SET device = NULL, own_at = CASE WHEN ? > unlocked_at THEN ? END, unlocked_at = MIN(unlocked_at, ?)
+     WHERE achievement_id = ? AND device IS NOT NULL AND (SELECT origin FROM achievements WHERE id = achievement_id) <> 'app'`
+  ).run(at, at, at, achievementId)
 }
 
 export function listAchievements(db: Db, gameId: number): AchievementWithUnlock[] {

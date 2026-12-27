@@ -1,12 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
-    version: '0.28.0',
+    version: '0.28.1',
     items: [
       'O mesmo Ourox no PC e na Steam Deck: as horas, as conquistas e o nível ficam iguais nos dois. No PC, abre Definições › Aparelhos e carrega em Mostrar código. Na Steam Deck, escreve-o em Big Picture › Definições › Ligar a outro aparelho.',
       'Antes de juntar vês o que vai mudar e a app guarda uma cópia. Podes desfazer a ligação mais tarde e ficas só com o que jogaste nesse aparelho.',
       'Ourox no telemóvel: vê a tua biblioteca, as conquistas e o perfil no iPhone ou no Android. Liga-se em Definições › Aparelhos, com um código QR.',
-      'Os dados seguem cifrados e só os teus aparelhos os abrem. A chave da Steam e as contas das lojas nunca saem de cada um.'
+      'Os dados seguem cifrados e só os teus aparelhos os abrem. A chave da Steam e as contas das lojas nunca saem de cada um.',
+      'Suspender a Steam Deck ou o PC com um jogo aberto já não conta como tempo de jogo, mesmo que seja por poucos minutos.'
     ]
   },
   {
