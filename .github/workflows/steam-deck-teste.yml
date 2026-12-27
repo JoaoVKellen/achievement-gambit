@@ -1,0 +1,69 @@
+name: Steam Deck (teste)
+
+# Só corre à mão, no separador Actions (botão "Run workflow").
+# Gera o AppImage da Steam Deck e publica-o em Releases como pré-lançamento, com a etiqueta
+# steamdeck-testeN. Não usa etiquetas v* nem fica como "Latest": as apps do Windows não o veem.
+on:
+  workflow_dispatch:
+    inputs:
+      ramo:
+        description: Ramo com o código da Steam Deck
+        required: true
+        default: claude/project-thread-j0qga0
+
+permissions:
+  contents: write
+
+concurrency: steam-deck-teste
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ramo }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npx vitest run
+
+      - name: Gerar o AppImage
+        run: npm run dist:linux
+
+      - name: Publicar como pré-lançamento
+        shell: bash
+        run: |
+          LAST=$(gh release list --limit 1000 --json tagName --jq '[.[].tagName | capture("^steamdeck-teste(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          N=$((LAST + 1))
+          FILE="Ourox-SteamDeck-teste$N.AppImage"
+          mv dist/*-SteamDeck.AppImage "$FILE"
+          cat > notas.md <<EOF
+          Versão de teste do Ourox para a **Steam Deck**. No Windows, usa a [versão normal](https://github.com/$GH_REPO/releases/latest).
+
+          **Instalar**
+          1. No Ambiente de Trabalho da Deck, descarrega o ficheiro \`$FILE\` aqui em baixo.
+          2. Botão direito › Propriedades › Permissões: deixa-o ser executado.
+          3. Na Steam: Jogos › "Adicionar um jogo não Steam à minha biblioteca" e escolhe o ficheiro.
+          4. Volta ao Modo de Jogo e abre o Ourox.
+
+          **Overlay:** View + Menu abre e fecha. Só serve para ver. Desliga antes o contador de FPS da Steam.
+
+          **A saber:** a chave da Steam fica só na Deck, num ficheiro que quase não é cifrado. Esta versão não se atualiza sozinha.
+
+          Código: $(git rev-parse HEAD)
+          EOF
+          # A etiqueta fica no commit do main: o GitHub pode recusar uma etiqueta num ramo com workflows diferentes.
+          gh release create "steamdeck-teste$N" "$FILE" --target "$GITHUB_SHA" \
+            --title "Ourox para Steam Deck (teste $N)" --notes-file notas.md --prerelease --latest=false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
