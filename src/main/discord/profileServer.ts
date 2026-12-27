@@ -37,7 +37,7 @@ export interface ProfileServer {
   get(token: string, ids: string[]): Promise<Record<string, FriendProfile>>
   /** a página do perfil (personalização, imagens pequenas e secções) */
   putPage(token: string, page: FriendPage): Promise<PutResult>
-  /** a página do perfil de um amigo; null se não houver ou não for amigo */
+  /** a página do perfil de um amigo; null se não houver ou não for amigo. Falha (throw) quando não se sabe: sem rede ou com o servidor em erro */
   getPage(token: string, id: string): Promise<FriendPage | null>
   /** as versões das minhas imagens inteiras que já estão no servidor; null se não respondeu */
   imageVersions(token: string): Promise<Partial<Record<MediaKind, string>> | null>
@@ -101,15 +101,14 @@ export function createProfileServer(baseUrl: string, http: ProfileFetch): Profil
     },
     async getPage(token, id) {
       if (!/^\d{5,25}$/.test(id)) return null
-      try {
-        const r = await http(`${base}/v1/pagina?id=${id}`, { headers: auth(token) })
-        if (!r.ok) return null
-        const body = (await r.json()) as { pagina?: unknown }
-        // vem de outra pessoa: volta a limpar-se aqui
-        return body.pagina ? cleanFriendPage(body.pagina) : null
-      } catch {
-        return null
-      }
+      const r = await http(`${base}/v1/pagina?id=${id}`, { headers: auth(token) })
+      if (!r.ok) throw new Error(`Página do perfil não lida (${r.status})`)
+      const body = (await r.json()) as { pagina?: unknown } | null
+      if (body?.pagina === null) return null
+      // vem de outra pessoa: volta a limpar-se aqui
+      const page = cleanFriendPage(body?.pagina)
+      if (!page) throw new Error('Página do perfil ilegível')
+      return page
     },
     async imageVersions(token) {
       try {

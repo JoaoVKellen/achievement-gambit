@@ -349,7 +349,10 @@ export class DiscordService {
     await this.refreshFriendProfiles()
   }
 
-  /** a página do perfil de um amigo (o perfil inteiro); null se não tiver o Gambit ou não partilhar */
+  /**
+   * a página do perfil de um amigo (o perfil inteiro); null se não tiver o Gambit, não partilhar ou
+   * tiver uma versão antiga. Falha quando não se consegue saber: quem mostra não pode tomar isso por "nada escondido".
+   */
   async friendPage(id: string): Promise<FriendPage | null> {
     if (!this.isFriend(id)) return null
     const now = this.deps.now()
@@ -358,9 +361,16 @@ export class DiscordService {
     // guarda-se sem as imagens inteiras, que têm a sua própria memória, mais pequena
     let page = cached && now - cached.at < FRIEND_PAGE_TTL_MS ? cached.page : undefined
     if (page === undefined) {
-      if (!token || !this.deps.server) return null
-      page = await this.deps.server.getPage(token, id)
-      this.friendPages.set(id, { at: now, page })
+      if (!this.deps.server) return null
+      try {
+        if (!token) throw new Error('Sem sessão do Discord')
+        page = await this.deps.server.getPage(token, id)
+        this.friendPages.set(id, { at: now, page })
+      } catch (e) {
+        // sem resposta: vale a última página que se leu
+        if (!cached?.page) throw e
+        page = cached.page
+      }
     }
     if (!page?.images || !token) return page
     const full = await this.withImages(token, id, page)

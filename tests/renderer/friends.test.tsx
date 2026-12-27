@@ -143,6 +143,20 @@ describe('Amigos', () => {
     expect(screen.getByText(/versão antiga do Ourox/)).toBeTruthy()
   })
 
+  it('sem resposta do servidor não mostra números nem o convite, e deixa tentar outra vez', async () => {
+    const getFriendPage = vi.fn(async () => cleanFriendPage({ name: 'Dikatra', custom: { hidden: ['numeros'] }, page: {} }))
+    getFriendPage.mockRejectedValueOnce(new Error('rede'))
+    installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)), getFriendPage })
+    render(<Friends />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil de Diogo' }))
+    expect(await screen.findByText(/Não foi possível carregar o perfil de Diogo/)).toBeTruthy()
+    expect(screen.queryByText('410')).toBeNull()
+    expect(screen.queryByText(/versão antiga|Convidar/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar outra vez' }))
+    expect(await screen.findByRole('region', { name: 'Perfil de Dikatra' })).toBeTruthy()
+    expect(screen.queryByText('410')).toBeNull()
+  })
+
   it('amigo sem o Ourox: Convidar abre a conversa com o convite escrito', async () => {
     installFakeApi()
     render(<Friends />)

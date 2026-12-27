@@ -413,6 +413,21 @@ describe('Discord: jogo aberto no perfil', () => {
       expect(await paged.friendPage('999999999999')).toBeNull()
       expect(server.pageGets).toBe(1)
     })
+
+    it('com o servidor em baixo falha, em vez de dizer que não há página; se já a leu, usa essa', async () => {
+      await paged.connect()
+      const read = server.getPage
+      const down = async (): Promise<never> => { throw new Error('rede') }
+      server.getPage = down
+      await expect(paged.friendPage('222222222222')).rejects.toThrow('rede')
+      // a falha não fica guardada
+      server.getPage = read
+      server.storedPages['222222222222'] = page('do Diogo')
+      expect((await paged.friendPage('222222222222'))?.page.bio).toBe('do Diogo')
+      server.getPage = down
+      now += PAGE_EVERY_MS
+      expect((await paged.friendPage('222222222222'))?.page.bio).toBe('do Diogo')
+    })
   })
 })
 

@@ -35,17 +35,19 @@ function since(ms: number, now: number): string {
 /**
  * Perfil de um amigo (0.16.2): o mesmo ecrã do Perfil, só para ver, com o aspeto que o amigo escolheu.
  * Sem a página (amigo com uma versão antiga) mostra o resumo; sem nada, o nome do Discord e o convite.
+ * Se a página não chegou por uma falha (page undefined), não se sabe o que o amigo escondeu: não mostra números.
  */
 export function FriendProfileScreen({ friend, onBack, onChat }: { friend: FriendView; onBack: () => void; onChat: (invite?: string) => void }): JSX.Element {
   const t = useTheme()
-  const [state, setState] = useState<{ profile: FriendProfile | null; page: FriendPage | null } | undefined>(undefined)
+  const [state, setState] = useState<{ profile: FriendProfile | null; page: FriendPage | null | undefined } | undefined>(undefined)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let live = true
     setState(undefined)
-    Promise.all([api().getFriendProfile(friend.id).catch(() => null), api().getFriendPage(friend.id).catch(() => null)])
+    Promise.all([api().getFriendProfile(friend.id).catch(() => null), api().getFriendPage(friend.id).catch(() => undefined)])
       .then(([profile, page]) => { if (live) setState({ profile, page }) })
     return () => { live = false }
-  }, [friend.id])
+  }, [friend.id, attempt])
 
   const back = (
     <button type="button" onClick={onBack} style={{ ...btn(t), alignSelf: 'flex-start' }}>← Amigos</button>
@@ -64,7 +66,12 @@ export function FriendProfileScreen({ friend, onBack, onChat }: { friend: Friend
           </div>
           <button type="button" onClick={() => onChat()} style={btn(t)}><IconChat size={14} />Conversar</button>
         </div>
-        {state.profile ? (
+        {state.page === undefined ? (
+          <>
+            <p role="status" style={{ margin: 0, fontSize: 14, color: t.sub }}>Não foi possível carregar o perfil de {friend.name}. Vê a ligação à internet e tenta outra vez.</p>
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} style={{ ...btn(t), alignSelf: 'flex-start' }}>Tentar outra vez</button>
+          </>
+        ) : state.profile ? (
           <>
             <ShortStats p={state.profile} />
             <p style={{ margin: 0, fontSize: 13, color: t.sub }}>{friend.name} tem uma versão antiga do Ourox: o perfil inteiro aparece quando atualizar.</p>

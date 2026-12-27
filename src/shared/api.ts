@@ -1141,7 +1141,7 @@ export interface GambitApi {
   getDiscordChat(friendId: string): Promise<ChatMessage[]>
   sendDiscordMessage(friendId: string, text: string): Promise<SendMessageResult>
   getFriendProfile(friendId: string): Promise<FriendProfile | null>
-  /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Gambit ou não partilhar */
+  /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Gambit ou não partilhar. Falha se o servidor não responder */
   getFriendPage(friendId: string): Promise<FriendPage | null>
   setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */

@@ -107,6 +107,8 @@ describe('Cartão de um amigo ao passar o rato', () => {
     over('Diogo')
     await wait(OPEN_MS + 20)
     expect(within(screen.getByTestId('friend-card')).getByText('Nível 42')).toBeTruthy()
+    // não se sabe se ele escondeu os números: não aparecem
+    expect(within(screen.getByTestId('friend-card')).queryByText('410')).toBeNull()
     fireEvent.pointerMove(document.body)
     await wait(CLOSE_MS + 20)
     over('Diogo')
