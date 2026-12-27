@@ -297,7 +297,7 @@ export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: {
           <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); setArranging(true) }} style={btn}>Arrumar widgets</button>
         )}
         {viewOnly ? (
-          <div className="ov-w" style={{ ...btn, display: 'flex', alignItems: 'center', borderRadius: 20, color: 'var(--ink, #fff)' }}>Fechar · View + Menu</div>
+          <div className="ov-w" style={{ ...btn, display: 'flex', alignItems: 'center', borderRadius: 20, color: 'var(--ink, #fff)' }}>Fechar · {view?.padCombo ?? 'View + Menu'}</div>
         ) : (
           <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); close() }} style={btn}>
             Fechar · {view?.hotkey ?? 'Ctrl+Shift+G'}

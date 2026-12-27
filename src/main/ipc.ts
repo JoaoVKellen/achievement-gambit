@@ -60,6 +60,7 @@ import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
 import { SPOTIFY_REDIRECT, isContextUri, isItemUri, isSpotifyClientId, isSpotifyId, type Spotify } from './music/spotify'
+import { DEFAULT_PAD_COMBO, normalizePadCombo, padComboLabel, type PadCombo } from '../shared/padCombo'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
 import type { SceneLight } from '../shared/sceneLight'
 import { OVERLAY_LAYOUT_KEY, defaultOverlayLayout, sanitizeOverlayLayout, type OverlayLayout } from '../shared/overlayLayout'
@@ -147,6 +148,8 @@ function profileCustomOf(db: Db): ProfileCustom {
 }
 
 export interface IpcDeps {
+  /** Linux: o overlay abre com botões do comando, a escolher em Definições */
+  hasPadCombo?: boolean
   /** Linux: como abrir ou instalar um jogo de loja (Epic e GOG pelo Heroic); null = como no Windows */
   storeTarget?(link: repo.PlatformLink, kind: 'play' | 'install'): Promise<LaunchTarget | 'sem-heroic' | 'so-windows' | null>
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
@@ -284,6 +287,11 @@ export function readOverlayLayout(db: Db): OverlayLayout {
   } catch {
     return defaultOverlayLayout()
   }
+}
+
+/** Steam Deck: os botões guardados que abrem o overlay (View + Menu de origem). */
+export function readPadCombo(db: Db): PadCombo {
+  return normalizePadCombo(repo.getSyncState(db, 'overlay_pad_combo')) ?? DEFAULT_PAD_COMBO
 }
 
 /** Atalho do quick overlay guardado (o de origem, Ctrl+Shift+G, se não houver ou for estranho). */
@@ -832,7 +840,14 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
-      return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)) }
+      return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
+    },
+    async setPadCombo(raw) {
+      const combo = normalizePadCombo(raw)
+      if (!combo) throw new Error('Combinação inválida')
+      repo.setSyncState(db, 'overlay_pad_combo', combo.join('+'))
+      deps.onChanged?.()
+      return combo
     },
     async setOverlayHotkey(raw) {
       const accel = normalizeHotkey(raw)
@@ -1277,6 +1292,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         notifications: { ...readNotificationSettings(db), customSound: customSoundName() },
         gameFolders: { auto: readFolders(db, 'game_folders_auto'), custom: readFolders(db, 'game_folders') },
         overlayHotkey: readOverlayHotkey(db),
+        ...(deps.hasPadCombo ? { padCombo: readPadCombo(db) } : {}),
         overlayLayout: readOverlayLayout(db),
         music: {
           source: readMusicSource(db),

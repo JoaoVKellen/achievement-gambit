@@ -20,7 +20,7 @@ import { createSceneReader } from './overlay/scene'
 import { chatHotkey, createPinned } from './overlay/pinned'
 import { FRONT_CHECK_MS, createGameFront, loadForegroundPid } from './overlay/foreground'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
-import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
+import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readPadCombo, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
@@ -300,6 +300,7 @@ function notifyDataChanged(): void {
       if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
     }
     deckOverlay?.dataChanged()
+    onPadComboChange?.()
   }, 200)
 }
 
@@ -407,6 +408,8 @@ const sceneReader = createSceneReader({
   grab: (id) => lightWindow.grab(id),
   displayId: lightDisplay
 })
+/** Steam Deck: volta a ler os botões do overlay quando as Definições mudam */
+let onPadComboChange: (() => void) | null = null
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
 let chatKey: ReturnType<typeof chatHotkey> | null = null
 /** o atalho do chat escreve no overlay, se estiver aberto; senão, nos fixos por cima do jogo */
@@ -801,6 +804,7 @@ if (process.argv.includes(OVERLAY_FLAG)) {
         (handlers = createHandlers((ipcDeps = {
           db,
           opener,
+          hasPadCombo: LINUX,
           storeTarget: LINUX ? (link, kind) => linuxStoreTarget(link, kind, () => hasHeroic(nodeFileSystem, homedir())) : undefined,
           watcher,
           store,
@@ -919,10 +923,12 @@ if (process.argv.includes(OVERLAY_FLAG)) {
       }
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       if (GAME_MODE) {
-        // no Modo de Jogo não há atalhos globais nem widgets fixos: View + Menu abre e fecha o overlay
+        // no Modo de Jogo não há atalhos globais nem widgets fixos: dois botões do comando abrem e fecham o overlay
+        let padCombo = readPadCombo(db)
+        onPadComboChange = () => { padCombo = readPadCombo(db) }
         const stop = watchPadCombo(() => {
           if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused()) overlay.toggle()
-        }, { log: console.warn })
+        }, { combo: () => padCombo, log: console.warn })
         app.on('will-quit', () => { stop(); overlay.destroy() })
       } else {
         hotkey = overlayHotkey(overlay, readOverlayHotkey(db))

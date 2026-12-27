@@ -1,14 +1,19 @@
 import { closeSync, constants, openSync, readFileSync, readSync } from 'node:fs'
+import { DEFAULT_PAD_COMBO, type PadButton, type PadCombo } from '../../shared/padCombo'
 
 /**
  * Os botões do comando com um jogo à frente. No Modo de Jogo não há atalhos globais, por isso lê-se o
- * comando diretamente do Linux (evdev). Só interessa a combinação View + Menu; o jogo também a recebe.
+ * comando diretamente do Linux (evdev). Só interessa a combinação escolhida em Definições; o jogo também a recebe.
  */
 
 const EV_KEY = 1
 export const BTN_SOUTH = 0x130
 export const BTN_VIEW = 0x13a
 export const BTN_MENU = 0x13b
+/** os mesmos nomes que o Linux dá aos botões do comando que a Steam mostra aos jogos */
+const CODES: Record<PadButton, number> = {
+  a: BTN_SOUTH, b: 0x131, x: 0x133, y: 0x134, l1: 0x136, r1: 0x137, view: BTN_VIEW, menu: BTN_MENU, l3: 0x13d, r3: 0x13e
+}
 /** struct input_event em 64 bits: 16 bytes de hora, tipo, código, valor */
 const EVENT_SIZE = 24
 
@@ -40,15 +45,16 @@ export class ComboTracker {
   private held = new Set<number>()
   private wasOn = false
 
+  constructor(private combo: () => PadCombo = () => DEFAULT_PAD_COMBO) {}
+
   push(buf: Buffer, length: number): boolean {
     let fired = false
     for (let at = 0; at + EVENT_SIZE <= length; at += EVENT_SIZE) {
       if (buf.readUInt16LE(at + 16) !== EV_KEY) continue
       const code = buf.readUInt16LE(at + 18)
-      if (code !== BTN_VIEW && code !== BTN_MENU) continue
       if (buf.readInt32LE(at + 20) === 0) this.held.delete(code)
       else this.held.add(code)
-      const on = this.held.size === 2
+      const on = this.combo().every((b) => this.held.has(CODES[b]))
       if (on && !this.wasOn) fired = true
       this.wasOn = on
     }
@@ -79,8 +85,8 @@ export const nodePadIo: PadIo = {
   close: (fd) => closeSync(fd)
 }
 
-/** Chama `onCombo` quando se carrega em View + Menu, em qualquer comando ligado. Devolve quem o pára. */
-export function watchPadCombo(onCombo: () => void, opts: { io?: PadIo; now?: () => number; log?: (m: string) => void } = {}): () => void {
+/** Chama `onCombo` quando se carrega na combinação (View + Menu, se não se escolher outra), em qualquer comando ligado. Devolve quem o pára. */
+export function watchPadCombo(onCombo: () => void, opts: { combo?: () => PadCombo; io?: PadIo; now?: () => number; log?: (m: string) => void } = {}): () => void {
   const io = opts.io ?? nodePadIo
   const now = opts.now ?? Date.now
   const open = new Map<string, { fd: number; combo: ComboTracker }>()
@@ -101,7 +107,7 @@ export function watchPadCombo(onCombo: () => void, opts: { io?: PadIo; now?: () 
     for (const p of paths) {
       if (open.has(p)) continue
       try {
-        open.set(p, { fd: io.open(p), combo: new ComboTracker() })
+        open.set(p, { fd: io.open(p), combo: new ComboTracker(opts.combo) })
         denied.delete(p)
         opts.log?.(`Comando a ser lido: ${p}`)
       } catch (e) {

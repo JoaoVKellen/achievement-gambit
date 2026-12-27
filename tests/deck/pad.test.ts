@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BTN_MENU, BTN_VIEW, ComboTracker, gamepadEvents, watchPadCombo } from '../../src/main/deck/pad'
+import type { PadCombo } from '../../src/shared/padCombo'
 
 const DEVICES = `I: Bus=0003 Vendor=28de Product=11ff Version=0001
 N: Name="Microsoft X-Box 360 pad 0"
@@ -28,6 +29,17 @@ describe('View + Menu na Steam Deck', () => {
     expect(push(key(BTN_MENU, 1))).toBe(true)
     expect(push(key(BTN_MENU, 1))).toBe(false)
     expect(push(key(BTN_MENU, 0), key(BTN_MENU, 1))).toBe(true)
+  })
+
+  it('com outros botões escolhidos, só esses disparam, mesmo mudados com a app aberta', () => {
+    let combo: PadCombo = ['l3', 'r3']
+    const c = new ComboTracker(() => combo)
+    const press = (a: number, b: number): boolean => { const all = Buffer.concat([key(a, 1), key(b, 1), key(a, 0), key(b, 0)]); return c.push(all, all.length) }
+    expect(press(BTN_VIEW, BTN_MENU)).toBe(false)
+    expect(press(0x13d, 0x13e)).toBe(true)
+    combo = ['view', 'r1']
+    expect(press(0x13d, 0x13e)).toBe(false)
+    expect(press(BTN_VIEW, 0x137)).toBe(true)
   })
 
   describe('a vigiar', () => {

@@ -1,3 +1,4 @@
+import type { PadCombo } from '../../src/shared/padCombo'
 import { vi } from 'vitest'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
@@ -143,6 +144,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     setOverlayHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     getOverlayLayout: vi.fn(async () => defaultOverlayLayout()),
     setOverlayLayout: vi.fn(async (l: OverlayLayout) => l),
+    setPadCombo: vi.fn(async (c: PadCombo) => c),
     setChatHotkey: vi.fn(async (accel: string) => ({ ok: true, hotkey: accel })),
     arrangeOverlay: vi.fn(async () => undefined),
     endPinnedChat: vi.fn(async () => undefined),
