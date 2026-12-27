@@ -5,5 +5,6 @@
  */
 export const DISCORD_APP_ID = '1584351382054506692'
 export const PROFILE_SERVER_URL = 'https://perfis-gambit.jgvkrs.workers.dev'
-/** nome da biblioteca do Social SDK, posta pelo workflow em resources/discord/ */
-export const SDK_DLL = 'discord_partner_sdk.dll'
+/** nome da biblioteca do Social SDK neste sistema, posta pelo workflow em resources/discord/ */
+export const sdkFile = (platform: NodeJS.Platform = process.platform): string =>
+  platform === 'win32' ? 'discord_partner_sdk.dll' : 'libdiscord_partner_sdk.so'

@@ -2,8 +2,8 @@ name: Publicar versão
 
 # Corre quando se envia código para o ramo release, quando se envia uma etiqueta
 # de versão (v0.1.0) ou à mão, no separador Actions (botão "Run workflow").
-# Gera o instalador e a versão portátil num Windows do GitHub e publica-os em
-# Releases com a versão de package.json; a app instalada vai lá buscar as atualizações.
+# Gera o instalador e a versão portátil num Windows do GitHub, e o AppImage da
+# Steam Deck num Linux, e publica-os juntos em Releases com a versão de package.json; a app instalada vai lá buscar as atualizações.
 on:
   push:
     branches:
@@ -73,11 +73,61 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tornar a release pública (só com o latest.yml enviado)
+  # o AppImage da Steam Deck sai com a mesma versão, para a mesma release (ainda em rascunho)
+  steam-deck:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npx vitest run
+
+      - name: Biblioteca do Discord para Linux (repositório privado gambit-discord-sdk)
+        # Como no Windows, só vai dentro da app. Sem o segredo ou sem o ficheiro, a versão sai com o Discord "indisponível".
+        run: |
+          mkdir -p build/discord
+          F=libdiscord_partner_sdk.so
+          if [ -z "$SDK_TOKEN" ]; then echo "::warning::Sem DISCORD_SDK_TOKEN: a versão da Deck sai sem o Discord."; exit 0; fi
+          CODE=$(curl -sSL -w '%{http_code}' -H "Authorization: Bearer $SDK_TOKEN" -H "Accept: application/vnd.github.raw" \
+            -o "build/discord/$F" "https://api.github.com/repos/${{ github.repository_owner }}/gambit-discord-sdk/contents/$F")
+          if [ "$CODE" = 404 ]; then rm "build/discord/$F"; echo "::warning::Falta $F no gambit-discord-sdk: a versão da Deck sai sem o Discord."; exit 0; fi
+          [ "$CODE" = 200 ] || { echo "::error::O GitHub respondeu $CODE"; exit 1; }
+          # tem de ser mesmo uma biblioteca de Linux de 64 bits, e não o zip ou a de outro sistema
+          file "build/discord/$F" | grep -q 'ELF 64-bit.*x86-64'
+        env:
+          SDK_TOKEN: ${{ secrets.DISCORD_SDK_TOKEN }}
+
+      - name: Gerar o AppImage
+        run: npm run dist:linux
+
+      - name: Enviar o AppImage e o latest-linux.yml
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          gh release upload "$V" dist/Ourox-SteamDeck.AppImage dist/latest-linux.yml --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publicar:
+    needs: [windows, steam-deck]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tornar a release pública (só com os ficheiros das atualizações enviados)
         shell: bash
         run: |
           V="v$(node -p "require('./package.json').version")"
-          gh release view "$V" --json assets --jq '.assets[].name' | grep -qx 'latest.yml'
+          FILES=$(gh release view "$V" --json assets --jq '.assets[].name')
+          for F in latest.yml latest-linux.yml Ourox-SteamDeck.AppImage; do grep -qx "$F" <<< "$FILES"; done
           gh release edit "$V" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

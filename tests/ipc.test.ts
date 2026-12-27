@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { openDatabase, type Db } from '../src/main/db/database'
 import { recomputeProgress } from '../src/main/steam/sync'
 import * as repo from '../src/main/db/repo'
@@ -567,6 +567,23 @@ describe('play e install', () => {
     expect(await h.play(gameId)).toEqual({ ok: false, error: 'launcher' })
     expect(await h.install(gameId, 'steam')).toEqual({ ok: false, error: 'launcher' })
     expect(watched).toEqual([])
+  })
+  it('na Steam Deck escolhem-se os botões do overlay; no Windows não existem', async () => {
+    expect((await h.getSettings()).padCombo).toBeUndefined()
+    const hh = createHandlers({ ...deps, hasPadCombo: true })
+    expect((await hh.getSettings()).padCombo).toEqual(['view', 'menu'])
+    expect(await hh.setPadCombo(['l3', 'r3'])).toEqual(['l3', 'r3'])
+    expect((await hh.getSettings()).padCombo).toEqual(['l3', 'r3'])
+    expect((await hh.getOverlay()).padCombo).toBe('L3 + R3')
+    await expect(hh.setPadCombo(['l3', 'l3'])).rejects.toThrow('Combinação inválida')
+  })
+  it('em Linux a loja pode abrir por outro programa, ou não existir', async () => {
+    const opened: string[] = []
+    const own = vi.fn(async (_l: unknown, kind: string) => (kind === 'play' ? { kind: 'uri' as const, value: 'heroic://launch?appName=a' } : 'sem-heroic' as const))
+    const hh = createHandlers({ ...deps, storeTarget: own, opener: { ...deps.opener, openExternal: async (u) => void opened.push(u) } })
+    expect(await hh.play(gameId)).toEqual({ ok: true })
+    expect(await hh.install(gameId, 'steam')).toEqual({ ok: false, error: 'sem-heroic' })
+    expect(opened).toEqual(['heroic://launch?appName=a'])
   })
   it('install abre o URI de instalação', async () => {
     expect(await h.install(gameId, 'steam')).toEqual({ ok: true })

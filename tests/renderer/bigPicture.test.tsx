@@ -94,6 +94,86 @@ describe('Big Picture', () => {
     expect(screen.getByRole('button', { name: 'Celeste' })).toBeTruthy()
   })
 
+  it('Definições: anda pelas linhas e muda valores só com o comando', async () => {
+    const { api, press, onExit } = setup({ getSettings: async () => ({ ...settings, padCombo: ['view', 'menu'] }) })
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 4; i++) press('nextTab')
+    await screen.findByRole('button', { name: 'Primeiro botão: View' })
+    press('down')
+    press('right')
+    press('right')
+    // salta o View, que já é o primeiro, e parte sempre do último valor
+    expect(api.setPadCombo).toHaveBeenLastCalledWith(['view', 'r1'])
+    expect(screen.queryByRole('button', { name: /Chat/ })).toBeNull()
+    const focus = (name: RegExp): void => { for (let i = 0; i < 20 && !screen.getByRole('button', { name }).getAttribute('aria-current'); i++) press('down') }
+    focus(/^Avisos de conquista/)
+    press('confirm')
+    expect(api.setNotifications).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }))
+    focus(/^Procurar atualizações/)
+    press('confirm')
+    await waitFor(() => expect(api.checkForUpdates).toHaveBeenCalled())
+    focus(/^Todas as definições/)
+    press('confirm')
+    expect(onExit).toHaveBeenCalled()
+  })
+
+  it('Definições no Windows: sem os botões da Steam Deck, com o chat', async () => {
+    const { press } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 4; i++) press('nextTab')
+    expect(await screen.findByRole('button', { name: /^Chat/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Primeiro botão/ })).toBeNull()
+  })
+
+  it('Perfil: edita-se só com o comando, com o resultado ao lado', async () => {
+    const { api, press, onExit } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 3; i++) press('nextTab')
+    await screen.findByRole('button', { name: 'Editar perfil' })
+    press('confirm')
+    expect(await screen.findByRole('img', { name: 'Como fica o teu perfil' })).toBeTruthy()
+    const focus = (name: RegExp): void => { for (let i = 0; i < 60 && !screen.getByRole('button', { name }).getAttribute('aria-current'); i++) press('down') }
+    focus(/^Cor do perfil/)
+    press('right')
+    press('right')
+    expect(screen.getByRole('button', { name: 'Cor do perfil: Violeta' })).toBeTruthy()
+    // dois toques seguidos guardam uma vez só, com o último valor
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledTimes(1))
+    expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ accent: 'violeta' }))
+    // a moldura do nível 20 ainda está fechada no nível 12: a lista passa por cima dela
+    focus(/^Moldura da foto/)
+    press('right')
+    expect(screen.getByRole('button', { name: 'Moldura da foto: Metal do nível' })).toBeTruthy()
+    press('right')
+    expect(screen.getByRole('button', { name: 'Moldura da foto: Nenhuma' })).toBeTruthy()
+    // os ombros saltam de grupo
+    press('nextTab')
+    press('nextTab')
+    expect(screen.getByRole('button', { name: /^Números/ }).getAttribute('aria-current')).toBe('true')
+    press('confirm')
+    // fechar com mudanças por guardar guarda-as
+    press('back')
+    expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ frame: 'nenhuma', hidden: expect.arrayContaining(['numeros']) }))
+    expect(await screen.findByRole('button', { name: 'Editar perfil' })).toBeTruthy()
+    expect(onExit).not.toHaveBeenCalled()
+    // por baixo do botão está a vitrine
+    press('down')
+    press('confirm')
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(1))
+  })
+
+  it('Perfil: se não der para guardar, volta ao que estava e avisa', async () => {
+    const { press } = setup({ setProfileStatus: async () => { throw new Error('x') } })
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 3; i++) press('nextTab')
+    await screen.findByRole('button', { name: 'Editar perfil' })
+    press('confirm')
+    press('right')
+    expect(screen.getByRole('button', { name: 'Estado: Ocupado' })).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Não foi possível guardar/)
+    expect(screen.getByRole('button', { name: 'Estado: Automático' })).toBeTruthy()
+  })
+
   it('o Menu abre o Centro de controlo e "Sair do Big Picture" sai', async () => {
     const { press, onExit } = setup()
     await screen.findByRole('button', { name: 'Hades' })

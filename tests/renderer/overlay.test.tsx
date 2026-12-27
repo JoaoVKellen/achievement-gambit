@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { OverlayView, isOverlay, overlayMode } from '../../src/renderer/src/Overlay'
+import { OverlayView, isOverlay, isViewOnly, overlayMode } from '../../src/renderer/src/Overlay'
 import { discordView, installFakeApi, settings } from './fakeApi'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import type { OverlayEvent } from '../../src/shared/api'
@@ -668,5 +668,20 @@ describe('ilha no jogo', () => {
     expect(root.dataset.fase).toBe('fora')
     ev.emit({ kind: 'opening' })
     expect(root.dataset.fase).toBe('dentro')
+  })
+
+  it('na Steam Deck só se vê: sem chat, amigos nem botões, e diz como fechar com o comando', async () => {
+    expect(isViewOnly('?overlay=1&deck=1')).toBe(true)
+    expect(isViewOnly('?overlay=1')).toBe(false)
+    const layout = defaultOverlayLayout()
+    layout.widgets.amigos = { ...layout.widgets.amigos, overlay: true }
+    installFakeApi({ getOverlayLayout: async () => layout })
+    render(<OverlayView viewOnly />)
+    expect((await screen.findByRole('region', { name: 'Esta sessão' })).textContent).toContain('Dark Souls')
+    expect(screen.getByText('Fechar · View + Menu')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Chat do Discord' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Amigos online' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Arrumar widgets' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir no Ourox' })).toBeNull()
   })
 })

@@ -9,6 +9,8 @@ import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
 import type { PadEvent } from '../gamepad'
+import { BpProfileEditor } from './BpProfileEditor'
+import { BpSettings, useBpSettings } from './BpSettings'
 
 /**
  * Modo Big Picture (0.12.0, proposta v8 do canvas): ecrã inteiro para a TV, tudo pelo comando.
@@ -20,7 +22,9 @@ import type { PadEvent } from '../gamepad'
 
 const W = 1920
 const H = 1080
-const TABS = ['Início', 'Biblioteca', 'Conquistas', 'Perfil'] as const
+const TABS = ['Início', 'Biblioteca', 'Conquistas', 'Perfil', 'Definições'] as const
+const PROFILE_TAB = 3
+const SETTINGS_TAB = 4
 const LIB_COLS = 4
 const BP_WAIT_MS = 120
 /** entrada (com a espera pelo ecrã inteiro) e saída */
@@ -133,9 +137,13 @@ export interface BigPictureProps {
   switchConfirm: SwitchConfirm
   solid: boolean
   onExit: () => void
+  /** sai para o ecrã Definições do modo normal */
+  onOpenSettings?: () => void
+  /** sai para o Perfil do modo normal */
+  onOpenProfile?: () => void
 }
 
-export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
+export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, onExit, onOpenSettings = onExit, onOpenProfile = onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
   const root = useRef<HTMLDivElement>(null)
   // entra a crescer da arte que estava à vista; espera um instante, porque a janela passa a ecrã inteiro ao mesmo tempo
   useLayoutEffect(() => {
@@ -156,10 +164,13 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
   const [tab, setTab] = useState(0)
   const [zone, setZone] = useState<Zone>('content')
-  const [idx, setIdx] = useState<number[]>([0, 0, 0, 0])
+  const [idx, setIdx] = useState<number[]>([0, 0, 0, 0, 0])
   const [installedOnly, setInstalledOnly] = useState(false)
   const [gameId, setGameId] = useState<number | null>(null)
   const [gameBtn, setGameBtn] = useState(0)
+  /** a editar o perfil: o editor recebe os botões do comando */
+  const [editing, setEditing] = useState(false)
+  const editorAction = useRef<((a: PadEvent) => void) | null>(null)
   const [cc, setCc] = useState(false)
   const [ccIdx, setCcIdx] = useState(0)
   const [pointer, setPointer] = useState(false)
@@ -186,15 +197,19 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     return out.slice(0, 3)
   }, [page.data, recent])
 
-  const counts = [recent.length, libList.length, unlocks.length, showcase.length]
-  const cols = [Math.max(1, recent.length), LIB_COLS, ACH_COLS, Math.max(1, showcase.length)]
+  const settingRows = useBpSettings(onOpenSettings)
+
+  // no Perfil o primeiro lugar é o botão de editar e os outros são a vitrine
+  const counts = [recent.length, libList.length, unlocks.length, showcase.length + 1, settingRows.length]
+  const cols = [Math.max(1, recent.length), LIB_COLS, ACH_COLS, Math.max(1, showcase.length), 1]
   const cur = Math.min(idx[tab], Math.max(0, counts[tab] - 1))
 
   const gameAt = (t: number, i: number): number | null => {
     if (t === 0) return recent[i]?.id ?? null
     if (t === 1) return libList[i]?.id ?? null
     if (t === 2) return unlocks[i]?.gameId ?? null
-    return showcase[i]?.id ?? null
+    if (t === 3) return showcase[i - 1]?.id ?? null
+    return null
   }
   // arte de fundo: o jogo em foco (ou aberto)
   const bgGame: Pick<GameCard, 'id' | 'steamAppId' | 'coverUrl'> | null = useMemo(() => {
@@ -232,6 +247,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       }
       return
     }
+    if (editing) { editorAction.current?.(a); return }
     if (gameId !== null) {
       if (a === 'left') setGameBtn(0)
       else if (a === 'right') setGameBtn(1)
@@ -250,6 +266,17 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       else if ((a === 'down' || a === 'confirm') && counts[tab] > 0) setZone('content')
       return
     }
+    if (tab === SETTINGS_TAB && (a === 'left' || a === 'right')) { settingRows[cur]?.step?.(a === 'left' ? -1 : 1); return }
+    if (tab === SETTINGS_TAB && a === 'confirm') { settingRows[cur]?.press(); return }
+    if (tab === PROFILE_TAB && a === 'confirm' && cur === 0) { setEditing(true); return }
+    // o botão de editar fica por cima da vitrine, que é uma fila
+    if (tab === PROFILE_TAB && (a === 'up' || a === 'down' || a === 'left' || a === 'right')) {
+      if (a === 'up' && cur === 0) setZone('tabs')
+      else if (a === 'up') setCur(tab, 0)
+      else if (a === 'down') { if (cur === 0 && showcase.length > 0) setCur(tab, 1) }
+      else if (cur > 0) setCur(tab, Math.min(showcase.length, Math.max(1, cur + (a === 'left' ? -1 : 1))))
+      return
+    }
     if (a === 'up' || a === 'down' || a === 'left' || a === 'right') {
       const n = moveInGrid(cur, counts[tab], cols[tab], a)
       if (n === null) setZone('tabs')
@@ -258,7 +285,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     else if (a === 'confirm') openGame(gameAt(tab, cur))
     else if (a === 'option' && tab === 1) { setInstalledOnly((v) => !v); setCur(1, 0) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cc, ccIdx, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, launcher, media, exit])
+  }, [cc, ccIdx, editing, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit])
 
   // com o desenho e não depois dele: um botão carregado logo que os jogos aparecem já os encontra
   useLayoutEffect(() => {
@@ -272,11 +299,12 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       if (e.key !== 'Escape' || e.repeat) return
       e.preventDefault()
       if (cc) setCc(false)
+      else if (editing) setEditing(false)
       else exit()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [cc, exit])
+  }, [cc, editing, exit])
 
   // o comando foi desligado a meio: pergunta se volta ao modo normal
   const wasConnected = useRef(padConnected)
@@ -298,7 +326,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
   }
   const back = (): void => handle('back')
 
-  const contentOn = !cc && gameId === null && zone === 'content'
+  const contentOn = !cc && !editing && gameId === null && zone === 'content'
   const itemProps = (t: number, i: number, open: () => void): { onMouseEnter: () => void; onClick: () => void; ref?: (el: HTMLElement | null) => void } => ({
     onMouseEnter: () => { if (pointer && !cc) { setTab(t); setZone('content'); setCur(t, i) } },
     onClick: () => { if (contentOn && cur === i) open(); else { setZone('content'); setCur(t, i) } },
@@ -331,7 +359,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
         <TopBar
           pad={padConnected}
-          g={g} tab={tab} showTabs={gameId === null} tabsFocused={!cc && gameId === null && zone === 'tabs'}
+          g={g} tab={tab} showTabs={gameId === null && !editing} tabsFocused={!cc && gameId === null && zone === 'tabs'}
           onPick={(t) => { setTab(t); setZone('tabs') }} media={media.media} avatar={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} name={profile?.name ?? null}
           onExit={exit}
         />
@@ -409,7 +437,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
         {gameId === null && tab === 2 && <AchievementsTab profile={profile} games={allGames} unlocks={unlocks} on={(i) => contentOn && tab === 2 && cur === i} item={(i, a) => itemProps(2, i, () => openGame(a.gameId))} />}
 
-        {gameId === null && tab === 3 && (
+        {gameId === null && tab === PROFILE_TAB && !editing && (
           <div style={{ position: 'absolute', left: 96, right: 96, top: 170, display: 'flex', flexDirection: 'column', gap: 40 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 36 }}>
               {profile?.customAvatarUrl ?? profile?.avatarUrl
@@ -420,6 +448,11 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
                 <span style={{ fontSize: 24, fontWeight: 600, color: '#C9D4FF' }}>Nível {profile?.level ?? 1}{profile?.title ? ` · ${profile.title}` : ''}</span>
                 {page.data?.bio && <span style={{ fontSize: 20, color: '#C9CED8' }}>{page.data.bio}</span>}
               </div>
+              {profile && (
+                <button type="button" className="bp-btn bp-fx" {...itemProps(PROFILE_TAB, 0, () => setEditing(true))} style={{ marginLeft: 'auto', height: 72, padding: '0 34px', borderRadius: 999, fontSize: 24, fontWeight: 700, color: '#fff', background: 'rgba(255,255,255,0.16)', ...focusLook(contentOn && cur === 0) }}>
+                  Editar perfil
+                </button>
+              )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 32 }}>
               <Stat value={fmtNum(profile?.stats.games ?? 0)} label="jogos" />
@@ -432,9 +465,9 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
                 <span style={{ fontSize: 24, fontWeight: 700 }}>Vitrine</span>
                 <div style={{ display: 'flex', gap: 48 }}>
                   {showcase.map((c, i) => {
-                    const on = contentOn && tab === 3 && cur === i
+                    const on = contentOn && cur === i + 1
                     return (
-                      <button key={c.id} type="button" className="bp-btn bp-fx" aria-label={c.name} {...itemProps(3, i, () => openGame(c.id))} style={{ position: 'relative', width: 480, height: 250, borderRadius: 24, overflow: 'hidden', background: '#1A1C22', color: '#fff', ...focusLook(on) }}>
+                      <button key={c.id} type="button" className="bp-btn bp-fx" aria-label={c.name} {...itemProps(PROFILE_TAB, i + 1, () => openGame(c.id))} style={{ position: 'relative', width: 480, height: 250, borderRadius: 24, overflow: 'hidden', background: '#1A1C22', color: '#fff', ...focusLook(on) }}>
                         <Art src={tileArt(c)} id={c.id} />
                         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.85) 0%, rgba(8,9,12,0) 55%)' }} />
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
@@ -447,6 +480,15 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
             )}
           </div>
         )}
+
+        {editing && profile && (
+          <BpProfileEditor
+            profile={profile} page={page.data} actionRef={editorAction} groupHint={padConnected ? `${g.lb} e ${g.rb}` : null}
+            onClose={() => setEditing(false)} onOpenProfile={onOpenProfile}
+          />
+        )}
+
+        {gameId === null && tab === SETTINGS_TAB && <BpSettings rows={settingRows} on={(i) => contentOn && cur === i} item={(i) => itemProps(SETTINGS_TAB, i, () => undefined)} />}
 
         {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
 

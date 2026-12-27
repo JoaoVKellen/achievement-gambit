@@ -1,6 +1,6 @@
 {
   "name": "achievement-gambit",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Ourox",
   "main": "./out/main/index.js",
   "private": true,
@@ -8,6 +8,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "dist": "electron-vite build && electron-builder --win",
+    "dist:linux": "electron-vite build && electron-builder --linux AppImage --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },

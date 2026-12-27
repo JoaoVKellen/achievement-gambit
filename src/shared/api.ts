@@ -1,4 +1,5 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
+import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
 import type { AppStyle } from './appStyle'
@@ -368,6 +369,8 @@ export interface OverlayView {
   /** conquistas oficiais do jogo: sem next, total 0 = ainda não há lista; unlocked = total = todas feitas */
   achievements: { total: number; unlocked: number }
   hotkey: string
+  /** Steam Deck: os botões do comando que o abrem e fecham ("View + Menu") */
+  padCombo?: string
 }
 
 /**
@@ -580,6 +583,8 @@ export interface SettingsView {
   steamFamily: SteamFamilyView
   /** atalho do quick overlay, no formato do Electron ("CommandOrControl+Shift+G") */
   overlayHotkey: string
+  /** Steam Deck: botões do comando que abrem o overlay no Modo de Jogo; não existe no Windows */
+  padCombo?: PadCombo
   /** widgets do overlay e fixos no jogo */
   overlayLayout: OverlayLayout
   /** música da ilha: sessão de multimédia do Windows ou a conta do Spotify */
@@ -663,7 +668,7 @@ export type ToastPayload =
 
 export type LaunchResult = {
   ok: boolean
-  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro'
+  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro' | 'sem-heroic' | 'so-windows'
   /** jogos de emulação: o sistema e, em 'escolher-emulador', os emuladores à escolha */
   system?: SystemId
   emulators?: { id: EmulatorId; name: string }[]
@@ -1062,6 +1067,8 @@ export interface GambitApi {
   startPinnedChat(): Promise<void>
   /** muda o atalho do overlay; ok = false se outra app já o usa (fica o anterior) */
   setOverlayHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
+  /** Steam Deck: escolhe os dois botões do comando que abrem o overlay */
+  setPadCombo(combo: PadCombo): Promise<PadCombo>
   setMusicSource(source: MusicSource): Promise<void>
   /** abre o login do Spotify no navegador e espera pelo regresso */
   connectSpotify(clientId: string): Promise<{ ok: boolean; error?: string }>
@@ -1360,6 +1367,7 @@ export const INVOKE_METHODS = [
   'closeOverlay',
   'readScene',
   'setOverlayHotkey',
+  'setPadCombo',
   'getOverlayLayout',
   'setOverlayLayout',
   'setChatHotkey',

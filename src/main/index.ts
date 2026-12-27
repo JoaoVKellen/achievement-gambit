@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, safeStorage, shell, Tray } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
 import { darkTone, lightTone } from '../shared/tones'
+import { homedir } from 'os'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { openDatabase, type Db } from './db/database'
@@ -19,7 +20,7 @@ import { createSceneReader } from './overlay/scene'
 import { chatHotkey, createPinned } from './overlay/pinned'
 import { FRONT_CHECK_MS, createGameFront, loadForegroundPid } from './overlay/foreground'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
-import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
+import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readPadCombo, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
@@ -36,13 +37,13 @@ import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './pla
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
 import { activePalette, iconFile, styleOf, toastLook } from '../shared/appStyle'
-import { createToaster } from './notify/toaster'
+import { createToaster, toastStyleFor } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
 import { detectUbisoft } from './platform/ubisoft'
 import { detectBattleNet } from './platform/battlenet'
 import { detectRockstar } from './platform/rockstar'
-import { winRegistry } from './platform/winRegistry'
+import { winRegistry as windowsRegistry } from './platform/winRegistry'
 import { createEmulationDetector } from './emulation/detector'
 import { createSpotifyOpener } from './music/spotifyApp'
 import { electronCipher, fileSecretStore, forgetItadKey, loadImageKey, loadPriceKey, loadRetroCredentials, loadSteamKey, type SecretStore } from './secrets'
@@ -59,7 +60,7 @@ import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
-import { DATA_CHANGED_CHANNEL, OVERLAY_EVENT_CHANNEL, type Appearance, type MediaKind, type ToastPayload } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type MediaKind, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
@@ -70,9 +71,30 @@ import { loadCredentials } from './accounts/credentials'
 import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
-import { DISCORD_APP_ID, PROFILE_SERVER_URL, SDK_DLL } from './discord/config'
+import { DISCORD_APP_ID, PROFILE_SERVER_URL, sdkFile } from './discord/config'
 import { cards } from './views'
 import { installLogFile } from './logFile'
+import { isGameMode, isLinux } from './deck/env'
+import { createLinuxOpener } from './deck/opener'
+import { createDeckOverlay, spawnOverlay, type DeckOverlay } from './deck/overlayHost'
+import { OVERLAY_FLAG } from './deck/overlayMessages'
+import { runOverlayProcess } from './deck/overlayProcess'
+import { watchPadCombo } from './deck/pad'
+import { listLinuxProcesses } from './deck/processes'
+import { createLinuxRegistry } from './deck/steamRoot'
+import { createHeroicEpic, createHeroicGog, hasHeroic, hasHeroicFlatpak, linuxStoreTarget } from './deck/heroic'
+import { ensureShortcut } from './deck/shortcut'
+
+// Steam Deck: em Linux há a Steam e, pelo Heroic, a Epic e a GOG; no Modo de Jogo a app abre no Big Picture e o overlay vive
+// noutro processo (ver deck/overlayMessages.ts)
+const LINUX = isLinux()
+const GAME_MODE = isGameMode()
+const winRegistry = LINUX ? createLinuxRegistry(nodeFileSystem, homedir()) : windowsRegistry
+const opener = LINUX ? createLinuxOpener(electronOpener, () => hasHeroicFlatpak(nodeFileSystem, homedir())) : electronOpener
+if (LINUX) {
+  // sem um porta-chaves no Modo de Jogo, a cifra tem de ser a mesma nos dois modos (o X11 pede-o scripts/linux-x11.cjs)
+  app.commandLine.appendSwitch('password-store', 'basic')
+}
 
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
@@ -99,7 +121,7 @@ const detectEmulation = createEmulationDetector({
   env: process.env,
   extraRoots: () => (db ? [...readFolders(db, 'game_folders'), ...readFolders(db, 'game_folders_auto')] : [])
 })
-const DETECTORS = [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative, detectEmulation]
+const DETECTORS = LINUX ? [detectSteam, createHeroicEpic(homedir()), createHeroicGog(homedir())] : [detectSteam, detectEpic, detectUbisoft, detectGog, detectEa, detectBattleNet, detectRockstar, detectXbox, detectNative, detectEmulation]
 
 let db: Db
 
@@ -167,7 +189,7 @@ let discord: DiscordService | null = null
 async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) => void): Promise<void> {
   const social = await createNativeSocial({
     appId: DISCORD_APP_ID,
-    libraryPath: sdkLibraryPath(app.isPackaged ? process.resourcesPath : undefined, process.cwd(), SDK_DLL),
+    libraryPath: sdkLibraryPath(app.isPackaged ? process.resourcesPath : undefined, process.cwd(), sdkFile()),
     fs: nodeFileSystem,
     store,
     cipher: electronCipher,
@@ -226,6 +248,8 @@ function overlayFor(a: Appearance): { color: string; symbolColor: string; height
 /** O ícone no material escolhido em Definições › Aparência; o de ouro é o do instalador. */
 function appIcon(a: Appearance): string {
   const file = iconFile(styleOf(a))
+  // o Linux não lê ícones .ico
+  if (LINUX) return app.isPackaged ? join(process.resourcesPath, 'tray.png') : join(process.cwd(), 'build', 'icon.png')
   if (file) return app.isPackaged ? join(process.resourcesPath, 'icones', `${file}.ico`) : join(process.cwd(), 'build', 'icones', `${file}.ico`)
   return app.isPackaged ? join(process.resourcesPath, 'tray.ico') : join(process.cwd(), 'build', 'icon.ico')
 }
@@ -259,7 +283,7 @@ function createWindow(): BrowserWindow {
     if (isAllowedExternal(url)) void shell.openExternal(url)
   })
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  else win.loadFile(join(__dirname, '../renderer/index.html'))
+  else win.loadFile(join(__dirname, '../renderer/index.html'), GAME_MODE ? { search: 'deck=1' } : undefined)
   return win
 }
 
@@ -275,6 +299,8 @@ function notifyDataChanged(): void {
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
     }
+    deckOverlay?.dataChanged()
+    onPadComboChange?.()
   }, 200)
 }
 
@@ -346,7 +372,18 @@ async function cycle(): Promise<void> {
 
 const mediaBridge = createMediaBridge()
 // sem janela principal (o jogo continua e a app fica a vigiar) o overlay ainda abre, mas não fica escondido a segurar a app
-const overlay = createOverlay({
+const deckOverlay: DeckOverlay | null = GAME_MODE
+  ? createDeckOverlay({
+      start: () => spawnOverlay(app.isPackaged ? [] : [app.getAppPath()]),
+      call: async (method, args) => {
+        if (!handlers || !(INVOKE_METHODS as readonly string[]).includes(method)) throw new Error(`Pedido desconhecido: ${method}`)
+        return (handlers[method as keyof typeof handlers] as (...a: unknown[]) => unknown)(...args)
+      },
+      onShow: () => { if (watcher && watcher.runningGames().length === 0) void watchTick(true) },
+      log: (m) => console.warn(m)
+    })
+  : null
+const overlay = deckOverlay ?? createOverlay({
   preload: join(__dirname, '../preload/index.js'),
   keepWindow: () => !needsWindow(mainWindow),
   // o jogo pode ter sido aberto pela Steam há menos de 30 s: procura já
@@ -365,12 +402,14 @@ const overlay = createOverlay({
 // widgets fixos por cima do jogo: aparecem com um jogo aberto e o overlay fechado
 const pinned = createPinned({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
 // luz do jogo para o vidro dos widgets: o ecrã em 32x18 pontos, só na memória
-const lightDisplay = (): number | null => (readOverlayLayout(db).followLight ? overlay.displayId() ?? pinned.displayId() : null)
+const lightDisplay = (): number | null => (!LINUX && readOverlayLayout(db).followLight ? overlay.displayId() ?? pinned.displayId() : null)
 const lightWindow = createLightWindow({ wanted: () => lightDisplay() !== null })
 const sceneReader = createSceneReader({
   grab: (id) => lightWindow.grab(id),
   displayId: lightDisplay
 })
+/** Steam Deck: volta a ler os botões do overlay quando as Definições mudam */
+let onPadComboChange: (() => void) | null = null
 let hotkey: ReturnType<typeof overlayHotkey> | null = null
 let chatKey: ReturnType<typeof chatHotkey> | null = null
 /** o atalho do chat escreve no overlay, se estiver aberto; senão, nos fixos por cima do jogo */
@@ -378,7 +417,20 @@ function startChat(): void {
   if (overlay.isOpen()) overlay.open({ kind: 'chat' })
   else pinned.startChat()
 }
-const toaster = createToaster({ position: () => readNotificationSettings(db).position, look: () => toastLook(readAppearance(db)), preload: join(__dirname, '../preload/index.js') })
+const windowToaster = createToaster({ position: () => readNotificationSettings(db).position, look: () => toastLook(readAppearance(db)), preload: join(__dirname, '../preload/index.js') })
+
+// no Modo de Jogo uma janela solta tapava o jogo: os avisos saem pela janela do overlay, por cima dele
+const toaster: ReturnType<typeof createToaster> = deckOverlay
+  ? {
+      show(items) {
+        // com o overlay aberto, a conquista aparece na ilha dele
+        if (deckOverlay.isOpen()) return deckOverlay.send({ kind: 'news', items })
+        const look = toastLook(readAppearance(db))
+        const position = readNotificationSettings(db).position
+        for (const payload of items) deckOverlay.toast({ payload, style: toastStyleFor(payload, look), color: look.color, position })
+      }
+    }
+  : windowToaster
 
 /** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
 function showUnlocks(items: ToastPayload[]): void {
@@ -482,7 +534,7 @@ function startBackground(): void {
 
   const exeIndex = new ExeIndex()
   watcher = new SessionWatcher({
-    listProcesses: psListProcesses,
+    listProcesses: LINUX ? () => listLinuxProcesses() : psListProcesses,
     now: Date.now,
     db,
     // jogos abertos pela Steam, pela Epic ou por atalho também contam
@@ -622,6 +674,7 @@ function applyAppearance(a: Appearance): void {
 
 let mainWindow: BrowserWindow | null = null
 let ipcDeps: IpcDeps | null = null
+let handlers: ReturnType<typeof createHandlers> | null = null
 
 /** Segundo plano (0.16.2): o X esconde a janela e fica o ícone junto ao relógio; Sair (ou a atualização) fecha mesmo. */
 let quitting = false
@@ -674,7 +727,7 @@ function openMainWindow(): BrowserWindow {
   // o Windows a desligar ou a terminar a sessão fecha mesmo
   w.on('session-end', () => { quitting = true })
   w.on('close', (e) => {
-    if (quitting || !db || !readCloseToTray(db)) return
+    if (quitting || GAME_MODE || !db || !readCloseToTray(db)) return
     e.preventDefault()
     w.hide()
     try {
@@ -709,7 +762,9 @@ process.on('uncaughtException', (e) => {
 protocol.registerSchemesAsPrivileged([{ scheme: COVER_SCHEME, privileges: { standard: true, secure: true } }])
 const coversDir = (): string => join(app.getPath('userData'), 'capas')
 
-if (!app.requestSingleInstanceLock()) {
+if (process.argv.includes(OVERLAY_FLAG)) {
+  runOverlayProcess()
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
@@ -724,6 +779,7 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
+      if (LINUX) safeStorage.setUsePlainTextEncryption(true)
       logFile = installLogFile(app.getPath('userData'))
       console.info(`Ourox ${app.getVersion()} a arrancar (${process.platform} ${process.arch})`)
       db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
@@ -745,9 +801,11 @@ if (!app.requestSingleInstanceLock()) {
       const store = fileSecretStore(app.getPath('userData'))
       forgetItadKey(store)
       registerIpc(
-        createHandlers((ipcDeps = {
+        (handlers = createHandlers((ipcDeps = {
           db,
-          opener: electronOpener,
+          opener,
+          hasPadCombo: LINUX,
+          storeTarget: LINUX ? (link, kind) => linuxStoreTarget(link, kind, () => hasHeroic(nodeFileSystem, homedir())) : undefined,
           watcher,
           store,
           cipher: electronCipher,
@@ -827,7 +885,7 @@ if (!app.requestSingleInstanceLock()) {
             setHotkey: (accel) => hotkey?.set(accel) ?? false,
             setChatHotkey: (accel) => chatKey?.set(accel) ?? false,
             layoutChanged: () => {
-              pinned.update({ wanted: pinnedWanted(readOverlayLayout(db)) })
+              if (!GAME_MODE) pinned.update({ wanted: pinnedWanted(readOverlayLayout(db)) })
               notifyDataChanged()
             },
             arrange: () => overlay.open({ kind: 'arrange' }),
@@ -845,10 +903,10 @@ if (!app.requestSingleInstanceLock()) {
               if (on) mainWindow.focus()
             }
           },
-          musicApp: createSpotifyOpener({ reg: winRegistry, openExternal: (u) => electronOpener.openExternal(u) }),
+          musicApp: createSpotifyOpener({ reg: winRegistry, openExternal: (u) => opener.openExternal(u) }),
           spotify: createSpotify({ http: storeFetch, store, cipher: electronCipher, openExternal: (u) => shell.openExternal(u), now: Date.now }),
           appVersion: app.isPackaged ? app.getVersion() : undefined
-        })),
+        }))),
         ipcMain
       )
       void startDiscord(store, (svc) => {
@@ -857,18 +915,34 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow = openMainWindow()
       // o ícone junto ao relógio fica sempre enquanto a app corre
       try {
-        ensureTray()
+        if (!GAME_MODE) ensureTray()
         // aberto pelo Windows ao ligar o PC: fica em segundo plano
         if (process.argv.includes(STARTUP_FLAG)) mainWindow.hide()
       } catch (err) {
         console.warn('Ícone de segundo plano falhou', err)
       }
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
-      hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
-      const layout = readOverlayLayout(db)
-      chatKey = chatHotkey(startChat, layout.chatHotkey)
-      pinned.update({ wanted: pinnedWanted(layout) })
-      void startUpdates(app.isPackaged, () => notifyDataChanged())
+      if (GAME_MODE) {
+        // no Modo de Jogo não há atalhos globais nem widgets fixos: dois botões do comando abrem e fecham o overlay
+        let padCombo = readPadCombo(db)
+        onPadComboChange = () => { padCombo = readPadCombo(db) }
+        const stop = watchPadCombo(() => {
+          if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused()) overlay.toggle()
+        }, { combo: () => padCombo, log: console.warn })
+        app.on('will-quit', () => { stop(); overlay.destroy() })
+      } else {
+        hotkey = overlayHotkey(overlay, readOverlayHotkey(db))
+        const layout = readOverlayLayout(db)
+        chatKey = chatHotkey(startChat, layout.chatHotkey)
+        pinned.update({ wanted: pinnedWanted(layout) })
+      }
+      // em Linux só o AppImage se sabe atualizar (troca o seu próprio ficheiro)
+      const appImage = process.env['APPIMAGE']
+      if (!LINUX || appImage) void startUpdates(app.isPackaged, () => notifyDataChanged())
+      if (LINUX && app.isPackaged) {
+        ensureShortcut({ appImage, home: homedir(), icon: join(process.resourcesPath, 'tray.png') })
+          .catch((e) => console.warn('Atalho do Ourox: não foi possível criar', e))
+      }
     })
     .catch((e) => {
       dialog.showErrorBox('Ourox', `Não foi possível arrancar a aplicação.\n\n${String(e)}`)

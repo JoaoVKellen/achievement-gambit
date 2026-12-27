@@ -152,7 +152,8 @@ export function fileSecretStore(dir: string): SecretStore {
     isAvailable: () => true,
     write(name, data) {
       mkdirSync(dir, { recursive: true })
-      writeFileSync(join(dir, name), data)
+      // só o próprio utilizador lê (em Linux; no Windows não muda nada)
+      writeFileSync(join(dir, name), data, { mode: 0o600 })
     },
     read(name) {
       try {

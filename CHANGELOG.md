@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.26.0
+
+- O Ourox chega à Steam Deck: os teus jogos da Steam, e os da Epic e da GOG pelo Heroic, com tempo de jogo e conquistas. A partir daqui atualiza-se ao mesmo tempo que a do Windows.
+- Na Steam Deck, a app abre logo no Big Picture e tem um overlay que abres com dois botões do comando. Escolhes quais em Definições.
+- O Big Picture tem um separador Definições: o que aparece no overlay, os avisos de conquista, o volume e as atualizações, tudo com o comando.
+- Editar perfil no Big Picture: cor, cabeçalho, banner, moldura, título, etiquetas e secções, com o resultado ao lado.
+
 ## 0.25.0
 
 - Para o rato em cima de um amigo e vê o cartão dele: banner, foto, título, nível, etiquetas e o que está a jogar. Carrega no cartão para abrir o perfil.

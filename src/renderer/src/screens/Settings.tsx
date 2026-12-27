@@ -16,6 +16,7 @@ import { glass, rad } from '../glass'
 import { DiscordConnect } from './Friends'
 import { EmulationSection } from './EmulationSettings'
 import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
+import { DEFAULT_PAD_COMBO, PAD_BUTTONS, PAD_BUTTON_LABELS, padComboLabel, type PadButton, type PadCombo } from '../../../shared/padCombo'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
 import { DEFAULT_CHAT_HOTKEY, MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, defaultOverlayLayout, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
 import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
@@ -130,7 +131,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
 
         {tab === 'jogo' && (
           <>
-            <OverlaySection hotkey={data.overlayHotkey} layout={data.overlayLayout} />
+            <OverlaySection hotkey={data.overlayHotkey} layout={data.overlayLayout} padCombo={data.padCombo} />
             {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
           </>
         )}
@@ -600,11 +601,39 @@ function HotkeyField({ label, help, value, fallback, buttonLabel, testId, onSave
   )
 }
 
+/** Steam Deck: os dois botões do comando que abrem o overlay por cima do jogo. */
+function PadComboField({ value }: { value: PadCombo }): JSX.Element {
+  const t = useTheme()
+  const [combo, setCombo] = useState(value)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setCombo(value), [value])
+  const save = (next: PadCombo): void => {
+    const before = combo
+    setCombo(next)
+    setFailed(false)
+    void api().setPadCombo(next).then(setCombo).catch(() => { setCombo(before); setFailed(true) })
+  }
+  const options = (other: PadButton): { value: PadButton; label: string }[] =>
+    PAD_BUTTONS.filter((b) => b !== other).map((b) => ({ value: b, label: PAD_BUTTON_LABELS[b] }))
+  return (
+    <Row
+      title="Abrir no Modo de Jogo" help="Carrega nos dois botões ao mesmo tempo, com o jogo à frente. O jogo também os recebe: escolhe dois que ele não use juntos."
+      below={failed && <span role="alert" style={{ fontSize: 13, color: t.warn }}>Não foi possível guardar estes botões.</span>}
+    >
+      {padComboLabel(combo) !== padComboLabel(DEFAULT_PAD_COMBO) && (
+        <button type="button" className="ag-btn" onClick={() => save(DEFAULT_PAD_COMBO)} style={rowButton(t, 'texto')}>Repor {padComboLabel(DEFAULT_PAD_COMBO)}</button>
+      )}
+      <Dropdown label="Primeiro botão" value={combo[0]} options={options(combo[1])} onChange={(b) => save([b, combo[1]])} width={150} />
+      <Dropdown label="Segundo botão" value={combo[1]} options={options(combo[0])} onChange={(b) => save([combo[0], b])} width={150} />
+    </Row>
+  )
+}
+
 /**
  * Overlay (proposta v13): o atalho do quick overlay, o que aparece nele, o que fica fixo por cima do
  * jogo, a opacidade dos fixos e o chat do Discord.
  */
-export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: OverlayLayout }): JSX.Element {
+export function OverlaySection({ hotkey, layout, padCombo }: { hotkey: string; layout?: OverlayLayout; padCombo?: PadCombo }): JSX.Element {
   const t = useTheme()
   const [l, setL] = useState<OverlayLayout>(layout ?? defaultOverlayLayout())
   useEffect(() => { if (layout) setL(layout) }, [layout])
@@ -624,7 +653,8 @@ export function OverlaySection({ hotkey, layout }: { hotkey: string; layout?: Ov
           O que aparece por cima do jogo. Funciona em jogos em janela ou em ecrã inteiro sem bordas.
         </p>
         <Rows>
-          <HotkeyField label="Abrir o overlay" value={hotkey} fallback={DEFAULT_OVERLAY_HOTKEY} testId="overlay-hotkey" onSave={(a) => api().setOverlayHotkey(a)} />
+          {padCombo && <PadComboField value={padCombo} />}
+          <HotkeyField label={padCombo ? 'Abrir no Ambiente de Trabalho' : 'Abrir o overlay'} value={hotkey} fallback={DEFAULT_OVERLAY_HOTKEY} testId="overlay-hotkey" onSave={(a) => api().setOverlayHotkey(a)} />
           <SwitchRow
             title="Ilha no jogo" checked={l.island} onChange={(island) => save({ ...l, island })}
             help="Uma pílula que cresce para mostrar conquistas, mensagens do Discord e a música que começa. Desligada, as conquistas aparecem no pop-up do canto."
