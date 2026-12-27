@@ -1,4 +1,4 @@
-import { win32 } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { parse } from '@node-steam/vdf'
 import type { FileSystem } from '../platform/types'
 
@@ -8,10 +8,10 @@ function isObject(v: unknown): v is Vdf {
   return typeof v === 'object' && v !== null
 }
 
-/** SteamID64 da conta usada mais recentemente (config\loginusers.vdf). Nunca lança. */
+/** SteamID64 da conta usada mais recentemente (config\loginusers.vdf; em Linux, config/loginusers.vdf). Nunca lança. */
 export async function detectSteamId(fs: FileSystem, steamPath: string): Promise<string | null> {
   try {
-    const file = win32.join(steamPath, 'config', 'loginusers.vdf')
+    const file = (steamPath.startsWith('/') ? posix : win32).join(steamPath, 'config', 'loginusers.vdf')
     if (!(await fs.exists(file))) return null
     const users = (parse(await fs.readText(file)) as Vdf).users
     if (!isObject(users)) return null

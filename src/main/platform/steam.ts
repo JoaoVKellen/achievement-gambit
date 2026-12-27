@@ -1,18 +1,24 @@
-import { win32 } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { parse } from '@node-steam/vdf'
 import type { SteamManifestState } from '../activities'
 import type { Detector, DetectedGame, RegistryReader } from './types'
 
 const STEAM_KEY = 'HKCU\\Software\\Valve\\Steam'
 const REDISTRIBUTABLES_APP_ID = '228980'
+/** Em Linux a Steam também instala como "jogos" as ferramentas que correm os jogos de Windows. */
+const LINUX_TOOL = /^(Proton (\d|Experimental|Hotfix|Next|EasyAntiCheat|BattlEye)|Steam Linux Runtime)/i
 const FLAG_FULLY_INSTALLED = 4
 
 export async function steamPath(reg: RegistryReader): Promise<string | null> {
   const values = await reg.values(STEAM_KEY)
   const raw = values.SteamPath
   if (!raw) return null
-  return raw.replace(/\//g, '\\')
+  return isPosix(raw) ? raw : raw.replace(/\//g, '\\')
 }
+
+/** Uma pasta de Linux (começa na raiz); as do Windows começam pela letra do disco. */
+const isPosix = (dir: string): boolean => dir.startsWith('/')
+const pathFor = (dir: string): typeof posix => (isPosix(dir) ? posix : win32)
 
 type Vdf = Record<string, unknown>
 
@@ -27,7 +33,8 @@ function libraryPaths(vdfText: string): string[] {
   for (const entry of Object.values(root)) {
     if (isObject(entry) && typeof entry.path === 'string') {
       // o parser não desfaz o escape de \\ do KeyValues
-      paths.push(entry.path.replace(/\\\\/g, '\\').replace(/\//g, '\\'))
+      const path = entry.path.replace(/\\\\/g, '\\')
+      paths.push(isPosix(path) ? path : path.replace(/\//g, '\\'))
     }
   }
   return paths
@@ -41,10 +48,10 @@ export async function steamLibraries(
 ): Promise<string[]> {
   const libraries: string[] = []
   const add = (p: string): void => {
-    const trimmed = p.replace(/\\+$/, '')
+    const trimmed = p.replace(isPosix(p) ? /\/+$/ : /\\+$/, '')
     if (!libraries.some((l) => l.toLowerCase() === trimmed.toLowerCase())) libraries.push(trimmed)
   }
-  const vdfPath = win32.join(main, 'steamapps', 'libraryfolders.vdf')
+  const vdfPath = pathFor(main).join(main, 'steamapps', 'libraryfolders.vdf')
   try {
     if (await fs.exists(vdfPath)) libraryPaths(await fs.readText(vdfPath)).forEach(add)
   } catch (e) {
@@ -67,7 +74,7 @@ export async function readSteamManifest(
 ): Promise<SteamManifestState | null> {
   if (!/^\d+$/.test(appId)) return null
   for (const lib of libraries) {
-    const file = win32.join(lib, 'steamapps', `appmanifest_${appId}.acf`)
+    const file = pathFor(lib).join(lib, 'steamapps', `appmanifest_${appId}.acf`)
     if (!(await fs.exists(file))) continue
     const state = (parse(await fs.readText(file)) as Vdf).AppState
     if (!isObject(state)) continue
@@ -89,7 +96,7 @@ export const detectSteam: Detector = async ({ fs, reg, log }) => {
 
   const games: DetectedGame[] = []
   for (const lib of libraries) {
-    const steamapps = win32.join(lib, 'steamapps')
+    const steamapps = pathFor(lib).join(lib, 'steamapps')
     let files: string[]
     try {
       if (!(await fs.exists(steamapps))) throw new Error('pasta não existe')
@@ -101,7 +108,7 @@ export const detectSteam: Detector = async ({ fs, reg, log }) => {
     for (const file of files) {
       const m = /^appmanifest_(\d+)\.acf$/i.exec(file)
       if (!m || m[1] === REDISTRIBUTABLES_APP_ID) continue
-      const manifest = win32.join(steamapps, file)
+      const manifest = pathFor(steamapps).join(steamapps, file)
       try {
         const state = (parse(await fs.readText(manifest)) as Vdf).AppState
         if (!isObject(state)) throw new Error('AppState em falta')
@@ -111,6 +118,7 @@ export const detectSteam: Detector = async ({ fs, reg, log }) => {
         if (typeof name !== 'string' || typeof installdir !== 'string' || !/^\d+$/.test(appid)) {
           throw new Error('campos em falta')
         }
+        if (isPosix(lib) && LINUX_TOOL.test(name)) continue
         const flags = parseInt(String(state.StateFlags ?? '0'), 10)
         games.push({
           platform: 'steam',
@@ -118,7 +126,7 @@ export const detectSteam: Detector = async ({ fs, reg, log }) => {
           steamAppId: Number(appid),
           name,
           installed: Number.isFinite(flags) && (flags & FLAG_FULLY_INSTALLED) !== 0,
-          installDir: win32.join(steamapps, 'common', installdir),
+          installDir: pathFor(steamapps).join(steamapps, 'common', installdir),
           exePath: null
         })
       } catch (e) {

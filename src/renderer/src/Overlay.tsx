@@ -23,6 +23,9 @@ export const overlayMode = (search: string): 'quick' | 'pinned' | null => {
 /** Lê ?overlay=1 do endereço da janela. */
 export const isOverlay = (search: string): boolean => overlayMode(search) === 'quick'
 
+/** Steam Deck, Modo de Jogo: o overlay só se vê; não recebe toques, rato nem teclas. */
+export const isViewOnly = (search: string): boolean => new URLSearchParams(search).get('deck') === '1'
+
 const CSS = `
 html,body{margin:0;background:transparent;overflow:hidden}
 /* os widgets saem da ilha e voltam para ela; por ser transição, fechar a meio dá meia volta sem saltos */
@@ -101,7 +104,7 @@ function Slot({ id, layout, arranging, onMove, onMoved, delay, lit, children }: 
 }
 
 /** Quick overlay por cima do jogo: cada widget no sítio escolhido, e "Arrumar widgets" para os mudar. */
-export function OverlayView(): JSX.Element {
+export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: { viewOnly?: boolean } = {}): JSX.Element {
   const { view, vars, palette } = useOverlayData()
   const [layout, setLayout] = useOverlayLayout()
   const chat = useDiscordChat()
@@ -237,6 +240,8 @@ export function OverlayView(): JSX.Element {
   }
   const shown = (id: OverlayWidgetId): boolean => {
     const w = layout.widgets[id]
+    // sem toques nem teclas não se escreve nem se escolhe um amigo
+    if (viewOnly && (id === 'chat' || id === 'amigos')) return false
     if (arranging) return w.overlay || w.pinned
     return w.overlay || (id === 'chat' && chatNow)
   }
@@ -285,15 +290,19 @@ export function OverlayView(): JSX.Element {
 
       {/* Arrumar e fechar ficam sempre no canto, por cima dos widgets */}
       <div className="ov-side" data-peca="botoes" {...lit('botoes')} style={{ ...lit('botoes').style, position: 'absolute', top: 'clamp(20px,4vh,44px)', right: 'clamp(24px,3.2vw,56px)', display: 'flex', gap: 10, zIndex: 10 }}>
-        {!arranging && view?.game && (
+        {!viewOnly && !arranging && view?.game && (
           <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); if (view.game) void api().openGameInApp(view.game.id).catch(() => undefined) }} style={btn}>Abrir no Ourox</button>
         )}
-        {!arranging && (
+        {!viewOnly && !arranging && (
           <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); setArranging(true) }} style={btn}>Arrumar widgets</button>
         )}
-        <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); close() }} style={btn}>
-          Fechar · {view?.hotkey ?? 'Ctrl+Shift+G'}
-        </button>
+        {viewOnly ? (
+          <div className="ov-w" style={{ ...btn, display: 'flex', alignItems: 'center', borderRadius: 20, color: 'var(--ink, #fff)' }}>Fechar · View + Menu</div>
+        ) : (
+          <button type="button" className="ov-btn ov-w" onClick={(e) => { stop(e); close() }} style={btn}>
+            Fechar · {view?.hotkey ?? 'Ctrl+Shift+G'}
+          </button>
+        )}
       </div>
 
       {arranging && (

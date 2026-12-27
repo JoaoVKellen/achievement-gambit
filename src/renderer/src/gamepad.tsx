@@ -11,6 +11,8 @@ interface PadsOptions {
   /** o último comando foi desligado */
   onDisconnect?: () => void
   switchConfirm?: SwitchConfirm
+  /** com outra janela à frente (o jogo, na Steam Deck) os botões não são para a app */
+  paused?: () => boolean
 }
 
 type GetPads = () => (Gamepad | null)[]
@@ -46,6 +48,7 @@ export function usePads(opts: PadsOptions, getPads: GetPads = readPads): { kind:
         if (!rep) repeaters.set(p.index, (rep = new PadRepeater()))
         const held = heldActions(p.buttons.map((b) => b.pressed), p.axes, k, ref.current.switchConfirm)
         const acts = rep.step(held, now)
+        if (ref.current.paused?.()) continue
         if (acts.length > 0 && k !== last) {
           last = k
           setKind(k)

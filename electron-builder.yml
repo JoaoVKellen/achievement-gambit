@@ -7,6 +7,8 @@ npmRebuild: false
 directories:
   buildResources: build
 asar: true
+# só mexe na versão de Linux
+afterPack: scripts/linux-x11.cjs
 files:
   - out/**
   - package.json
@@ -29,6 +31,20 @@ win:
     - target: nsis
       arch:
         - x64
+# Steam Deck (versão de teste): gera-se num Linux com "npm run dist:linux"
+linux:
+  executableName: ourox
+  icon: build/icon.png
+  category: Game
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  extraResources:
+    - from: build/icon.png
+      to: tray.png
+appImage:
+  artifactName: "Ourox-${version}-SteamDeck.${ext}"
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

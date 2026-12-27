@@ -45,6 +45,9 @@ const BACK_LABELS: Record<ScreenName, string> = {
   home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Loja', friends: 'Amigos', profile: 'Perfil', settings: 'Definições'
 }
 
+/** Steam Deck, Modo de Jogo (?deck=1 no endereço da janela) */
+const GAME_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('deck') === '1'
+
 export function App(): JSX.Element {
   const [screen, setScreen] = useState<ScreenName>('home')
   const scroller = useRef<HTMLDivElement>(null)
@@ -125,7 +128,10 @@ export function App(): JSX.Element {
   }, [enterBigPicture])
   const promptAlwaysRef = useRef(promptAlways)
   promptAlwaysRef.current = promptAlways
+  // Steam Deck, Modo de Jogo: a app abre logo no Big Picture
+  useEffect(() => { if (GAME_MODE) { asked.current = true; enterBigPicture() } }, [enterBigPicture])
   const pads = usePads({
+    paused: GAME_MODE ? () => !document.hasFocus() : undefined,
     switchConfirm: bp.switchConfirm,
     onConnect: (kind) => {
       const st = bpRef.current
