@@ -1,0 +1,30 @@
+name: Ensaio da 0.26.0 (temporário)
+# Gera as duas versões sem publicar nada. Sai do ramo antes de o PR ser junto.
+on:
+  push:
+    branches: [claude/project-thread-j0qga0]
+permissions:
+  contents: read
+jobs:
+  ensaio:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, alvo: '--win nsis portable --x64' }
+          - { os: ubuntu-latest, alvo: '--linux AppImage --x64' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run
+      - run: npx electron-vite build
+      - run: npx electron-builder ${{ matrix.alvo }} --publish never
+      - shell: bash
+        run: ls -l dist/*.exe dist/*.AppImage dist/latest*.yml || true; cat dist/latest*.yml
