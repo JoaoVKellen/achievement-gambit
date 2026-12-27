@@ -24,6 +24,15 @@ class_name = "MobileStore"
 tag = "movel-1"
 new_sqlite_classes = ["MobileStore"]
 
+# O mesmo Ourox no PC e na Steam Deck: o histórico cifrado de cada aparelho
+[[durable_objects.bindings]]
+name = "APARELHOS"
+class_name = "DeviceStore"
+
+[[migrations]]
+tag = "aparelhos-1"
+new_sqlite_classes = ["DeviceStore"]
+
 # pedidos por minuto e por endereço IP em /v1/movel
 [[ratelimits]]
 name = "LIMITE"

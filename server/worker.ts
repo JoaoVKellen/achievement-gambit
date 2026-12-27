@@ -21,6 +21,7 @@
  */
 import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, PAGE_IMAGES } from '../src/shared/friendPage'
 import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
+import { routeDevices } from './devices'
 import { sniffImage } from '../src/shared/imageType'
 import { MAX_MEDIA_BYTES } from '../src/shared/profileLook'
 import { cleanAck, cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
@@ -37,6 +38,8 @@ export interface Env {
   PERFIS: Kv
   /** Ourox no telemóvel (mobile.ts) */
   MOVEL?: MobileNamespace
+  /** o mesmo Ourox no PC e na Steam Deck (devices.ts) */
+  APARELHOS?: MobileNamespace
   LIMITE?: RateLimit
 }
 
@@ -252,6 +255,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
   if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'perfis-gambit' })
   if (!url.pathname.startsWith('/v1/')) return json(404, { erro: 'nao-existe' })
   if (url.pathname.startsWith('/v1/movel/')) return routeMobile(req, env)
+  if (url.pathname.startsWith('/v1/aparelhos/')) return routeDevices(req, env)
   const user = await whoIs(req, env, deps)
   if (!user) return json(401, { erro: 'sem-sessao' })
 
@@ -449,6 +453,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
 }
 
 export { MobileStore } from './mobile'
+export { DeviceStore } from './devices'
 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {

@@ -67,6 +67,16 @@ export function openDatabase(path: string): Db {
   if (!unlockCols.includes('hardcore')) {
     db.exec('ALTER TABLE unlocks ADD COLUMN hardcore INTEGER NOT NULL DEFAULT 0')
   }
+  // migração: o que chegou de outro aparelho ligado (devices/merge.ts); NULL = nasceu neste
+  for (const table of ['games', 'sessions', 'achievements', 'unlocks', 'challenges']) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]
+    if (!cols.some((c) => c.name === 'device')) db.exec(`ALTER TABLE ${table} ADD COLUMN device TEXT`)
+    // a data deste aparelho, quando a do outro era mais antiga (para desfazer)
+    if (table === 'unlocks' && !cols.some((c) => c.name === 'own_at')) db.exec('ALTER TABLE unlocks ADD COLUMN own_at INTEGER')
+    // o número da sessão no aparelho onde nasceu, para nunca entrar duas vezes
+    if (table === 'sessions' && !cols.some((c) => c.name === 'remote_id')) db.exec('ALTER TABLE sessions ADD COLUMN remote_id INTEGER')
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS sessions_remote ON sessions (device, remote_id, started_at) WHERE device IS NOT NULL')
   // migração: a app passou a chamar-se Ourox, e o título do nível 100 mudou com ela
   db.exec("UPDATE profile SET title = 'Ourox Supremo' WHERE title = 'Gambit Supremo'")
   cacheStatements(db)

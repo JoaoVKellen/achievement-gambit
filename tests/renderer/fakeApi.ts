@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
 import type {
-  AchievementView, BacklogView, ChallengesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MobileView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DevicesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MobileView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -109,12 +109,22 @@ export const settings: SettingsView = {
   openAtLogin: false
 }
 
+export const devices: DevicesView = { available: true, linked: false, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
 const mobile: MobileView = { available: true, devices: [], full: false, pairing: null, problem: null }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
   const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }
   const api: GambitApi = {
     getHome: vi.fn(async () => home),
+    getDevices: vi.fn(async () => devices),
+    syncDevices: vi.fn(async () => devices),
+    startDevicePairing: vi.fn(async () => devices),
+    cancelDevicePairing: vi.fn(async () => devices),
+    enterDeviceCode: vi.fn(async () => devices),
+    confirmDeviceLink: vi.fn(async () => devices),
+    cancelDeviceLink: vi.fn(async () => devices),
+    unlinkThisDevice: vi.fn(async () => devices),
+    removeDevice: vi.fn(async () => devices),
     getMobile: vi.fn(async () => mobile),
     refreshMobile: vi.fn(async () => mobile),
     startMobilePairing: vi.fn(async () => mobile),

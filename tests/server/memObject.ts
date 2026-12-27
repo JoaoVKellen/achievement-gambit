@@ -1,8 +1,10 @@
 import { MobileStore, type MobileNamespace, type ObjectStorage } from '../../server/mobile'
 
+type Store = { fetch(req: Request): Promise<Response>; alarm(): Promise<void> }
+type StoreClass = new (state: { storage: ObjectStorage }, env: undefined, now: () => number) => Store
 /** Durable Objects em memória: cada nome tem o seu armazenamento, como na Cloudflare. */
-export function memObjects(now: () => number): MobileNamespace & { all: Map<string, { store: MobileStore; data: Map<string, unknown>; alarm: number | null }> } {
-  const all = new Map<string, { store: MobileStore; data: Map<string, unknown>; alarm: number | null }>()
+export function memObjects(now: () => number, Kind: StoreClass = MobileStore): MobileNamespace & { all: Map<string, { store: Store; data: Map<string, unknown>; alarm: number | null }> } {
+  const all = new Map<string, { store: Store; data: Map<string, unknown>; alarm: number | null }>()
   return {
     all,
     idFromName: (name) => name,
@@ -18,7 +20,7 @@ export function memObjects(now: () => number): MobileNamespace & { all: Map<stri
           deleteAll: async () => data.clear(),
           setAlarm: async (t) => void (all.get(name)!.alarm = t)
         }
-        e = { store: new MobileStore({ storage }, undefined, now), data, alarm: null }
+        e = { store: new Kind({ storage }, undefined, now), data, alarm: null }
         all.set(name, e)
       }
       const { store } = e

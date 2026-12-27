@@ -14,16 +14,16 @@ const IV = 12
 
 const utf8 = (s: string): Bytes => new TextEncoder().encode(s) as Bytes
 
-export function newCode(): string {
-  return [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((b) => ALPHABET[b & 31]).join('')
+export function newCode(length = CODE_LENGTH): string {
+  return [...crypto.getRandomValues(new Uint8Array(length))].map((b) => ALPHABET[b & 31]).join('')
 }
 
 export const formatCode = (code: string): string => code.match(/.{1,4}/g)?.join('-') ?? ''
 
 /** O código escrito à mão, limpo; null se não puder ser um código. */
-export function normalizeCode(raw: string): string | null {
+export function normalizeCode(raw: string, length = CODE_LENGTH): string | null {
   const s = raw.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1')
-  return s.length === CODE_LENGTH && [...s].every((c) => ALPHABET.includes(c)) ? s : null
+  return s.length === length && [...s].every((c) => ALPHABET.includes(c)) ? s : null
 }
 
 const LINK_KEY = 'ligar'

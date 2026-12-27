@@ -16,6 +16,7 @@ on:
       - 'src/shared/profileTags.ts'
       - 'src/shared/ambient.ts'
       - 'src/shared/mobile/**'
+      - 'src/shared/devices/**'
       # a app do telemóvel e o que ela usa da app do PC
       - 'src/movel/**'
       - 'src/shared/api.ts'

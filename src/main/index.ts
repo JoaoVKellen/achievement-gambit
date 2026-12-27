@@ -3,7 +3,7 @@ import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
 import { darkTone, lightTone } from '../shared/tones'
-import { homedir } from 'os'
+import { homedir, hostname } from 'os'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { openDatabase, type Db } from './db/database'
@@ -72,6 +72,9 @@ import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
 import { MobileService } from './mobile/service'
+import { DeviceService } from './devices/service'
+import { createDeviceClient } from './devices/client'
+import { backupDb } from './db/backup'
 import { createMobileClient } from './mobile/client'
 import { buildSnapshot } from './mobile/snapshot'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
@@ -106,6 +109,7 @@ const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
 const DISCOVER_CHECK_MS = 30 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
+const DEVICE_SYNC_MS = 5 * 60 * 1000
 const ACTIVITY_INTERVAL_MS = 1500
 /** Durante o jogo, as conquistas da Steam (e as regras de save) são lidas de 2 em 2 minutos. */
 const LIVE_SYNC_INTERVAL_MS = 2 * 60 * 1000
@@ -262,6 +266,25 @@ function startMobile(store: SecretStore): MobileService {
     changed: () => notifyDataChanged()
   })
   setInterval(() => void svc.tick().catch((e) => console.warn('Telemóvel: atualização falhou', e)), 60_000)
+  return svc
+}
+let devices: DeviceService | null = null
+/** O mesmo Ourox no PC e na Steam Deck: troca o histórico ao abrir, ao fechar um jogo e de 5 em 5 minutos. */
+function startDevices(store: SecretStore): DeviceService {
+  const svc = new DeviceService({
+    db,
+    store,
+    cipher: electronCipher,
+    client: createDeviceClient(PROFILE_SERVER_URL, storeFetch),
+    me: { name: hostname().slice(0, 40) || (LINUX ? 'Steam Deck' : 'PC'), kind: LINUX ? 'deck' : 'pc' },
+    backup: () => void backupDb(db, join(app.getPath('userData'), 'copias'), 'antes-de-ligar', Date.now()),
+    now: Date.now,
+    log: console.warn,
+    changed: () => notifyDataChanged()
+  })
+  const run = (): void => void svc.sync().catch((e) => console.warn('Aparelhos: troca falhou', e))
+  run()
+  setInterval(run, DEVICE_SYNC_MS)
   return svc
 }
 let activities: ActivityTracker
@@ -605,7 +628,6 @@ function startBackground(): void {
         } catch (e) {
           console.warn('Recolha ao fechar o jogo falhou', e)
         } finally {
-          pendingCloseSyncs--
           try {
             // só depois da recolha, para as conquistas da sessão já contarem; com outro jogo aberto não se interrompe
             if (watcher.runningGames().length === 0) recap.set(sessionRecap(db, gameId))
@@ -614,6 +636,9 @@ function startBackground(): void {
           }
           flushNotifications()
           notifyDataChanged()
+          // o outro aparelho já encontra esta sessão quando lá abrires o Ourox
+          await devices?.sync().catch((e) => console.warn('Aparelhos: troca falhou', e))
+          pendingCloseSyncs--
           quitIfIdle()
         }
       })()
@@ -847,9 +872,11 @@ if (process.argv.includes(OVERLAY_FLAG)) {
       const store = fileSecretStore(app.getPath('userData'))
       forgetItadKey(store)
       mobile = startMobile(store)
+      devices = startDevices(store)
       registerIpc(
         (handlers = createHandlers((ipcDeps = {
           mobile,
+          devices,
           db,
           opener,
           hasPadCombo: LINUX,
