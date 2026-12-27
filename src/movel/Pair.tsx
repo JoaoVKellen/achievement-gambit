@@ -65,7 +65,7 @@ export function Connect({ session, removed, first }: { session: Session; removed
     <main className="mv-pair">
       <h1 className="mv-title">Liga o telemóvel ao teu PC</h1>
       {removed && <p role="status" style={{ color: t.sub }}>Este telemóvel foi desligado no PC. Para voltar a ligar, lê um código novo.</p>}
-      <p style={{ color: t.sub }}>No PC, abre Definições › Telemóvel, carrega em Ligar telemóvel e {typing ? 'escreve aqui o código.' : 'aponta a câmara ao código.'}</p>
+      <p style={{ color: t.sub }}>No PC, abre Definições › Aparelhos, carrega em Ligar telemóvel e {typing ? 'escreve aqui o código.' : 'aponta a câmara ao código.'}</p>
       {typing ? (
         <form style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={(e) => { e.preventDefault(); void pair(text) }}>
           <label htmlFor="codigo" style={{ fontSize: 14, fontWeight: 600 }}>Código que está no PC</label>

@@ -13,7 +13,7 @@ import { useTheme } from '../theme'
 const WAITING_MS = 3000
 const IDLE_MS = 30_000
 
-/** Definições › Telemóvel: ligar o Ourox do telemóvel a este PC. */
+/** Definições › Aparelhos: ligar o Ourox do telemóvel a este PC. */
 export function MobileSection(): JSX.Element | null {
   const t = useTheme()
   const { data } = useData((a) => a.getMobile(), [])

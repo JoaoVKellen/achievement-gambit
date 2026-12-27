@@ -992,7 +992,7 @@ export type SetSteamKeyResult = {
   error?: 'formato' | 'cifra' | 'sem-conta' | 'chave' | 'perfil-privado' | 'offline' | 'erro'
 }
 
-/** Definições › Telemóvel: telemóveis ligados a este PC e o código para ligar outro. */
+/** Definições › Aparelhos: telemóveis ligados a este PC e o código para ligar outro. */
 export interface MobileView {
   /** false sem a cifra do sistema: as chaves não se podiam guardar em segurança */
   available: boolean
