@@ -9,6 +9,7 @@ import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
 import type { PadEvent } from '../gamepad'
+import { BpSettings, useBpSettings } from './BpSettings'
 
 /**
  * Modo Big Picture (0.12.0, proposta v8 do canvas): ecrã inteiro para a TV, tudo pelo comando.
@@ -20,7 +21,8 @@ import type { PadEvent } from '../gamepad'
 
 const W = 1920
 const H = 1080
-const TABS = ['Início', 'Biblioteca', 'Conquistas', 'Perfil'] as const
+const TABS = ['Início', 'Biblioteca', 'Conquistas', 'Perfil', 'Definições'] as const
+const SETTINGS_TAB = 4
 const LIB_COLS = 4
 const BP_WAIT_MS = 120
 /** entrada (com a espera pelo ecrã inteiro) e saída */
@@ -133,9 +135,11 @@ export interface BigPictureProps {
   switchConfirm: SwitchConfirm
   solid: boolean
   onExit: () => void
+  /** sai para o ecrã Definições do modo normal */
+  onOpenSettings?: () => void
 }
 
-export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
+export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, onExit, onOpenSettings = onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
   const root = useRef<HTMLDivElement>(null)
   // entra a crescer da arte que estava à vista; espera um instante, porque a janela passa a ecrã inteiro ao mesmo tempo
   useLayoutEffect(() => {
@@ -156,7 +160,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
   const [tab, setTab] = useState(0)
   const [zone, setZone] = useState<Zone>('content')
-  const [idx, setIdx] = useState<number[]>([0, 0, 0, 0])
+  const [idx, setIdx] = useState<number[]>([0, 0, 0, 0, 0])
   const [installedOnly, setInstalledOnly] = useState(false)
   const [gameId, setGameId] = useState<number | null>(null)
   const [gameBtn, setGameBtn] = useState(0)
@@ -186,15 +190,18 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     return out.slice(0, 3)
   }, [page.data, recent])
 
-  const counts = [recent.length, libList.length, unlocks.length, showcase.length]
-  const cols = [Math.max(1, recent.length), LIB_COLS, ACH_COLS, Math.max(1, showcase.length)]
+  const settingRows = useBpSettings(onOpenSettings)
+
+  const counts = [recent.length, libList.length, unlocks.length, showcase.length, settingRows.length]
+  const cols = [Math.max(1, recent.length), LIB_COLS, ACH_COLS, Math.max(1, showcase.length), 1]
   const cur = Math.min(idx[tab], Math.max(0, counts[tab] - 1))
 
   const gameAt = (t: number, i: number): number | null => {
     if (t === 0) return recent[i]?.id ?? null
     if (t === 1) return libList[i]?.id ?? null
     if (t === 2) return unlocks[i]?.gameId ?? null
-    return showcase[i]?.id ?? null
+    if (t === 3) return showcase[i]?.id ?? null
+    return null
   }
   // arte de fundo: o jogo em foco (ou aberto)
   const bgGame: Pick<GameCard, 'id' | 'steamAppId' | 'coverUrl'> | null = useMemo(() => {
@@ -250,6 +257,8 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       else if ((a === 'down' || a === 'confirm') && counts[tab] > 0) setZone('content')
       return
     }
+    if (tab === SETTINGS_TAB && (a === 'left' || a === 'right')) { settingRows[cur]?.step?.(a === 'left' ? -1 : 1); return }
+    if (tab === SETTINGS_TAB && a === 'confirm') { settingRows[cur]?.press(); return }
     if (a === 'up' || a === 'down' || a === 'left' || a === 'right') {
       const n = moveInGrid(cur, counts[tab], cols[tab], a)
       if (n === null) setZone('tabs')
@@ -258,7 +267,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     else if (a === 'confirm') openGame(gameAt(tab, cur))
     else if (a === 'option' && tab === 1) { setInstalledOnly((v) => !v); setCur(1, 0) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cc, ccIdx, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, launcher, media, exit])
+  }, [cc, ccIdx, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit])
 
   // com o desenho e não depois dele: um botão carregado logo que os jogos aparecem já os encontra
   useLayoutEffect(() => {
@@ -447,6 +456,8 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
             )}
           </div>
         )}
+
+        {gameId === null && tab === SETTINGS_TAB && <BpSettings rows={settingRows} on={(i) => contentOn && cur === i} item={(i) => itemProps(SETTINGS_TAB, i, () => undefined)} />}
 
         {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
 

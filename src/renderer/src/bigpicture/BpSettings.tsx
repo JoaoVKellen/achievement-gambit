@@ -1,0 +1,145 @@
+import { useEffect, useRef, useState } from 'react'
+import { TOAST_POSITIONS, type ManualCheck, type NotificationSettings, type SettingsView } from '../../../shared/api'
+import { OVERLAY_WIDGETS, WIDGET_LABELS } from '../../../shared/overlayLayout'
+import { PAD_BUTTONS, PAD_BUTTON_LABELS, type PadCombo } from '../../../shared/padCombo'
+import { api, useData } from '../data'
+import { POSITION_LABELS } from '../screens/Settings'
+
+/**
+ * Definições do Big Picture: só as que fazem sentido no sofá, uma por linha. Cima e baixo escolhem a linha,
+ * esquerda e direita mudam o valor e o botão de confirmar liga, desliga ou faz a ação.
+ */
+export interface BpRow {
+  id: string
+  /** título do grupo, na primeira linha de cada um */
+  group?: string
+  title: string
+  help?: string
+  value?: string
+  /** muda o valor; sem ela a linha é um botão */
+  step?(dir: -1 | 1): void
+  press(): void
+}
+
+const onOff = (v: boolean): string => (v ? 'Ligado' : 'Desligado')
+/** o valor a seguir na lista, a dar a volta */
+export function cycle<T>(list: readonly T[], value: T, dir: -1 | 1): T {
+  return list[(list.indexOf(value) + dir + list.length) % list.length]
+}
+
+function updateText(c: ManualCheck): string {
+  switch (c.status) {
+    case 'latest': return 'Já tens a versão mais recente.'
+    case 'downloading': return `A descarregar a versão ${c.version}. A app volta a abrir sozinha no fim.`
+    case 'installing': return `A instalar a versão ${c.version}.`
+    case 'unavailable': return 'Esta versão não se atualiza sozinha.'
+    case 'error': return c.reason === 'a-publicar' ? 'Há uma versão a ser publicada. Tenta daqui a uns minutos.' : 'Não foi possível verificar. Confirma a ligação à internet.'
+  }
+}
+
+export function useBpSettings(onOpenSettings: () => void): BpRow[] {
+  const { data, reload } = useData((a) => a.getSettings(), [], 'settings')
+  const [s, setS] = useState<SettingsView | null>(data)
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  // toques seguidos no comando partem sempre do último valor, e não do que ainda está a ser guardado
+  const latest = useRef(s)
+  const pending = useRef(0)
+  const put = (next: SettingsView | null): void => { latest.current = next; setS(next) }
+  useEffect(() => { if (data && pending.current === 0) put(data) }, [data])
+  if (!s) return []
+
+  const note = (id: string, text: string): void => setNotes((n) => ({ ...n, [id]: text }))
+  const save = (id: string, change: (cur: SettingsView) => { next: SettingsView; send: () => Promise<unknown> }): void => {
+    if (!latest.current) return
+    const { next, send } = change(latest.current)
+    put(next)
+    note(id, '')
+    pending.current++
+    send().catch(() => note(id, 'Não foi possível guardar.')).finally(() => { pending.current--; if (pending.current === 0) reload() })
+  }
+  const act = (id: string, busy: string, run: () => Promise<string>): void => {
+    note(id, busy)
+    run().then((t) => note(id, t), () => note(id, 'Não deu. Tenta outra vez.'))
+  }
+  const choice = (row: Omit<BpRow, 'press' | 'step'>, step: (dir: -1 | 1) => void): BpRow => ({ ...row, help: notes[row.id] || row.help, step, press: () => step(1) })
+  const button = (row: Omit<BpRow, 'press' | 'step'>, press: () => void): BpRow => ({ ...row, help: notes[row.id] || row.help, press })
+
+  const notif = (id: string, change: (n: NotificationSettings) => Partial<NotificationSettings>): void => save(id, (cur) => {
+    const n = { ...cur.notifications, ...change(cur.notifications) }
+    const { customSound: _file, ...send } = n
+    return { next: { ...cur, notifications: n }, send: () => api().setNotifications(send) }
+  })
+  const combo = (id: string, at: 0 | 1, dir: -1 | 1): void => save(id, (cur) => {
+    const c = [...(cur.padCombo as PadCombo)] as PadCombo
+    c[at] = cycle(PAD_BUTTONS.filter((b) => b !== c[1 - at]), c[at], dir)
+    return { next: { ...cur, padCombo: c }, send: () => api().setPadCombo(c) }
+  })
+
+  const deck = s.padCombo !== undefined
+  const rows: BpRow[] = []
+  if (s.padCombo) {
+    rows.push(
+      choice({ id: 'botao1', group: 'Overlay', title: 'Primeiro botão', help: 'Carrega nos dois ao mesmo tempo, com o jogo à frente, para abrir e fechar.', value: PAD_BUTTON_LABELS[s.padCombo[0]] }, (d) => combo('botao1', 0, d)),
+      choice({ id: 'botao2', title: 'Segundo botão', help: 'O jogo também os recebe: escolhe dois que ele não use juntos.', value: PAD_BUTTON_LABELS[s.padCombo[1]] }, (d) => combo('botao2', 1, d))
+    )
+  }
+  // na Steam Deck o overlay só se vê: o chat e os amigos não aparecem lá
+  for (const w of OVERLAY_WIDGETS.filter((x) => !deck || (x !== 'chat' && x !== 'amigos'))) {
+    const id = `widget-${w}`
+    const flip = (): void => save(id, (cur) => {
+      const l = cur.overlayLayout
+      const next = { ...l, widgets: { ...l.widgets, [w]: { ...l.widgets[w], overlay: !l.widgets[w].overlay } } }
+      return { next: { ...cur, overlayLayout: next }, send: () => api().setOverlayLayout(next) }
+    })
+    rows.push(choice({ id, group: rows.length === 0 ? 'Overlay' : undefined, title: `${WIDGET_LABELS[w]} no overlay`, value: onOff(s.overlayLayout.widgets[w].overlay) }, flip))
+  }
+  rows.push(
+    choice({ id: 'avisos', group: 'Conquistas', title: 'Avisos de conquista', value: onOff(s.notifications.enabled) }, () => notif('avisos', (n) => ({ enabled: !n.enabled }))),
+    choice({ id: 'posicao', title: 'Onde aparecem', value: POSITION_LABELS[s.notifications.position] }, (d) => notif('posicao', (n) => ({ position: cycle(TOAST_POSITIONS, n.position, d) }))),
+    choice({ id: 'volume', title: 'Volume do som', value: `${s.notifications.volume}%` }, (d) => notif('volume', (n) => ({ volume: Math.min(100, Math.max(0, n.volume + d * 10)) }))),
+    button({ id: 'testar', title: 'Experimentar o aviso' }, () => act('testar', 'A mostrar…', async () => { await api().testNotification(); return 'É assim que vais ver cada conquista.' })),
+    button({ id: 'biblioteca', group: 'App', title: 'Atualizar a biblioteca', help: 'Procura jogos e conquistas novos.' }, () => act('biblioteca', 'A atualizar…', async () => { await api().refresh(); return 'Biblioteca atualizada.' })),
+    button({ id: 'versao', title: 'Procurar atualizações', help: s.appVersion ? `Tens a versão ${s.appVersion}.` : undefined }, () => act('versao', 'A procurar…', async () => updateText(await api().checkForUpdates()))),
+    button({ id: 'todas', title: 'Todas as definições', help: 'Contas das lojas, aparência e o resto. Sai do Big Picture; usa o ecrã tátil ou o rato.' }, onOpenSettings)
+  )
+  return rows
+}
+
+export function BpSettings({ rows, on, item }: {
+  rows: BpRow[]; on: (i: number) => boolean
+  item: (i: number) => { onMouseEnter: () => void; ref?: (el: HTMLElement | null) => void }
+}): JSX.Element {
+  return (
+    <div style={{ position: 'absolute', left: 96, right: 96, top: 150, bottom: 100, display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em' }}>Definições</span>
+      <div className="bp-scroll" style={{ flex: 1, minHeight: 0, padding: '14px 24px 24px', margin: '0 -24px' }}>
+        <div style={{ width: 1240, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {rows.map((r, i) => {
+            const foc = on(i)
+            const { ref, onMouseEnter } = item(i)
+            return (
+              <div key={r.id} ref={ref} style={{ display: 'flex', flexDirection: 'column', gap: 12, scrollMargin: 30 }}>
+                {r.group && <span style={{ fontSize: 22, fontWeight: 700, color: '#C9D4FF', padding: `${i === 0 ? 0 : 20}px 8px 0` }}>{r.group}</span>}
+                <button
+                  type="button" className="bp-btn bp-fx" aria-label={r.value ? `${r.title}: ${r.value}` : r.title} aria-current={foc || undefined}
+                  onMouseEnter={onMouseEnter} onClick={r.press}
+                  style={{ minHeight: 92, padding: '16px 28px', borderRadius: 26, display: 'flex', alignItems: 'center', gap: 28, color: '#fff', background: foc ? 'rgba(255,255,255,0.22)' : 'rgba(20,22,28,0.55)', boxShadow: foc ? '0 20px 40px rgba(0,0,0,0.4), 0 0 0 3px rgba(255,255,255,0.7)' : 'none' }}
+                >
+                  <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <span style={{ fontSize: 26, fontWeight: 700 }}>{r.title}</span>
+                    {r.help && <span role="status" style={{ fontSize: 19, color: '#C9CED8' }}>{r.help}</span>}
+                  </span>
+                  {r.value && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 24, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      <span aria-hidden="true" style={{ opacity: foc ? 1 : 0 }}>‹</span>{r.value}<span aria-hidden="true" style={{ opacity: foc ? 1 : 0 }}>›</span>
+                    </span>
+                  )}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}

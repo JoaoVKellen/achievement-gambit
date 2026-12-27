@@ -94,6 +94,37 @@ describe('Big Picture', () => {
     expect(screen.getByRole('button', { name: 'Celeste' })).toBeTruthy()
   })
 
+  it('Definições: anda pelas linhas e muda valores só com o comando', async () => {
+    const { api, press, onExit } = setup({ getSettings: async () => ({ ...settings, padCombo: ['view', 'menu'] }) })
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 4; i++) press('nextTab')
+    await screen.findByRole('button', { name: 'Primeiro botão: View' })
+    press('down')
+    press('right')
+    press('right')
+    // salta o View, que já é o primeiro, e parte sempre do último valor
+    expect(api.setPadCombo).toHaveBeenLastCalledWith(['view', 'r1'])
+    expect(screen.queryByRole('button', { name: /Chat/ })).toBeNull()
+    const focus = (name: RegExp): void => { for (let i = 0; i < 20 && !screen.getByRole('button', { name }).getAttribute('aria-current'); i++) press('down') }
+    focus(/^Avisos de conquista/)
+    press('confirm')
+    expect(api.setNotifications).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }))
+    focus(/^Procurar atualizações/)
+    press('confirm')
+    await waitFor(() => expect(api.checkForUpdates).toHaveBeenCalled())
+    focus(/^Todas as definições/)
+    press('confirm')
+    expect(onExit).toHaveBeenCalled()
+  })
+
+  it('Definições no Windows: sem os botões da Steam Deck, com o chat', async () => {
+    const { press } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 4; i++) press('nextTab')
+    expect(await screen.findByRole('button', { name: /^Chat/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Primeiro botão/ })).toBeNull()
+  })
+
   it('o Menu abre o Centro de controlo e "Sair do Big Picture" sai', async () => {
     const { press, onExit } = setup()
     await screen.findByRole('button', { name: 'Hades' })
