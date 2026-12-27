@@ -104,6 +104,8 @@ function moveAchievements(db: Db, keep: number, drop: number): Map<number, numbe
   const kept = new Map((read.all(keep) as A[]).map((a) => [`${a.origin}\u0000${a.code}`, a]))
   const del = db.prepare('DELETE FROM achievements WHERE id = ?')
   const move = db.prepare('UPDATE achievements SET game_id = ? WHERE id = ?')
+  // basta um dos dois ser deste aparelho para o que fica não sair ao desfazer a ligação
+  const claim = db.prepare('UPDATE achievements SET device = NULL WHERE (SELECT device FROM achievements WHERE id = ?) IS NULL AND id = ?')
   const replaced = new Map<number, number>()
   for (const a of read.all(drop) as A[]) {
     const twin = kept.get(`${a.origin}\u0000${a.code}`)
@@ -118,7 +120,10 @@ function moveAchievements(db: Db, keep: number, drop: number): Map<number, numbe
       replaced.set(twin.id, a.id)
       continue
     }
-    if (twin.fallback === a.fallback) mergeUnlock(db, twin.id, a.id)
+    if (twin.fallback === a.fallback) {
+      mergeUnlock(db, twin.id, a.id)
+      claim.run(a.id, twin.id)
+    }
     del.run(a.id)
     replaced.set(a.id, twin.id)
   }
@@ -133,12 +138,19 @@ function mergeUnlock(db: Db, keep: number, drop: number): void {
     db.prepare('UPDATE unlocks SET achievement_id = ? WHERE achievement_id = ?').run(keep, drop)
     return
   }
+  type U = { at: number; own: number | null; device: string | null }
+  const read = db.prepare('SELECT unlocked_at AS at, CASE WHEN device IS NULL THEN COALESCE(own_at, unlocked_at) END AS own, device FROM unlocks WHERE achievement_id = ?')
+  const [k, d] = [read.get(keep), read.get(drop)] as [U, U]
+  const at = Math.min(k.at, d.at)
+  // se um dos dois é deste aparelho, o que fica também é; a data daqui guarda-se para quando se desfizer a ligação
+  const own = [k.own, d.own].filter((x): x is number => x !== null)
+  const ownAt = own.length > 0 && Math.min(...own) > at ? Math.min(...own) : null
   db.prepare(
-    `UPDATE unlocks SET unlocked_at = MIN(unlocked_at, o.at), hardcore = MAX(hardcore, o.hc),
+    `UPDATE unlocks SET unlocked_at = ?, own_at = ?, device = ?, hardcore = MAX(hardcore, o.hc),
        progress_current = COALESCE(progress_current, o.cur), progress_total = COALESCE(progress_total, o.tot)
-     FROM (SELECT unlocked_at AS at, hardcore AS hc, progress_current AS cur, progress_total AS tot FROM unlocks WHERE achievement_id = ?) AS o
+     FROM (SELECT hardcore AS hc, progress_current AS cur, progress_total AS tot FROM unlocks WHERE achievement_id = ?) AS o
      WHERE achievement_id = ?`
-  ).run(drop, keep)
+  ).run(at, ownAt, own.length > 0 ? null : k.device, drop, keep)
 }
 
 interface GameFields {
@@ -164,7 +176,8 @@ function mergeFields(db: Db, keep: number, drop: number): void {
   // a capa escolhida pelo jogador ganha (o ficheiro continua a chamar-se pelo id antigo, que não volta a ser usado)
   const custom = [k.cover, d.cover].find((c) => isCustomCover(c))
   db.prepare(
-    `UPDATE games SET cover_url = ?, preferred_platform = ?, chosen_platform = ?, exe_path = ?, exe_manual = ?, launch_args = ?, installed = ? WHERE id = ?`
+    `UPDATE games SET cover_url = ?, preferred_platform = ?, chosen_platform = ?, exe_path = ?, exe_manual = ?, launch_args = ?, installed = ?,
+       device = CASE WHEN (SELECT device FROM games WHERE id = ?) IS NOT NULL THEN device END WHERE id = ?`
   ).run(
     custom ?? (k.cover || d.cover),
     (k.installed === 0 && d.installed === 1 ? d.preferred : null) ?? k.preferred ?? d.preferred,
@@ -173,6 +186,7 @@ function mergeFields(db: Db, keep: number, drop: number): void {
     exe.manual,
     exe.args ?? other.args,
     Math.max(k.installed, d.installed),
+    drop,
     keep
   )
 }

@@ -49,6 +49,8 @@ const SEEN_EVERY_S = 30
  * esteve suspenso (ou a app parada): o tempo desse intervalo não conta como tempo de jogo.
  */
 export const SLEEP_GAP_S = 600
+/** Sem aviso de que acordou ao fim deste tempo, volta-se a ler na mesma. */
+const WAKE_LOST_S = 30
 
 const LAUNCH_TIMEOUT_MS = 120_000
 /** Sem jogos vigiados, a lista de processos (PowerShell, caro) só é lida de 30 em 30 s. */
@@ -70,7 +72,8 @@ const NOT_THE_GAME = new Set([
 ])
 
 function notTheGame(p: ProcInfo): boolean {
-  return NOT_THE_GAME.has(p.name.toLowerCase()) || (!!p.path && NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))
+  // em Linux os mesmos programas não acabam em .exe
+  return NOT_THE_GAME.has(p.name.toLowerCase()) || NOT_THE_GAME.has(`${p.name.toLowerCase()}.exe`) || (!!p.path && NOT_THE_GAME.has(path.win32.basename(p.path).toLowerCase()))
 }
 
 function norm(p: string): string {
@@ -142,6 +145,10 @@ export class SessionWatcher {
   private lastScan = Number.NEGATIVE_INFINITY
   /** segundos da última leitura dos processos com sessões abertas */
   private lastTickSec: number | null = null
+  /** quando o sistema avisou que ia suspender (null = acordado) */
+  private asleepSec: number | null = null
+  /** acordou desde a última leitura */
+  private wasAsleep = false
 
   constructor(private deps: SessionWatcherDeps) {}
 
@@ -182,6 +189,17 @@ export class SessionWatcher {
     return this.watched.size > 0
   }
 
+  /** O aparelho vai suspender: até acordar não se lê nada, para a pausa começar na última leitura. */
+  suspended(): void {
+    this.asleepSec = Math.floor(this.deps.now() / 1000)
+  }
+
+  /** O aparelho acordou: o tempo desde a última leitura foi pausa, por curta que seja. */
+  resumed(): void {
+    this.asleepSec = null
+    this.wasAsleep = true
+  }
+
   /**
    * Lê os processos e atualiza as sessões. Sem jogos vigiados, só lê de 30 em 30 s, à procura de
    * jogos abertos fora do Gambit; `scan: true` procura já (ao abrir o quick overlay).
@@ -189,6 +207,11 @@ export class SessionWatcher {
   async tick(opts: { scan?: boolean } = {}): Promise<void> {
     try {
       const startMs = this.deps.now()
+      if (this.asleepSec !== null) {
+        if (startMs / 1000 - this.asleepSec < WAKE_LOST_S) return
+        // o aviso de acordar perdeu-se (ou nem chegou a suspender)
+        this.resumed()
+      }
       const canScan = !!this.deps.installedDirs
       const scanDue = canScan && (opts.scan === true || startMs - this.lastScan >= AUTO_SCAN_MS)
       if (this.watched.size === 0 && !scanDue) return
@@ -201,7 +224,8 @@ export class SessionWatcher {
       const nowMs = this.deps.now()
       const nowSec = Math.floor(nowMs / 1000) // a BD guarda segundos
       // PC suspenso com o jogo aberto: as sessões abertas acabam na última leitura antes da pausa
-      const pausedAt = this.lastTickSec !== null && nowSec - this.lastTickSec > SLEEP_GAP_S ? this.lastTickSec : null
+      const pausedAt = this.lastTickSec !== null && (this.wasAsleep || nowSec - this.lastTickSec > SLEEP_GAP_S) ? this.lastTickSec : null
+      this.wasAsleep = false
       this.lastTickSec = nowSec
       // só as sessões que já vinham de antes da pausa (as que abrem nesta leitura começam agora)
       const openBefore = new Set<number>()

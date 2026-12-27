@@ -157,6 +157,35 @@ describe('SessionWatcher', () => {
     expect(closed).toEqual([gameId])
   })
 
+  it('uma pausa curta avisada pelo sistema também não conta, mesmo que se perca o aviso de acordar', async () => {
+    w.watch(gameId, 'C:\\Games\\DS')
+    procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
+    await w.tick()
+    await play(60_000)
+    w.suspended()
+    nowMs += 4_000
+    await w.tick() // ainda não adormeceu: não se lê
+    nowMs += 296_000
+    w.resumed()
+    await w.tick()
+    await play(60_000)
+    w.suspended()
+    nowMs += 240_000 // sem aviso de acordar
+    await w.tick()
+    await play(30_000)
+    procs = []
+    await w.tick()
+    expect(repo.totalSeconds(db, gameId)).toBe(60 + 60 + 30)
+  })
+  it('em Linux, o relatório de erros do jogo não o mantém aberto', async () => {
+    w.watch(gameId, '/home/deck/Games/DS')
+    procs = [{ pid: 1, name: 'ds', path: '/home/deck/Games/DS/ds' }, { pid: 2, name: 'crashpad_handler', path: '/home/deck/Games/DS/crashpad_handler' }]
+    await w.tick()
+    procs = procs.slice(1)
+    nowMs += 5_000
+    await w.tick()
+    expect(closed).toEqual([gameId])
+  })
   it('PC suspenso e o jogo já fechado ao acordar: a sessão acaba antes da pausa', async () => {
     w.watch(gameId, 'C:\\Games\\DS')
     procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]

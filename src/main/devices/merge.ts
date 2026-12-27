@@ -30,6 +30,8 @@ interface SharedAchievement {
   rarity: number | null
   xp: number
   save: string | null
+  /** da lista "por confirmar" (jogo sem loja, confirmada pelo save): não conta para a percentagem do jogo */
+  fallback?: true
   /** quando, progresso (atual e total) e hardcore; null = por desbloquear */
   unlock: [at: number, current: number | null, total: number | null, hardcore: number] | null
 }
@@ -77,12 +79,12 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
     `SELECT game_id AS gameId, COALESCE(device, '') AS origin, COALESCE(remote_id, id) AS id, started_at AS s, ended_at AS e
      FROM sessions WHERE ended_at IS NOT NULL ORDER BY started_at, id`
   ).all() as { gameId: number; origin: string; id: number; s: number; e: number }[])
-  type A = Omit<SharedAchievement, 'unlock'> & { gameId: number; at: number | null; current: number | null; total: number | null; hardcore: number | null }
+  type A = Omit<SharedAchievement, 'unlock' | 'fallback'> & { gameId: number; fallback: number; at: number | null; current: number | null; total: number | null; hardcore: number | null }
   const achievements = groupBy(db.prepare(
     `SELECT a.game_id AS gameId, a.origin, a.platform, a.api_name AS code, a.name, a.description AS text, a.icon_url AS icon,
-            a.rarity_pct AS rarity, a.xp, a.save_state AS save, u.unlocked_at AS at, u.progress_current AS current, u.progress_total AS total, u.hardcore
+            a.rarity_pct AS rarity, a.xp, a.save_state AS save, a.fallback, u.unlocked_at AS at, u.progress_current AS current, u.progress_total AS total, u.hardcore
      FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
-     WHERE a.fallback = 0 OR a.save_state = 'confirmed' ORDER BY a.api_name, a.origin`
+     WHERE a.fallback = 0 OR a.game_id IN (SELECT game_id FROM achievements WHERE fallback = 1 AND save_state = 'confirmed') ORDER BY a.api_name, a.origin`
   ).all() as A[])
   const minutes = new Map((db.prepare('SELECT platform, platform_game_id AS id, playtime_minutes AS m FROM game_platforms').all() as { platform: string; id: string; m: number | null }[])
     .map((r) => [`${r.platform}:${r.id}`, r.m]))
@@ -103,7 +105,7 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
       system: emu ? parseEmuLinkId(emu.platformGameId)?.system ?? null : null,
       sessions: played.map((s) => [s.origin, s.id, s.s, s.e]),
       achievements: sent.map((a) => ({
-        origin: a.origin, platform: a.platform, code: a.code, name: a.name, text: a.text, icon: https(a.icon), rarity: a.rarity, xp: a.xp, save: a.save,
+        origin: a.origin, platform: a.platform, code: a.code, name: a.name, text: a.text, icon: https(a.icon), rarity: a.rarity, xp: a.xp, save: a.save, ...(a.fallback === 1 && { fallback: true as const }),
         unlock: a.at === null ? null : [a.at, a.current, a.total, a.hardcore ?? 0]
       }))
     })
@@ -196,13 +198,15 @@ function mergeAchievements(db: Db, gameId: number, g: SharedGame, from: string, 
     let id = twin?.id
     if (id === undefined) {
       if (a.origin !== 'app' && ownList) continue
-      id = repo.upsertAchievement(db, { gameId, origin: a.origin, platform: a.platform, apiName: a.code, name: a.name, description: a.text, iconUrl: https(a.icon), rarityPct: a.rarity, xp: a.xp })
+      id = repo.upsertAchievement(db, { gameId, origin: a.origin, platform: a.platform, apiName: a.code, name: a.name, description: a.text, iconUrl: https(a.icon), rarityPct: a.rarity, xp: a.xp, fallback: a.fallback })
       db.prepare('UPDATE achievements SET device = ?, save_state = ? WHERE id = ?').run(from, a.save, id)
     }
+    // estava "por confirmar" e no outro aparelho já é a lista da loja: passa toda, também o que falta desbloquear
+    if (twin?.fallback === 1 && !a.fallback) db.prepare('UPDATE achievements SET fallback = 0, platform = ? WHERE id = ?').run(a.platform, id)
     if (!a.unlock) continue
     const [at, current, total, hardcore] = a.unlock
-    // estava "por confirmar" e o outro aparelho tem-na confirmada pela loja
-    if (twin?.fallback === 1) db.prepare('UPDATE achievements SET fallback = 0, platform = ? WHERE id = ?').run(a.platform, id)
+    // confirmada pelo save no outro aparelho: aqui também conta como confirmada
+    if (twin?.fallback === 1 && a.fallback && a.save === 'confirmed') db.prepare("UPDATE achievements SET save_state = 'confirmed' WHERE id = ?").run(id)
     if (twin && twin.at !== null) {
       // vale a data mais antiga; a de cá fica guardada para se poder desfazer
       if (at < twin.at) db.prepare('UPDATE unlocks SET own_at = CASE WHEN device IS NULL THEN COALESCE(own_at, unlocked_at) END, unlocked_at = ? WHERE achievement_id = ?').run(at, id)
@@ -273,6 +277,8 @@ export function undoImports(db: Db, nowSec: number): void {
     const feed = lastFeed(db)
     db.prepare('DELETE FROM sessions WHERE device IS NOT NULL').run()
     db.prepare('DELETE FROM unlocks WHERE device IS NOT NULL').run()
+    // o que só o save do outro aparelho confirmou volta a estar por confirmar
+    db.prepare("UPDATE achievements SET save_state = NULL WHERE fallback = 1 AND save_state = 'confirmed' AND id NOT IN (SELECT achievement_id FROM unlocks)").run()
     db.prepare('UPDATE unlocks SET unlocked_at = own_at, own_at = NULL WHERE own_at IS NOT NULL').run()
     db.prepare('DELETE FROM challenges WHERE device IS NOT NULL').run()
     db.prepare('DELETE FROM achievements WHERE device IS NOT NULL AND id NOT IN (SELECT achievement_id FROM unlocks)').run()
