@@ -3,7 +3,7 @@ import { formatCode } from '../../../shared/mobile/crypto'
 import { Row, Rows, rowButton } from '../components/SettingRows'
 import { SectionTitle } from '../components/ui'
 import { api } from '../data'
-import { DEVICE_PROBLEMS, deviceKind, deviceName, previewLines, useDevices } from '../devices'
+import { codeProblem, DEVICE_PROBLEMS, deviceKind, deviceName, previewLines, useDevices } from '../devices'
 import { fmtAgo } from '../format'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
@@ -64,7 +64,7 @@ export function DevicesSection(): JSX.Element | null {
             </label>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button type="submit" className="ag-btn" disabled={busy || !code.trim()} style={rowButton(t, 'principal')}>{busy ? 'A procurar…' : 'Continuar'}</button>
-              {button('Cancelar', stopTyping, 'texto')}
+              {button('Cancelar', () => { stopTyping(); run(() => api().cancelDeviceLink()) }, 'texto')}
             </div>
           </form>
         ) : (
@@ -108,7 +108,7 @@ export function DevicesSection(): JSX.Element | null {
             )}
           </Row>
         )}
-        {view.problem && <p role="alert" style={{ margin: 0, padding: '12px 18px', fontSize: 13, color: t.warn, background: t.warnSoft }}>{DEVICE_PROBLEMS[view.problem]}</p>}
+        {view.problem && <p role="alert" style={{ margin: 0, padding: '12px 18px', fontSize: 13, color: t.warn, background: t.warnSoft }}>{typing && !linked && !preview ? codeProblem(view.problem) : DEVICE_PROBLEMS[view.problem]}</p>}
       </Rows>
     </section>
   )

@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.28.2',
+    items: [
+      'Ligar o PC à Steam Deck aguenta melhor uma rede fraca: se a internet falhar a meio, o mesmo código continua a servir.',
+      'O que jogas num aparelho aparece mais depressa no outro: a app troca os dados quando a Steam Deck acorda e quando voltas à janela do Ourox.',
+      'Um pedido sem resposta já não deixa os botões de Aparelhos presos, e um aparelho com problemas já não pára a troca com os outros.'
+    ]
+  },
+  {
     version: '0.28.1',
     items: [
       'O mesmo Ourox no PC e na Steam Deck: as horas, as conquistas e o nível ficam iguais nos dois. No PC, abre Definições › Aparelhos e carrega em Mostrar código. Na Steam Deck, escreve-o em Big Picture › Definições › Ligar a outro aparelho.',

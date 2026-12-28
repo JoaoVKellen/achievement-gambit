@@ -20,6 +20,9 @@ export interface DeviceClient {
   claim(pairingId: string): Promise<Reply<string | null>>
 }
 
+/** Um pedido preso (a rede mudou, ou o aparelho suspendeu a meio) não pode segurar os que estão na fila atrás dele. */
+export const withTimeout = (http: ProfileFetch, ms = 30_000): ProfileFetch => (url, init) => http(url, { ...init, signal: AbortSignal.timeout(ms) })
+
 export function createDeviceClient(site: string, http: ProfileFetch): DeviceClient {
   const base = `${site.replace(/\/+$/, '')}/v1`
   type Got = Awaited<ReturnType<ProfileFetch>>

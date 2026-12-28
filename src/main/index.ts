@@ -73,7 +73,7 @@ import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
 import { MobileService } from './mobile/service'
 import { DeviceService } from './devices/service'
-import { createDeviceClient } from './devices/client'
+import { createDeviceClient, withTimeout } from './devices/client'
 import { backupDb } from './db/backup'
 import { createMobileClient } from './mobile/client'
 import { buildSnapshot } from './mobile/snapshot'
@@ -109,7 +109,8 @@ const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** Descobrir: vê de 30 em 30 min se já passaram as 6 h de validade (lista, promoções, preços e alertas) */
 const DISCOVER_CHECK_MS = 30 * 60 * 1000
 const WATCH_INTERVAL_MS = 5000
-const DEVICE_SYNC_MS = 5 * 60 * 1000
+/** ao acordar, o Wi-Fi demora uns segundos a voltar */
+const WAKE_NETWORK_MS = 10_000
 const ACTIVITY_INTERVAL_MS = 1500
 /** Durante o jogo, as conquistas da Steam (e as regras de save) são lidas de 2 em 2 minutos. */
 const LIVE_SYNC_INTERVAL_MS = 2 * 60 * 1000
@@ -249,7 +250,7 @@ function startMobile(store: SecretStore): MobileService {
     store,
     cipher: electronCipher,
     site: PROFILE_SERVER_URL,
-    client: createMobileClient(PROFILE_SERVER_URL, storeFetch),
+    client: createMobileClient(PROFILE_SERVER_URL, withTimeout(storeFetch)),
     async build() {
       const last = [...cards(db)].sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0]
       const art = last?.steamAppId ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${last.steamAppId}/header.jpg` : last?.coverUrl
@@ -275,7 +276,7 @@ function startDevices(store: SecretStore): DeviceService {
     db,
     store,
     cipher: electronCipher,
-    client: createDeviceClient(PROFILE_SERVER_URL, storeFetch),
+    client: createDeviceClient(PROFILE_SERVER_URL, withTimeout(storeFetch)),
     me: { name: hostname().slice(0, 40) || (LINUX ? 'Steam Deck' : 'PC'), kind: LINUX ? 'deck' : 'pc' },
     backup: () => void backupDb(db, join(app.getPath('userData'), 'copias'), 'antes-de-ligar', Date.now()),
     now: Date.now,
@@ -284,8 +285,12 @@ function startDevices(store: SecretStore): DeviceService {
   })
   const run = (): void => void svc.sync().catch((e) => console.warn('Aparelhos: troca falhou', e))
   run()
-  setInterval(run, DEVICE_SYNC_MS)
+  setInterval(() => void svc.tick().catch((e) => console.warn('Aparelhos: troca falhou', e)), 60_000)
   return svc
+}
+/** Ao voltar à janela ou ao acordar: o que se jogou no outro aparelho entretanto aparece logo. */
+function syncDevicesSoon(): void {
+  void devices?.soon().catch((e) => console.warn('Aparelhos: troca falhou', e))
 }
 let activities: ActivityTracker
 
@@ -343,6 +348,7 @@ function createWindow(): BrowserWindow {
     if (isAllowedExternal(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
+  win.on('focus', syncDevicesSoon)
   win.webContents.on('will-navigate', (event, url) => {
     if (isOwnOrigin(url)) return
     event.preventDefault()
@@ -692,7 +698,7 @@ function startBackground(): void {
   setInterval(() => void watchTick(), WATCH_INTERVAL_MS)
   // suspender com o jogo aberto (o normal na Steam Deck) não é tempo de jogo
   powerMonitor.on('suspend', () => watcher?.suspended())
-  powerMonitor.on('resume', () => { watcher?.resumed(); void watchTick() })
+  powerMonitor.on('resume', () => { watcher?.resumed(); void watchTick(); setTimeout(syncDevicesSoon, WAKE_NETWORK_MS) })
 
   // os fixos escondem-se quando o jogo não está à frente (sem esta leitura, ficam à vista como antes)
   void loadForegroundPid().then((foregroundPid) => {

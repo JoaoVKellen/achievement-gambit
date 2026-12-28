@@ -12,8 +12,13 @@ export const DEVICE_PROBLEMS: Record<NonNullable<DevicesView['problem']>, string
   cheio: 'Já tens cinco aparelhos ligados. Tira um para ligares outro.',
   versao: 'O outro aparelho tem uma versão mais nova do Ourox. Atualiza este para continuarem iguais.',
   removido: 'Este aparelho já não está ligado aos outros. O histórico que já tinha juntado ficou cá.',
+  dados: 'Não deu para juntar os dados do outro aparelho, e nada mudou neste. Atualiza o Ourox nos dois e tenta outra vez.',
   copia: 'Não deu para guardar a cópia de segurança, por isso nada mudou. Vê se há espaço no disco.'
 }
+
+/** Enquanto se escreve o código ninguém volta a tentar por nós, e o mesmo código continua a servir. */
+export const codeProblem = (p: NonNullable<DevicesView['problem']>): string =>
+  p === 'rede' ? 'Não foi possível falar com o servidor. Confirma a internet e carrega outra vez em Continuar, com o mesmo código.' : DEVICE_PROBLEMS[p]
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 

@@ -10,7 +10,7 @@ export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | '
 /** Como o Fetch das lojas, mas também envia e recebe bytes (as imagens do perfil). */
 export type ProfileFetch = (
   url: string,
-  init?: Omit<NonNullable<Parameters<Fetch>[1]>, 'body'> & { body?: string | Uint8Array<ArrayBuffer> }
+  init?: Omit<NonNullable<Parameters<Fetch>[1]>, 'body'> & { body?: string | Uint8Array<ArrayBuffer>; signal?: AbortSignal }
 ) => Promise<Awaited<ReturnType<Fetch>> & { arrayBuffer?(): Promise<ArrayBuffer> }>
 
 export type PutResult = 'ok' | 'cedo' | 'sem-sessao' | 'erro'
