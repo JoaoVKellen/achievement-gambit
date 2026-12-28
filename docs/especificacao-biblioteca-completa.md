@@ -1,10 +1,10 @@
-# Achievement Gambit: biblioteca completa (especificação)
+# Ourox: biblioteca completa (especificação)
 
 Dec 20, 2026 · @João Kellen
 
 ## Visão e objetivos
 
-A biblioteca do Achievement Gambit passa a mostrar todos os jogos que o João tem em cada loja, instalados ou não, ligando a conta de cada loja à app uma única vez.
+A biblioteca do Ourox passa a mostrar todos os jogos que o João tem em cada loja, instalados ou não, ligando a conta de cada loja à app uma única vez.
 
 **Porquê:** na fase 1, os jogos não instalados só aparecem para a Steam, porque é a única loja com uma API oficial que dá a lista da conta. As outras lojas só mostram essa lista a quem inicia sessão.
 
@@ -63,7 +63,7 @@ Nenhuma destas lojas tem uma API pública para isto: a app usa o mesmo login e o
 
 A app nunca toca na palavra-passe: o João escreve-a apenas na página oficial da loja, e a app guarda só a autorização que a loja devolve, cifrada como a chave da Steam.
 
-- **Janela de login isolada:** abre só o domínio oficial de cada loja (`auth.gog.com`, `epicgames.com`, `connect.ubisoft.com`, `accounts.ea.com`), numa sessão separada da app, sem acesso ao `window.gambit`. Qualquer navegação para fora desses domínios é bloqueada.
+- **Janela de login isolada:** abre só o domínio oficial de cada loja (`auth.gog.com`, `epicgames.com`, `connect.ubisoft.com`, `accounts.ea.com`), numa sessão separada da app, sem acesso ao `window.ourox`. Qualquer navegação para fora desses domínios é bloqueada.
 - **Apanhar a autorização:** a app lê apenas o código ou bilhete no endereço final do login; não lê o conteúdo das páginas nem os campos do formulário.
 - **Guardar:** cada autorização fica cifrada com o `safeStorage` do Windows, num ficheiro por loja. Nunca em texto simples, nunca nos registos, nunca enviada à interface.
 - **Sessão da janela apagada:** depois de apanhar a autorização, os cookies da janela de login são limpos.

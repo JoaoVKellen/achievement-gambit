@@ -147,7 +147,7 @@ export function isInstalled(db: Db, gameId: number): boolean {
   return r?.installed === 1
 }
 
-/** Pastas dos jogos instalados (uma por loja), para reconhecer jogos abertos fora do Gambit. */
+/** Pastas dos jogos instalados (uma por loja), para reconhecer jogos abertos fora do Ourox. */
 export function installedGameDirs(db: Db): { gameId: number; dir: string }[] {
   return db.prepare(
     `SELECT gp.game_id AS gameId, gp.install_dir AS dir FROM game_platforms gp JOIN games g ON g.id = gp.game_id

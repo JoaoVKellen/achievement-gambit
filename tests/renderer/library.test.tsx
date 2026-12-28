@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Settings } from '../../src/renderer/src/screens/Settings'
 import { Library } from '../../src/renderer/src/screens/Library'
 import { LaunchProvider } from '../../src/renderer/src/launch'
+import { readLibraryView, saveLibraryView } from '../../src/renderer/src/libraryViewPref'
 import { game, installFakeApi } from './fakeApi'
 
 describe('Library', () => {
@@ -77,12 +78,20 @@ describe('Vistas da Biblioteca', () => {
     expect(await screen.findAllByTestId('view-caixa')).toHaveLength(1)
   })
 
+  it('a vista guardada com o nome antigo da app continua a valer', () => {
+    localStorage.clear()
+    localStorage.setItem('gambit-biblioteca-vista', 'disco')
+    expect(readLibraryView()).toBe('disco')
+    saveLibraryView('caixa')
+    expect(readLibraryView()).toBe('caixa')
+  })
+
   it('desenha capa, caixa, disco/cartucho e logótipo com a vista já guardada', async () => {
     const snes = { ...game, id: 2, name: 'Mario', platforms: ['emulacao'], steamAppId: null, coverUrl: null, emulation: { system: 'snes', systemShort: 'SNES', emulator: null, path: 'x' }, art: { tall: 'https://cdn2.steamgriddb.com/grid/a.png' } }
     const semArte = { ...game, id: 3, name: 'Sem Arte', platforms: ['native'], steamAppId: null, coverUrl: null }
     installFakeApi({ getLibrary: vi.fn(async () => [{ ...game, id: 1 }, snes, semArte] as never) })
     const show = (v: string): (() => void) => {
-      localStorage.setItem('gambit-biblioteca-vista', v)
+      localStorage.setItem('ourox-biblioteca-vista', v)
       return render(<LaunchProvider><Library onOpenGame={() => undefined} /></LaunchProvider>).unmount
     }
     let close = show('capa')

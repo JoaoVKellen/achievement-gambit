@@ -356,7 +356,7 @@ export interface LifeMark { kind: 'first' | 'complete' | 'count' | 'perfect'; at
 
 /** Quick overlay (Ctrl+Shift+G por cima do jogo). */
 export interface OverlayView {
-  /** jogo aberto (pelo Gambit, pela loja ou por atalho); se nenhum estiver aberto, o último jogado */
+  /** jogo aberto (pelo Ourox, pela loja ou por atalho); se nenhum estiver aberto, o último jogado */
   game: { id: number; name: string; steamAppId: number | null; coverUrl: string | null } | null
   /** há uma sessão aberta neste momento */
   running: boolean
@@ -1034,7 +1034,7 @@ export interface DevicesPreview {
   levelAfter: number
 }
 
-export interface GambitApi {
+export interface OuroxApi {
   getDevices(): Promise<DevicesView>
   /** troca já o que houver de novo com os outros aparelhos */
   syncDevices(): Promise<DevicesView>
@@ -1210,7 +1210,7 @@ export interface GambitApi {
   getDiscordChat(friendId: string): Promise<ChatMessage[]>
   sendDiscordMessage(friendId: string, text: string): Promise<SendMessageResult>
   getFriendProfile(friendId: string): Promise<FriendProfile | null>
-  /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Gambit ou não partilhar. Falha se o servidor não responder */
+  /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Ourox ou não partilhar. Falha se o servidor não responder */
   getFriendPage(friendId: string): Promise<FriendPage | null>
   setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
@@ -1350,13 +1350,13 @@ export type FriendStatus = 'online' | 'idle' | 'dnd' | 'offline'
 export interface DiscordSettings {
   /** mostrar o jogo no Discord (Rich Presence) */
   presence: boolean
-  /** partilhar o perfil Gambit com os amigos (servidor de perfis) */
+  /** partilhar o perfil Ourox com os amigos (servidor de perfis) */
   shareProfile: boolean
   /** aviso de mensagens novas */
   notifyMessages: boolean
 }
 
-/** Perfil Gambit de um amigo, como o servidor de perfis o guarda. */
+/** Perfil Ourox de um amigo, como o servidor de perfis o guarda. */
 export interface FriendProfile {
   discordId: string
   discordName: string
@@ -1377,9 +1377,9 @@ export interface FriendView {
   name: string
   avatarUrl: string | null
   status: FriendStatus
-  /** jogo aberto no Gambit do amigo (só amigos com o Gambit e a partilha ligada) */
+  /** jogo aberto no Ourox do amigo (só amigos com o Ourox e a partilha ligada) */
   playing: { name: string; since: number } | null
-  hasGambit: boolean
+  hasOurox: boolean
 }
 
 export interface DiscordView {
@@ -1555,6 +1555,6 @@ export const INVOKE_METHODS = [
 
 export type InvokeMethod = (typeof INVOKE_METHODS)[number]
 
-export const channelOf = (m: InvokeMethod): string => `gambit:${m}`
-export const DATA_CHANGED_CHANNEL = 'gambit:data-changed'
-export const OVERLAY_EVENT_CHANNEL = 'gambit:overlay-event'
+export const channelOf = (m: InvokeMethod): string => `ourox:${m}`
+export const DATA_CHANGED_CHANNEL = 'ourox:data-changed'
+export const OVERLAY_EVENT_CHANNEL = 'ourox:overlay-event'

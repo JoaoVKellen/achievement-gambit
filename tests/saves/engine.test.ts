@@ -155,7 +155,7 @@ describe('motor das regras de save', () => {
   it('conquista confirmada pelo save conta para o XP no ciclo', async () => {
     seedGame()
     const fs = fakeFs({ 'C:\\Users\\joao\\AppData\\Roaming\\Estudio\\Jogo\\1\\progress.json': '{"chapter":4}' })
-    const dir = 'C:\\Users\\joao\\AppData\\Roaming\\achievement-gambit\\regras-de-save'
+    const dir = 'C:\\Users\\joao\\AppData\\Roaming\\Ourox\\regras-de-save'
     const fs2 = fakeFs({
       'C:\\Users\\joao\\AppData\\Roaming\\Estudio\\Jogo\\1\\progress.json': '{"chapter":4}',
       [`${dir}\\jogo.json`]: JSON.stringify(PACK)

@@ -1,4 +1,4 @@
-# Servidor de perfis do Gambit. Publicado pelo workflow "Servidor de perfis" com os segredos
+# Servidor de perfis do Ourox. Publicado pelo workflow "Servidor de perfis" com os segredos
 # CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID do repositório.
 name = "perfis-gambit"
 main = "worker.ts"

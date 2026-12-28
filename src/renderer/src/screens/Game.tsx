@@ -153,7 +153,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               Mudar imagem
             </button>
           )}
-          {game.steamAppId === null && game.coverUrl?.startsWith('gambit-capa:') && (
+          {game.steamAppId === null && game.coverUrl?.startsWith('ourox-capa:') && (
             <button type="button"
               onClick={() => { setCoverNote(null); void api().setGameCover(game.id, 'automatica').catch(() => undefined) }}
               style={{ height: 46, padding: '0 20px', border: '1px solid rgba(255,255,255,0.4)', borderRadius: rad(999), background: 'transparent', color: '#FFFFFF', font: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>

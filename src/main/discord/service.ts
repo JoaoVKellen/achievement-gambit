@@ -32,7 +32,7 @@ export interface DiscordServiceDeps {
   server: ProfileServer | null
   /** milissegundos */
   now(): number
-  /** o perfil Gambit atual, para partilhar */
+  /** o perfil Ourox atual, para partilhar */
   buildProfile(): ProfilePayload
   /** a página do perfil (personalização, imagens pequenas e secções), para os amigos verem o perfil inteiro */
   buildPage?(): FriendPage
@@ -183,7 +183,7 @@ export class DiscordService {
       ? this.deps.social.friends().map((f) => {
           const p = this.friendProfiles.get(f.id)
           const fresh = p?.playing && f.status !== 'offline' && now - p.updatedAt < PLAYING_STALE_MS ? p.playing : null
-          return { id: f.id, name: f.name, avatarUrl: f.avatarUrl, status: f.status, playing: fresh, hasGambit: !!p }
+          return { id: f.id, name: f.name, avatarUrl: f.avatarUrl, status: f.status, playing: fresh, hasOurox: !!p }
         })
       : []
     const rank = (f: FriendView): number => (f.playing ? 0 : f.status === 'offline' ? 2 : 1)
@@ -350,7 +350,7 @@ export class DiscordService {
   }
 
   /**
-   * a página do perfil de um amigo (o perfil inteiro); null se não tiver o Gambit, não partilhar ou
+   * a página do perfil de um amigo (o perfil inteiro); null se não tiver o Ourox, não partilhar ou
    * tiver uma versão antiga. Falha quando não se consegue saber: quem mostra não pode tomar isso por "nada escondido".
    */
   async friendPage(id: string): Promise<FriendPage | null> {

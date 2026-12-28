@@ -1,7 +1,5 @@
 # Ourox
 
-> Chamava-se Achievement Gambit até à versão 0.20.0.
-
 App local para Windows e Steam Deck que deteta os teus jogos (Steam, Epic, EA app, Ubisoft Connect e GOG), lança-os pelo launcher original, recolhe as conquistas da Steam e converte tudo em XP, níveis e distintivos.
 
 ## Desenvolvimento

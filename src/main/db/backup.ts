@@ -5,7 +5,7 @@ import { openReadOnly, type Db } from './database'
 /** Cópia inteira da base de dados, lida de volta para confirmar que está boa. Lança se não estiver. */
 export function backupDb(db: Db, dir: string, label: string, nowMs: number): string {
   mkdirSync(dir, { recursive: true })
-  const path = join(dir, `gambit-${label}-${new Date(nowMs).toISOString().replace(/[:.]/g, '-')}.db`)
+  const path = join(dir, `ourox-${label}-${new Date(nowMs).toISOString().replace(/[:.]/g, '-')}.db`)
   db.prepare('VACUUM INTO ?').run(path)
   const count = (d: Db): number => (d.prepare('SELECT COUNT(*) AS n FROM games').get() as { n: number }).n
   const copy = openReadOnly(path)

@@ -1,7 +1,7 @@
 /**
- * Servidor de perfis do Gambit (Cloudflare Worker + KV).
+ * Servidor de perfis do Ourox (Cloudflare Worker + KV).
  *
- * Cada pessoa guarda o seu perfil Gambit com a chave do ID do Discord. Para escrever, a app manda
+ * Cada pessoa guarda o seu perfil Ourox com a chave do ID do Discord. Para escrever, a app manda
  * o acesso do Discord e o servidor pergunta ao Discord quem é: ninguém escreve o perfil de outra pessoa.
  * Para ler, é preciso ter sessão do Discord e ser amigo do dono: junto com o perfil, a app do dono manda
  * a sua lista de amigos do Discord, cifrada com friendKey (o servidor não fica a saber os IDs), e o perfil
@@ -252,7 +252,7 @@ async function canRead(env: Env, ownerId: string, readerId: string): Promise<boo
 
 export async function handle(req: Request, env: Env, deps: Deps): Promise<Response> {
   const url = new URL(req.url)
-  if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'perfis-gambit' })
+  if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'ourox' })
   if (!url.pathname.startsWith('/v1/')) return json(404, { erro: 'nao-existe' })
   if (url.pathname.startsWith('/v1/movel/')) return routeMobile(req, env)
   if (url.pathname.startsWith('/v1/aparelhos/')) return routeDevices(req, env)

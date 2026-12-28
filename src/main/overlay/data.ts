@@ -6,7 +6,7 @@ interface GameRow { id: number; name: string; steamAppId: number | null; coverUr
 /**
  * Dados do quick overlay: o jogo aberto (ou o último jogado), o que se ganhou nesta sessão e a
  * conquista que falta mais fácil (o atalho é preenchido pela ipc). `runningIds`: jogos com sessão
- * aberta segundo o vigia de processos (lançados pelo Gambit ou encontrados abertos).
+ * aberta segundo o vigia de processos (lançados pelo Ourox ou encontrados abertos).
  */
 export function overlayView(db: Db, runningIds: number[]): OverlayView {
   const open = db.prepare(

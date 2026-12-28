@@ -37,7 +37,7 @@ const run = (): number => mergeDuplicateGames(db, { backupDir: join(dir, 'copias
 const backups = (): string[] => { try { return readdirSync(join(dir, 'copias')) } catch { return [] } }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'gambit-dup-'))
+  dir = mkdtempSync(join(tmpdir(), 'ourox-dup-'))
   db = openDatabase(join(dir, 'gambit.db'))
   logs.length = 0
 })
@@ -145,14 +145,14 @@ describe('o que passa para o jogo que fica', () => {
 
   it('instalação, executável à mão, argumentos, loja lembrada e capa', () => {
     const a = game('Jogo', [['epic', 'e']], { cover: 'https://loja/capa.jpg' })
-    const b = game('Jogo™', [['native', 'd:\\jogos\\jogo', 'D:\\Jogos\\Jogo']], { cover: 'gambit-capa://jogo/2?v=1' })
+    const b = game('Jogo™', [['native', 'd:\\jogos\\jogo', 'D:\\Jogos\\Jogo']], { cover: 'ourox-capa://jogo/2?v=1' })
     repo.setManualExe(db, b, 'D:\\Jogos\\Jogo\\j.exe')
     repo.setLaunchArgs(db, b, '-dx11')
     repo.setChosenPlatform(db, b, 'native')
     run()
     const g = repo.listGames(db)[0]
     expect(g).toMatchObject({
-      id: a, installed: true, exePath: 'D:\\Jogos\\Jogo\\j.exe', preferredPlatform: 'native', chosenPlatform: 'native', coverUrl: 'gambit-capa://jogo/2?v=1'
+      id: a, installed: true, exePath: 'D:\\Jogos\\Jogo\\j.exe', preferredPlatform: 'native', chosenPlatform: 'native', coverUrl: 'ourox-capa://jogo/2?v=1'
     })
     expect(repo.nativeOptions(db, a)).toEqual({ exeManual: true, launchArgs: '-dx11' })
   })
@@ -202,7 +202,7 @@ describe('cópia de segurança', () => {
     game('Jogo', [['steam', '1']])
     session(game('Jogo™', [['gog', 'g']]), 0, 60)
     run()
-    expect(backups()).toEqual(['gambit-antes-de-juntar-2026-12-22T17-00-00-000Z.db'])
+    expect(backups()).toEqual(['ourox-antes-de-juntar-2026-12-22T17-00-00-000Z.db'])
     const old = openDatabase(join(dir, 'copias', backups()[0]))
     expect(repo.listGames(old).map((g) => g.name)).toEqual(['Jogo', 'Jogo™'])
     old.close()

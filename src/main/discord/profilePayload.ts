@@ -8,7 +8,7 @@ import { FRIEND_PAGE_LIMITS, type FriendPage } from '../../shared/friendPage'
 import { parseProfileCustom, shelfOrder } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
 
-/** O perfil Gambit que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
+/** O perfil Ourox que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
 export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
   const p = profileView(db)
   const page = profilePageView(db, { now: Math.floor(nowMs / 1000), running: null })

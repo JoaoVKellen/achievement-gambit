@@ -3,7 +3,7 @@ export interface KoffiProtos {
   proto: (...args: never[]) => unknown
 }
 
-const PATCHED = Symbol.for('gambit.koffi.protoOnce')
+const PATCHED = Symbol.for('ourox.koffi.protoOnce')
 
 /**
  * A @discordkit/native 0.4.0 declara o mesmo tipo de callback mais do que uma vez: MessageCallback
@@ -41,7 +41,7 @@ export interface KoffiLoader {
  */
 export const VOID_STRING_GETTERS = ['Discord_UserHandle_Username', 'Discord_UserHandle_DisplayName']
 
-const LOAD_PATCHED = Symbol.for('gambit.koffi.voidGetters')
+const LOAD_PATCHED = Symbol.for('ourox.koffi.voidGetters')
 
 /** Declara essas funções como `void` e devolve sempre `true`: o texto vem sempre preenchido. */
 export function fixVoidGetters(koffi: KoffiLoader): void {
@@ -84,7 +84,7 @@ export interface KoffiSpans {
   free?: (ref: unknown) => void
 }
 
-const SPANS_PATCHED = Symbol.for('gambit.discord.spans')
+const SPANS_PATCHED = Symbol.for('ourox.discord.spans')
 
 /** Um span que o koffi já leu ({ ptr, size }), em vez de um ponteiro para ele. */
 const isDecodedSpan = (v: unknown): v is { ptr: unknown; size: unknown } =>
@@ -149,10 +149,10 @@ export interface SdkCallbacks {
 
 /** Avisos do Discord quando um amigo muda (estado, jogo, entrou ou saiu da lista). Assinaturas do cdiscord.h. */
 const FRIEND_WATCHERS: Array<[setter: string, callback: string]> = [
-  ['void Discord_Client_SetUserUpdatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitUserUpdatedCallback(uint64_t userId, void *userData)'],
-  ['void Discord_Client_SetRelationshipGroupsUpdatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitRelationshipGroupsUpdatedCallback(uint64_t userId, void *userData)'],
-  ['void Discord_Client_SetRelationshipCreatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitRelationshipCreatedCallback(uint64_t userId, bool isDiscordRelationshipUpdate, void *userData)'],
-  ['void Discord_Client_SetRelationshipDeletedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void GambitRelationshipDeletedCallback(uint64_t userId, bool isDiscordRelationshipUpdate, void *userData)']
+  ['void Discord_Client_SetUserUpdatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void OuroxUserUpdatedCallback(uint64_t userId, void *userData)'],
+  ['void Discord_Client_SetRelationshipGroupsUpdatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void OuroxRelationshipGroupsUpdatedCallback(uint64_t userId, void *userData)'],
+  ['void Discord_Client_SetRelationshipCreatedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void OuroxRelationshipCreatedCallback(uint64_t userId, bool isDiscordRelationshipUpdate, void *userData)'],
+  ['void Discord_Client_SetRelationshipDeletedCallback(void *self, void *cb, void *cbFree, void *cbUserData)', 'void OuroxRelationshipDeletedCallback(uint64_t userId, bool isDiscordRelationshipUpdate, void *userData)']
 ]
 
 /**

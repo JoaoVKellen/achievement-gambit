@@ -1,6 +1,6 @@
 import { rad } from '../glass'
 import { useEffect, useState, type CSSProperties } from 'react'
-import type { GambitApi, GamePricesView, PriceOffer, StoreGameRef } from '../../../shared/api'
+import type { OuroxApi, GamePricesView, PriceOffer, StoreGameRef } from '../../../shared/api'
 import { api, useData } from '../data'
 import { capitalize, fmtAgo, fmtDay, fmtPrice } from '../format'
 import { PLATFORM_NAMES, useTheme } from '../theme'
@@ -25,7 +25,7 @@ const list = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.sli
 export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; store?: StoreGameRef; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
   const key = store ? `loja:${store.appId}` : `jogo:${gameId}`
-  const fetchPrices = (a: GambitApi, refresh?: boolean): Promise<GamePricesView | null> =>
+  const fetchPrices = (a: OuroxApi, refresh?: boolean): Promise<GamePricesView | null> =>
     store ? a.getStorePrices(store, refresh) : gameId !== undefined ? a.getGamePrices(gameId, refresh) : Promise.resolve(null)
   const loaded = useData((a) => fetchPrices(a).then((v) => ({ v })), [key])
   const [fresh, setFresh] = useState<GamePricesView | null>(null)

@@ -14,7 +14,7 @@ describe('cleanFriendPage', () => {
       backgroundUrl: 'data:image/svg+xml;base64,PHN2Zz4=', linked: ['steam', 'caixa'], steamKey: 'nunca',
       page: {
         status: 'invisivel', bio: 'olá',
-        favorite: { id: 3, name: 'Hades', coverUrl: 'gambit-capa://3', installed: true, installedPlatforms: ['steam'], platforms: ['steam', 'x'] },
+        favorite: { id: 3, name: 'Hades', coverUrl: 'ourox-capa://3', installed: true, installedPlatforms: ['steam'], platforms: ['steam', 'x'] },
         showcase: [{ kind: 'game', game: { name: 'A' } }, { kind: 'hack' }],
         activity: { today: '2026-12-21', days: [{ day: '2026-12-20', seconds: 3600, unlocks: 2 }, { day: 'ontem' }] },
         recent: [{ kind: 'session', at: 1, gameId: 1, gameName: 'B', seconds: 60 }, { kind: 'outro', gameName: 'C' }]

@@ -24,7 +24,7 @@ export async function hasSpotifyApp(reg: RegistryReader): Promise<boolean> {
 
 /**
  * Abre o Spotify: a app, se estiver instalada; senão, o leitor no navegador.
- * A resposta positiva fica guardada (a app raramente é desinstalada com o Gambit aberto).
+ * A resposta positiva fica guardada (a app raramente é desinstalada com o Ourox aberto).
  */
 export function createSpotifyOpener(deps: { reg: RegistryReader; openExternal(url: string): Promise<void> }): { open(): Promise<'app' | 'web'> } {
   let installed = false

@@ -105,7 +105,7 @@ export interface Spotify {
 /**
  * As apps pessoais do Spotify (Personal tier) têm uma quota de pedidos por conta de programador: passada,
  * o Spotify responde 429 "QUOTA_EXCEEDED" a tudo durante o tempo do Retry-After (pode ser mais de uma hora).
- * Por isso o Gambit pede pouco: as playlists ficam guardadas 10 min e cada pesquisa 5 min.
+ * Por isso o Ourox pede pouco: as playlists ficam guardadas 10 min e cada pesquisa 5 min.
  */
 const LIBRARY_TTL_MS = 10 * 60_000
 const SEARCH_TTL_MS = 5 * 60_000
@@ -553,7 +553,7 @@ export const isContextUri = (s: unknown): s is string => typeof s === 'string' &
 /** spotify:track:… ou spotify:episode:… */
 export const isItemUri = (s: unknown): s is string => typeof s === 'string' && /^spotify:(track|episode):[0-9A-Za-z]{22}$/.test(s)
 
-/** Só imagens dos servidores do Spotify (a CSP do Gambit só deixa essas). */
+/** Só imagens dos servidores do Spotify (a CSP do Ourox só deixa essas). */
 const SPOTIFY_IMAGE = /^https:\/\/(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[a-z]+\.spotifycdn\.com)\//
 function smallestImage(imgs: unknown): string | null {
   if (!Array.isArray(imgs)) return null

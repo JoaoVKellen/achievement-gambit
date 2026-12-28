@@ -50,7 +50,7 @@ function CardFace({ friend, info }: { friend: FriendView; info: CardInfo | undef
   return (
     <ThemeContext.Provider value={t}>
       <style>{EDITOR_CSS}</style>
-      {friend.hasGambit && (
+      {friend.hasOurox && (
         <div data-testid="friend-card-banner" style={{ position: 'relative', height: 104, overflow: 'hidden', background: preset ?? BANNER_GRADIENTS.ardosia }}>
           {img && <img src={img} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${c.bannerY}%` }} />}
           {c.bannerDark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${c.bannerDark / 100})` }} />}
@@ -58,7 +58,7 @@ function CardFace({ friend, info }: { friend: FriendView; info: CardInfo | undef
         </div>
       )}
       <div style={{ position: 'relative', padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginTop: friend.hasGambit ? -34 : 16 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginTop: friend.hasOurox ? -34 : 16 }}>
           <div style={{ position: 'relative', width: 72, height: 72, flex: '0 0 72px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', background: t.surface, boxShadow: page ? frame.glow : 'none' }}>
             {page && <FrameRing frame={c.frame} look={frame} size={72} />}
             <div style={{ position: 'relative' }}><Avatar url={page?.avatarUrl ?? profile?.discordAvatarUrl ?? friend.avatarUrl} name={name} emblem={page?.emblem ?? null} size={66} /></div>
@@ -137,7 +137,7 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
 
   const load = (f: FriendView): void => {
     // sem o Ourox não há perfil para pedir
-    if (!f.hasGambit) return
+    if (!f.hasOurox) return
     const old = seen.current.get(f.id)
     if (old && Date.now() - old.at < KEEP_MS) return
     // o que já se sabia fica à vista enquanto chega o novo

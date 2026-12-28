@@ -316,7 +316,7 @@ describe('tick sem jogos vigiados', () => {
   })
 })
 
-describe('jogos abertos fora do Gambit', () => {
+describe('jogos abertos fora do Ourox', () => {
   let dirs: { gameId: number; dir: string }[]
   let started: number[]
   let list: ReturnType<typeof vi.fn>
@@ -364,7 +364,7 @@ describe('jogos abertos fora do Gambit', () => {
     expect(list).toHaveBeenCalledTimes(3)
   })
 
-  it('um jogo lançado pelo Gambit não fica com duas sessões', async () => {
+  it('um jogo lançado pelo Ourox não fica com duas sessões', async () => {
     auto.watch(gameId, 'C:\\Games\\DS')
     procs = [{ pid: 1, name: 'ds.exe', path: 'C:\\Games\\DS\\ds.exe' }]
     await auto.tick()

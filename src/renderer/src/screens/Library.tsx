@@ -1,6 +1,6 @@
 import { rad } from '../glass'
 import { useEffect, useState } from 'react'
-import type { GambitApi, Platform } from '../../../shared/api'
+import type { OuroxApi, Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
 import { usePlatformNode } from '../components/PlatformLabel'
@@ -22,7 +22,7 @@ export interface LibraryFilters {
 export const DEFAULT_LIBRARY_FILTERS: LibraryFilters = { search: '', platform: 'todas', state: 'todos' }
 
 /** O pedido ao núcleo para estes filtros. */
-export const libraryQuery = ({ search, platform, state }: LibraryFilters): Parameters<GambitApi['getLibrary']>[0] => ({
+export const libraryQuery = ({ search, platform, state }: LibraryFilters): Parameters<OuroxApi['getLibrary']>[0] => ({
   search: search || undefined, platform: platform === 'todas' ? undefined : platform,
   installedOnly: state === 'instalados' || undefined, notInstalledOnly: state === 'nao-instalados' || undefined
 })

@@ -72,7 +72,7 @@ import {
   ACCOUNT_IDS,
   type AccountId,
   type ConnectAccountResult,
-  type GambitApi,
+  type OuroxApi,
   type InvokeMethod,
   type LaunchResult,
   type AddEmulatorResult,
@@ -266,7 +266,7 @@ export interface IpcDeps {
 const NO_DEVICES: DevicesView = { available: false, linked: false, sameLook: true, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
 const NO_MOBILE: MobileView = { available: false, devices: [], full: false, pairing: null, problem: null }
 
-export type Handlers = Omit<GambitApi, 'onDataChanged' | 'onOverlayEvent'>
+export type Handlers = Omit<OuroxApi, 'onDataChanged' | 'onOverlayEvent'>
 
 const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
@@ -1845,7 +1845,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 }
 
-/** Liga os handlers aos canais 'gambit:<método>'. `ipc` é o ipcMain do Electron. */
+/** Liga os handlers aos canais 'ourox:<método>'. `ipc` é o ipcMain do Electron. */
 export function registerIpc(
   handlers: Handlers,
   ipc: { handle(channel: string, fn: (e: unknown, ...args: unknown[]) => unknown): void }

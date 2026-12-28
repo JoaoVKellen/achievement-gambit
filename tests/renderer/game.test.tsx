@@ -58,10 +58,10 @@ describe('Game SteamDB', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Só dá para usar PNG, JPG, WebP ou GIF.')
     expect(screen.queryByRole('button', { name: 'Imagem automática' })).toBeNull()
     unmount()
-    installFakeApi({ getGame: vi.fn(async () => ({ ...wow, coverUrl: `gambit-capa://jogo/${wow.id}?v=1` })) })
+    installFakeApi({ getGame: vi.fn(async () => ({ ...wow, coverUrl: `ourox-capa://jogo/${wow.id}?v=1` })) })
     render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
     expect(await screen.findByRole('button', { name: 'Imagem automática' })).toBeTruthy()
-    expect((screen.getByTestId('game-banner') as HTMLImageElement).getAttribute('src')).toBe(`gambit-capa://jogo/${wow.id}?v=1`)
+    expect((screen.getByTestId('game-banner') as HTMLImageElement).getAttribute('src')).toBe(`ourox-capa://jogo/${wow.id}?v=1`)
   })
 
   it('jogo da Steam não mostra Mudar imagem', async () => {
