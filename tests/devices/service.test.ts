@@ -219,6 +219,16 @@ describe('ligar o PC e a Steam Deck', () => {
     await deck.svc.soon()
     expect(deck.hours()).toBe(10)
   })
+  it('dados já lidos por uma versão antiga da app leem-se outra vez depois de atualizar', async () => {
+    await link()
+    const s = JSON.parse(cipher.decrypt(deck.files.get('aparelhos.bin')!)) as { link: { others: Record<string, { reader?: number }> } }
+    for (const o of Object.values(s.link.others)) delete o.reader
+    deck.files.set('aparelhos.bin', cipher.encrypt(JSON.stringify(s)))
+    deck.db.exec('DELETE FROM sessions WHERE device IS NOT NULL')
+    deck.restart()
+    await deck.svc.sync()
+    expect(deck.hours()).toBe(8)
+  })
   it('desligar e voltar a ligar não conta nada duas vezes', async () => {
     await link()
     for (const undo of [false, true]) {

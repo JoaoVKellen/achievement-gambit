@@ -21,7 +21,10 @@ const SEAL_BYTES = 28
 /** o que se aceita depois de descomprimir */
 const MAX_PLAIN_BYTES = 200 * 1024 * 1024
 
-interface Other { name: string; kind: DeviceKind; version: number }
+/** muda quando se passa a juntar mais coisas: os dados já lidos por uma versão antiga leem-se outra vez */
+const READER = 2
+
+interface Other { name: string; kind: DeviceKind; version: number; reader?: number }
 interface Link {
   account: string
   token: string
@@ -357,7 +360,9 @@ export class DeviceService {
     const from: { id: string; version: number; data: DeviceData }[] = []
     let error: unknown = null
     for (const d of list) {
-      if (d.id === this.state?.id || d.version === 0 || link.others[d.id]?.version === d.version) continue
+      if (d.id === this.state?.id || d.version === 0) continue
+      const known = link.others[d.id]
+      if (known?.version === d.version && known.reader === READER) continue
       try {
         const r = await this.deps.client.read(this.access(link), d.id)
         if (!r.ok) throw new NoAnswer(`o servidor não deu os dados (${r.why})`)
@@ -384,7 +389,7 @@ export class DeviceService {
       }
     }
     importData(this.deps.db, this.identity().id, from, this.nowSec())
-    for (const f of from) link.others[f.id] = { name: f.data.name, kind: f.data.kind, version: f.version }
+    for (const f of from) link.others[f.id] = { name: f.data.name, kind: f.data.kind, version: f.version, reader: READER }
     return true
   }
 

@@ -16,6 +16,9 @@ export const DATA_VERSION = 1
 /** a mesma sessão, vista por dois lados, pode diferir uns segundos */
 const SAME_SESSION_S = 60
 
+/** '1' = o nome e a fotografia do perfil vieram de outro aparelho */
+const PROFILE_KEY = 'profile_from_device'
+
 export type DeviceKind = 'pc' | 'deck'
 
 /** aparelho onde nasceu ('' = o que envia), número da sessão nele, início e fim em segundos */
@@ -44,6 +47,8 @@ interface SharedGame {
   native: boolean
   /** consola, nos jogos de emulação */
   system: SystemId | null
+  /** está numa conta de loja do aparelho que envia: entra mesmo sem nunca se ter jogado */
+  account?: true
   sessions: SessionRow[]
   achievements: SharedAchievement[]
   /** a lista de conquistas não coube: só vão as desbloqueadas */
@@ -59,6 +64,8 @@ export interface DeviceData {
   kind: DeviceKind
   games: SharedGame[]
   challenges: SharedChallenge[]
+  /** nome e fotografia da conta Steam, para o aparelho que não a tem ligada */
+  profile?: { name: string; avatar: string | null }
 }
 
 const https = (u: string | null): string | null => (u && /^https:\/\//.test(u) ? u : null)
@@ -73,7 +80,7 @@ function groupBy<T extends { gameId: number }>(rows: T[]): Map<number, T[]> {
   return out
 }
 
-/** Tudo o que este aparelho sabe: o que nasceu nele e o que já recebeu. Só jogos com sessões ou conquistas. */
+/** Tudo o que este aparelho sabe: o que nasceu nele e o que já recebeu. Só jogos com sessões, conquistas ou de uma conta ligada. */
 export function exportData(db: Db, me: { name: string; kind: DeviceKind }): DeviceData {
   const sessions = groupBy(db.prepare(
     `SELECT game_id AS gameId, COALESCE(device, '') AS origin, COALESCE(remote_id, id) AS id, started_at AS s, ended_at AS e
@@ -88,6 +95,7 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
   ).all() as A[])
   const minutes = new Map((db.prepare('SELECT platform, platform_game_id AS id, playtime_minutes AS m FROM game_platforms').all() as { platform: string; id: string; m: number | null }[])
     .map((r) => [`${r.platform}:${r.id}`, r.m]))
+  const inAccount = new Set((db.prepare('SELECT DISTINCT game_id AS id FROM game_platforms WHERE in_account = 1').all() as { id: number }[]).map((r) => r.id))
   const games: SharedGame[] = []
   for (const g of repo.listGames(db)) {
     const played = sessions.get(g.id) ?? []
@@ -95,7 +103,8 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
     // conquistas da app por fazer: cada aparelho cria as suas
     const official = list.some((a) => a.origin !== 'app' && a.at !== null)
     const sent = list.filter((a) => a.at !== null || (official && a.origin !== 'app'))
-    if (played.length === 0 && sent.length === 0) continue
+    const account = inAccount.has(g.id)
+    if (played.length === 0 && sent.length === 0 && !account) continue
     const emu = g.platforms.find((p) => p.platform === 'emulacao')
     games.push({
       name: g.name,
@@ -103,6 +112,7 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
       links: g.platforms.filter((p) => p.platform !== 'native' && p.platform !== 'emulacao').map((p) => [p.platform, p.platformGameId, minutes.get(`${p.platform}:${p.platformGameId}`) ?? null]),
       native: g.platforms.some((p) => p.platform === 'native'),
       system: emu ? parseEmuLinkId(emu.platformGameId)?.system ?? null : null,
+      ...(account && { account: true as const }),
       sessions: played.map((s) => [s.origin, s.id, s.s, s.e]),
       achievements: sent.map((a) => ({
         origin: a.origin, platform: a.platform, code: a.code, name: a.name, text: a.text, icon: https(a.icon), rarity: a.rarity, xp: a.xp, save: a.save, ...(a.fallback === 1 && { fallback: true as const }),
@@ -114,7 +124,9 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
     `SELECT period, period_key AS key, slot, kind, target, created_at AS createdAt, completed_at AS completedAt, xp, reward_title AS title, ends_at AS endsAt
      FROM challenges WHERE completed_at IS NOT NULL AND replaced = 0 ORDER BY period, period_key, slot`
   ).all() as SharedChallenge[]
-  return { v: DATA_VERSION, ...me, games, challenges }
+  const p = repo.getProfile(db)
+  const profile = p.name && (p.steamId || repo.getSyncState(db, PROFILE_KEY) !== '1') ? { name: p.name, avatar: https(p.avatarUrl) } : undefined
+  return { v: DATA_VERSION, ...me, games, challenges, ...(profile && { profile }) }
 }
 
 /** O jogo deste aparelho que é o mesmo: pelo id em qualquer loja; sem loja, pelo nome entre jogos do mesmo tipo. */
@@ -154,26 +166,27 @@ export interface MergeResult { games: number; sessions: number; seconds: number;
 function mergeOne(db: Db, from: string, me: string, data: DeviceData, sum: MergeResult): void {
   const match = createMatcher(db)
   const addSession = db.prepare('INSERT OR IGNORE INTO sessions (game_id, started_at, ended_at, device, remote_id) VALUES (?, ?, ?, ?, ?)')
+  const setMinutes = db.prepare(
+    `UPDATE game_platforms SET playtime_minutes = ?, minutes_device = ?
+     WHERE platform = ? AND platform_game_id = ? AND game_id = ? AND in_account = 0 AND COALESCE(playtime_minutes, 0) < ?`
+  )
   for (const g of data.games) {
     if (g.system !== null && !isSystemId(g.system)) continue
     const theirs = g.sessions.filter(([origin, , s, e]) => (origin || from) !== me && e >= s)
     let id = match(g)
     if (id === null) {
       // só tem coisas que saíram daqui: foi apagado neste aparelho e não volta
-      if (theirs.length === 0 && !g.achievements.some((a) => a.origin !== 'app' && a.unlock)) continue
+      if (theirs.length === 0 && !g.account && !g.achievements.some((a) => a.origin !== 'app' && a.unlock)) continue
       id = createGame(db, g, from)
       sum.games++
     }
     const gameId = id
-    // horas oficiais: só nos jogos que vieram do outro aparelho; nos outros manda a conta deste
-    if (db.prepare('SELECT 1 FROM games WHERE id = ? AND device IS NOT NULL').get(gameId)) {
-      const set = db.prepare('UPDATE game_platforms SET playtime_minutes = MAX(COALESCE(playtime_minutes, 0), ?) WHERE platform = ? AND platform_game_id = ? AND game_id = ? AND in_account = 0')
-      for (const [platform, pid, m] of g.links) if (m) set.run(m, platform, pid, gameId)
-    }
+    // horas oficiais: a conta ligada neste aparelho manda; sem ela, valem as que o outro recebeu da loja
+    for (const [platform, pid, m] of g.links) if (m) setMinutes.run(m, from, platform, pid, gameId, m)
 
     const have = db.prepare('SELECT started_at AS s, COALESCE(ended_at, last_seen, started_at) AS e FROM sessions WHERE game_id = ?').all(gameId) as { s: number; e: number }[]
     for (const [origin, remote, s, e] of theirs) {
-      if (have.some((h) => s >= h.s - SAME_SESSION_S && e <= h.e + SAME_SESSION_S)) continue
+      if (have.some((h) => Math.abs(s - h.s) <= SAME_SESSION_S && Math.abs(e - h.e) <= SAME_SESSION_S)) continue
       if (addSession.run(gameId, s, e, origin || from, remote).changes === 0) continue
       have.push({ s, e })
       sum.sessions++
@@ -182,6 +195,12 @@ function mergeOne(db: Db, from: string, me: string, data: DeviceData, sum: Merge
     mergeAchievements(db, gameId, g, from, sum)
   }
   mergeChallenges(db, data.challenges, from)
+  const mine = repo.getProfile(db)
+  // com a conta Steam ligada aqui, o perfil é o dela
+  if (data.profile && !mine.steamId && (!mine.name || repo.getSyncState(db, PROFILE_KEY) === '1')) {
+    repo.saveProfile(db, { name: data.profile.name, avatarUrl: https(data.profile.avatar) })
+    repo.setSyncState(db, PROFILE_KEY, '1')
+  }
 }
 
 function mergeAchievements(db: Db, gameId: number, g: SharedGame, from: string, sum: MergeResult): void {
@@ -281,6 +300,7 @@ export function undoImports(db: Db, nowSec: number): void {
     db.prepare("UPDATE achievements SET save_state = NULL WHERE fallback = 1 AND save_state = 'confirmed' AND id NOT IN (SELECT achievement_id FROM unlocks)").run()
     db.prepare('UPDATE unlocks SET unlocked_at = own_at, own_at = NULL WHERE own_at IS NOT NULL').run()
     db.prepare('DELETE FROM challenges WHERE device IS NOT NULL').run()
+    db.prepare('UPDATE game_platforms SET playtime_minutes = NULL, minutes_device = NULL WHERE minutes_device IS NOT NULL').run()
     db.prepare('DELETE FROM achievements WHERE device IS NOT NULL AND id NOT IN (SELECT achievement_id FROM unlocks)').run()
     // um jogo que entretanto se instalou, se jogou ou apareceu numa conta deste aparelho já é dele
     db.prepare(
@@ -289,6 +309,10 @@ export function undoImports(db: Db, nowSec: number): void {
          AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = games.id AND (p.in_account = 1 OR p.family = 1 OR p.install_dir IS NOT NULL))`
     ).run()
     for (const t of ['games', 'achievements']) db.prepare(`UPDATE ${t} SET device = NULL WHERE device IS NOT NULL`).run()
+    if (repo.getSyncState(db, PROFILE_KEY) === '1') {
+      if (!repo.getProfile(db).steamId) repo.saveProfile(db, { name: null, avatarUrl: null })
+      repo.setSyncState(db, PROFILE_KEY, '0')
+    }
     if (repo.getSyncState(db, 'title_auto') === '1' && repo.getSyncState(db, 'title_chosen') !== '1') {
       repo.saveProfile(db, { title: null })
       repo.setSyncState(db, 'title_auto', '0')

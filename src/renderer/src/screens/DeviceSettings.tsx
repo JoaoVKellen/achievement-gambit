@@ -70,7 +70,7 @@ export function DevicesSection(): JSX.Element | null {
         ) : (
           <Row
             title={linked ? 'Ligar mais um aparelho' : 'O mesmo Ourox no PC e na Steam Deck'}
-            help={view.full ? 'Já tens cinco aparelhos ligados. Tira um para ligares outro.' : 'As horas, as conquistas da app e o nível ficam iguais nos dois. A chave da Steam e as contas das lojas ficam em cada aparelho.'}
+            help={view.full ? 'Já tens cinco aparelhos ligados. Tira um para ligares outro.' : 'A biblioteca, as horas, as conquistas e o nível ficam iguais nos dois, mesmo que só um tenha as contas das lojas ligadas. A chave da Steam e as contas nunca saem de cada aparelho.'}
           >
             {!linked && button('Escrever código', () => setTyping(true))}
             {!view.full && button(busy ? 'A preparar…' : 'Mostrar código', start, 'principal')}

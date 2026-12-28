@@ -420,7 +420,7 @@ export function markAccountLost(db: Db, platform: Platform): void {
 
 /** Horas oficiais da loja (minutos), guardadas na ligação. */
 export function setPlaytimeMinutes(db: Db, platform: Platform, platformGameId: string, minutes: number | null): void {
-  db.prepare('UPDATE game_platforms SET playtime_minutes = ? WHERE platform = ? AND platform_game_id = ?').run(
+  db.prepare('UPDATE game_platforms SET playtime_minutes = ?, minutes_device = NULL WHERE platform = ? AND platform_game_id = ?').run(
     minutes,
     platform,
     platformGameId
