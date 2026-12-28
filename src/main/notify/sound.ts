@@ -45,6 +45,11 @@ export function clearSoundFile(dir: string): void {
   for (const f of existing(dir)) unlinkSync(join(dir, f))
 }
 
+export function readSoundBytes(dir: string): Uint8Array | null {
+  const f = existing(dir)[0]
+  return f ? readFileSync(join(dir, f)) : null
+}
+
 export function loadSoundFileUrl(dir: string): string | null {
   const f = existing(dir)[0]
   if (!f) return null

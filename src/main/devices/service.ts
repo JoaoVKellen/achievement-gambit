@@ -3,10 +3,11 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import type { DevicesPreview, DevicesView } from '../../shared/api'
 import { fromBase64, newCode, normalizeCode, openBytes, pairingFrom, randomHex, randomKey, sealBytes, sha256Hex, toBase64 } from '../../shared/mobile/crypto'
 import { linkContext, PAIRING_MS } from '../../shared/mobile/protocol'
-import { DEVICE_CODE_LENGTH, deviceContext, MAX_DATA_BYTES, MAX_LINKED, type DeviceInvite } from '../../shared/devices/protocol'
+import { DEVICE_CODE_LENGTH, deviceContext, MAX_DATA_BYTES, MAX_LINKED, mediaContext, type DeviceInvite, type MediaSlot } from '../../shared/devices/protocol'
 import type { Db } from '../db/database'
 import type { Cipher, SecretStore } from '../secrets'
-import type { Access, DeviceClient, Refusal, RemoteDevice } from './client'
+import type { Access, DeviceClient, Refusal, RemoteDevice, Stored } from './client'
+import { exportPrefs, heldMedia, looksShared, mergePrefs, originOf, placeMedia, shareLooks, undoPrefs, wantedMedia, type MediaFiles, type PrefsContext } from './prefs'
 import { DATA_VERSION, exportData, importData, previewImport, undoImports, type DeviceData, type DeviceKind } from './merge'
 
 const FILE = 'aparelhos.bin'
@@ -22,7 +23,7 @@ const SEAL_BYTES = 28
 const MAX_PLAIN_BYTES = 200 * 1024 * 1024
 
 /** muda quando se passa a juntar mais coisas: os dados já lidos por uma versão antiga leem-se outra vez */
-const READER = 2
+const READER = 3
 
 interface Other { name: string; kind: DeviceKind; version: number; reader?: number }
 interface Link {
@@ -49,8 +50,10 @@ export interface DeviceDeps {
   backup(): void
   now(): number
   log(...args: unknown[]): void
-  /** entraram ou saíram dados */
-  changed(): void
+  /** imagens do perfil e som dos avisos */
+  media?: MediaFiles
+  /** entraram ou saíram dados; look = mudou também a aparência ou os avisos */
+  changed(look?: boolean): void
 }
 
 /** Comprime até max bytes. Se não couber, os jogos com mais conquistas por fazer deixam de levar a lista toda. */
@@ -96,6 +99,7 @@ export class DeviceService {
     return {
       available: this.available(),
       linked: link !== null,
+      sameLook: looksShared(this.deps.db),
       devices: link === null ? [] : [...ids].map((id) => {
         const o = link.others[id]
         const version = this.seen.find((d) => d.id === id)?.version ?? o?.version ?? 0
@@ -175,9 +179,9 @@ export class DeviceService {
         return
       }
       try {
-        const { from, error } = await this.fetchNew(link, list.value)
+        const { from, error } = await this.fetchNew(link, list.value.devices)
         if (error) throw error
-        this.seen = list.value
+        this.seen = list.value.devices
         const { games, sessions, seconds, unlocks, appUnlocks, levelNow, levelAfter } = previewImport(this.deps.db, id, from, this.nowSec())
         this.pending = { link, from, preview: { from: from.map((f) => f.data.name), games, sessions, seconds, unlocks, appUnlocks, levelNow, levelAfter } }
         this.claimed = null
@@ -195,7 +199,7 @@ export class DeviceService {
       if (!p) return
       this.problem = null
       try {
-        if (!this.merge(p.link, p.from)) return
+        if (this.merge(p.link, p.from) === null) return
       } catch (e) {
         this.failed(e)
         return
@@ -203,7 +207,7 @@ export class DeviceService {
       this.pending = null
       this.identity().link = p.link
       this.save()
-      this.deps.changed()
+      this.deps.changed(true)
       await this.exchange()
     })
   }
@@ -214,6 +218,16 @@ export class DeviceService {
       await this.dropPending()
       await this.dropClaimed()
     })
+  }
+
+  /** O jogador mudou alguma coisa: guarda já a hora, porque a troca pode ser só daqui a dias, quando houver rede. */
+  noticeChanges(): void {
+    if (!this.state?.link) return
+    try {
+      exportPrefs(this.prefs())
+    } catch (e) {
+      this.deps.log('Aparelhos: não deu para ver o que mudou', e)
+    }
   }
 
   /** De minuto a minuto: troca de 5 em 5, ou logo no seguinte se a última falhou. */
@@ -256,6 +270,7 @@ export class DeviceService {
       if (undo) {
         try {
           this.deps.backup()
+          undoPrefs(this.prefs())
           undoImports(this.deps.db, this.nowSec())
         } catch (e) {
           this.deps.log('Aparelhos: não deu para desfazer', e)
@@ -268,7 +283,18 @@ export class DeviceService {
       s.link = null
       this.seen = []
       this.save()
-      this.deps.changed()
+      this.deps.changed(undo)
+    })
+  }
+
+  /** A aparência e os avisos iguais aos dos outros aparelhos, ou só deste. */
+  setSameLook(on: boolean): Promise<DevicesView> {
+    return this.serial(async () => {
+      shareLooks(this.prefs(), on)
+      if (!on || !this.state?.link) return
+      // os dados já lidos dos outros leem-se outra vez, para vir a aparência deles
+      for (const o of Object.values(this.state.link.others)) delete o.reader
+      await this.exchange()
     })
   }
 
@@ -302,6 +328,10 @@ export class DeviceService {
   private nowSec(): number {
     return Math.floor(this.deps.now() / 1000)
   }
+  private prefs(): PrefsContext {
+    const { db, media, me } = this.deps
+    return { db, media, me: originOf(me.kind, this.identity().id), nowMs: this.deps.now() }
+  }
   private identity(): State {
     return (this.state ??= { id: randomHex(8), link: null })
   }
@@ -313,25 +343,28 @@ export class DeviceService {
     const link = this.state?.link
     if (!link) return false
     this.triedAt = this.deps.now()
+    this.noticeChanges()
     try {
       let missed: unknown = null
       const list = await this.deps.client.list(this.access(link))
       // a conta ainda não existe (ou apagou-se por falta de uso): o envio cria-a
       if (!list.ok && list.why !== 'conta') { this.refused(list.why); return false }
       if (list.ok) {
-        this.seen = list.value
-        const { from, error } = await this.fetchNew(link, list.value)
+        this.seen = list.value.devices
+        const { from, error } = await this.fetchNew(link, list.value.devices)
         missed = error
         if (from.length > 0) {
-          if (!this.merge(link, from)) return false
+          const look = this.merge(link, from)
+          if (look === null) return false
           this.save()
-          this.deps.changed()
+          this.deps.changed(look)
         }
-        const live = new Set(list.value.map((d) => d.id))
+        if (!missed) await this.tradeFiles(link, list.value.files)
+        const live = new Set(list.value.devices.map((d) => d.id))
         for (const id of Object.keys(link.others)) if (!live.has(id)) delete link.others[id]
       }
       const now = this.deps.now()
-      const data = exportData(this.deps.db, this.deps.me)
+      const data: DeviceData = { ...exportData(this.deps.db, this.deps.me), prefs: exportPrefs(this.prefs()) }
       const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex')
       if (!list.ok || hash !== link.sentHash || now - link.sentAt >= KEEP_ALIVE_MS) {
         const sealed = await sealBytes(fromBase64(link.key), packData(data, MAX_DATA_BYTES - SEAL_BYTES), deviceContext(link.account, this.identity().id))
@@ -377,20 +410,57 @@ export class DeviceService {
     return { from, error }
   }
 
-  /** Junta; antes de entrar um aparelho novo, guarda uma cópia. false = não se mexeu em nada. */
-  private merge(link: Link, from: { id: string; version: number; data: DeviceData }[]): boolean {
+  /** Junta; antes de entrar um aparelho novo, guarda uma cópia. null = não se mexeu em nada; true = mudou a aparência. */
+  private merge(link: Link, from: { id: string; version: number; data: DeviceData }[]): boolean | null {
     if (from.some((f) => !link.others[f.id])) {
       try {
         this.deps.backup()
       } catch (e) {
         this.deps.log('Aparelhos: a cópia de segurança falhou', e)
         this.problem = 'copia'
-        return false
+        return null
       }
     }
     importData(this.deps.db, this.identity().id, from, this.nowSec())
+    // depois do histórico, para os jogos de que o perfil fala já cá estarem
+    const { look } = mergePrefs(this.prefs(), from.map((f) => f.data.prefs))
     for (const f of from) link.others[f.id] = { name: f.data.name, kind: f.data.kind, version: f.version, reader: READER }
-    return true
+    return look
+  }
+
+  /** Traz as imagens e o som escolhidos noutro aparelho e deixa no servidor os que só este tem. O que falhar tenta-se na troca seguinte. */
+  private async tradeFiles(link: Link, stored: Stored): Promise<void> {
+    const key = fromBase64(link.key)
+    const idOf = async (hash: string): Promise<string> => (await sha256Hex(`${link.key}:${hash}`)).slice(0, 32)
+    const access = this.access(link)
+    try {
+      for (const { slot, hash } of wantedMedia(this.prefs())) {
+        const id = await idOf(hash)
+        const total = stored[slot]?.id === id ? stored[slot].total : 0
+        const parts: Uint8Array[] = []
+        for (let n = 0; n < total; n++) {
+          const part = await this.deps.client.readPart(access, slot, id, n, total)
+          if (!part.ok) break
+          parts.push(part.value)
+        }
+        if (total === 0 || parts.length < total) continue
+        const bytes = await openBytes(key, new Uint8Array(Buffer.concat(parts)), mediaContext(link.account, slot))
+        if ( createHash('sha256').update(bytes).digest('hex') === hash && placeMedia(this.prefs(), slot, hash, bytes)) this.deps.changed(slot === 'som')
+      }
+      for (const { slot, hash } of heldMedia(this.prefs())) {
+        const id = await idOf(hash)
+        const bytes = stored[slot]?.id === id ? null : this.deps.media?.read(slot)
+        if (!bytes) continue
+        const sealed = await sealBytes(key, new Uint8Array(bytes), mediaContext(link.account, slot))
+        const total = Math.ceil(sealed.length / MAX_DATA_BYTES)
+        for (let n = 0; n < total; n++) {
+          const sent = await this.deps.client.sendPart(access, slot, id, n, total, sealed.slice(n * MAX_DATA_BYTES, (n + 1) * MAX_DATA_BYTES))
+          if (!sent.ok) break
+        }
+      }
+    } catch (e) {
+      this.deps.log('Aparelhos: um ficheiro do perfil não passou', e)
+    }
   }
 
   private async readInvite(key: Uint8Array<ArrayBuffer>, id: string, sealed: string): Promise<DeviceInvite | null> {
@@ -444,7 +514,7 @@ export class DeviceService {
     if (!s?.link || Object.keys(s.link.others).length > 0) return
     const list = await this.deps.client.list(this.access(s.link))
     // sem resposta não se sabe se alguém entrou entretanto
-    if (!list.ok || list.value.some((d) => d.id !== s.id)) return
+    if (!list.ok || list.value.devices.some((d) => d.id !== s.id)) return
     await this.deps.client.remove(this.access(s.link), s.id)
     s.link = null
     this.seen = []

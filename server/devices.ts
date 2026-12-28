@@ -8,11 +8,13 @@
  *   GET    /<conta>                    aparelhos da conta e a versão dos dados de cada um
  *   GET    /<conta>/dados/<aparelho>   dados de um aparelho
  *   PUT    /<conta>/convite            guarda o acesso (sha256) de um aparelho novo, que o usa em 6 minutos
+ *   PUT    /<conta>/ficheiro/<lugar>/<id>/<parte>-<total>   imagem do perfil ou som, cifrado, parte a parte e por ordem
+ *   GET    /<conta>/ficheiro/<lugar>/<id>/<parte>-<total>
  *   DELETE /<conta>/aparelho/<id>      desliga um aparelho e apaga os dados dele
  */
 import { sha256Hex } from '../src/shared/mobile/crypto'
 import { PAIRING_MS } from '../src/shared/mobile/protocol'
-import { MAX_DATA_BYTES, MAX_LINKED, ME_HEADER } from '../src/shared/devices/protocol'
+import { MAX_DATA_BYTES, MAX_LINKED, MAX_PARTS, ME_HEADER } from '../src/shared/devices/protocol'
 import type { MobileNamespace, ObjectStorage, RateLimit } from './mobile'
 
 /** sem nenhum aparelho a pedir durante este tempo, a conta apaga-se (cada um continua com o que já juntou) */
@@ -23,7 +25,9 @@ export const INVITE_MS = PAIRING_MS + 60_000
 const SEEN_EVERY_MS = 10 * 60_000
 
 interface Member { id: string; hash: string; version: number; seen: number }
-interface Account { usedAt: number; members: Member[]; invites: { hash: string; until: number }[] }
+interface Account { usedAt: number; members: Member[]; invites: { hash: string; until: number }[]; files?: Record<string, StoredFile> }
+/** got: partes que já chegaram; só se lê com todas */
+interface StoredFile { id: string; total: number; got: number }
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
@@ -43,7 +47,7 @@ export class DeviceStore {
   }
 
   async fetch(req: Request): Promise<Response> {
-    const [, , , , kind, target] = new URL(req.url).pathname.split('/')
+    const [, , , , kind, target, file, part] = new URL(req.url).pathname.split('/')
     const token = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('authorization') ?? '')?.[1]
     const id = req.headers.get(ME_HEADER) ?? ''
     if (!token || !/^[0-9a-f]{16}$/.test(id)) return fail(403, 'acesso')
@@ -89,6 +93,23 @@ export class DeviceStore {
       await this.save(acc)
       return json(200, { ok: true })
     }
+    if (kind === 'ficheiro') {
+      const [n, total] = part.split('-').map(Number)
+      const stored = acc.files?.[target]
+      if (!body) {
+        if (touched) await this.save(acc)
+        const data = stored?.id === file && stored.total === total && stored.got === total ? await this.storage.get<ArrayBuffer>(`ficheiro:${target}:${n}`) : undefined
+        return data ? new Response(data, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } }) : fail(404, 'dados')
+      }
+      if (body.byteLength === 0 || total < 1 || total > MAX_PARTS || n >= total) return fail(400, 'dados')
+      // a primeira parte começa de novo; as outras só entram a seguir à anterior do mesmo ficheiro
+      if (n > 0 && (stored?.id !== file || stored.total !== total || stored.got !== n)) return fail(409, 'ordem')
+      if (n === 0) for (let i = total; i < (stored?.total ?? 0); i++) await this.storage.delete(`ficheiro:${target}:${i}`)
+      acc.files = { ...acc.files, [target]: { id: file, total, got: n + 1 } }
+      await this.storage.put(`ficheiro:${target}:${n}`, body)
+      await this.save(acc)
+      return json(200, { ok: true })
+    }
     if (body) {
       if (body.byteLength === 0) return fail(400, 'dados')
       me.version = Math.max(now, me.version + 1)
@@ -102,7 +123,7 @@ export class DeviceStore {
       const data = acc.members.some((m) => m.id === target) ? await this.storage.get<ArrayBuffer>(`dados:${target}`) : undefined
       return data ? new Response(data, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } }) : fail(404, 'dados')
     }
-    return json(200, { aparelhos: acc.members.map((m) => ({ id: m.id, versao: m.version, visto: m.seen })) })
+    return json(200, { aparelhos: acc.members.map((m) => ({ id: m.id, versao: m.version, visto: m.seen })), ficheiros: Object.fromEntries(Object.entries(acc.files ?? {}).filter(([, f]) => f.got === f.total).map(([k, f]) => [k, { id: f.id, partes: f.total }])) })
   }
 
   private async save(acc: Account): Promise<void> {
@@ -111,13 +132,13 @@ export class DeviceStore {
   }
 }
 
-const ROUTE = /^\/v1\/aparelhos\/([0-9a-f]{32})(?:\/(?:(convite)|(dados|aparelho)\/[0-9a-f]{16}))?$/
-const METHODS: Record<string, string[]> = { conta: ['PUT', 'GET'], convite: ['PUT'], dados: ['GET'], aparelho: ['DELETE'] }
+const ROUTE = /^\/v1\/aparelhos\/([0-9a-f]{32})(?:\/(?:(convite)|(dados|aparelho)\/[0-9a-f]{16}|(ficheiro)\/(?:banner|avatar|fundo|som)\/[0-9a-f]{32}\/\d-\d))?$/
+const METHODS: Record<string, string[]> = { conta: ['PUT', 'GET'], convite: ['PUT'], dados: ['GET'], aparelho: ['DELETE'], ficheiro: ['PUT', 'GET'] }
 
 /** Os pedidos /v1/aparelhos/…: não usam a sessão do Discord, cada aparelho tem o seu acesso. */
 export async function routeDevices(req: Request, env: { APARELHOS?: MobileNamespace; LIMITE?: RateLimit }): Promise<Response> {
   const m = ROUTE.exec(new URL(req.url).pathname)
-  if (!m || !env.APARELHOS || !METHODS[m[2] ?? m[3] ?? 'conta'].includes(req.method)) return fail(404, 'nao-existe')
+  if (!m || !env.APARELHOS || !METHODS[m[2] ?? m[3] ?? m[4] ?? 'conta'].includes(req.method)) return fail(404, 'nao-existe')
   if (env.LIMITE && !(await env.LIMITE.limit({ key: req.headers.get('cf-connecting-ip') ?? '' })).success) return fail(429, 'cedo-demais')
   return env.APARELHOS.get(env.APARELHOS.idFromName(`aparelhos:${m[1]}`)).fetch(req)
 }

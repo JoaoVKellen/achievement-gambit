@@ -159,7 +159,7 @@ export interface IpcDeps {
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
   discord?: DiscordService
   /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
-  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove'>
+  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook'>
   mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
   db: Db
   opener: Opener
@@ -263,7 +263,7 @@ export interface IpcDeps {
   openInApp?(gameId: number): void
 }
 
-const NO_DEVICES: DevicesView = { available: false, linked: false, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
+const NO_DEVICES: DevicesView = { available: false, linked: false, sameLook: true, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
 const NO_MOBILE: MobileView = { available: false, devices: [], full: false, pairing: null, problem: null }
 
 export type Handlers = Omit<GambitApi, 'onDataChanged' | 'onOverlayEvent'>
@@ -1238,6 +1238,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (typeof code !== 'string' || code.length > 100) throw new Error('Código inválido')
       return deps.devices?.enterCode(code) ?? NO_DEVICES
     },
+    setDeviceSameLook: async (on) => deps.devices?.setSameLook(on === true) ?? NO_DEVICES,
     confirmDeviceLink: async () => deps.devices?.confirm() ?? NO_DEVICES,
     cancelDeviceLink: async () => deps.devices?.cancelLink() ?? NO_DEVICES,
     unlinkThisDevice: async (undo) => deps.devices?.unlink(undo === true) ?? NO_DEVICES,

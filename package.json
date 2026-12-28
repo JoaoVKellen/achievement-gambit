@@ -1,6 +1,6 @@
 {
   "name": "achievement-gambit",
-  "version": "0.28.3",
+  "version": "0.28.4",
   "description": "Ourox",
   "main": "./out/main/index.js",
   "private": true,

@@ -109,7 +109,7 @@ export const settings: SettingsView = {
   openAtLogin: false
 }
 
-export const devices: DevicesView = { available: true, linked: false, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
+export const devices: DevicesView = { available: true, linked: false, sameLook: true, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
 const mobile: MobileView = { available: true, devices: [], full: false, pairing: null, problem: null }
 
 export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
@@ -117,6 +117,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
   const api: GambitApi = {
     getHome: vi.fn(async () => home),
     getDevices: vi.fn(async () => devices),
+    setDeviceSameLook: vi.fn(async () => devices),
     syncDevices: vi.fn(async () => devices),
     startDevicePairing: vi.fn(async () => devices),
     cancelDevicePairing: vi.fn(async () => devices),
