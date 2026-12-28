@@ -89,7 +89,7 @@ jobs:
         run: |
           for i in $(seq 20); do
             R=$(curl -sS -m 10 https://ourox.jgvkrs.workers.dev/v1/estado || true); echo "$R"
-            if [ "$R" = '{"ok":true,"servico":"ourox"}' ]; then curl -sS -o /dev/null -w 'app do telemóvel: %{http_code}\n' -f https://ourox.jgvkrs.workers.dev/; exit 0; fi
+            if [ "$R" = '{"ok":true,"servico":"ourox"}' ] && curl -sS -o /dev/null -f https://ourox.jgvkrs.workers.dev/; then exit 0; fi
             sleep 6
           done
           exit 1
