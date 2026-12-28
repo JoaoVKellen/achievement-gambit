@@ -10,6 +10,10 @@ import type { Access, DeviceClient, Refusal, RemoteDevice } from './client'
 import { DATA_VERSION, exportData, importData, previewImport, undoImports, type DeviceData, type DeviceKind } from './merge'
 
 const FILE = 'aparelhos.bin'
+/** troca normal, depois de falhar a rede, e o mínimo entre trocas pedidas ao acordar ou ao voltar à janela */
+const EVERY_MS = 5 * 60_000
+const RETRY_MS = 60_000
+const SOON_MS = 30_000
 /** sem novidades, envia na mesma de vez em quando, para o servidor não apagar a conta (90 dias sem uso) */
 const KEEP_ALIVE_MS = 30 * 86_400_000
 /** IV e etiqueta do AES-GCM */
@@ -61,6 +65,8 @@ export function packData(data: DeviceData, max: number): Uint8Array<ArrayBuffer>
 }
 
 class NewerVersion extends Error {}
+/** o pedido falhou; os outros erros são dos dados */
+class NoAnswer extends Error {}
 
 /** O mesmo Ourox em vários aparelhos: liga-os por um código e troca o histórico, cifrado, pelo servidor. */
 export class DeviceService {
@@ -69,6 +75,9 @@ export class DeviceService {
   private pairing: { id: string; code: string; until: number; known: Set<string> } | null = null
   /** código já lido: a ligação só fica guardada depois do sim */
   private pending: { link: Link; from: { id: string; version: number; data: DeviceData }[]; preview: DevicesPreview } | null = null
+  /** código já trocado pelo acesso (só serve uma vez): se a rede falhar a seguir, escrevê-lo outra vez continua daqui */
+  private claimed: { code: string; link: Link } | null = null
+  private triedAt = Number.NEGATIVE_INFINITY
   private problem: DevicesView['problem'] = null
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -145,23 +154,33 @@ export class DeviceService {
       this.problem = null
       const code = normalizeCode(raw, DEVICE_CODE_LENGTH)
       if (!code) { this.problem = 'codigo'; return }
-      const keys = await pairingFrom(code)
-      const got = await this.deps.client.claim(keys.id)
-      if (!got.ok) { this.problem = 'rede'; return }
-      const invite = got.value === null ? null : await this.readInvite(keys.key, keys.id, got.value)
-      if (!invite) { this.problem = 'codigo'; return }
+      if (this.claimed?.code !== code) {
+        await this.dropClaimed()
+        const keys = await pairingFrom(code)
+        const got = await this.deps.client.claim(keys.id)
+        if (!got.ok) { this.problem = 'rede'; return }
+        const invite = got.value === null ? null : await this.readInvite(keys.key, keys.id, got.value)
+        if (!invite) { this.problem = 'codigo'; return }
+        this.claimed = { code, link: { account: invite.account, token: invite.token, key: invite.key, others: {}, sentHash: '', sentAt: 0, syncedAt: null } }
+      }
+      const { link } = this.claimed
       const { id } = this.identity()
-      const link: Link = { account: invite.account, token: invite.token, key: invite.key, others: {}, sentHash: '', sentAt: 0, syncedAt: null }
       const list = await this.deps.client.list(this.access(link))
-      if (!list.ok) { this.refused(list.why); return }
+      if (!list.ok) {
+        if (list.why !== 'rede') this.claimed = null
+        this.refused(list.why)
+        return
+      }
       try {
-        const from = await this.fetchNew(link, list.value)
+        const { from, error } = await this.fetchNew(link, list.value)
+        if (error) throw error
         this.seen = list.value
         const { games, sessions, seconds, unlocks, appUnlocks, levelNow, levelAfter } = previewImport(this.deps.db, id, from, this.nowSec())
         this.pending = { link, from, preview: { from: from.map((f) => f.data.name), games, sessions, seconds, unlocks, appUnlocks, levelNow, levelAfter } }
+        this.claimed = null
       } catch (e) {
         this.failed(e)
-        await this.deps.client.remove(this.access(link), id)
+        if (!(e instanceof NoAnswer)) await this.dropClaimed()
       }
     })
   }
@@ -172,7 +191,12 @@ export class DeviceService {
       const p = this.pending
       if (!p) return
       this.problem = null
-      if (!this.merge(p.link, p.from)) return
+      try {
+        if (!this.merge(p.link, p.from)) return
+      } catch (e) {
+        this.failed(e)
+        return
+      }
       this.pending = null
       this.identity().link = p.link
       this.save()
@@ -185,7 +209,19 @@ export class DeviceService {
     return this.serial(async () => {
       this.problem = null
       await this.dropPending()
+      await this.dropClaimed()
     })
+  }
+
+  /** De minuto a minuto: troca de 5 em 5, ou logo no seguinte se a última falhou. */
+  async tick(): Promise<void> {
+    const wait = this.problem === 'rede' ? RETRY_MS : EVERY_MS
+    if (this.state?.link && this.deps.now() - this.triedAt >= wait) await this.sync()
+  }
+
+  /** O aparelho acordou ou voltou-se à janela: troca já, se não o fez há instantes. */
+  async soon(): Promise<void> {
+    if (this.state?.link && (this.problem === 'rede' || this.deps.now() - this.triedAt >= SOON_MS)) await this.sync()
   }
 
   /** Recebe o que os outros têm de novo e envia o que mudou neste. */
@@ -273,13 +309,16 @@ export class DeviceService {
   private async exchange(): Promise<boolean> {
     const link = this.state?.link
     if (!link) return false
+    this.triedAt = this.deps.now()
     try {
+      let missed: unknown = null
       const list = await this.deps.client.list(this.access(link))
       // a conta ainda não existe (ou apagou-se por falta de uso): o envio cria-a
       if (!list.ok && list.why !== 'conta') { this.refused(list.why); return false }
       if (list.ok) {
         this.seen = list.value
-        const from = await this.fetchNew(link, list.value)
+        const { from, error } = await this.fetchNew(link, list.value)
+        missed = error
         if (from.length > 0) {
           if (!this.merge(link, from)) return false
           this.save()
@@ -297,6 +336,12 @@ export class DeviceService {
         if (!sent.ok) { this.refused(sent.why); return false }
         Object.assign(link, { sentHash: hash, sentAt: now })
       }
+      // um aparelho que não se conseguiu ler não impede a troca com os outros
+      if (missed) {
+        this.save()
+        this.failed(missed)
+        return false
+      }
       link.syncedAt = now
       this.problem = null
       this.save()
@@ -307,19 +352,24 @@ export class DeviceService {
     }
   }
 
-  /** Os dados dos outros aparelhos que mudaram desde a última vez. */
-  private async fetchNew(link: Link, list: RemoteDevice[]): Promise<{ id: string; version: number; data: DeviceData }[]> {
-    const out: { id: string; version: number; data: DeviceData }[] = []
+  /** Os dados dos outros aparelhos que mudaram desde a última vez, e o que correu mal com os que faltam. */
+  private async fetchNew(link: Link, list: RemoteDevice[]): Promise<{ from: { id: string; version: number; data: DeviceData }[]; error: unknown }> {
+    const from: { id: string; version: number; data: DeviceData }[] = []
+    let error: unknown = null
     for (const d of list) {
       if (d.id === this.state?.id || d.version === 0 || link.others[d.id]?.version === d.version) continue
-      const r = await this.deps.client.read(this.access(link), d.id)
-      if (!r.ok) throw new Error(`o servidor não deu os dados (${r.why})`)
-      const plain = await openBytes(fromBase64(link.key), r.value, deviceContext(link.account, d.id))
-      const data = JSON.parse(gunzipSync(plain, { maxOutputLength: MAX_PLAIN_BYTES }).toString()) as DeviceData
-      if (data.v > DATA_VERSION) throw new NewerVersion()
-      out.push({ id: d.id, version: d.version, data })
+      try {
+        const r = await this.deps.client.read(this.access(link), d.id)
+        if (!r.ok) throw new NoAnswer(`o servidor não deu os dados (${r.why})`)
+        const plain = await openBytes(fromBase64(link.key), r.value, deviceContext(link.account, d.id))
+        const data = JSON.parse(gunzipSync(plain, { maxOutputLength: MAX_PLAIN_BYTES }).toString()) as DeviceData
+        if (data.v > DATA_VERSION) throw new NewerVersion()
+        from.push({ id: d.id, version: d.version, data })
+      } catch (e) {
+        error ??= e
+      }
     }
-    return out
+    return { from, error }
   }
 
   /** Junta; antes de entrar um aparelho novo, guarda uma cópia. false = não se mexeu em nada. */
@@ -360,7 +410,7 @@ export class DeviceService {
   }
 
   private failed(e: unknown): void {
-    this.problem = e instanceof NewerVersion ? 'versao' : 'rede'
+    this.problem = e instanceof NewerVersion ? 'versao' : e instanceof NoAnswer ? 'rede' : 'dados'
     this.deps.log('Aparelhos: troca falhou', e)
   }
 
@@ -374,6 +424,13 @@ export class DeviceService {
     const p = this.pending
     this.pending = null
     if (p) await this.deps.client.remove(this.access(p.link), this.identity().id)
+  }
+
+  /** Desistiu-se depois de o código ter sido trocado: o outro aparelho deixa de esperar por este. */
+  private async dropClaimed(): Promise<void> {
+    const c = this.claimed
+    this.claimed = null
+    if (c) await this.deps.client.remove(this.access(c.link), this.identity().id)
   }
 
   /** O código não chegou a servir e não há mais ninguém: nada fica no servidor. */

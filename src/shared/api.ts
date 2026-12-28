@@ -1019,7 +1019,7 @@ export interface DevicesView {
   preview: DevicesPreview | null
   /** última vez que ficou tudo igual (milissegundos) */
   syncedAt: number | null
-  problem: 'rede' | 'codigo' | 'cheio' | 'versao' | 'removido' | 'copia' | null
+  problem: 'rede' | 'codigo' | 'cheio' | 'versao' | 'removido' | 'copia' | 'dados' | null
 }
 export interface DevicesPreview {
   from: string[]

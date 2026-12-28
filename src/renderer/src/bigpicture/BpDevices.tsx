@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { DevicesView } from '../../../shared/api'
 import { api } from '../data'
-import { DEVICE_PROBLEMS, previewLines } from '../devices'
+import { codeProblem, DEVICE_PROBLEMS, previewLines } from '../devices'
 import type { PadEvent } from '../gamepad'
 
 interface Choice { label: string; press: () => void }
@@ -31,7 +31,7 @@ export function BpDevices({ view, busy, run, deck, actionRef, onClose }: {
   // o teclado abre logo: é a única coisa a fazer aqui
   useEffect(() => { setCur(0); if (step === 'codigo') write() }, [step])
   const send = (): void => { input.current?.blur(); if (code.trim()) run(() => api().enterDeviceCode(code)) }
-  const cancel = (): void => { if (step === 'juntar') run(() => api().cancelDeviceLink()); onClose() }
+  const cancel = (): void => { if (step !== 'desligar') run(() => api().cancelDeviceLink()); onClose() }
 
   const choices: Choice[] = step === 'desligar'
     ? [
@@ -80,7 +80,7 @@ export function BpDevices({ view, busy, run, deck, actionRef, onClose }: {
           </>
         )}
         {step === 'desligar' && <span style={{ color: '#D5D8E0' }}>Podes ficar com o histórico que veio dos outros, ou tirá-lo. O que jogaste neste aparelho fica sempre.</span>}
-        {view.problem && view.problem !== 'removido' && !busy && <span role="alert" style={{ color: '#FFB4A8' }}>{DEVICE_PROBLEMS[view.problem]}</span>}
+        {view.problem && view.problem !== 'removido' && !busy && <span role="alert" style={{ color: '#FFB4A8' }}>{step === 'codigo' ? codeProblem(view.problem) : DEVICE_PROBLEMS[view.problem]}</span>}
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
           {choices.map((c, i) => (
             <button

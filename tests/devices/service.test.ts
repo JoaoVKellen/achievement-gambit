@@ -3,7 +3,7 @@ import { DeviceStore, INVITE_MS, LINK_TTL_MS } from '../../server/devices'
 import { handle, type Env } from '../../server/worker'
 import { openDatabase, type Db } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
-import { createDeviceClient } from '../../src/main/devices/client'
+import { createDeviceClient, withTimeout } from '../../src/main/devices/client'
 import type { DeviceData } from '../../src/main/devices/merge'
 import { DeviceService, packData } from '../../src/main/devices/service'
 import type { ProfileFetch } from '../../src/main/discord/profileServer'
@@ -18,12 +18,14 @@ const H = 3600
 const cipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from(Buffer.from(s).toString('base64')), decrypt: (b) => Buffer.from(b.toString(), 'base64').toString() }
 let now: number
 let online: boolean
+/** pedidos que se perdem */
+let drop: RegExp | null
 let env: Env
 let accounts: ReturnType<typeof memObjects>
 let puts: number
 
 const send = async (url: string, init?: RequestInit): Promise<Response> => {
-  if (!online) throw new TypeError('sem rede')
+  if (!online || drop?.test(url)) throw new TypeError('sem rede')
   if (init?.method === 'PUT' && /aparelhos\/[0-9a-f]+$/.test(url)) puts++
   return handle(new Request(new URL(url, SITE), init), env, { now: () => now, fetch: async () => { throw new Error() } })
 }
@@ -67,6 +69,7 @@ async function link(a = pc, b = deck): Promise<void> {
 beforeEach(() => {
   now = 1_798_000_000_000
   online = true
+  drop = null
   puts = 0
   accounts = memObjects(() => now, DeviceStore)
   env = { PERFIS: { get: async () => null, put: async () => undefined, delete: async () => undefined }, MOVEL: memObjects(() => now), APARELHOS: accounts }
@@ -143,6 +146,92 @@ describe('ligar o PC e a Steam Deck', () => {
     expect((await pc.svc.sync()).problem).toBe('rede')
     online = true
     expect((await pc.svc.sync()).problem).toBeNull()
+  })
+  it('se a rede falhar a meio, o mesmo código ainda serve', async () => {
+    const { pairing } = await pc.svc.startPairing()
+    // o código foi lido, mas o histórico do outro aparelho não chegou
+    drop = /\/dados\//
+    expect(await deck.svc.enterCode(pairing!.code)).toMatchObject({ linked: false, preview: null, problem: 'rede' })
+    drop = /\/aparelhos\//
+    expect(await deck.svc.enterCode(pairing!.code)).toMatchObject({ preview: null, problem: 'rede' })
+    drop = null
+    expect(await deck.svc.enterCode(pairing!.code)).toMatchObject({ problem: null, preview: { from: ['PC-DO-JOAO'] } })
+    expect(await deck.svc.confirm()).toMatchObject({ linked: true, problem: null })
+    expect(deck.hours()).toBe(8)
+  })
+  it('desistir depois de a rede falhar não deixa este aparelho à espera no outro', async () => {
+    const { pairing } = await pc.svc.startPairing()
+    drop = /\/dados\//
+    await deck.svc.enterCode(pairing!.code)
+    drop = null
+    expect(await deck.svc.cancelLink()).toMatchObject({ problem: null })
+    now += PAIRING_MS + 1
+    expect(await pc.svc.sync()).toMatchObject({ linked: false, devices: [] })
+  })
+  it('um aparelho com dados que não se conseguem ler não pára a troca com os outros', async () => {
+    const tablet = machine('tablet', 'pc')
+    await link()
+    await link(pc, tablet)
+    await deck.svc.sync()
+    now += 600_000
+    tablet.play('Balatro', '3', 1, 1)
+    pc.play('Hades', '1', 1, 1)
+    await pc.svc.sync()
+    await tablet.svc.sync()
+    deck.play('Celeste', '2', 1, 1)
+    drop = new RegExp(`/dados/${(JSON.parse(cipher.decrypt(tablet.files.get('aparelhos.bin')!)) as { id: string }).id}`)
+    const before = puts
+    expect((await deck.svc.sync()).problem).toBe('rede')
+    // 8 de antes, 1 daqui e 1 do PC
+    expect(deck.hours()).toBe(10)
+    expect(puts).toBe(before + 1)
+    drop = null
+    expect((await deck.svc.sync()).problem).toBe(null)
+    expect(deck.hours()).toBe(11)
+  })
+  it('se os dados não se deixarem juntar, diz-se e não se mexe em nada', async () => {
+    const { pairing } = await pc.svc.startPairing()
+    await deck.svc.enterCode(pairing!.code)
+    deck.db.exec("CREATE TRIGGER avaria BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'avaria'); END")
+    expect(await deck.svc.confirm()).toMatchObject({ linked: false, problem: 'dados' })
+    expect(deck.hours()).toBe(2)
+    deck.db.exec('DROP TRIGGER avaria')
+    expect(await deck.svc.confirm()).toMatchObject({ linked: true, problem: null })
+    expect(deck.hours()).toBe(8)
+  })
+  it('volta a tentar daí a um minuto quando falhou, e de 5 em 5 minutos quando correu bem', async () => {
+    await link()
+    now += 600_000
+    online = false
+    await deck.svc.tick()
+    pc.play('Hades', '1', 1, 1)
+    online = true
+    await pc.svc.sync()
+    now += 60_000
+    await deck.svc.tick()
+    expect(deck.hours()).toBe(9)
+    pc.play('Hades', '1', 1, 3)
+    now += 60_000
+    await pc.svc.sync()
+    await deck.svc.tick()
+    expect(deck.hours()).toBe(9)
+    // ao acordar ou ao voltar à janela não se espera
+    await deck.svc.soon()
+    expect(deck.hours()).toBe(10)
+  })
+  it('desligar e voltar a ligar não conta nada duas vezes', async () => {
+    await link()
+    for (const undo of [false, true]) {
+      await deck.svc.unlink(undo)
+      await pc.svc.sync()
+      await link()
+      expect([pc.hours(), deck.hours()]).toEqual([8, 8])
+    }
+    // e com o código mostrado na Deck
+    await deck.svc.unlink(true)
+    await pc.svc.sync()
+    await link(deck, pc)
+    expect([pc.hours(), deck.hours()]).toEqual([8, 8])
   })
   it('sem cópia de segurança não se junta nada', async () => {
     const v = await pc.svc.startPairing()
@@ -235,4 +324,10 @@ it('um histórico grande demais deixa primeiro as conquistas por fazer', () => {
   const full = packData(data, 1e9).length
   expect(packData(data, full / 2).length).toBeLessThanOrEqual(full / 2)
   expect(() => packData(data, 50)).toThrow()
+})
+
+it('um pedido sem resposta acaba como falta de rede', async () => {
+  const stuck: ProfileFetch = (_u, init) => new Promise((_ok, fail) => init?.signal?.addEventListener('abort', () => fail(init.signal!.reason)))
+  const client = createDeviceClient(SITE, withTimeout(stuck, 20))
+  expect(await client.list({ account: 'a'.repeat(32), device: 'b'.repeat(16), token: 'c'.repeat(64) })).toEqual({ ok: false, why: 'rede' })
 })

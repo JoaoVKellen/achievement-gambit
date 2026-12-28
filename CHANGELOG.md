@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.28.2
+
+- Ligar o PC à Steam Deck aguenta melhor uma rede fraca: se a internet falhar a meio, o mesmo código continua a servir.
+- O que jogas num aparelho aparece mais depressa no outro: a app troca os dados quando a Steam Deck acorda e quando voltas à janela do Ourox.
+- Um pedido sem resposta já não deixa os botões de Aparelhos presos, e um aparelho com problemas já não pára a troca com os outros.
+
 ## 0.28.1
 
 - O mesmo Ourox no PC e na Steam Deck: as horas, as conquistas e o nível ficam iguais nos dois. No PC, abre Definições › Aparelhos e carrega em Mostrar código. Na Steam Deck, escreve-o em Big Picture › Definições › Ligar a outro aparelho.
