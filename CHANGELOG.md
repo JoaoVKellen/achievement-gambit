@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.29.1
+
+- Com a Steam ligada só num dos aparelhos, o outro deixa de avisar que falta a conta: em Definições › Lojas e contas passa a dizer de onde vêm os dados.
+
 ## 0.29.0
 
 - O nome antigo saiu de todo o lado: a app, a pasta onde está instalada e a pasta dos teus dados passam a chamar-se Ourox. A mudança faz-se sozinha e os teus jogos, conquistas, contas e definições ficam como estavam.

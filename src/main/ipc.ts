@@ -159,7 +159,7 @@ export interface IpcDeps {
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
   discord?: DiscordService
   /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
-  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook'>
+  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom'>
   mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
   db: Db
   opener: Opener
@@ -1318,9 +1318,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async getSettings(): Promise<SettingsView> {
       const s = repo.getSyncState(db, 'steam_status')
+      const steamStatus = STATUSES.includes(s as SteamStatus) ? (s as SteamStatus) : 'sem-chave'
       return {
         appearance: readAppearance(db),
-        steamStatus: STATUSES.includes(s as SteamStatus) ? (s as SteamStatus) : 'sem-chave',
+        steamStatus,
+        steamFrom: steamStatus === 'sem-chave' || steamStatus === 'sem-conta' ? deps.devices?.steamFrom() ?? null : null,
         steamErrors: parseStringArray(repo.getSyncState(db, 'steam_errors')),
         hasKey: loadSteamKey(deps.store, deps.cipher) !== null,
         steamName: repo.getProfile(db).name,

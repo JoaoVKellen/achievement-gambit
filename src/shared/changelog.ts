@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.29.1',
+    items: [
+      'Com a Steam ligada só num dos aparelhos, o outro deixa de avisar que falta a conta: em Definições › Lojas e contas passa a dizer de onde vêm os dados.'
+    ]
+  },
+  {
     version: '0.29.0',
     items: [
       'O nome antigo saiu de todo o lado: a app, a pasta onde está instalada e a pasta dos teus dados passam a chamar-se Ourox. A mudança faz-se sozinha e os teus jogos, conquistas, contas e definições ficam como estavam.',

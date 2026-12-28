@@ -112,6 +112,16 @@ describe('ligar o PC e a Steam Deck', () => {
     for (let i = 0; i < 4; i++) { now += 300_000; await deck.svc.sync(); await pc.svc.sync() }
     expect(puts).toBe(before)
   })
+  it('sabe de que aparelho vêm os dados da Steam, e deixa de o dizer ao desligar', async () => {
+    repo.saveProfile(deck.db, { name: 'Rita', steamId: '1' })
+    await link()
+    expect(pc.svc.steamFrom()).toBe('steamdeck')
+    expect(deck.svc.steamFrom()).toBeNull()
+    pc.restart()
+    expect(pc.svc.steamFrom()).toBe('steamdeck')
+    await pc.svc.unlink(false)
+    expect(pc.svc.steamFrom()).toBeNull()
+  })
   it('dizer que não deixa tudo como estava, nos dois lados', async () => {
     const v = await pc.svc.startPairing()
     await deck.svc.enterCode(v.pairing!.code)
