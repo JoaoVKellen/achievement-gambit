@@ -56,7 +56,8 @@ export const OUTLINES: Choice[] = [
   { key: 'ossos', name: 'Ossos' },
   { key: 'pixel', name: 'Píxeis' },
   { key: 'eclipse', name: 'Eclipses' },
-  { key: 'caveiras', name: 'Caveiras' }
+  { key: 'caveiras', name: 'Caveiras' },
+  { key: 'gotica', name: 'Gótica' }
 ]
 
 export type PlateKey = 'nenhuma' | 'cena' | 'riscas' | 'ouro'
@@ -116,6 +117,7 @@ export const SCENES: Scene[] = [
   scene('faroeste', 'Faroeste', 'aventura', '#F6B45E', '#7A3B1C', '#2E1D14', '#1A100B', 'escudo', 'sombra', 'nenhuma'),
   scene('egito', 'Egito', 'aventura', '#F0CB6A', '#1F5A78', '#152236', '#0C1524', 'hexagono', 'lava', 'talha'),
   scene('steampunk', 'Steampunk', 'aventura', '#E9B774', '#6B4520', '#2A2119', '#17120E', 'circulo', 'cromado', 'corrente'),
+  scene('veu', 'O véu', 'sombrio', '#FF5148', '#5E0D12', '#1A1114', '#0C0709', 'escudo', 'cortado', 'gotica'),
   scene('catedral', 'Catedral', 'sombrio', '#FF7A6B', '#6E1A1C', '#221A1B', '#110C0D', 'circulo', 'sombra', 'ossos'),
   scene('trono', 'Trono de ossos', 'sombrio', '#F0D9B0', '#6A1B17', '#211A18', '#100C0B', 'hexagono', 'cromado', 'caveiras'),
   scene('eclipse', 'Eclipse', 'sombrio', '#FF4B45', '#5E0D10', '#161013', '#0A0709', 'circulo', 'contorno', 'eclipse'),
@@ -141,6 +143,7 @@ export const CARD_FX: (Choice & { rises?: boolean; dark?: boolean })[] = [
   { key: 'caveira', name: 'Caveiras' },
   { key: 'morcego', name: 'Morcegos', rises: true },
   { key: 'abobora', name: 'Abóboras' },
+  { key: 'rosa', name: 'Rosas negras', dark: true },
   { key: 'corvo', name: 'Corvos', rises: true, dark: true },
   { key: 'vela', name: 'Velas', rises: true },
   { key: 'cruz', name: 'Cruzes', dark: true },

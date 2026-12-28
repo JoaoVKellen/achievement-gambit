@@ -17,6 +17,7 @@ Aprovada pelo João a 28 dez 2026. Quem não mexer em nada continua a ver tudo c
 ## Regras
 
 - O repositório e o instalador são públicos: nem os códigos nem as imagens dos conjuntos fechados podem cá estar. O ficheiro de um conjunto (JSON com `set`, `art`, `blur`, `max` e, se se quiser, `codigo`) carrega-se no painel e fica só no servidor.
+- O véu deixou de ser um conjunto fechado (decisão de 28 dez): é de todos, como os outros de `SCENES`, com a moldura `gotica` e as rosas negras. Por agora não há nenhum conjunto com código.
 - `max` no ficheiro é o número de pessoas que podem ter o conjunto ao todo, seja qual for o código. Cada código tem ainda o seu número.
 - Dos códigos guarda-se o sha256. O texto aparece uma vez, ao criar. Cinco errados: uma hora de espera. Um código escolhido (5 letras ou mais) vai no `codigo` do ficheiro: cria-se ao carregar, e carregar outra vez não o repete.
 - Cancelar um código tira o conjunto a quem o abriu com ele, para se poder corrigir um engano.
@@ -27,3 +28,9 @@ Aprovada pelo João a 28 dez 2026. Quem não mexer em nada continua a ver tudo c
 ## Ligar o painel dos códigos
 
 O painel (Definições › Música e Discord › Códigos) só aparece a quem tem o ID do Discord no segredo `OUROX_DONO` do repositório. Depois de criar ou mudar o segredo, é preciso correr o workflow "Servidor de perfis".
+
+## O perfil de um amigo com o tema dele
+
+- A janela e o menu ficam com o tema de quem vê; só o perfil do amigo abre com o tema do amigo (`FriendLook`, em `src/renderer/src/themeArea.tsx`).
+- O tema viaja em `FriendPage.theme`, como código de tema (`themeCode`). O servidor só confirma o formato; as opções que existem são confirmadas na app de quem vê. Sem código, ou com um que a app não conhece, usa-se o aspeto de origem.
+- Há duas raízes `.ag-root`, uma dentro da outra. O CSS que depende dos atributos da raiz (`data-skin`, `data-theme`, `data-border`…) tem de estar num `@scope` com `:scope`, senão o tema de fora passa para dentro.

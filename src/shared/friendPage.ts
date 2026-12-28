@@ -18,6 +18,9 @@ export const PAGE_IMAGES: readonly MediaKind[] = ['banner', 'avatar', 'fundo']
 /** versão de uma imagem: os primeiros 32 caracteres do sha256 dos bytes */
 export const isImageVersion = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)
 
+/** OUROX e dez ou onze grupos; quais existem só a app de quem vê o sabe (applyThemeCode) */
+const THEME_CODE = /^OUROX(?:-[A-Z0-9]{3}){10,11}$/
+
 export interface FriendPage {
   /** nome a mostrar (o escrito no perfil, ou o da Steam); null usa o nome do Discord */
   name: string | null
@@ -37,6 +40,8 @@ export interface FriendPage {
    */
   images?: Partial<Record<MediaKind, string>>
   custom: ProfileCustom
+  /** código do tema da app (themeCode), para o perfil abrir com o tema do dono; falta nas versões anteriores à 0.31 */
+  theme?: string
   /** lojas ligadas à conta (para os símbolos ao lado do nome) */
   linked: string[]
   page: ProfilePageView
@@ -255,6 +260,7 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
     backgroundUrl: imageUrl(o.backgroundUrl, Math.ceil(L.background * 1.4)),
     ...(Object.keys(images).length > 0 ? { images } : {}),
     custom: parseProfileCustom(JSON.stringify(obj(o.custom))),
+    ...(typeof o.theme === 'string' && THEME_CODE.test(o.theme) ? { theme: o.theme } : {}),
     linked: [...new Set(arr(o.linked, 12).filter((x): x is string => typeof x === 'string' && LINKABLE.includes(x)))],
     page: cleanProfilePage(o.page)
   }

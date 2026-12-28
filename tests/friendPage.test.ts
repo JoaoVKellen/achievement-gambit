@@ -59,6 +59,14 @@ describe('buildFriendPage', () => {
     expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))).toEqual(p)
   })
 
+  it('leva o código do tema do dono; um código estragado não passa', () => {
+    const db = openDatabase(':memory:')
+    const code = 'OUROX-SEC-SEM-NEN-SIS-RET-AMB-SOL-APP-BLO-NEV-SEC'
+    const p = buildFriendPage(db, Date.now(), () => null, [], () => null, code)
+    expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))?.theme).toBe(code)
+    for (const theme of ['OUROX-SEC', `${code}"}</style>`, 7, code.toLowerCase()]) expect(cleanFriendPage({ ...p, theme })).not.toHaveProperty('theme')
+  })
+
   it('um GIF que não cabe segue à parte, com a versão na página', () => {
     const db = openDatabase(':memory:')
     repo.setSyncState(db, 'profile_banner', 'file')

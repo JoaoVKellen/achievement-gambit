@@ -49,7 +49,7 @@ const shareAch = (a: AchievementView): AchievementView => ({ ...a, iconUrl: http
  * (caminhos, capas locais, instalação). As imagens carregadas seguem em miniatura; as que não dá
  * para reduzir (GIF e WebP) ou que não cabem seguem inteiras à parte, com a versão em `images`.
  */
-export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, linked: string[], version: ProfileImageVersion = () => null): FriendPage {
+export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, linked: string[], version: ProfileImageVersion = () => null, theme?: string): FriendPage {
   const p = profileView(db)
   const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
   const page = profilePageView(db, { now: Math.floor(nowMs / 1000), running: null })
@@ -79,6 +79,7 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
     banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key },
     backgroundUrl: backgroundFile,
     custom,
+    ...(theme ? { theme } : {}),
     linked,
     page: {
       ...page,

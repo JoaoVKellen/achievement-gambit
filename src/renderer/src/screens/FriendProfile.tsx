@@ -15,6 +15,7 @@ import { NO_SCENE } from '../../../shared/cosmetics'
 import { playOpening } from '../openings'
 import { IconChat } from '../components/Icons'
 import { useAmbientArt, useProfileScene } from '../ambient'
+import { FriendLook } from '../themeArea'
 import { pane, rad } from '../glass'
 import { Avatar } from '../look'
 import { api } from '../data'
@@ -58,7 +59,11 @@ export function FriendProfileScreen({ friend, onBack, onChat }: { friend: Friend
   if (state === undefined) return <Screen>{back}<p style={{ margin: 0, fontSize: 13, color: t.sub }}>A carregar o perfil…</p></Screen>
   if (state.page && state.profile) {
     // os conjuntos com código deste perfil pedem-se em nome do amigo
-    return <ArtOwner.Provider value={friend.id}><FullProfile friend={friend} profile={state.profile} fp={state.page} onBack={onBack} onChat={() => onChat()} /></ArtOwner.Provider>
+    return (
+      <FriendLook code={state.page.theme} label={`Perfil de ${state.page.name ?? friend.name}`}>
+        <ArtOwner.Provider value={friend.id}><FullProfile friend={friend} profile={state.profile} fp={state.page} onBack={onBack} onChat={() => onChat()} /></ArtOwner.Provider>
+      </FriendLook>
+    )
   }
   return (
     <Screen>

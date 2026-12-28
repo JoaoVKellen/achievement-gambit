@@ -41,8 +41,15 @@ describe('cosmética do perfil', () => {
     for (const o of OPENINGS) expect(PAINT[o.key], o.key).toBeTypeOf('function')
   })
 
-  it('as imagens do conjunto do código não vêm na app', () => {
-    for (const k of ['veu', 'gotica', 'rosa']) expect([sceneSrc(k, 'b'), outlineSrc(k), fxSrc(k)]).toEqual([undefined, undefined, undefined])
+  it('O véu é de todos, com a moldura gótica e o enfeite dela', async () => {
+    expect(fxSrc('rosa')).toBeTruthy()
+    const api = mine()
+    const { container } = render(<Profile />)
+    const panel = await editor()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sombrio' }))
+    fireEvent.click(within(panel).getByRole('radio', { name: 'O véu' }))
+    await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'veu', outline: 'gotica', shape: 'escudo' }))
+    expect(container.ownerDocument.querySelector('.cx-crest')?.getAttribute('src')).toBe(outlineSrc('gotica-topo'))
   })
 
   it('sem mexer em nada, o perfil não tem nada disto', async () => {

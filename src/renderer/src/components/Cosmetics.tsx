@@ -16,7 +16,7 @@ export const COSMETICS_CSS = `
 .cx-scene{position:absolute;left:-4%;top:-4%;width:108%;height:108%;object-fit:cover;pointer-events:none;transform:translate(calc(var(--mx,0)*-46px),calc(var(--my,0)*-22px));transition:transform .25s ease-out}
 .cx-n{position:relative;display:inline-block}
 .cx-n-cromado{background:linear-gradient(#FDFEFF 8%,#9FB4D2 42%,#5E7190 50%,#D8E2F0 56%,#fff 90%);-webkit-background-clip:text;background-clip:text;color:transparent!important}
-[data-theme=light] .cx-n-cromado{background-image:linear-gradient(#4A5C7C 8%,#22304A 42%,#6E83A6 50%,#33435F 56%,#1B2536 90%)}
+@scope ([data-theme]) to ([data-theme]){:scope[data-theme=light] .cx-n-cromado{background-image:linear-gradient(#4A5C7C 8%,#22304A 42%,#6E83A6 50%,#33435F 56%,#1B2536 90%)}}
 .cx-n-contorno{color:transparent!important;-webkit-text-stroke:max(1.4px,.045em) var(--acc)}
 .cx-n-sombra{text-shadow:.03em .03em 0 var(--ac2),.06em .06em 0 var(--ac2),.09em .09em 0 var(--ac2),.12em .12em 0 var(--ac2)}
 .cx-n-lava{background:linear-gradient(100deg,#FFE27A,#FF7A1F 25%,#D3121F 45%,#FF7A1F 65%,#FFE27A) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:cxLava 6s linear infinite}
@@ -130,7 +130,8 @@ export function NameText({ fx, children }: { fx: NameFxKey; children: string }):
 
 /* ───────────── moldura do perfil ───────────── */
 
-interface Line { slice: string; width: string; inset: number; repeat: 'round' | 'stretch' }
+/** crest: largura do enfeite do topo (moldura/<chave>-topo.webp) */
+interface Line { slice: string; width: string; inset: number; repeat: 'round' | 'stretch'; crest?: number | null }
 const wide = (slice: string, width: string): Line => ({ slice, width, inset: 22, repeat: 'stretch' })
 const LINES: Record<string, Line> = {
   hera: wide('104 130', '104px 130px'),
@@ -142,7 +143,8 @@ const LINES: Record<string, Line> = {
   ossos: wide('118 150', '118px 150px'),
   pixel: wide('94 106', '94px 106px'),
   eclipse: { slice: '112', width: '78px', inset: 24, repeat: 'round' },
-  caveiras: { slice: '112', width: '78px', inset: 22, repeat: 'round' }
+  caveiras: { slice: '112', width: '78px', inset: 22, repeat: 'round' },
+  gotica: { slice: '162 146 165', width: '116px 105px 118px', inset: 34, repeat: 'round', crest: 150 }
 }
 
 function lineOf(key: string, secret: SecretInfo | null): (Line & { src: string }) | null {
@@ -156,12 +158,13 @@ export function Outlined({ outline, tint, children }: { outline: string; tint: T
   const secret = useSecret(outline, useContext(ArtOwner))
   const l = lineOf(outline, secret)
   if (!l) return <>{children}</>
-  const crest = secret?.set.frame?.crest
+  const { crest } = l
+  const top = secretSet(outline) ? secret?.art.enfeite : outlineSrc(`${outline}-topo`)
   return (
     <div data-testid="moldura" data-outline={outline} className="cx-out" style={{ position: 'relative', margin: `${l.inset + (crest ? 18 : 0)}px ${l.inset}px ${l.inset}px` }}>
       {children}
       <div className="cx-line" aria-hidden="true" style={{ inset: -l.inset, borderWidth: l.width, borderImage: `url(${JSON.stringify(l.src)}) ${l.slice} / ${l.width} ${l.repeat}`, filter: tinted(tint) }} />
-      {crest && secret?.art.enfeite && <img className="cx-crest" src={secret.art.enfeite} alt="" width={crest} style={{ filter: tinted(tint) }} />}
+      {crest && top && <img className="cx-crest" src={top} alt="" width={crest} style={{ filter: tinted(tint) }} />}
     </div>
   )
 }

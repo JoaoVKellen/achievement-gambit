@@ -34,7 +34,6 @@ export function pane(t: Theme): CSSProperties {
  */
 export const GLASS_CSS = `
 .ag-root h1,.ag-root h2{font-family:var(--ag-title,inherit)}
-.ag-root[data-font=cartaz] h1,.ag-root[data-font=cartaz] h2{font-synthesis:none;font-weight:400!important;letter-spacing:.03em!important}
 .ag-full-moldura::after{content:"";position:absolute;inset:0;pointer-events:none;border:7px solid;border-image:linear-gradient(140deg,#FFEBB0,#C9962F 30%,#8A641A 50%,#F7D774 70%,#A87A22) 1}
 .ag-full-folha>button{filter:grayscale(1) sepia(1) saturate(2.6) hue-rotate(-8deg) brightness(1.05)!important}
 .ag-full-brilho{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -135,14 +134,18 @@ export const GLASS_CSS = `
 .ag-tag-hard{position:relative;overflow:hidden}
 .ag-tag-hard::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-120%);animation:agTagShine 3.6s infinite}
 @keyframes agTagShine{0%{transform:translateX(-120%)}45%,100%{transform:translateX(320%)}}
-[data-theme=light] .ag-fx-neon{color:#B0157A;text-shadow:0 0 10px rgba(255,61,180,.45)}
-[data-theme=light] .ag-fx-gelo{background-image:linear-gradient(180deg,#2F7DB8,#1D5C91);text-shadow:none}
-[data-theme=light] .ag-fx-falha{color:#1B1E25}
-[data-theme=light] .ag-fx-ouro{background-image:linear-gradient(100deg,#6E500F,#B07C1C,#6E500F,#C08A24,#6E500F,#B07C1C,#6E500F)}
-[data-theme=light] .ag-fx-metal,[data-theme=light] .ag-fx-brilho{background-image:linear-gradient(100deg,#8A6414 0%,#8A6414 38%,#D9A845 50%,#8A6414 62%,#8A6414 100%)}
-[data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
-[data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
-[data-theme=light] .ag-fx-brasa{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
+/* o tema de cada raiz não passa para a que estiver dentro dela (o perfil de um amigo) */
+@scope ([data-theme]) to ([data-theme]){
+:scope[data-font=cartaz] h1,:scope[data-font=cartaz] h2{font-synthesis:none;font-weight:400!important;letter-spacing:.03em!important}
+:scope[data-theme=light] .ag-fx-neon{color:#B0157A;text-shadow:0 0 10px rgba(255,61,180,.45)}
+:scope[data-theme=light] .ag-fx-gelo{background-image:linear-gradient(180deg,#2F7DB8,#1D5C91);text-shadow:none}
+:scope[data-theme=light] .ag-fx-falha{color:#1B1E25}
+:scope[data-theme=light] .ag-fx-ouro{background-image:linear-gradient(100deg,#6E500F,#B07C1C,#6E500F,#C08A24,#6E500F,#B07C1C,#6E500F)}
+:scope[data-theme=light] .ag-fx-metal,:scope[data-theme=light] .ag-fx-brilho{background-image:linear-gradient(100deg,#8A6414 0%,#8A6414 38%,#D9A845 50%,#8A6414 62%,#8A6414 100%)}
+:scope[data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
+:scope[data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
+:scope[data-theme=light] .ag-fx-brasa{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
+}
 .ag-rich h3{font-size:17px;font-weight:700;margin:20px 0 8px}
 .ag-rich h3:first-child{margin-top:0}
 .ag-rich h4{font-size:15px;font-weight:700;margin:16px 0 6px}

@@ -36,7 +36,7 @@ import { nodeFileSystem } from './platform/nodeFileSystem'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
-import { activePalette, iconFile, styleOf, toastLook } from '../shared/appStyle'
+import { activePalette, iconFile, styleOf, themeCode, toastLook } from '../shared/appStyle'
 import { createToaster, toastStyleFor } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
@@ -217,7 +217,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     extras: PROFILE_SERVER_URL ? createExtrasServer(PROFILE_SERVER_URL, storeFetch) : null,
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now()),
-    buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion),
+    buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion, themeCode(readAppearance(db))),
     readImage: profileImage,
     log: console.warn,
     changed: () => notifyDataChanged(),

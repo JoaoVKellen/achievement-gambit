@@ -2,19 +2,17 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import type { AmbientPalette, Appearance } from '../../shared/api'
-import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
-import { Backdrop } from './components/Backdrop'
-import { AppStyleContext, SkinContext, rootStyle } from './appStyle'
-import { SKIN_CSS, borderVars } from './skins'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Appearance } from '../../shared/api'
+import type { ProfileScene } from './ambient'
+import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
+import { SKIN_CSS } from './skins'
 import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isTopMenu } from './components/SkinMenu'
-import { activeSkin, styleOf, type SkinMenu as SkinMenuKey } from '../../shared/appStyle'
+import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
 import { gameKey, libraryKey, prefetch, useData } from './data'
-import { AmbientLayer } from './components/AmbientLayer'
 import { changeScreen, visibleArt } from './transition'
 import { Achievements, type AchievementsTab } from './screens/Achievements'
 import { Game } from './screens/Game'
@@ -24,7 +22,7 @@ import { Profile } from './screens/Profile'
 import { Settings, type SettingsTab } from './screens/Settings'
 import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
-import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
+import { DEFAULT_APPEARANCE } from './theme'
 import { PlatformLabelContext } from './components/PlatformLabel'
 import { TitleBar } from './components/TitleBar'
 import { ReactionBurst } from './components/ReactionBurst'
@@ -37,12 +35,6 @@ import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
 import { usePads, type PadEvent } from './gamepad'
 import { glyphsFor, type PadKind } from '../../shared/gamepad'
-
-/** #RRGGBB → rgba com transparência, para o véu sobre a arte do jogo */
-const veil = (hex: string, a: number): string => {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
-}
 
 const BACK_LABELS: Record<ScreenName, string> = {
   home: 'Início', library: 'Biblioteca', game: 'Biblioteca', achievements: 'Conquistas', discover: 'Loja', friends: 'Amigos', profile: 'Perfil', settings: 'Definições'
@@ -71,28 +63,14 @@ export function App(): JSX.Element {
   const profile = useData((a) => a.getProfile(), [], 'profile')
   const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
 
+  // o meu perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto); o de um amigo tem a sua própria área (FriendLook)
+  const [sceneRaw, setScene] = useState<ProfileScene | null>(null)
+  const scene = screen === 'profile' ? sceneRaw : null
   // cores do jogo: arte do jogo em destaque (o Início e a página do jogo dizem qual) e o acento tirado dela
-  const style = styleOf(appearance)
-  const skin = activeSkin(appearance)
+  const look = useLook(appearance, scene)
+  const { style, theme } = look
   /** menu de um dos temas que mudam a disposição; null nos três de sempre */
   const skinMenu: SkinMenuKey | null = style.menu === 'lado' || style.menu === 'icones' || style.menu === 'baixo' ? null : style.menu
-  const [art, setArt] = useState<string | null>(null)
-  const [palette, setPalette] = useState<AmbientPalette | null>(null)
-  const ambientOn = appearance.colors !== 'app'
-  useEffect(() => {
-    if (!ambientOn || !art) return
-    let live = true
-    // fica com o acento anterior até chegar o novo, para não piscar
-    void api().getArtPalette(art).then((p) => { if (live) setPalette(p) }).catch(() => undefined)
-    return () => { live = false }
-  }, [art, ambientOn])
-  // o perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto); o de um amigo abre no ecrã Amigos
-  const [sceneRaw, setScene] = useState<ProfileScene | null>(null)
-  const scene = screen === 'profile' || screen === 'friends' ? sceneRaw : null
-  const baseTheme = makeTheme(appearance, ambientOn ? palette : null)
-  const theme = scene?.accent ? withAccent(baseTheme, scene.accent) : baseTheme
-  const shownArt = scene && scene.art !== undefined ? scene.art : ambientOn ? art : null
-  const artBlur = scene?.blur ?? 64
   const rail = !!scene?.rail || style.menu === 'icones'
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
@@ -307,27 +285,14 @@ export function App(): JSX.Element {
     document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light'
   }, [theme])
 
+  const root = rootProps(look, screen, BACK_LABELS[screen])
   return (
-    <ThemeContext.Provider value={theme}>
-      <AppStyleContext.Provider value={style}>
-      <SkinContext.Provider value={skin}>
+    <LookProvider look={look} setScene={setScene}>
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
-      <div
-        data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout} data-palette={style.palette} data-font={style.font} data-menu={style.menu} data-skin={skin ?? undefined} data-screen={screen} data-border={style.border} className="ag-root"
-        style={{ ...rootStyle(style), ...borderVars(style.border), ...({ '--ag-edge': theme.edge, '--ag-screen': `"${BACK_LABELS[screen]}"` } as CSSProperties), height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, color: theme.text }}
-      >
+      <div {...root} data-testid="app-root" style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
         <style>{SKIN_CSS}</style>
-        {shownArt && (
-          <>
-            {/* a arte do jogo desfocada e, por cima, um véu do tom escolhido */}
-            <AmbientLayer art={shownArt} blur={artBlur} opacity={theme.dark ? 0.8 : 0.5} />
-            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
-          </>
-        )}
-        <Backdrop kind={style.backdrop} skin={skin} />
-        <AmbientArtContext.Provider value={setArt}>
-        <ProfileSceneContext.Provider value={setScene}>
+        <LookLayers look={look} />
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
           <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} deck={GAME_MODE} onExit={GAME_MODE ? () => window.close() : exitBigPicture} onOpenSettings={() => { exitBigPicture(); go('settings') }} onOpenProfile={() => { exitBigPicture(); go('profile') }} />
@@ -370,12 +335,8 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
-        </ProfileSceneContext.Provider>
-        </AmbientArtContext.Provider>
       </div>
       </PlatformLabelContext.Provider>
-      </SkinContext.Provider>
-      </AppStyleContext.Provider>
-    </ThemeContext.Provider>
+    </LookProvider>
   )
 }

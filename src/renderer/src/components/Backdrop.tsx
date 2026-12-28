@@ -30,7 +30,7 @@ const TILE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3
 function Book(): JSX.Element {
   const page = (dir: string): string => `linear-gradient(${dir},#C9A162 0,#E3C98F 7%,#EDD9AC 20%,#EDD9AC 90%,#D8BC83 100%)`
   return (
-    <div style={{ position: 'absolute', inset: '62px 26px 12px', display: 'flex', borderRadius: 8, boxShadow: '0 0 0 8px #4A2115,0 10px 30px rgba(0,0,0,.6)' }}>
+    <div style={{ position: 'absolute', inset: 'var(--ag-livro, 62px) 26px 12px', display: 'flex', borderRadius: 8, boxShadow: '0 0 0 8px #4A2115,0 10px 30px rgba(0,0,0,.6)' }}>
       <div style={{ flex: 1, background: page('270deg'), borderRadius: '6px 0 0 6px' }} />
       <div style={{ flex: 1, background: page('90deg'), borderRadius: '0 6px 6px 0' }} />
     </div>

@@ -18,22 +18,26 @@ export function borderVars(b: BorderKey): CSSProperties {
   return { '--bd': `url("${url}")`, '--bd-s': c[0], '--bd-w': `${c[1]}px`, '--bd-o': `${c[2]}px` } as CSSProperties
 }
 
-const B = '.ag-root[data-border]:not([data-border=nenhuma])'
-const S = (k: string): string => `.ag-root[data-skin=${k}]`
+const B = ':scope[data-border]:not([data-border=nenhuma])'
+const S = (k: string): string => `:scope[data-skin=${k}]`
 /** temas em que o Início é feito de folhas ou janelas: a borda vai na folha e o que está lá dentro leva só um traço */
-const SHEET = '.ag-root:is([data-skin=azulejo],[data-skin=secretaria])'
+const SHEET = ':is([data-skin=azulejo],[data-skin=secretaria])'
 
-/** Bordas e disposição dos temas Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro. */
-export const SKIN_CSS = `
+/**
+ * Cada raiz (.ag-root) só manda no que está dentro dela até à raiz seguinte: o perfil de um amigo, com o tema dele,
+ * fica dentro da janela de quem o vê, com outro tema.
+ * Bordas e disposição dos temas Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro.
+ */
+export const SKIN_CSS = `@scope (.ag-root) to (.ag-root){
 .ag-piece:empty{display:none}
-${B}:not([data-layout=continuo]) :is(.ag-pane,.ag-hero,.ag-card),${B} .ag-flow,${B}${SHEET.slice(8)} .ag-home>.ag-piece{border:var(--bd-w) solid transparent!important;border-image:var(--bd) var(--bd-s) / var(--bd-w) / var(--bd-o) round!important;border-radius:0!important;box-shadow:none!important}
+${B}:not([data-layout=continuo]) :is(.ag-pane,.ag-hero,.ag-card),${B} .ag-flow,${B}${SHEET} .ag-home>.ag-piece{border:var(--bd-w) solid transparent!important;border-image:var(--bd) var(--bd-s) / var(--bd-w) / var(--bd-o) round!important;border-radius:0!important;box-shadow:none!important}
 ${B}:not([data-layout=continuo]) :is(.ag-card,.ag-pane.fino){border-width:calc(var(--bd-w)*.62)!important;border-image-width:calc(var(--bd-w)*.62)!important;border-image-outset:calc(var(--bd-o)*.6)!important}
-${B} .ag-pane .ag-pane,${B}${SHEET.slice(8)} .ag-piece :is(.ag-pane,.ag-card){border:2px solid var(--ag-edge)!important;border-image:none!important}
+${B} .ag-pane .ag-pane,${B}${SHEET} .ag-piece :is(.ag-pane,.ag-card){border:2px solid var(--ag-edge)!important;border-image:none!important}
 ${B} .ag-hero{background:#111!important}
-.ag-root[data-skin] .ag-main{position:relative}
-.ag-root[data-skin] .ag-home{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
-.ag-root[data-skin] .ag-home>:is(.ag-hero,.ag-pane,[data-piece=desafios],[data-piece=continuar]){grid-column:1/-1}
-@media (max-width:1080px){.ag-root[data-skin] .ag-home{grid-template-columns:minmax(0,1fr)}}
+:scope[data-skin] .ag-main{position:relative}
+:scope[data-skin] .ag-home{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+:scope[data-skin] .ag-home>:is(.ag-hero,.ag-pane,[data-piece=desafios],[data-piece=continuar]){grid-column:1/-1}
+@media (max-width:1080px){:scope[data-skin] .ag-home{grid-template-columns:minmax(0,1fr)}}
 
 ${S('azulejo')} [data-testid=title-bar]{background:#DDE7F5!important}
 ${S('azulejo')} .ag-main:not(.ag-home){background:#FBFDFF;border:3px solid #1D4FA3;outline:1px solid #1D4FA3;outline-offset:-10px;margin:18px 24px 28px 10px;padding:30px 34px 40px!important}
@@ -118,4 +122,5 @@ ${S('metro')} .ag-home{padding-left:44px!important}
 ${S('metro')} [data-piece=continuar] section>div:last-child{padding-top:46px;row-gap:62px!important}
 ${S('metro')} [data-piece=continuar] .ag-card{position:relative;overflow:visible!important;content-visibility:visible!important}
 ${S('metro')} [data-piece=continuar] .ag-card::before{content:"";position:absolute;left:-12px;right:-48px;top:-60px;height:34px;z-index:1;pointer-events:none;background:radial-gradient(circle at 17px 17px,#fff 10px,#14181C 10.5px 16.5px,transparent 17px),linear-gradient(#0F6FC5,#0F6FC5) 17px 12px/100% 10px no-repeat}
+}
 `
