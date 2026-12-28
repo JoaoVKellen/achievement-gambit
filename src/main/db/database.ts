@@ -83,6 +83,8 @@ export function openDatabase(path: string): Db {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS sessions_remote ON sessions (device, remote_id, started_at) WHERE device IS NOT NULL')
   // migração: a app passou a chamar-se Ourox, e o título do nível 100 mudou com ela
   db.exec("UPDATE profile SET title = 'Ourox Supremo' WHERE title = 'Gambit Supremo'")
+  // migração: as capas escolhidas à mão usavam um endereço com o nome antigo da app
+  db.exec("UPDATE games SET cover_url = 'ourox-capa://' || substr(cover_url, 15) WHERE cover_url LIKE 'gambit-capa://%'")
   cacheStatements(db)
   return db
 }

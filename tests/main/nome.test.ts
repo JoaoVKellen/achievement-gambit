@@ -15,13 +15,29 @@ describe('a app chama-se Ourox', () => {
     expect(builder).toContain('"Ourox Setup ${version}.${ext}"')
   })
 
-  // mudar qualquer um destes deixa quem já tem a app sem dados ou sem atualizações
-  it('a identidade de quem já tem a app instalada não muda', () => {
-    expect(builder).toMatch(/^appId: pt\.gambit\.app$/m)
-    expect(builder).toMatch(/^ {2}executableName: Achievement Gambit$/m)
-    expect(pkg['name']).toBe('achievement-gambit')
+  // sem isto, a atualização instalava uma segunda app ao lado da antiga e não achava as releases
+  it('o que encontra quem já tem a app instalada não muda', () => {
+    expect(builder).toMatch(/^ {2}guid: 17c56c8b-22cd-5fc5-ad52-640d09e2bf3a$/m)
+    expect(builder).toMatch(/^ {2}include: build\/ourox\.nsh$/m)
+    expect(builder).not.toContain('Achievement Gambit.exe')
+    expect(pkg['name']).toBe('ourox')
     expect(pkg['productName']).toBeUndefined()
     expect(`${UPDATE_OWNER}/${UPDATE_REPO}`).toBe('JoaoVKellen/achievement-gambit')
+  })
+
+  it('as capas escolhidas à mão passam para o endereço novo', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ourox-'))
+    const path = join(dir, 'ourox.db')
+    try {
+      const a = openDatabase(path)
+      a.prepare("INSERT INTO games (name, cover_url) VALUES ('Hades', 'gambit-capa://capa/12.png?v=3')").run()
+      a.close()
+      const b = openDatabase(path)
+      expect(b.prepare('SELECT cover_url FROM games').get()).toEqual({ cover_url: 'ourox-capa://capa/12.png?v=3' })
+      b.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('quem usava o título "Gambit Supremo" fica com "Ourox Supremo"', () => {

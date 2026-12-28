@@ -1063,7 +1063,7 @@ describe('mudar a imagem de um jogo (ipc)', () => {
   it('escolher guarda a imagem e o jogo passa a mostrá-la; automática volta atrás', async () => {
     deps.pickImage = async () => PNG
     expect(await h.setGameCover(wow, 'escolher')).toEqual({ ok: true })
-    expect(cover(wow)).toMatch(new RegExp(`^gambit-capa://jogo/${wow}\\?v=\\d+$`))
+    expect(cover(wow)).toMatch(new RegExp(`^ourox-capa://jogo/${wow}\\?v=\\d+$`))
     expect(readCustomCover(dir, cover(wow) as string)?.mime).toBe('image/png')
     expect(changed).toBeGreaterThan(0)
     expect(await h.setGameCover(wow, 'automatica')).toEqual({ ok: true })

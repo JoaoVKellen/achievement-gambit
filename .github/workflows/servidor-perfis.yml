@@ -73,3 +73,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '7e696e28185b7fc4bdf401e27e2095ad' }}
+
+      # o endereço com o nome da app (server/ourox) passa os pedidos ao de cima
+      - name: Publicar o endereço ourox
+        if: steps.cfg.outputs.ok == '1'
+        working-directory: server/ourox
+        run: npx --yes wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '7e696e28185b7fc4bdf401e27e2095ad' }}

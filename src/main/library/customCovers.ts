@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import { join } from 'path'
 import { sniffImage } from '../profileMedia'
 
-/** Protocolo das capas escolhidas pelo utilizador: gambit-capa://jogo/<id>?v=<versão> (o v força a nova imagem). */
-export const COVER_SCHEME = 'gambit-capa'
+/** Protocolo das capas escolhidas pelo utilizador: ourox-capa://jogo/<id>?v=<versão> (o v força a nova imagem). */
+export const COVER_SCHEME = 'ourox-capa'
 export const MAX_COVER_BYTES = 8 * 1024 * 1024
 
 export const customCoverUrl = (gameId: number, version: number): string => `${COVER_SCHEME}://jogo/${gameId}?v=${version}`
@@ -30,7 +30,7 @@ export function removeCustomCover(dir: string, gameId: number): void {
   for (const f of filesOf(dir, gameId)) unlinkSync(join(dir, f))
 }
 
-/** A imagem pedida por gambit-capa://jogo/<id>, ou null. */
+/** A imagem pedida por ourox-capa://jogo/<id>, ou null. */
 export function readCustomCover(dir: string, url: string): { bytes: Buffer; mime: string } | null {
   const m = new RegExp(`^${COVER_SCHEME}://jogo/(\\d+)(?:[/?#]|$)`).exec(url)
   if (!m) return null

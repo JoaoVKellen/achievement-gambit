@@ -81,6 +81,8 @@ import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambi
 import { DISCORD_APP_ID, PROFILE_SERVER_URL, sdkFile } from './discord/config'
 import { cards } from './views'
 import { installLogFile } from './logFile'
+import { openDataDir } from './dataDir'
+import { moveLoginItem } from './startup'
 import { isGameMode, isLinux } from './deck/env'
 import { createLinuxOpener } from './deck/opener'
 import { createDeckOverlay, spawnOverlay, type DeckOverlay } from './deck/overlayHost'
@@ -828,7 +830,7 @@ function openMainWindow(): BrowserWindow {
   return w
 }
 
-// capas escolhidas à mão: <img src="gambit-capa://jogo/7"> (tem de ser registado antes de a app estar pronta)
+// capas escolhidas à mão: <img src="ourox-capa://jogo/7"> (tem de ser registado antes de a app estar pronta)
 // Rede de segurança: um erro da ligação ao Discord nunca fecha nem bloqueia a app com a caixa de erro.
 process.on('uncaughtException', (e) => {
   if (isDiscordFault(e)) {
@@ -842,7 +844,11 @@ process.on('uncaughtException', (e) => {
 protocol.registerSchemesAsPrivileged([{ scheme: COVER_SCHEME, privileges: { standard: true, secure: true } }])
 const coversDir = (): string => join(app.getPath('userData'), 'capas')
 
-if (process.argv.includes(OVERLAY_FLAG)) {
+// a pasta dos dados muda de nome antes de o Electron a abrir (o processo do overlay da Deck tem a dele)
+const data = process.argv.includes(OVERLAY_FLAG) ? null : openDataDir(app.getPath('appData'))
+if (data) app.setPath('userData', data.dir)
+
+if (!data) {
   runOverlayProcess()
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -862,7 +868,8 @@ if (process.argv.includes(OVERLAY_FLAG)) {
       if (LINUX) safeStorage.setUsePlainTextEncryption(true)
       logFile = installLogFile(app.getPath('userData'))
       console.info(`Ourox ${app.getVersion()} a arrancar (${process.platform} ${process.arch})`)
-      db = openDatabase(join(app.getPath('userData'), 'gambit.db'))
+      if (data.problem) console.warn('Dados ainda com o nome antigo', data.problem)
+      db = openDatabase(data.db)
       repo.closeOrphanSessions(db)
       // antes de a app usar os ids dos jogos: repetidos de versões antigas, com cópia de segurança
       mergeDuplicateGames(db, { backupDir: join(app.getPath('userData'), 'copias'), nowMs: Date.now(), log: console.warn })
@@ -1003,6 +1010,12 @@ if (process.argv.includes(OVERLAY_FLAG)) {
         if (ipcDeps) ipcDeps.discord = svc
       }).catch((e) => console.warn('Discord falhou', e))
       mainWindow = openMainWindow()
+      if (app.isPackaged && !LINUX) {
+        moveLoginItem(winRegistry, loginPath, STARTUP_FLAG, {
+          remove: (name) => app.setLoginItemSettings({ openAtLogin: false, name, path: loginPath, args: [STARTUP_FLAG] }),
+          enable: () => loginItem.set(true)
+        }).catch((e) => console.warn('Iniciar com o Windows: não foi possível passar para o nome novo', e))
+      }
       // o ícone junto ao relógio fica sempre enquanto a app corre
       try {
         if (!GAME_MODE) ensureTray()

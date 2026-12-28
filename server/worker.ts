@@ -252,7 +252,7 @@ async function canRead(env: Env, ownerId: string, readerId: string): Promise<boo
 
 export async function handle(req: Request, env: Env, deps: Deps): Promise<Response> {
   const url = new URL(req.url)
-  if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'perfis-gambit' })
+  if (url.pathname === '/' || url.pathname === '/v1/estado') return json(200, { ok: true, servico: 'ourox' })
   if (!url.pathname.startsWith('/v1/')) return json(404, { erro: 'nao-existe' })
   if (url.pathname.startsWith('/v1/movel/')) return routeMobile(req, env)
   if (url.pathname.startsWith('/v1/aparelhos/')) return routeDevices(req, env)

@@ -1,0 +1,12 @@
+# O endereço do servidor com o nome da app: https://ourox.jgvkrs.workers.dev. Só passa os pedidos ao Worker
+# de sempre (../wrangler.toml), que fica com os dados e com o endereço que as versões até à 0.28 e os
+# telemóveis já ligados usam. Publicado pelo workflow "Servidor de perfis", depois do outro.
+name = "ourox"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+account_id = "7e696e28185b7fc4bdf401e27e2095ad"
+workers_dev = true
+
+[[services]]
+binding = "SERVIDOR"
+service = "perfis-gambit"

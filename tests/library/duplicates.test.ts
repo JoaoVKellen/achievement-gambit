@@ -145,14 +145,14 @@ describe('o que passa para o jogo que fica', () => {
 
   it('instalação, executável à mão, argumentos, loja lembrada e capa', () => {
     const a = game('Jogo', [['epic', 'e']], { cover: 'https://loja/capa.jpg' })
-    const b = game('Jogo™', [['native', 'd:\\jogos\\jogo', 'D:\\Jogos\\Jogo']], { cover: 'gambit-capa://jogo/2?v=1' })
+    const b = game('Jogo™', [['native', 'd:\\jogos\\jogo', 'D:\\Jogos\\Jogo']], { cover: 'ourox-capa://jogo/2?v=1' })
     repo.setManualExe(db, b, 'D:\\Jogos\\Jogo\\j.exe')
     repo.setLaunchArgs(db, b, '-dx11')
     repo.setChosenPlatform(db, b, 'native')
     run()
     const g = repo.listGames(db)[0]
     expect(g).toMatchObject({
-      id: a, installed: true, exePath: 'D:\\Jogos\\Jogo\\j.exe', preferredPlatform: 'native', chosenPlatform: 'native', coverUrl: 'gambit-capa://jogo/2?v=1'
+      id: a, installed: true, exePath: 'D:\\Jogos\\Jogo\\j.exe', preferredPlatform: 'native', chosenPlatform: 'native', coverUrl: 'ourox-capa://jogo/2?v=1'
     })
     expect(repo.nativeOptions(db, a)).toEqual({ exeManual: true, launchArgs: '-dx11' })
   })

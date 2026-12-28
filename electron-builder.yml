@@ -1,7 +1,4 @@
-# A app chama-se Ourox desde dezembro de 2026. O appId, o executableName e o "name" do package.json ficam
-# com o nome antigo de propósito: é por eles que o instalador encontra a versão já instalada (mesma pasta,
-# mesmo .exe, atalhos e arranque com o Windows) e que a app encontra os dados em %APPDATA%\achievement-gambit.
-appId: pt.gambit.app
+appId: pt.ourox.app
 productName: Ourox
 npmRebuild: false
 directories:
@@ -25,7 +22,6 @@ extraResources:
   - from: build/icones
     to: icones
 win:
-  executableName: Achievement Gambit
   icon: build/icon.ico
   target:
     - target: nsis
@@ -51,6 +47,10 @@ appImage:
   # sem versão no nome: a atualização troca o ficheiro no mesmo sítio e o atalho da Steam continua a servir
   artifactName: "Ourox-SteamDeck.${ext}"
 nsis:
+  # é por este código que o instalador encontra a versão já instalada: NUNCA muda (vem do primeiro appId, pt.gambit.app)
+  guid: 17c56c8b-22cd-5fc5-ad52-640d09e2bf3a
+  # passa a pasta "Achievement Gambit" para "Ourox"
+  include: build/ourox.nsh
   oneClick: false
   allowToChangeInstallationDirectory: true
   shortcutName: Ourox

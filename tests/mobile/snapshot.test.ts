@@ -42,10 +42,10 @@ describe('resumo para o telemóvel', () => {
     expect(s.profile.level).toBeGreaterThan(0)
   })
   it('não leva caminhos, executáveis nem capas que só existem no PC', () => {
-    const id = game('Jogo antigo', { cover: 'gambit-capa://7' })
+    const id = game('Jogo antigo', { cover: 'ourox-capa://7' })
     ach(id, 'A', 'platform', undefined, 'file:///C:/Segredo/i.png')
     const text = JSON.stringify(build())
-    expect(text).not.toMatch(/Segredo|\.exe|gambit-capa|file:/)
+    expect(text).not.toMatch(/Segredo|\.exe|ourox-capa|file:/)
     expect(build().games[0].cover).toBeNull()
   })
   it('com uma biblioteca enorme corta as conquistas dos jogos parados há mais tempo, e diz quais', () => {
