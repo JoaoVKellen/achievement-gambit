@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { cleanFriendPage, imageUrl } from '../src/shared/friendPage'
+import { CODE_LISTS, themeCode, token } from '../src/shared/appStyle'
+import { DEFAULT_APPEARANCE } from '../src/renderer/src/theme'
 import { OPT_IN_SECTIONS } from '../src/shared/profileCustom'
 import { openDatabase } from '../src/main/db/database'
 import * as repo from '../src/main/db/repo'
@@ -28,6 +30,16 @@ describe('profileLookKey', () => {
 })
 
 describe('cleanFriendPage', () => {
+  it('o servidor aceita o código de todas as opções de tema (o do BD só tem duas letras)', () => {
+    const base = themeCode(DEFAULT_APPEARANCE).split('-')
+    CODE_LISTS.forEach((list, i) => {
+      for (const { key } of list) {
+        const theme = [...base, ...(i === 10 ? [''] : [])].map((part, n) => (n === i + 1 ? token(key) : part)).join('-')
+        expect(cleanFriendPage({ theme })?.theme, `${i}:${key}`).toBe(theme)
+      }
+    })
+  })
+
   it('fica só com o que se conhece, com limites', () => {
     const p = cleanFriendPage({
       name: 'x'.repeat(100), emblem: 'coroa', tags: ['bronze-folha', 'nao-existe', 'coruja'],

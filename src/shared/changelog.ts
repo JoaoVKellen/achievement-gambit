@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.31.0',
+    items: [
+      'O perfil de cada amigo abre com o tema que ele escolheu. O resto da app fica com o teu.',
+      'O que mudas no teu perfil chega aos amigos em segundos, e o perfil de um amigo atualiza-se mesmo com ele aberto. Os dois precisam desta versão.',
+      'O véu está aberto a todos: Editar perfil › Arte › Sombrio. Traz a moldura Gótica e as Rosas negras.'
+    ]
+  },
+  {
     version: '0.30.1',
     items: [
       'Com o PC e a Steam Deck ligados, o Início mostra o último jogo que abriste no outro aparelho e diz se está instalado neste. Continuas com Jogar ou Instalar, também no Big Picture.'

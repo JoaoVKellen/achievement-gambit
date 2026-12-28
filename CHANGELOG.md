@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.31.0
+
+- O perfil de cada amigo abre com o tema que ele escolheu. O resto da app fica com o teu.
+- O que mudas no teu perfil chega aos amigos em segundos, e o perfil de um amigo atualiza-se mesmo com ele aberto. Os dois precisam desta versão.
+- O véu está aberto a todos: Editar perfil › Arte › Sombrio. Traz a moldura Gótica e as Rosas negras.
+
 ## 0.30.1
 
 - Com o PC e a Steam Deck ligados, o Início mostra o último jogo que abriste no outro aparelho e diz se está instalado neste. Continuas com Jogar ou Instalar, também no Big Picture.

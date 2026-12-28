@@ -19,7 +19,7 @@ export const PAGE_IMAGES: readonly MediaKind[] = ['banner', 'avatar', 'fundo']
 export const isImageVersion = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)
 
 /** OUROX e dez ou onze grupos; quais existem só a app de quem vê o sabe (applyThemeCode) */
-const THEME_CODE = /^OUROX(?:-[A-Z0-9]{3}){10,11}$/
+const THEME_CODE = /^OUROX(?:-[A-Z0-9]{2,3}){10,11}$/
 
 export interface FriendPage {
   /** nome a mostrar (o escrito no perfil, ou o da Steam); null usa o nome do Discord */
