@@ -562,6 +562,8 @@ export interface AutoDetectView {
 export interface SettingsView {
   appearance: Appearance
   steamStatus: SteamStatus
+  /** sem a Steam neste aparelho, o nome do que a tem e lhe passa os dados */
+  steamFrom: string | null
   /** códigos de erro da última recolha Steam */
   steamErrors: string[]
   hasKey: boolean

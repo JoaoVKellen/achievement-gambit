@@ -70,7 +70,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
   const setTab = (k: SettingsTab): void => { lastTab = k; setTabState(k) }
   if (!data) return <Screen>{null}</Screen>
-  const bad = data.steamStatus !== 'ok'
+  const bad = data.steamStatus !== 'ok' && data.steamFrom === null
   return (
     <Screen>
       <PageTitle>Definições</PageTitle>
@@ -97,7 +97,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
                 <div style={bad ? { background: t.warnSoft } : undefined}>
                   <Row
                     title={data.steamName ? `Conta: ${data.steamName}` : 'Conta'}
-                    help={<span role={bad ? 'status' : undefined} style={bad ? { color: t.warn } : undefined}>{STEAM_MESSAGES[data.steamStatus]}</span>}
+                    help={<span role={bad ? 'status' : undefined} style={bad ? { color: t.warn } : undefined}>{data.steamFrom === null ? STEAM_MESSAGES[data.steamStatus] : `Ligada em ${data.steamFrom}. Os jogos, as horas e as conquistas vêm de lá, por isso não precisas de a ligar aqui.`}</span>}
                   >
                     <RefreshButton />
                   </Row>
@@ -124,7 +124,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
 
             <GameFoldersSection folders={data.gameFolders} />
 
-            <Fold id="steam-key" title="Chave da Steam" initialOpen={!data.hasKey || data.steamStatus === 'chave'} summary={data.hasKey ? 'Guardada neste PC' : 'Em falta'}>
+            <Fold id="steam-key" title="Chave da Steam" initialOpen={(!data.hasKey && data.steamFrom === null) || data.steamStatus === 'chave'} summary={data.hasKey ? 'Guardada neste PC' : data.steamFrom === null ? 'Em falta' : 'Não é precisa aqui'}>
               <div style={{ padding: 18 }}><SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} /></div>
             </Fold>
           </>

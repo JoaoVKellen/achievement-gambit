@@ -23,9 +23,10 @@ const SEAL_BYTES = 28
 const MAX_PLAIN_BYTES = 200 * 1024 * 1024
 
 /** muda quando se passa a juntar mais coisas: os dados já lidos por uma versão antiga leem-se outra vez */
-const READER = 3
+const READER = 4
 
-interface Other { name: string; kind: DeviceKind; version: number; reader?: number }
+/** steam = tem a conta Steam ligada */
+interface Other { name: string; kind: DeviceKind; version: number; reader?: number; steam?: boolean }
 interface Link {
   account: string
   token: string
@@ -111,6 +112,11 @@ export class DeviceService {
       syncedAt: link?.syncedAt ?? null,
       problem: this.problem
     }
+  }
+
+  /** O aparelho de onde vêm os dados da Steam quando este não tem a conta: só quem a tem envia o nome dela. */
+  steamFrom(): string | null {
+    return Object.values(this.state?.link?.others ?? {}).find((o) => o.steam)?.name ?? null
   }
 
   /** Mostra um código para escrever no outro aparelho. O primeiro cria a conta. */
@@ -424,7 +430,7 @@ export class DeviceService {
     importData(this.deps.db, this.identity().id, from, this.nowSec())
     // depois do histórico, para os jogos de que o perfil fala já cá estarem
     const { look } = mergePrefs(this.prefs(), from.map((f) => f.data.prefs))
-    for (const f of from) link.others[f.id] = { name: f.data.name, kind: f.data.kind, version: f.version, reader: READER }
+    for (const f of from) link.others[f.id] = { name: f.data.name, kind: f.data.kind, version: f.version, reader: READER, steam: f.data.profile !== undefined }
     return look
   }
 

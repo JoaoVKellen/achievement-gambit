@@ -14,6 +14,15 @@ describe('Settings', () => {
     ).toBeTruthy()
   })
 
+  it('com a Steam ligada noutro aparelho não avisa: diz de onde vêm os dados', async () => {
+    installFakeApi({ getSettings: async () => ({ ...settings, steamStatus: 'sem-conta', steamFrom: 'R-Deck', hasKey: false }) })
+    render(<Settings initialTab="lojas" />)
+    expect((await screen.findByText(/^Ligada em R-Deck\./)).getAttribute('role')).toBeNull()
+    expect(screen.queryByText(/sessão iniciada neste PC/)).toBeNull()
+    expect(screen.getByText('Não é precisa aqui')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Lojas e contas' })).toBeTruthy()
+  })
+
   it('Atualizar chama refresh, fica desativado com texto de espera e volta ao fim', async () => {
     let done!: () => void
     const refresh = vi.fn(() => new Promise<void>((r) => (done = r)))

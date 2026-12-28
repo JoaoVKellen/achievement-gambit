@@ -337,7 +337,7 @@ export function Banner({ banner, custom, editing = false, onFrame, onStickers }:
 function Platforms({ settings }: { settings: SettingsView | null }): JSX.Element | null {
   if (!settings) return null
   const linked = (id: 'steam' | AccountId): boolean =>
-    id === 'steam' ? settings.hasKey : settings.accounts.some((a) => a.id === id && a.status === 'ligado')
+    id === 'steam' ? settings.hasKey || settings.steamFrom !== null : settings.accounts.some((a) => a.id === id && a.status === 'ligado')
   return <PlatformChips linked={linked} />
 }
 
