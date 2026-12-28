@@ -82,3 +82,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '7e696e28185b7fc4bdf401e27e2095ad' }}
+
+      # a app fala com este endereço: se não responder, não se lança uma versão nova
+      - name: Confirmar que o endereço ourox responde
+        if: steps.cfg.outputs.ok == '1'
+        run: |
+          for i in $(seq 20); do
+            R=$(curl -sS -m 10 https://ourox.jgvkrs.workers.dev/v1/estado || true); echo "$R"
+            if [ "$R" = '{"ok":true,"servico":"ourox"}' ]; then curl -sS -o /dev/null -w 'app do telemóvel: %{http_code}\n' -f https://ourox.jgvkrs.workers.dev/; exit 0; fi
+            sleep 6
+          done
+          exit 1

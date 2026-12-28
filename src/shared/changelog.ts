@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.29.0',
+    items: [
+      'O nome antigo saiu de todo o lado: a app, a pasta onde está instalada e a pasta dos teus dados passam a chamar-se Ourox. A mudança faz-se sozinha e os teus jogos, conquistas, contas e definições ficam como estavam.',
+      'Se tinhas a app afixada na barra de tarefas do Windows, podes ter de a afixar outra vez.',
+      'Os telemóveis e os aparelhos que já ligaste continuam ligados.'
+    ]
+  },
+  {
     version: '0.28.4',
     items: [
       'O perfil passa a ser o mesmo no PC e na Steam Deck: nome, bio, título, etiquetas, imagens, banner, vitrine e jogo favorito. Mudas num e aparece no outro.',

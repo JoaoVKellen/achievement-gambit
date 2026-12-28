@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.29.0
+
+- O nome antigo saiu de todo o lado: a app, a pasta onde está instalada e a pasta dos teus dados passam a chamar-se Ourox. A mudança faz-se sozinha e os teus jogos, conquistas, contas e definições ficam como estavam.
+- Se tinhas a app afixada na barra de tarefas do Windows, podes ter de a afixar outra vez.
+- Os telemóveis e os aparelhos que já ligaste continuam ligados.
+
 ## 0.28.4
 
 - O perfil passa a ser o mesmo no PC e na Steam Deck: nome, bio, título, etiquetas, imagens, banner, vitrine e jogo favorito. Mudas num e aparece no outro.
