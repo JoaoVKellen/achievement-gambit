@@ -1,4 +1,4 @@
-import type { GambitApi, NotificationSoundData } from '../../shared/api'
+import type { OuroxApi, NotificationSoundData } from '../../shared/api'
 
 /** Toca um som de notificação; falhas (som bloqueado, ficheiro estragado) ficam em silêncio. */
 export function playSound(sound: NotificationSoundData | null): HTMLAudioElement | null {
@@ -15,7 +15,7 @@ export function playSound(sound: NotificationSoundData | null): HTMLAudioElement
 
 /** Pede ao núcleo o som escolhido em Definições › Notificações e toca-o (pop-up de conquista). */
 export function playChosenSound(isCancelled: () => boolean = () => false): void {
-  const g = (window as unknown as { gambit?: Partial<GambitApi> }).gambit
+  const g = (window as unknown as { ourox?: Partial<OuroxApi> }).ourox
   if (!g?.getNotificationSound) return
   g.getNotificationSound()
     .then((s) => {

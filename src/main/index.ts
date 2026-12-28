@@ -138,10 +138,10 @@ let db: Db
 
 /** Pedidos às lojas: só aos servidores da própria loja, com um identificador de cliente genérico. */
 const storeFetch: ProfileFetch = (url, init) =>
-  fetch(url, { ...init, headers: { 'User-Agent': 'AchievementGambit', ...(init?.headers ?? {}) } })
+  fetch(url, { ...init, headers: { 'User-Agent': 'Ourox', ...(init?.headers ?? {}) } })
 /** Foto de perfil em data: para o cartão de jogador (uma imagem de outro site não se pode guardar a partir da página). */
 async function readImage(url: string): Promise<string | null> {
-  const res = await fetch(url, { headers: { 'User-Agent': 'AchievementGambit' }, signal: AbortSignal.timeout(10_000) })
+  const res = await fetch(url, { headers: { 'User-Agent': 'Ourox' }, signal: AbortSignal.timeout(10_000) })
   const type = res.headers.get('content-type')?.split(';')[0] ?? ''
   if (!res.ok || !/^image\/(png|jpeg|gif|webp)$/.test(type)) return null
   const buf = Buffer.from(await res.arrayBuffer())
@@ -149,7 +149,7 @@ async function readImage(url: string): Promise<string | null> {
 }
 /** Arte do jogo em píxeis pequenos (48 px de largura) para tirar as cores; imagens até 8 MB, 10 s. */
 async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra' } | null> {
-  const res = await fetch(url, { headers: { 'User-Agent': 'AchievementGambit' }, signal: AbortSignal.timeout(10_000) })
+  const res = await fetch(url, { headers: { 'User-Agent': 'Ourox' }, signal: AbortSignal.timeout(10_000) })
   if (!res.ok) return null
   const buf = Buffer.from(await res.arrayBuffer())
   if (buf.length > 8 * 1024 * 1024) return null
@@ -716,7 +716,7 @@ function startBackground(): void {
 // powershell é caro: nunca sobrepor ticks
 let ticking = false
 let scanAfter = false
-/** Um tick do vigia de processos. `scan`: procurar já jogos abertos fora do Gambit (ao abrir o overlay). */
+/** Um tick do vigia de processos. `scan`: procurar já jogos abertos fora do Ourox (ao abrir o overlay). */
 function watchTick(scan = false): Promise<void> {
   if (!watcher) return Promise.resolve()
   if (ticking) { scanAfter ||= scan; return Promise.resolve() }

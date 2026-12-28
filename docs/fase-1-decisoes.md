@@ -1,4 +1,4 @@
-# Achievement Gambit, fase 1: decisões, pendentes e testes no Windows
+# Ourox, fase 1: decisões, pendentes e testes no Windows
 
 Este documento regista as decisões tomadas durante a implementação da fase 1 em nome do João, o que ficou para depois e o que só pode ser verificado num Windows real.
 
@@ -58,4 +58,4 @@ Este documento regista as decisões tomadas durante a implementação da fase 1 
 9. Sem internet: a app abre com os dados guardados e diz "Sem ligação". Depois de voltar a ligação, "Atualizar" funciona.
 10. Os links do guia e o "Ver no SteamDB" abrem no browser, nunca dentro da app.
 11. No Gestor de Tarefas: o `powershell.exe` aparece a cada 5 s só enquanto um jogo está a ser vigiado.
-12. `npm run dist` gera `dist\Achievement Gambit Setup 0.1.0.exe`. Se falhar a recompilar o `better-sqlite3`, mudar `npmRebuild` para `false` no `electron-builder.yml`. Instalar (o Windows avisa porque o instalador não está assinado) e abrir a app duas vezes (deve focar a janela já aberta).
+12. `npm run dist` gera `dist\Ourox Setup 0.1.0.exe`. Se falhar a recompilar o `better-sqlite3`, mudar `npmRebuild` para `false` no `electron-builder.yml`. Instalar (o Windows avisa porque o instalador não está assinado) e abrir a app duas vezes (deve focar a janela já aberta).

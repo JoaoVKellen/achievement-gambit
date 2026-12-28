@@ -28,7 +28,7 @@ export interface SocialActivity {
 }
 
 /**
- * O que o Gambit usa do Discord Social SDK. A ligação real carrega a biblioteca do SDK
+ * O que o Ourox usa do Discord Social SDK. A ligação real carrega a biblioteca do SDK
  * (discord_partner_sdk.dll, só no instalador); nos testes entra uma imitação.
  */
 export interface DiscordSocial {

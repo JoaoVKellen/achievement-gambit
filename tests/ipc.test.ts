@@ -725,12 +725,12 @@ describe('refresh e registo', () => {
     await h.refresh()
     expect(triggered).toBe(1)
   })
-  it('registerIpc regista gambit:<método>', async () => {
+  it('registerIpc regista ourox:<método>', async () => {
     const reg = new Map<string, (e: unknown, ...a: unknown[]) => unknown>()
     registerIpc(h, { handle: (c, fn) => void reg.set(c, fn) })
-    expect(reg.has('gambit:getHome')).toBe(true)
-    expect(reg.has('gambit:setSteamKey')).toBe(true)
-    expect(await reg.get('gambit:setSteamKey')!({}, 'abc')).toEqual({ ok: false, error: 'formato' })
+    expect(reg.has('ourox:getHome')).toBe(true)
+    expect(reg.has('ourox:setSteamKey')).toBe(true)
+    expect(await reg.get('ourox:setSteamKey')!({}, 'abc')).toEqual({ ok: false, error: 'formato' })
   })
 })
 

@@ -8,7 +8,7 @@ export interface ShellChild {
   kill(): unknown
 }
 
-const MARK = '<<FIM-GAMBIT>>'
+const MARK = '<<FIM-OUROX>>'
 
 /**
  * Uma PowerShell que fica aberta e recebe os pedidos pelo stdin. Abrir uma PowerShell nova a cada

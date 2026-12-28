@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
 import type {
-  AchievementView, BacklogView, ChallengesView, DevicesView, DiscordView, DiscoverView, GambitApi, GameCard, GameView, HomeView, MobileView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DevicesView, DiscordView, DiscoverView, OuroxApi, GameCard, GameView, HomeView, MobileView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -36,9 +36,9 @@ export const discordView: DiscordView = {
   detail: null,
   me: { id: '111111111111', name: 'João', avatarUrl: null },
   friends: [
-    { id: '222222222222', name: 'Diogo', avatarUrl: null, status: 'online', playing: { name: 'Peggle', since: 1_766_000_000_000 }, hasGambit: true },
-    { id: '333333333333', name: 'Rita', avatarUrl: null, status: 'idle', playing: null, hasGambit: false },
-    { id: '444444444444', name: 'Tiago', avatarUrl: null, status: 'offline', playing: null, hasGambit: true }
+    { id: '222222222222', name: 'Diogo', avatarUrl: null, status: 'online', playing: { name: 'Peggle', since: 1_766_000_000_000 }, hasOurox: true },
+    { id: '333333333333', name: 'Rita', avatarUrl: null, status: 'idle', playing: null, hasOurox: false },
+    { id: '444444444444', name: 'Tiago', avatarUrl: null, status: 'offline', playing: null, hasOurox: true }
   ],
   settings: { presence: true, shareProfile: true, notifyMessages: true }
 }
@@ -112,9 +112,9 @@ export const settings: SettingsView = {
 export const devices: DevicesView = { available: true, linked: false, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
 const mobile: MobileView = { available: true, devices: [], full: false, pairing: null, problem: null }
 
-export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
+export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
   const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }
-  const api: GambitApi = {
+  const api: OuroxApi = {
     getHome: vi.fn(async () => home),
     getDevices: vi.fn(async () => devices),
     syncDevices: vi.fn(async () => devices),
@@ -267,7 +267,7 @@ export function installFakeApi(over: Partial<GambitApi> = {}): GambitApi {
     onOverlayEvent: vi.fn(() => () => undefined),
     ...over
   }
-  ;(window as unknown as { gambit: GambitApi }).gambit = api
+  ;(window as unknown as { ourox: OuroxApi }).ourox = api
   return api
 }
 

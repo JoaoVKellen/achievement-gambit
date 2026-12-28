@@ -115,7 +115,7 @@ describe('Discord', () => {
     expect(server.puts).toHaveLength(1)
     // os pets saíram na 0.19.4: o perfil partilhado já não leva o pet
     expect(server.puts[0]).not.toHaveProperty('pet')
-    expect(v.friends.map((f) => [f.name, f.playing?.name ?? null, f.hasGambit])).toEqual([
+    expect(v.friends.map((f) => [f.name, f.playing?.name ?? null, f.hasOurox])).toEqual([
       ['Diogo', 'Peggle', true],
       ['Ana', null, false],
       // offline: o "a jogar" antigo não conta

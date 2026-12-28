@@ -1,5 +1,5 @@
 /**
- * Sons das notificações, todos criados aqui por síntese (originais do Gambit, sem ficheiros de terceiros).
+ * Sons das notificações, todos criados aqui por síntese (originais do Ourox, sem ficheiros de terceiros).
  * Cada som é uma lista de notas curtas, num timbre retro, transformada em WAV mono de 16 bits.
  */
 

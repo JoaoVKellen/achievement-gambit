@@ -52,7 +52,7 @@ export function createLightWindow(opts: {
     const src = all.find((s) => s.display_id === String(id)) ?? (all.length === 1 ? all[0] : null)
     if (!src) return null
     // sessão à parte, só na memória, que só pode capturar o ecrã
-    const ses = session.fromPartition('gambit-luz')
+    const ses = session.fromPartition('ourox-luz')
     ses.setPermissionRequestHandler((_w, p, done) => done(p === 'media' || p === 'display-capture'))
     const w = (win = new BrowserWindow({
       show: false, width: 200, height: 120, skipTaskbar: true, focusable: false,

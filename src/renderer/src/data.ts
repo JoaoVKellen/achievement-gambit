@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GambitApi, LaunchResult, NativeExeError } from '../../shared/api'
+import type { OuroxApi, LaunchResult, NativeExeError } from '../../shared/api'
 
-export const api = (): GambitApi => (window as unknown as { gambit: GambitApi }).gambit
+export const api = (): OuroxApi => (window as unknown as { ourox: OuroxApi }).ourox
 
 /**
  * Últimos dados de cada ecrã, para ele abrir já preenchido enquanto lê os novos (por ligação ao núcleo).
  * Só os mais recentes: a pesquisa da Biblioteca cria uma chave por cada texto.
  */
-const caches = new WeakMap<GambitApi, Map<string, unknown>>()
+const caches = new WeakMap<OuroxApi, Map<string, unknown>>()
 const CACHE_MAX = 40
 function cache(): Map<string, unknown> {
   const a = api()
@@ -24,7 +24,7 @@ function remember(key: string, value: unknown): void {
 const cached = <T,>(key: string | undefined): T | null => (key === undefined ? null : ((cache().get(key) as T | undefined) ?? null))
 
 /** Leituras que se fazem antes de mudar de ecrã; a chave é a mesma que o ecrã passa a useData. */
-export const libraryKey = (f: Parameters<GambitApi['getLibrary']>[0]): string => `library:${JSON.stringify(f)}`
+export const libraryKey = (f: Parameters<OuroxApi['getLibrary']>[0]): string => `library:${JSON.stringify(f)}`
 export const gameKey = (id: number): string => `game:${id}`
 
 const PREFETCH_MS = 150
@@ -33,7 +33,7 @@ const PREFETCH_MS = 150
  * se o núcleo demorar mais, o ecrã abre e preenche-se quando chegarem.
  * fresh: lê sempre, mesmo que já haja dados guardados.
  */
-export function prefetch<T>(key: string, load: (a: GambitApi) => Promise<T>, fresh = false): Promise<void> {
+export function prefetch<T>(key: string, load: (a: OuroxApi) => Promise<T>, fresh = false): Promise<void> {
   if (!fresh && cached(key) !== null) return Promise.resolve()
   const read = load(api()).then((d) => remember(key, d), () => undefined)
   return Promise.race([read, new Promise<void>((done) => window.setTimeout(done, PREFETCH_MS))])
@@ -43,7 +43,7 @@ export function prefetch<T>(key: string, load: (a: GambitApi) => Promise<T>, fre
  * Vai buscar dados ao núcleo e repete quando o núcleo avisa que mudaram.
  * key: guarda o resultado, para o ecrã abrir com ele da próxima vez (e atualizar logo a seguir).
  */
-export function useData<T>(load: (a: GambitApi) => Promise<T>, deps: unknown[], key?: string): { data: T | null; error: boolean; reload: () => void } {
+export function useData<T>(load: (a: OuroxApi) => Promise<T>, deps: unknown[], key?: string): { data: T | null; error: boolean; reload: () => void } {
   const [data, setData] = useState<T | null>(() => cached<T>(key))
   const [error, setError] = useState(false)
   const loadRef = useRef(load)

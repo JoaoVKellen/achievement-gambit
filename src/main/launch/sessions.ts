@@ -18,11 +18,11 @@ export interface SessionWatcherDeps {
   db: Db
   onGameClosed(gameId: number): void
   /**
-   * Pastas dos jogos instalados. Com ela, o vigia também dá pelos jogos abertos fora do Gambit
+   * Pastas dos jogos instalados. Com ela, o vigia também dá pelos jogos abertos fora do Ourox
    * (pela Steam, pela Epic, por um atalho…) e abre-lhes uma sessão como aos outros.
    */
   installedDirs?(): { gameId: number; dir: string }[]
-  /** Uma sessão abriu (jogo lançado pelo Gambit ou encontrado aberto). */
+  /** Uma sessão abriu (jogo lançado pelo Ourox ou encontrado aberto). */
   onSessionStarted?(gameId: number): void
   /**
    * Executáveis de uma pasta de jogo (caminhos relativos, minúsculas), ou null enquanto não se sabe.
@@ -202,7 +202,7 @@ export class SessionWatcher {
 
   /**
    * Lê os processos e atualiza as sessões. Sem jogos vigiados, só lê de 30 em 30 s, à procura de
-   * jogos abertos fora do Gambit; `scan: true` procura já (ao abrir o quick overlay).
+   * jogos abertos fora do Ourox; `scan: true` procura já (ao abrir o quick overlay).
    */
   async tick(opts: { scan?: boolean } = {}): Promise<void> {
     try {
@@ -237,7 +237,7 @@ export class SessionWatcher {
       }
       const known = [...installed, ...[...this.watched].filter(([id]) => !installed.some((d) => d.gameId === id)).map(([gameId, w]) => ({ gameId, dir: w.dir }))]
       const owner = processOwner(known, this.deps.exesOf ? (d) => this.deps.exesOf!(d) : undefined)
-      // com a lista já lida, procurar jogos abertos fora do Gambit não custa nada
+      // com a lista já lida, procurar jogos abertos fora do Ourox não custa nada
       if (canScan) {
         this.lastScan = nowMs
         this.detect(procs, nowSec, installed, owner)

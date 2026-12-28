@@ -9,7 +9,7 @@ export type LoginTarget = Pick<AccountProvider, 'loginUrl' | 'allowedHosts' | 'p
 
 /**
  * Janela de login isolada: só o domínio oficial da loja, numa sessão separada e sem o preload da app
- * (sem acesso ao window.gambit). Lê apenas o código no endereço final (ou, na Epic, na página JSON
+ * (sem acesso ao window.ourox). Lê apenas o código no endereço final (ou, na Epic, na página JSON
  * de redirecionamento da própria loja); nunca o conteúdo das páginas de login.
  * Devolve o código, ou null se o João fechar a janela.
  */

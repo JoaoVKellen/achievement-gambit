@@ -23,7 +23,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-namespace Gambit {
+namespace Ourox {
   [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator { }
   [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IDevices { void EnumAudioEndpoints(int flow, int mask, out IDeviceList list); }
@@ -112,7 +112,7 @@ $first = $true
         if ($cmd -eq 'toggle') { [void](Await ($s.TryTogglePlayPauseAsync()) ([bool])) }
         elseif ($cmd -eq 'next') { [void](Await ($s.TrySkipNextAsync()) ([bool])) }
         elseif ($cmd -eq 'previous') { [void](Await ($s.TrySkipPreviousAsync()) ([bool])) }
-        elseif ($volume -and $cmd -match '^volume (\d{1,3})$') { [void][Gambit.AppVolume]::Set((ProcessOf $s.SourceAppUserModelId), [int]$Matches[1]) }
+        elseif ($volume -and $cmd -match '^volume (\d{1,3})$') { [void][Ourox.AppVolume]::Set((ProcessOf $s.SourceAppUserModelId), [int]$Matches[1]) }
       }
     }
     $s = $mgr.GetCurrentSession()
@@ -133,7 +133,7 @@ $first = $true
         updatedAt = [long]$tl.LastUpdatedTime.ToUnixTimeMilliseconds()
       }
       if ($volume) {
-        try { $v = [Gambit.AppVolume]::Get((ProcessOf $s.SourceAppUserModelId)); if ($v -ge 0) { $o.volume = $v } } catch { }
+        try { $v = [Ourox.AppVolume]::Get((ProcessOf $s.SourceAppUserModelId)); if ($v -ge 0) { $o.volume = $v } } catch { }
       }
       $key = "$($p.Title)|$($p.Artist)"
       if ($key -ne $lastKey -and $p.Thumbnail -ne $null) {

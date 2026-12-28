@@ -4,7 +4,7 @@ Dec 20, 2026 · @João Kellen
 
 ## Visão e objetivos
 
-O Achievement Gambit é uma app local para Windows que junta todos os jogos do PC numa única biblioteca, lança-os a partir de um só sítio e transforma as conquistas de todas as plataformas num sistema de progressão próprio, com XP, níveis e distintivos.
+O Ourox é uma app local para Windows que junta todos os jogos do PC numa única biblioteca, lança-os a partir de um só sítio e transforma as conquistas de todas as plataformas num sistema de progressão próprio, com XP, níveis e distintivos.
 
 **Porquê:** hoje os jogos estão espalhados por vários launchers, cada um com as suas conquistas e regras. O percurso do jogador fica partido e não há uma visão única do que já fez.
 
@@ -294,7 +294,7 @@ O maior risco são as conquistas fora da Steam: dependem de serviços não ofici
 **Respostas do João**
 
 - Plataformas da fase 1: Steam, Epic Games, EA app (Origin), Ubisoft Connect e GOG, todas detetadas automaticamente.
-- Nome da app: Achievement Gambit.
+- Nome da app: Ourox.
 - Foto do perfil: a da Steam.
 - Funcionalidades entre amigos: sim, na fase 5.
 - Guia de configuração da chave Steam: entregue com a fase 1.

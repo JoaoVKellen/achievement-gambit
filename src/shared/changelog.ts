@@ -144,7 +144,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.19.6',
     items: [
-      'Fechar a janela deixa o Gambit em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.',
+      'Fechar a janela deixa o Ourox em segundo plano de origem, e o ícone fica sempre junto ao relógio enquanto a app está aberta. Desliga-se em Definições › Geral.',
       'Jogos da EA instalados (Peggle e outros) abrem pelo executável do jogo, em vez de a EA app dizer "You don\'t have access".',
       'Novo em Definições › Geral: "Mostrar o registo da app". O ficheiro registo.txt diz o que a app encontrou (por exemplo os jogos da Epic) e como tentou abrir cada jogo; manda-o quando algo falhar.',
       'A vista dos jogos na Biblioteca (Banner, Capa, Caixa 3D, Disco ou Logótipo) escolhe-se agora em Definições › Aparência. A que já tinhas mantém-se.',
@@ -247,9 +247,9 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
     items: [
       'Ver perfil, em Amigos, abre o perfil inteiro do teu amigo, tal como ele o vê: banner, cor, fundo, moldura, título, vitrine e as secções pela ordem que ele escolheu. Só para ver, com o botão Conversar ao lado.',
       'O teu perfil passa a seguir para os amigos com a tua personalização e as imagens em tamanho reduzido (um GIF grande fica de fora). Continua a ser só para os teus amigos do Discord, e desliga-se em Definições › Discord.',
-      'Amigo que ainda não tem o Gambit: o botão Convidar abre a conversa com um convite já escrito, para enviares ou mudares.',
-      'Nova opção em Definições › Geral: fechar a janela deixa o Gambit em segundo plano, com um ícone junto ao relógio. As sessões, as conquistas e o atalho do overlay continuam. Para sair de vez, botão direito no ícone › Sair.',
-      'Também em Definições › Geral: Iniciar o Gambit com o Windows. Ao ligar o PC, a app abre sozinha já em segundo plano.',
+      'Amigo que ainda não tem o Ourox: o botão Convidar abre a conversa com um convite já escrito, para enviares ou mudares.',
+      'Nova opção em Definições › Geral: fechar a janela deixa o Ourox em segundo plano, com um ícone junto ao relógio. As sessões, as conquistas e o atalho do overlay continuam. Para sair de vez, botão direito no ícone › Sair.',
+      'Também em Definições › Geral: Iniciar o Ourox com o Windows. Ao ligar o PC, a app abre sozinha já em segundo plano.',
       'No perfil, "Horas por loja" passa a chamar-se "Horas por plataforma".',
       'Na Biblioteca, os filtros por loja só mostram as plataformas onde tens jogos.'
     ]
@@ -289,7 +289,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.16.1',
     items: [
-      'O teu perfil do Gambit partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.'
+      'O teu perfil do Ourox partilhado pelo Discord só aparece aos teus amigos do Discord. A app manda a lista de amigos cifrada, e o servidor não fica com os IDs deles.'
     ]
   },
   {
@@ -384,7 +384,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
     items: [
       'Overlay à medida: em Definições › Overlay escolhes o que aparece no overlay e o que fica fixo por cima do jogo, e em "Arrumar widgets" arrastas cada um para onde quiseres.',
       'O chat do Discord está no overlay. As mensagens novas aparecem 6 s por cima do jogo e o Ctrl+Shift+Enter abre a caixa para responder sem sair do jogo.',
-      'Quando a loja não abre um jogo (por exemplo, a EA app com outra conta ou o EA Play acabado), o Gambit diz o que costuma ser e o aviso fica até o fechares.'
+      'Quando a loja não abre um jogo (por exemplo, a EA app com outra conta ou o EA Play acabado), o Ourox diz o que costuma ser e o aviso fica até o fechares.'
     ]
   },
   {
@@ -422,7 +422,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
     items: [
       'Discord: corrigido o erro "Duplicate type name MessageCallback" que impedia o Discord de arrancar.',
       'Spotify: a pesquisa e as músicas das playlists voltam a funcionar e o leitor deixa de parar ao fim de algum tempo.',
-      'O Gambit pede menos vezes ao Spotify, para não gastar a quota da tua app. Quando o Spotify pede para esperar, a ilha mostra até que horas.',
+      'O Ourox pede menos vezes ao Spotify, para não gastar a quota da tua app. Quando o Spotify pede para esperar, a ilha mostra até que horas.',
       'Os erros do Spotify aparecem agora com a mensagem do próprio Spotify.',
       'Bibliotecas grandes: o recálculo do progresso e o ecrã Conquistas ficaram 3 a 6 vezes mais rápidos, e a pesquisa nas Conquistas já não prende a escrita.'
     ]
@@ -431,11 +431,11 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
     version: '0.11.0',
     items: [
       'Discord: entra com a tua conta do Discord em Amigos ou em Definições › Discord.',
-      'Amigos, na barra lateral: os teus amigos do Discord em A jogar no Gambit, Online e Offline.',
+      'Amigos, na barra lateral: os teus amigos do Discord em A jogar no Ourox, Online e Offline.',
       'Conversar abre o chat dentro da app. As mensagens são DMs do Discord e aparecem também na app do Discord.',
-      'Ver perfil mostra o perfil Gambit dos amigos que também usam a app: nível, título, números, favorito e vitrine.',
+      'Ver perfil mostra o perfil Ourox dos amigos que também usam a app: nível, título, números, favorito e vitrine.',
       'Enquanto jogas, o Discord mostra o jogo e as conquistas. Em Definições › Discord escolhes o que partilhas.',
-      'O Discord só mostra o jogo dos amigos que também têm o Gambit. Dos outros vês se estão online.'
+      'O Discord só mostra o jogo dos amigos que também têm o Ourox. Dos outros vês se estão online.'
     ]
   },
   {
@@ -451,7 +451,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
     version: '0.10.9',
     items: [
       'Ilha da música: com o Spotify ligado, o botão das playlists mostra as tuas playlists. Clica numa para a pôr a tocar, ou na seta para escolher a música.',
-      'Se o Spotify estiver fechado, o Gambit abre-o e começa a tocar.',
+      'Se o Spotify estiver fechado, o Ourox abre-o e começa a tocar.',
       'Da primeira vez, carrega em Ligar outra vez em Definições › Música.'
     ]
   },
@@ -496,7 +496,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.10.3',
     items: [
-      'O quick overlay passa a reconhecer jogos abertos pela Steam, pela Epic ou por atalho, e não só os lançados pelo Gambit.',
+      'O quick overlay passa a reconhecer jogos abertos pela Steam, pela Epic ou por atalho, e não só os lançados pelo Ourox.',
       'A "Próxima conquista" deixa de dizer "já tens todas" quando o jogo ainda não tem lista de conquistas.',
       'No overlay, a ilha da música abre ao passar o rato e fica centrada. A hora e os cartões deixam de ser cortados nas bordas.',
       'No perfil, os "Jogos a 100%" mostram a seguir os jogos mais perto dos 100%.',

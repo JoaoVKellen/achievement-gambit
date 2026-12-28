@@ -14,7 +14,7 @@ function fakeShell(answer: (cmd: string) => string | null): { start: () => Shell
       stdin: {
         write(s: string) {
           st.lines.push(s)
-          const m = /^(.*); Write-Output '(<<FIM-GAMBIT>>)'\n$/.exec(s)
+          const m = /^(.*); Write-Output '(<<FIM-OUROX>>)'\n$/.exec(s)
           if (!m) return
           const out = answer(m[1])
           if (out === null) return
@@ -65,7 +65,7 @@ describe('PowerShell aberta', () => {
       return {
         stdin: {
           write(s: string) {
-            const m = /^(.*); Write-Output '(<<FIM-GAMBIT>>)'\n$/.exec(s)
+            const m = /^(.*); Write-Output '(<<FIM-OUROX>>)'\n$/.exec(s)
             // a primeira concha nunca responde; a segunda responde devagar (depois de a primeira fechar)
             if (!m || me === 1) return
             setTimeout(() => onData(`ok\r\n${m[2]}\r\n`), 12)

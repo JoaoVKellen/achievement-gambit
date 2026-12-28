@@ -11,16 +11,16 @@ describe('tipos de callback do Discord (koffi)', () => {
     const koffi = await load()
     protoOnce(koffi)
     protoOnce(koffi) // duas vezes não embrulha duas vezes
-    const decl = 'void GambitTesteCallback(uint64_t messageId, void *userData)'
+    const decl = 'void OuroxTesteCallback(uint64_t messageId, void *userData)'
     const a = (koffi.proto as unknown as (d: string) => unknown)(decl)
-    const b = (koffi.proto as unknown as (d: string) => unknown)(`void  GambitTesteCallback(uint64_t messageId,  void *userData)`)
+    const b = (koffi.proto as unknown as (d: string) => unknown)(`void  OuroxTesteCallback(uint64_t messageId,  void *userData)`)
     expect(b).toBe(a)
     const h1 = koffi.register(() => undefined, koffi.pointer(a))
     const h2 = koffi.register(() => undefined, koffi.pointer(b))
     koffi.unregister(h1)
     koffi.unregister(h2)
     // um nome repetido com outra assinatura continua a ser um erro
-    expect(() => (koffi.proto as unknown as (d: string) => unknown)('int GambitTesteCallback(int x)')).toThrow(/Duplicate type name/)
+    expect(() => (koffi.proto as unknown as (d: string) => unknown)('int OuroxTesteCallback(int x)')).toThrow(/Duplicate type name/)
   })
 
   it('as declarações repetidas da @discordkit/native 0.4.0 carregam todas', async () => {

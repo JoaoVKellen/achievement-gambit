@@ -37,7 +37,7 @@ const run = (): number => mergeDuplicateGames(db, { backupDir: join(dir, 'copias
 const backups = (): string[] => { try { return readdirSync(join(dir, 'copias')) } catch { return [] } }
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'gambit-dup-'))
+  dir = mkdtempSync(join(tmpdir(), 'ourox-dup-'))
   db = openDatabase(join(dir, 'gambit.db'))
   logs.length = 0
 })
@@ -202,7 +202,7 @@ describe('cópia de segurança', () => {
     game('Jogo', [['steam', '1']])
     session(game('Jogo™', [['gog', 'g']]), 0, 60)
     run()
-    expect(backups()).toEqual(['gambit-antes-de-juntar-2026-12-22T17-00-00-000Z.db'])
+    expect(backups()).toEqual(['ourox-antes-de-juntar-2026-12-22T17-00-00-000Z.db'])
     const old = openDatabase(join(dir, 'copias', backups()[0]))
     expect(repo.listGames(old).map((g) => g.name)).toEqual(['Jogo', 'Jogo™'])
     old.close()
