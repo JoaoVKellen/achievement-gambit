@@ -76,6 +76,26 @@ describe('conjuntos com código', () => {
     expect((await app.owner(joao))?.sets).toEqual([{ key: 'veu', name: 'O véu', max: 1, people: 1 }])
   })
 
+  it('o ficheiro do conjunto pode trazer um código escolhido', async () => {
+    const file = JSON.stringify({ ...VEU, codigo: 'Exemplo' })
+    await app.uploadSet(joao, file)
+    await app.uploadSet(joao, file)
+    expect((await app.owner(joao))?.codes).toMatchObject([{ set: 'veu', max: 1, used: 0, cancelled: false }])
+    expect(JSON.stringify([...objects.all.get('conjuntos')!.data])).not.toMatch(/exemplo/i)
+    expect(await app.useCode(primo, 'exemplo')).toEqual({ ok: true, key: 'veu', name: 'O véu' })
+    expect(await app.useCode(outro, 'EXEMPLO')).toEqual({ ok: false, error: 'gasto' })
+    // cancelado e carregado outra vez, volta a servir, e só há um
+    await app.cancelCode(joao, (await app.owner(joao))!.codes[0].id)
+    expect(await app.useCode(primo, 'exemplo')).toEqual({ ok: false, error: 'invalido' })
+    await app.uploadSet(joao, file)
+    expect((await app.owner(joao))?.codes).toHaveLength(1)
+    expect((await app.useCode(primo, 'exemplo')).ok).toBe(true)
+    // muito curto, ou já de outro conjunto, não entra
+    await expect(app.uploadSet(joao, JSON.stringify({ ...ABERTO, codigo: 'abc' }))).rejects.toThrow()
+    await expect(app.uploadSet(joao, JSON.stringify({ ...ABERTO, codigo: 'exemplo' }))).rejects.toThrow()
+    expect((await app.owner(joao))?.sets).toHaveLength(1)
+  })
+
   it('dois pedidos ao mesmo tempo não dividem o último lugar', async () => {
     await app.uploadSet(joao, JSON.stringify(ABERTO))
     const code = await app.createCode(joao, 'outro', 2)

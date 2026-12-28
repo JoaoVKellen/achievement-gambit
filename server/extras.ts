@@ -15,7 +15,7 @@
  *   PUT    /v1/reacao?para=&tipo=       manda uma reação a um amigo
  *   GET    /v1/reacoes                  leva as que me mandaram (e apaga-as)
  *   GET    /v1/dono                     painel: conjuntos e códigos
- *   PUT    /v1/dono/conjunto            carrega ou troca um conjunto
+ *   PUT    /v1/dono/conjunto            carrega ou troca um conjunto; se o ficheiro trouxer um código escolhido, cria-o
  *   POST   /v1/dono/codigo              cria um código
  *   DELETE /v1/dono/codigo?id=          cancela-o e tira o conjunto a quem o abriu com ele
  */
@@ -40,6 +40,8 @@ export const MAX_PACKAGE_CHARS = 8_000_000
 /** sem letras nem números que se confundem (0 e O, 1, I e L) */
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const CODE_LENGTH = 12
+/** um código escolhido pelo dono é mais fácil de adivinhar; muito curto não serve */
+const MIN_CHOSEN = 5
 
 /** quem pede, posto pelo Worker (o nome vai codificado: um cabeçalho só leva ASCII) */
 const USER_HEADER = 'x-ourox-eu'
@@ -166,15 +168,39 @@ export class ExtrasStore {
     const max = body.max === undefined || body.max === null ? null : body.max
     if (!set || art.length === 0 || art.some(([, x]) => !x)) return fail(400, 'conjunto')
     if (max !== null && (!Number.isInteger(max) || (max as number) < 1 || (max as number) > MAX_CODE_PEOPLE)) return fail(400, 'conjunto')
+    const code = body.codigo === undefined ? null : plainCode(body.codigo)
+    if (code !== null && code.length < MIN_CHOSEN) return fail(400, 'codigo')
     const v = await this.vault()
     const before = v.sets.find((x) => x.set.key === set.key)
     if (!before && v.sets.length >= MAX_SETS) return fail(409, 'cheio')
+    if (code !== null) {
+      const hash = await sha256Hex(code)
+      const same = v.codes.find((x) => x.hash === hash && !x.cancelled)
+      if (same && same.set !== set.key) return fail(409, 'codigo-usado')
+      // carregar o mesmo ficheiro outra vez não cria outro código; se foi cancelado, volta a servir
+      if (!same) {
+        v.codes = v.codes.filter((x) => x.hash !== hash)
+        if (!this.addCode(v, hash, set.key, (max as number | null) ?? 1)) return fail(409, 'cheio')
+      }
+    }
     const next: StoredSet = { set, blur: imageUrl(body.blur, MAX_BLUR_CHARS), art: art.map(([k]) => k), max: max as number | null, people: before?.people ?? [] }
     for (const [k, x] of art) await this.storage.put(`arte:${set.key}:${k}`, x)
     for (const k of before?.art ?? []) if (!next.art.includes(k)) await this.storage.delete(`arte:${set.key}:${k}`)
     v.sets = before ? v.sets.map((x) => (x === before ? next : x)) : [...v.sets, next]
     await this.storage.put('cofre', v)
     return json(200, { ok: true })
+  }
+
+  /** junta um código ao cofre, sem o gravar; false se não houver lugar */
+  private addCode(v: Vault, hash: string, set: string, max: number): boolean {
+    if (v.codes.length >= MAX_CODES) {
+      // os cancelados mais antigos dão lugar aos novos
+      const old = v.codes.find((x) => x.cancelled)
+      if (!old) return false
+      v.codes = v.codes.filter((x) => x !== old)
+    }
+    v.codes.push({ id: hash.slice(0, 16), hash, set, max, people: [], cancelled: false, at: this.now() })
+    return true
   }
 
   private async createCode(body: Record<string, unknown>): Promise<Response> {
@@ -184,13 +210,7 @@ export class ExtrasStore {
     const s = v.sets.find((x) => x.set.key === body.conjunto)
     const max = body.max
     if (!s || !Number.isInteger(max) || (max as number) < 1 || (max as number) > MAX_CODE_PEOPLE) return fail(400, 'codigo')
-    if (v.codes.length >= MAX_CODES) {
-      // os cancelados mais antigos dão lugar aos novos
-      const old = v.codes.find((x) => x.cancelled)
-      if (!old) return fail(409, 'cheio')
-      v.codes = v.codes.filter((x) => x !== old)
-    }
-    v.codes.push({ id: hash.slice(0, 16), hash, set: s.set.key, max: Math.min(max as number, s.max ?? MAX_CODE_PEOPLE), people: [], cancelled: false, at: this.now() })
+    if (!this.addCode(v, hash, s.set.key, Math.min(max as number, s.max ?? MAX_CODE_PEOPLE))) return fail(409, 'cheio')
     await this.storage.put('cofre', v)
     return json(200, { codigo: code.replace(/(.{4})(?=.)/g, '$1-') })
   }

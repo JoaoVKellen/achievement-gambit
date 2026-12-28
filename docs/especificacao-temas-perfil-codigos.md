@@ -16,9 +16,9 @@ Aprovada pelo João a 28 dez 2026. Quem não mexer em nada continua a ver tudo c
 
 ## Regras
 
-- O repositório e o instalador são públicos: nem os códigos nem as imagens dos conjuntos fechados podem cá estar. O ficheiro de um conjunto (JSON com `set`, `art`, `blur` e `max`) carrega-se no painel e fica só no servidor.
+- O repositório e o instalador são públicos: nem os códigos nem as imagens dos conjuntos fechados podem cá estar. O ficheiro de um conjunto (JSON com `set`, `art`, `blur`, `max` e, se se quiser, `codigo`) carrega-se no painel e fica só no servidor.
 - `max` no ficheiro é o número de pessoas que podem ter o conjunto ao todo, seja qual for o código. Cada código tem ainda o seu número.
-- Dos códigos guarda-se o sha256. O texto aparece uma vez, ao criar. Cinco errados: uma hora de espera.
+- Dos códigos guarda-se o sha256. O texto aparece uma vez, ao criar. Cinco errados: uma hora de espera. Um código escolhido (5 letras ou mais) vai no `codigo` do ficheiro: cria-se ao carregar, e carregar outra vez não o repete.
 - Cancelar um código tira o conjunto a quem o abriu com ele, para se poder corrigir um engano.
 - O conjunto fica ligado ao ID do Discord. Os amigos veem-no no perfil de quem o tem.
 - Reações: só de amigos, 10 por hora para cada um, apagadas ao fim de 7 dias ou quando se veem.
