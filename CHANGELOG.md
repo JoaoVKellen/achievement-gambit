@@ -2,6 +2,16 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.30.0
+
+- Seis temas novos mudam o Ourox inteiro, do menu à disposição do Início: Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro. Estão em Definições › Aparência, e as bordas desenhadas servem em qualquer tema.
+- O perfil ganhou 24 banners animados, cada um com as suas cores, e ainda molduras, formas para a foto e efeitos para o nome. Estão em Editar perfil › Arte.
+- Há 12 aberturas novas para quem visita o teu perfil, do Sair das trevas ao Buraco negro. Escolhes a tua em Editar perfil › Cartão, e um clique ou Esc salta-a.
+- O cartão que aparece ao passar o rato por um amigo tem agora efeitos, brilhos e uma frase tua. Mudas o teu em Editar perfil › Cartão.
+- No cartão de um amigo podes mandar-lhe um coração, energia, uma moeda, um susto ou um desafio, que rebenta no ecrã dele. Para não veres as que te mandam, desliga "Mostrar as reações dos amigos" em Definições › Música e Discord.
+- Alguns conjuntos para o perfil só abrem com um código, que se escreve em Editar perfil › Arte.
+- Os teus amigos precisam desta versão para verem tudo isto no teu perfil.
+
 ## 0.29.1
 
 - Com a Steam ligada só num dos aparelhos, o outro deixa de avisar que falta a conta: em Definições › Lojas e contas passa a dizer de onde vêm os dados.

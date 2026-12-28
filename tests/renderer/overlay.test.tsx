@@ -22,7 +22,8 @@ describe('quick overlay', () => {
     render(<OverlayView />)
     expect(screen.getByTestId('overlay-time').textContent).toMatch(/^\d\d:\d\d$/)
     const session = await screen.findByRole('region', { name: 'Esta sessão' })
-    expect(session.textContent).toContain('1h 42m')
+    // a caixa aparece vazia antes de os dados chegarem
+    await waitFor(() => expect(session.textContent).toContain('1h 42m'))
     expect(session.textContent).toContain('2 conquistas')
     expect(session.textContent).toContain('+150 XP')
     expect(session.textContent).toContain('Dark Souls')
