@@ -20,7 +20,7 @@ import { useTheme } from '../theme'
 import { Banner, GRID_CSS, PlatformChips, bannerImage } from './Profile'
 
 /** Texto do convite, para o amigo que ainda não tem o Ourox (abre na conversa, para enviar ou mudar). */
-export const INVITE_TEXT = 'Experimenta o Ourox: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/achievement-gambit/releases/latest'
+export const INVITE_TEXT = 'Experimenta o Ourox: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/ourox/releases/latest'
 
 const btn = (t: ReturnType<typeof useTheme>, strong = false): React.CSSProperties => ({
   height: 36, padding: '0 16px', borderRadius: rad(12), border: strong ? 0 : `1px solid ${t.edge}`, background: strong ? '#5865F2' : t.fill,

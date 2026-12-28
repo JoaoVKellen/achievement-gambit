@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { shouldCheckForUpdates } from '../../src/main/updates'
 
 describe('shouldCheckForUpdates', () => {
-  const real = { owner: 'joao', repo: 'achievement-gambit' }
+  const real = { owner: 'joao', repo: 'ourox' }
   it('só corre na app instalada com owner e repo reais', () => {
     expect(shouldCheckForUpdates({ isPackaged: true, ...real })).toBe(true)
   })

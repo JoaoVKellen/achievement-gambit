@@ -1,11 +1,11 @@
 import type { ManualCheck } from '../shared/api'
 
 /**
- * Atualizações pelo GitHub Releases (JoaoVKellen/achievement-gambit). Se OWNER/REPO voltarem a ser marcadores de posição
+ * Atualizações pelo GitHub Releases (JoaoVKellen/ourox). Se OWNER/REPO voltarem a ser marcadores de posição
  * (iguais aos de electron-builder.yml), as atualizações ficam desligadas.
  */
 export const UPDATE_OWNER = 'JoaoVKellen'
-export const UPDATE_REPO = 'achievement-gambit'
+export const UPDATE_REPO = 'ourox'
 
 /** Procura de hora a hora, para quem deixa a app aberta. */
 export const UPDATE_INTERVAL_MS = 60 * 60 * 1000

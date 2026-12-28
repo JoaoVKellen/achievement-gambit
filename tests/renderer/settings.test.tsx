@@ -55,7 +55,7 @@ describe('Settings', () => {
     render(<Settings />)
     fireEvent.click(await screen.findByRole('button', { name: 'Procurar atualizações' }))
     const link = (await screen.findByRole('link', { name: 'github.com › Releases' })) as HTMLAnchorElement
-    expect(link.href).toBe('https://github.com/JoaoVKellen/achievement-gambit/releases/latest')
+    expect(link.href).toBe('https://github.com/JoaoVKellen/ourox/releases/latest')
   })
 
   it('Battle.net mostra a deteção automática e "Procurar agora" pede uma recolha', async () => {
