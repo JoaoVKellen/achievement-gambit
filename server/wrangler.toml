@@ -33,6 +33,15 @@ class_name = "DeviceStore"
 tag = "aparelhos-1"
 new_sqlite_classes = ["DeviceStore"]
 
+# Conjuntos que só abrem com código e reações entre amigos
+[[durable_objects.bindings]]
+name = "EXTRAS"
+class_name = "ExtrasStore"
+
+[[migrations]]
+tag = "extras-1"
+new_sqlite_classes = ["ExtrasStore"]
+
 # pedidos por minuto e por endereço IP em /v1/movel
 [[ratelimits]]
 name = "LIMITE"

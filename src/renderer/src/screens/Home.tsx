@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { NewsItem } from '../../../shared/api'
 import { RecentRow } from '../components/AchievementRow'
 import { GameCard } from '../components/GameCard'
@@ -78,7 +78,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
     dia: <DayPiece items={data.onThisDay} onOpenGame={onOpenGame} />
   }
   return (
-    <Screen gap={28} top={24}>
+    <Screen gap={28} top={24} home>
       {slides.length > 0 ? (
         <Hero slides={slides} onPlay={(g) => void launch.start(g)} onOpenGame={onOpenGame} onOpenNews={openNews} />
       ) : (
@@ -88,7 +88,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
         </Panel>
       )}
 
-      {home.map((k) => <Fragment key={k}>{pieces[k]}</Fragment>)}
+      {home.map((k) => <div key={k} className="ag-piece" data-piece={k}>{pieces[k]}</div>)}
     </Screen>
   )
 }

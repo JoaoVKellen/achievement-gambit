@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
-  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, PALETTES, PALETTE_NAMES, TOAST_STYLES,
+  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, PALETTES, PALETTE_NAMES, TOAST_STYLES,
   activePalette, applyTheme, applyThemeCode, styleOf, themeCode, type AppStyle, type HomePiece, type PaletteKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
@@ -13,6 +13,7 @@ import { SectionTitle, Segmented, Panel } from '../components/ui'
 import { api, useData } from '../data'
 import { pane, rad } from '../glass'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
+import { borderUrl } from '../skins'
 import { useTheme } from '../theme'
 
 const opts = <K extends string>(list: readonly { key: K; name: string }[]): { value: K; label: string }[] => list.map((o) => ({ value: o.key, label: o.name }))
@@ -56,7 +57,7 @@ export function AppStyleSettings({ appearance, change }: { appearance: Appearanc
             <div role="radiogroup" aria-label="Tema completo" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(108px, 1fr))', gap: 12 }}>
               {PALETTE_NAMES.map((p) => <ThemeTile key={p.key} id={p.key} name={p.name} on={p.key === current} appearance={appearance} onPick={() => change(applyTheme(appearance, p.key))} />)}
             </div>
-            <span style={sub}>Um toque muda cores, fundo, letra, cantos e menu.</span>
+            <span style={sub}>Um toque muda cores, fundo, letra, cantos e menu. Os seis últimos mudam também as bordas e a disposição do Início.</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px 28px' }}>
             <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} active={t.dark} onChange={(darkTone) => change({ ...base, darkTone, mode: 'escuro' })} />
@@ -96,9 +97,12 @@ export function AppStyleSettings({ appearance, change }: { appearance: Appearanc
         </Row>
       </Fold>
 
-      <Fold id="aparencia-forma" title="Letra, cantos e menu" summary={`${nameOf(FONTS, s.font)}, cantos ${nameOf(CORNERS, s.corners).toLowerCase()}, menu ${nameOf(MENUS, s.menu).toLowerCase()}`}>
+      <Fold id="aparencia-forma" title="Letra, bordas, cantos e menu" summary={`${nameOf(FONTS, s.font)}, ${s.border === 'nenhuma' ? 'sem bordas' : `bordas ${nameOf(BORDERS, s.border).toLowerCase()}`}, cantos ${nameOf(CORNERS, s.corners).toLowerCase()}, menu ${nameOf(MENUS, s.menu).toLowerCase()}`}>
         <Row title="Letra" help="Píxel e Cartaz mudam só os títulos.">
           <Dropdown label="Letra" value={s.font} onChange={(font) => set({ font })} options={FONTS.map((f) => ({ value: f.key, label: f.name, node: <span style={{ fontFamily: FONT_STACKS[f.key].title, fontSynthesis: 'none', fontSize: f.key === 'cartaz' ? 16 : 13 }}>{f.name}</span> }))} />
+        </Row>
+        <Row title="Bordas" help="Uma moldura desenhada à volta dos painéis, dos cartões e das janelas. Serve em qualquer tema.">
+          <Dropdown label="Bordas" value={s.border} onChange={(border) => set({ border })} options={opts(BORDERS)} />
         </Row>
         <Row title="Cantos"><Dropdown label="Cantos" value={s.corners} onChange={(corners) => set({ corners })} options={opts(CORNERS)} /></Row>
         <Row title="Menu" help="Onde fica o menu principal da app."><Dropdown label="Menu" value={s.menu} onChange={(menu) => set({ menu })} options={opts(MENUS)} /></Row>
@@ -181,14 +185,15 @@ function ThemeTile({ id, name, on, appearance, onPick }: { id: PaletteKey; name:
   const t = useTheme()
   const preview = applyTheme(appearance, id)
   const custom = styleOf(preview)
+  const border = borderUrl(custom.border)
   const p = id === 'sempre' ? (appearance.mode === 'claro' ? lightTone(appearance.lightTone) : darkTone(appearance.darkTone)) : PALETTES[id]
-  const accent = custom.accent === 'sempre' ? '#3D63D6' : ACCENTS[custom.accent][preview.mode === 'claro' ? 'light' : 'dark']
+  const accent = custom.accent === 'sempre' ? (id !== 'sempre' && PALETTES[id].accent?.btn) || '#3D63D6' : ACCENTS[custom.accent][preview.mode === 'claro' ? 'light' : 'dark']
   return (
     <button
       type="button" role="radio" aria-checked={on} aria-label={`Tema ${name}`} onClick={onPick}
       style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 0, border: 0, background: 'transparent', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
     >
-      <span aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6, height: 56, padding: '0 8px', borderRadius: rad(12), background: p.bg, outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>
+      <span aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6, height: 56, padding: '0 8px', borderRadius: rad(12), background: ('wall' in p && p.wall) || p.bg, ...(border && { borderImage: `url("${border}") 90 / 14px round`, borderWidth: 9, borderStyle: 'solid', borderRadius: 0, boxSizing: 'border-box' as const }), outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>
         <span style={{ width: 18, height: 36, borderRadius: 4, background: p.side }} />
         <span style={{ flex: 1, height: 36, borderRadius: 4, background: p.surface, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span style={{ width: 24, height: 10, borderRadius: 3, background: accent }} />

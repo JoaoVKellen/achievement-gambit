@@ -40,7 +40,7 @@ export const discordView: DiscordView = {
     { id: '333333333333', name: 'Rita', avatarUrl: null, status: 'idle', playing: null, hasOurox: false },
     { id: '444444444444', name: 'Tiago', avatarUrl: null, status: 'offline', playing: null, hasOurox: true }
   ],
-  settings: { presence: true, shareProfile: true, notifyMessages: true }
+  settings: { presence: true, shareProfile: true, notifyMessages: true, reactions: true }
 }
 
 export const backlog: BacklogView = { items: [], hidden: [], totals: { games: 0, left: 0, hoursLeft: 0, xpLeft: 0 } }
@@ -249,6 +249,15 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
     disconnectAccount: vi.fn(async () => undefined),
     setProfileLook: vi.fn(async () => undefined),
     setProfileCustom: vi.fn(async () => undefined),
+    getSecretSet: vi.fn(async () => null),
+    listSecretSets: vi.fn(async () => []),
+    useCode: vi.fn(async () => ({ ok: false as const, error: 'invalido' as const })),
+    sendReaction: vi.fn(async () => 'ok' as const),
+    getPulse: vi.fn(async () => ({ gameOpen: false, reactions: [] })),
+    getOwnerPanel: vi.fn(async () => null),
+    createCode: vi.fn(async () => 'ABCD-EFGH-JKLM'),
+    cancelCode: vi.fn(async () => undefined),
+    uploadSecretSet: vi.fn(async () => undefined),
     markTagsSeen: vi.fn(async () => undefined),
     getUpdateState: vi.fn(async () => null),
     getWhatsNew: vi.fn(async () => null),

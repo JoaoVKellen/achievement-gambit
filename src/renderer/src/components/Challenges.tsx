@@ -50,7 +50,7 @@ function WeekCard({ c, onSwap, busy, onOpenBacklog }: { c: ChallengeView; onSwap
   const done = c.completedAt !== null
   return (
     <div
-      data-testid="challenge"
+      data-testid="challenge" className="ag-tile"
       style={{ flex: '1 1 260px', minWidth: 0, borderRadius: rad(20), padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, ...glass(t) }}
     >
       <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
@@ -92,7 +92,7 @@ function MonthCard({ c, endsAt, t }: { c: ChallengeView; endsAt: number; t: Them
   const done = c.completedAt !== null
   const month = MONTHS_LONG[new Date(endsAt * 1000).getMonth()]
   return (
-    <div data-testid="challenge-month" style={{ borderRadius: rad(20), overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, padding: '20px 24px', ...glass(t) }}>
+    <div data-testid="challenge-month" className="ag-pane fino" style={{ borderRadius: rad(20), overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, padding: '20px 24px', ...glass(t) }}>
       <Ring p={c.target > 0 ? c.progress / c.target : 0} done={done} size={88} stroke={8} />
       <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', color: t.sub, textTransform: 'uppercase' }}>Desafio de {month}</span>

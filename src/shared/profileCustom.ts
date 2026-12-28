@@ -5,6 +5,10 @@
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import { EMBLEMS, type LookItem } from './profileLook'
 import { isOpen, needText } from './profileTags'
+import {
+  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretSet,
+  type CardEntranceKey, type CardOverKey, type CardShineKey, type NameFxKey, type OpeningKey, type PlateKey, type ShapeKey, type TintKey
+} from './cosmetics'
 
 export interface AccentSwatch { key: string; name: string; text: string; button: string }
 
@@ -77,13 +81,14 @@ export const CARD_MATERIALS: { key: CardMaterial; name: string }[] = [
   { key: 'holo', name: 'Holograma' }
 ]
 
-/** O que se vê quando alguém abre o perfil (menos de 1,5 s). */
-export type Entrance = 'nenhuma' | 'cortina' | 'clarao' | 'portal'
+/** O que se vê quando alguém abre o perfil: três simples e as aberturas desenhadas (cosmetics.ts). */
+export type Entrance = 'nenhuma' | 'cortina' | 'clarao' | 'portal' | OpeningKey
 export const ENTRANCES: { key: Entrance; name: string }[] = [
   { key: 'nenhuma', name: 'Nenhuma' },
   { key: 'cortina', name: 'Cortina' },
   { key: 'clarao', name: 'Clarão' },
-  { key: 'portal', name: 'Portal' }
+  { key: 'portal', name: 'Portal' },
+  ...OPENINGS.map(({ key, name }) => ({ key, name }))
 ]
 
 /** Autocolante no banner: um emblema já ganho, com o centro em percentagem da largura e da altura. */
@@ -159,11 +164,32 @@ export interface ProfileCustom {
   topFive: TopFive
   /** ids dos jogos com lugar escolhido na estante, da esquerda para a direita */
   shelf: number[]
+  /** banner desenhado, por cima do banner escolhido; NO_SCENE mostra o banner */
+  scene: string
+  /** o banner desenhado mexe-se em ciclo */
+  sceneMoves: boolean
+  /** pinta de uma cor o banner desenhado, a moldura e os efeitos do cartão */
+  tint: TintKey
+  /** forma da foto */
+  shape: ShapeKey
+  nameFx: NameFxKey
+  /** moldura à volta do cabeçalho */
+  outline: string
+  /** fundo da minha linha na lista de amigos dos outros */
+  plate: PlateKey
+  /** cartão de mouseover: o que cai, o desenho por cima, o brilho, como entra e a frase */
+  cardFx: string
+  cardOver: CardOverKey
+  cardShine: CardShineKey
+  cardEntrance: CardEntranceKey
+  cardPhrase: string
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: [],
-  header: 'classico', nameFont: 'atual', material: 'atual', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: []
+  header: 'classico', nameFont: 'atual', material: 'atual', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
+  scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', plate: 'nenhuma',
+  cardFx: 'nenhum', cardOver: 'nenhum', cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: ''
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -177,6 +203,9 @@ const line = (s: unknown, max: number): string =>
 export const cleanDisplayName = (s: unknown): string => line(s, MAX_DISPLAY_NAME)
 
 const keyOr = <T extends string>(list: { key: T }[], v: unknown, d: T): T => list.find((x) => x.key === v)?.key ?? d
+/** Uma escolha da lista, ou a de um conjunto com código ("x:<conjunto>"): se está aberto confirma-se ao guardar e no servidor. */
+const keyOrSecret = (list: readonly { key: string }[], v: unknown, d: string): string =>
+  typeof v === 'string' && (secretSet(v) !== null || list.some((x) => x.key === v)) ? v : d
 
 /** Autocolantes conhecidos, sem repetidos e dentro do banner. */
 function cleanStickers(v: unknown): Sticker[] {
@@ -263,12 +292,35 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     entrance: keyOr(ENTRANCES, o.entrance, d.entrance),
     song: cleanSong(o.song),
     topFive: cleanTopFive(o.topFive),
-    shelf: cleanShelf(o.shelf)
+    shelf: cleanShelf(o.shelf),
+    scene: keyOrSecret(SCENES, o.scene, d.scene),
+    sceneMoves: o.sceneMoves !== false,
+    tint: keyOr(TINTS, o.tint, d.tint),
+    shape: keyOr(SHAPES, o.shape, d.shape),
+    nameFx: keyOr(NAME_FX, o.nameFx, d.nameFx),
+    outline: keyOrSecret(OUTLINES, o.outline, d.outline),
+    plate: keyOr(PLATES, o.plate, d.plate),
+    cardFx: keyOrSecret(CARD_FX, o.cardFx, d.cardFx),
+    cardOver: keyOr(CARD_OVER, o.cardOver, d.cardOver),
+    cardShine: keyOr(CARD_SHINES, o.cardShine, d.cardShine),
+    cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
+    cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE)
   }
 }
 
-/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. */
-export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = []): ProfileCustom {
+/** O que se vê de uma pessoa na lista de amigos; segue com o perfil curto. */
+export type ShortLook = Pick<ProfileCustom, 'plate' | 'scene' | 'shape' | 'tint'>
+export const shortLook = ({ plate, scene, shape, tint }: ShortLook): ShortLook => ({ plate, scene, shape, tint })
+/** O que veio de outra pessoa; null se a versão dela ainda não o mandava. */
+export const cleanLook = (v: unknown): ShortLook | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? shortLook(parseProfileCustom(JSON.stringify(v))) : null
+
+/** Os conjuntos com código que esta personalização usa. */
+export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'cardFx'>): string[] =>
+  [...new Set([c.scene, c.outline, c.cardFx].flatMap((k) => secretSet(k) ?? []))]
+
+/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. `sets`: conjuntos abertos com código. */
+export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = [], sets: readonly string[] = []): ProfileCustom {
   if (!c || typeof c !== 'object') throw new Error('Personalização inválida')
   const o = c as Record<string, unknown>
   if (!isAccent(o.accent)) throw new Error('Cor inválida')
@@ -284,7 +336,9 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   if (closed) throw new Error(`O autocolante ${closed.name} abre no nível ${closed.level}`)
   // o ecrã liga e desliga as secções só por hidden: as opcionais que não estão lá ficam ligadas
   const hidden = Array.isArray(o.hidden) ? o.hidden : []
-  return parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
+  const out = parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
+  if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este conjunto só abre com um código')
+  return out
 }
 
 function hexToHsv(h: string): { h: number; s: number; v: number } {

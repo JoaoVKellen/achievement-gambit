@@ -73,7 +73,7 @@ function WhatsNewDialog({ version, items, onClose }: { version: string; items: s
   return (
     <div className="ag-scrim" style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}>
       <div
-        role="dialog" aria-modal="true" aria-label={`Novidades da versão ${version}`} ref={pop}
+        className="ag-pane" role="dialog" aria-modal="true" aria-label={`Novidades da versão ${version}`} ref={pop}
         style={{ ...glass(t, true), width: 440, maxWidth: 'calc(100vw - 48px)', padding: 24, borderRadius: rad(20), display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div style={{ fontSize: 20, fontWeight: 700 }}>Novidades da versão {version}</div>

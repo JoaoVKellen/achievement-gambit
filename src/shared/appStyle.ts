@@ -7,12 +7,17 @@ import { DARK_TONES, LIGHT_TONES } from './tones'
  */
 export interface Named<K extends string> { key: K; name: string }
 
-export type PaletteKey = 'sempre' | 'ourox' | 'neon' | 'terminal' | 'bd' | 'cartucho' | 'abismo'
+export type PaletteKey = 'sempre' | 'ourox' | 'neon' | 'terminal' | 'bd' | 'cartucho' | 'abismo' | SkinKey
+/** Temas que mudam também a disposição do Início, o menu e as bordas. */
+export type SkinKey = 'azulejo' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | 'metro'
 export type AccentKey = 'sempre' | 'ouro' | 'coral' | 'rosa' | 'violeta' | 'azul' | 'agua' | 'verde'
-export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra'
-export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz'
+export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'azulejos' | 'colagem' | 'livro' | 'fita' | 'linhas'
+export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'faianca' | 'recorte' | 'sistema' | 'gotica' | 'video' | 'sinal'
 export type CornersKey = 'suaves' | 'retos' | 'redondos'
-export type MenuKey = 'lado' | 'icones' | 'baixo'
+export type MenuKey = 'lado' | 'icones' | 'baixo' | SkinMenu
+export type SkinMenu = 'mosaico' | 'recortes' | 'ambiente' | 'fitas' | 'gravador' | 'metro'
+/** Moldura desenhada à volta dos painéis, dos cartões e das janelas. */
+export type BorderKey = 'nenhuma' | SkinKey | 'eclipse' | 'caveiras'
 export type ToastStyle = 'ilha' | 'epico' | 'cartucho' | 'minimo'
 export type IconKey = 'ouro' | 'bronze' | 'prata' | 'safira' | 'obsidiana' | 'tema'
 export type CompleteKey = 'nenhum' | 'selo' | 'moldura' | 'folha'
@@ -25,6 +30,7 @@ export interface AppStyle {
   font: FontKey
   corners: CornersKey
   menu: MenuKey
+  border: BorderKey
   /** peças do Início à vista, por ordem (o destaque fica sempre no topo) */
   home: HomePiece[]
   toast: ToastStyle
@@ -47,6 +53,10 @@ export interface Palette {
   line: number
   /** sombra dura por baixo dos painéis (banda desenhada) */
   hard?: boolean
+  /** cor própria do tema (texto e botões), quando a Cor da app fica "De sempre" */
+  accent?: { text: string; btn: string; bright: string }
+  /** cor da parede, quando o texto não assenta diretamente nela */
+  wall?: string
 }
 
 export const PALETTES: Record<Exclude<PaletteKey, 'sempre'>, Palette> = {
@@ -55,7 +65,13 @@ export const PALETTES: Record<Exclude<PaletteKey, 'sempre'>, Palette> = {
   terminal: { mode: 'escuro', bg: '#0A130D', side: '#060D08', surface: '#101D14', field: '#17291C', text: '#D8FFE0', sub: '#8DBD99', edge: 'rgba(125,255,160,0.28)', line: 1 },
   bd: { mode: 'claro', bg: '#F1CE4B', side: '#E6BE33', surface: '#FFFBEF', field: '#FFF3CC', text: '#17130A', sub: '#4F4633', edge: '#17130A', line: 2, hard: true },
   cartucho: { mode: 'escuro', bg: '#30344F', side: '#262A42', surface: '#3E4364', field: '#4A5075', text: '#FFF6DF', sub: '#C6C8DE', edge: 'rgba(255,246,223,0.24)', line: 2 },
-  abismo: { mode: 'escuro', bg: '#06262F', side: '#041C24', surface: '#0C3641', field: '#134552', text: '#E6FBFA', sub: '#94C3C6', edge: 'rgba(160,240,235,0.18)', line: 1 }
+  abismo: { mode: 'escuro', bg: '#06262F', side: '#041C24', surface: '#0C3641', field: '#134552', text: '#E6FBFA', sub: '#94C3C6', edge: 'rgba(160,240,235,0.18)', line: 1 },
+  azulejo: { mode: 'claro', bg: '#F1F5FB', side: '#DDE7F5', surface: '#FBFDFF', field: '#E6EEF9', text: '#122F66', sub: '#3B5790', edge: '#1D4FA3', line: 2, accent: { text: '#1D4FA3', btn: '#F0B429', bright: '#FFD36B' } },
+  fanzine: { mode: 'claro', bg: '#DEDDD7', side: '#CFCEC7', surface: '#FFFFFF', field: '#F4F3EE', text: '#111111', sub: '#3F3F3C', edge: '#111111', line: 2, accent: { text: '#A8003F', btn: '#FF2E7E', bright: '#FFE14A' } },
+  secretaria: { mode: 'claro', bg: '#D4D2CC', side: '#C4C2BC', surface: '#E4E2DD', field: '#FFFFFF', text: '#111111', sub: '#3A3A3A', edge: '#6B6B6B', line: 1, wall: '#2F6F73', accent: { text: '#1C2F8C', btn: '#1C2F8C', bright: '#A9C6FF' } },
+  grimorio: { mode: 'claro', bg: '#EDD9AC', side: '#DDC289', surface: '#F5E7C6', field: '#FBF1D9', text: '#2C190C', sub: '#5A3D25', edge: '#8A5A2C', line: 1, wall: '#22110D', accent: { text: '#8E1B1B', btn: '#8E1B1B', bright: '#F2C65A' } },
+  cassete: { mode: 'escuro', bg: '#1420C8', side: '#0C1489', surface: '#0F18A6', field: '#0C1489', text: '#FFFFFF', sub: '#D5DBFF', edge: '#FFFFFF', line: 3, accent: { text: '#FFE45C', btn: '#FFFFFF', bright: '#FFE45C' } },
+  metro: { mode: 'claro', bg: '#F5F6F4', side: '#E6E9E6', surface: '#FFFFFF', field: '#EDEFEC', text: '#14181C', sub: '#4B545C', edge: '#14181C', line: 2, accent: { text: '#B8231D', btn: '#C92A23', bright: '#FFC93C' } }
 }
 
 /** Cada cor tem uma versão para fundos escuros e outra para claros. */
@@ -71,7 +87,9 @@ export const ACCENTS: Record<Exclude<AccentKey, 'sempre'>, { dark: string; light
 
 export const PALETTE_NAMES: Named<PaletteKey>[] = [
   { key: 'sempre', name: 'De sempre' }, { key: 'ourox', name: 'Ourox' }, { key: 'neon', name: 'Néon' }, { key: 'terminal', name: 'Terminal' },
-  { key: 'bd', name: 'BD' }, { key: 'cartucho', name: 'Cartucho' }, { key: 'abismo', name: 'Abismo' }
+  { key: 'bd', name: 'BD' }, { key: 'cartucho', name: 'Cartucho' }, { key: 'abismo', name: 'Abismo' },
+  { key: 'azulejo', name: 'Azulejo' }, { key: 'fanzine', name: 'Fanzine' }, { key: 'secretaria', name: 'Secretária antiga' }, { key: 'grimorio', name: 'Grimório' },
+  { key: 'cassete', name: 'Cassete' }, { key: 'metro', name: 'Metro' }
 ]
 export const ACCENT_NAMES: Named<AccentKey>[] = [
   { key: 'sempre', name: 'De sempre' }, { key: 'ouro', name: 'Ouro' }, { key: 'coral', name: 'Coral' }, { key: 'rosa', name: 'Rosa' },
@@ -79,14 +97,23 @@ export const ACCENT_NAMES: Named<AccentKey>[] = [
 ]
 export const BACKDROPS: Named<BackdropKey>[] = [
   { key: 'nenhum', name: 'Nenhum' }, { key: 'dunas', name: 'Dunas' }, { key: 'grelha', name: 'Grelha' }, { key: 'ondas', name: 'Ondas' },
-  { key: 'estrelas', name: 'Estrelas' }, { key: 'pontos', name: 'Pontos' }, { key: 'ecra', name: 'Ecrã antigo' }
+  { key: 'estrelas', name: 'Estrelas' }, { key: 'pontos', name: 'Pontos' }, { key: 'ecra', name: 'Ecrã antigo' },
+  { key: 'azulejos', name: 'Azulejos' }, { key: 'colagem', name: 'Colagem' }, { key: 'livro', name: 'Livro aberto' }, { key: 'fita', name: 'Fita de vídeo' }, { key: 'linhas', name: 'Linhas de metro' }
 ]
 export const FONTS: Named<FontKey>[] = [
   { key: 'atual', name: 'Atual' }, { key: 'redonda', name: 'Redonda' }, { key: 'tecnica', name: 'Técnica' }, { key: 'maquina', name: 'Máquina' },
-  { key: 'pixel', name: 'Píxel' }, { key: 'cartaz', name: 'Cartaz' }
+  { key: 'pixel', name: 'Píxel' }, { key: 'cartaz', name: 'Cartaz' },
+  { key: 'faianca', name: 'Faiança' }, { key: 'recorte', name: 'Recorte' }, { key: 'sistema', name: 'Sistema antigo' }, { key: 'gotica', name: 'Gótica' }, { key: 'video', name: 'Vídeo' }, { key: 'sinal', name: 'Sinalética' }
 ]
 export const CORNERS: Named<CornersKey>[] = [{ key: 'retos', name: 'Retos' }, { key: 'suaves', name: 'Suaves' }, { key: 'redondos', name: 'Redondos' }]
-export const MENUS: Named<MenuKey>[] = [{ key: 'lado', name: 'Ao lado' }, { key: 'icones', name: 'Só ícones' }, { key: 'baixo', name: 'Em baixo' }]
+export const MENUS: Named<MenuKey>[] = [{ key: 'lado', name: 'Ao lado' }, { key: 'icones', name: 'Só ícones' }, { key: 'baixo', name: 'Em baixo' },
+  { key: 'mosaico', name: 'Azulejos' }, { key: 'recortes', name: 'Recortes, à direita' }, { key: 'ambiente', name: 'Ícones e barra de tarefas' }, { key: 'fitas', name: 'Fitas, em cima' },
+  { key: 'gravador', name: 'Menu de vídeo' }, { key: 'metro', name: 'Linha de metro, em cima' }
+]
+export const BORDERS: Named<BorderKey>[] = [
+  { key: 'nenhuma', name: 'Nenhuma' }, { key: 'eclipse', name: 'Eclipses' }, { key: 'caveiras', name: 'Caveiras' }, { key: 'azulejo', name: 'Azulejo' }, { key: 'fanzine', name: 'Papel rasgado' },
+  { key: 'secretaria', name: 'Caixa de computador' }, { key: 'grimorio', name: 'Runas' }, { key: 'cassete', name: 'Bobinas' }, { key: 'metro', name: 'Azulejo de metro' }
+]
 export const TOAST_STYLES: Named<ToastStyle>[] = [{ key: 'ilha', name: 'Ilha' }, { key: 'epico', name: 'Épico' }, { key: 'cartucho', name: 'Cartucho' }, { key: 'minimo', name: 'Mínimo' }]
 export const COMPLETE_STYLES: Named<CompleteKey>[] = [{ key: 'nenhum', name: 'Nada' }, { key: 'selo', name: 'Selo' }, { key: 'moldura', name: 'Moldura' }, { key: 'folha', name: 'Folha de ouro' }]
 /** level: o nível a partir do qual o ícone se pode escolher */
@@ -101,20 +128,33 @@ export const HOME_PIECES: Named<HomePiece>[] = [
 
 /** A app como sempre foi. */
 export const DEFAULT_APP_STYLE: AppStyle = {
-  palette: 'sempre', accent: 'sempre', backdrop: 'nenhum', font: 'atual', corners: 'suaves', menu: 'lado',
+  palette: 'sempre', accent: 'sempre', backdrop: 'nenhum', font: 'atual', corners: 'suaves', menu: 'lado', border: 'nenhuma',
   home: ['desafios', 'continuar', 'novidades', 'recentes'], toast: 'ilha', icon: 'ouro', complete: 'nenhum'
 }
 
 /** O que cada tema completo muda de uma vez. */
-type ThemeParts = Pick<AppStyle, 'accent' | 'backdrop' | 'font' | 'corners' | 'menu'>
+type ThemeParts = Pick<AppStyle, 'accent' | 'backdrop' | 'font' | 'corners' | 'menu' | 'border'>
 const PARTS: Record<PaletteKey, ThemeParts> = {
-  sempre: { accent: 'sempre', backdrop: 'nenhum', font: 'atual', corners: 'suaves', menu: 'lado' },
-  ourox: { accent: 'ouro', backdrop: 'dunas', font: 'atual', corners: 'suaves', menu: 'lado' },
-  neon: { accent: 'rosa', backdrop: 'grelha', font: 'tecnica', corners: 'retos', menu: 'icones' },
-  terminal: { accent: 'verde', backdrop: 'ecra', font: 'maquina', corners: 'retos', menu: 'lado' },
-  bd: { accent: 'coral', backdrop: 'pontos', font: 'cartaz', corners: 'retos', menu: 'lado' },
-  cartucho: { accent: 'coral', backdrop: 'estrelas', font: 'pixel', corners: 'retos', menu: 'baixo' },
-  abismo: { accent: 'agua', backdrop: 'ondas', font: 'redonda', corners: 'redondos', menu: 'baixo' }
+  sempre: { accent: 'sempre', backdrop: 'nenhum', font: 'atual', corners: 'suaves', menu: 'lado', border: 'nenhuma' },
+  ourox: { accent: 'ouro', backdrop: 'dunas', font: 'atual', corners: 'suaves', menu: 'lado', border: 'nenhuma' },
+  neon: { accent: 'rosa', backdrop: 'grelha', font: 'tecnica', corners: 'retos', menu: 'icones', border: 'nenhuma' },
+  terminal: { accent: 'verde', backdrop: 'ecra', font: 'maquina', corners: 'retos', menu: 'lado', border: 'nenhuma' },
+  bd: { accent: 'coral', backdrop: 'pontos', font: 'cartaz', corners: 'retos', menu: 'lado', border: 'nenhuma' },
+  cartucho: { accent: 'coral', backdrop: 'estrelas', font: 'pixel', corners: 'retos', menu: 'baixo', border: 'nenhuma' },
+  abismo: { accent: 'agua', backdrop: 'ondas', font: 'redonda', corners: 'redondos', menu: 'baixo', border: 'nenhuma' },
+  azulejo: { accent: 'sempre', backdrop: 'azulejos', font: 'faianca', corners: 'retos', menu: 'mosaico', border: 'azulejo' },
+  fanzine: { accent: 'sempre', backdrop: 'colagem', font: 'recorte', corners: 'retos', menu: 'recortes', border: 'fanzine' },
+  secretaria: { accent: 'sempre', backdrop: 'nenhum', font: 'sistema', corners: 'retos', menu: 'ambiente', border: 'secretaria' },
+  grimorio: { accent: 'sempre', backdrop: 'livro', font: 'gotica', corners: 'retos', menu: 'fitas', border: 'grimorio' },
+  cassete: { accent: 'sempre', backdrop: 'fita', font: 'video', corners: 'retos', menu: 'gravador', border: 'cassete' },
+  metro: { accent: 'sempre', backdrop: 'linhas', font: 'sinal', corners: 'redondos', menu: 'metro', border: 'metro' }
+}
+
+const SKINS: readonly string[] = ['azulejo', 'fanzine', 'secretaria', 'grimorio', 'cassete', 'metro']
+/** O tema que manda na disposição agora; null nos outros e quando a lua/sol pôs os tons do outro modo. */
+export function activeSkin(a: Appearance): SkinKey | null {
+  const k = styleOf(a).palette
+  return SKINS.includes(k) && activePalette(a) ? (k as SkinKey) : null
 }
 
 export const styleOf = (a: Appearance): AppStyle => a.custom ?? DEFAULT_APP_STYLE
@@ -164,6 +204,7 @@ export function parseAppStyle(raw: unknown): AppStyle {
     font: pick(FONTS, o.font, d.font),
     corners: pick(CORNERS, o.corners, d.corners),
     menu: pick(MENUS, o.menu, d.menu),
+    border: pick(BORDERS, o.border, d.border),
     home: Array.isArray(o.home) ? [...new Set(o.home.filter((p): p is HomePiece => has(HOME_PIECES, p)))] : [...d.home],
     toast: pick(TOAST_STYLES, o.toast, d.toast),
     icon: pick(APP_ICONS, o.icon, d.icon),
@@ -175,7 +216,8 @@ export function parseAppStyle(raw: unknown): AppStyle {
 export function checkAppStyle(raw: unknown): AppStyle | null {
   if (!raw || typeof raw !== 'object') return null
   const clean = parseAppStyle(raw)
-  const o = raw as Record<string, unknown>
+  // um aparelho com uma versão anterior ainda não fala das bordas
+  const o: Record<string, unknown> = { border: DEFAULT_APP_STYLE.border, ...raw }
   const same = (Object.keys(clean) as (keyof AppStyle)[]).every((k) => JSON.stringify(clean[k]) === JSON.stringify(o[k]))
   return same ? clean : null
 }
@@ -187,29 +229,33 @@ export const token = (key: string): string => key.slice(0, 3).toUpperCase()
 const LOOKS: Named<Appearance['look']>[] = [{ key: 'vidro', name: '' }, { key: 'solido', name: '' }]
 const COLORS: Named<Appearance['colors']>[] = [{ key: 'jogo', name: '' }, { key: 'app', name: '' }]
 const LAYOUTS: Named<Appearance['layout']>[] = [{ key: 'blocos', name: '' }, { key: 'continuo', name: '' }]
-export const CODE_LISTS: readonly (readonly { key: string }[])[] = [PALETTE_NAMES, ACCENT_NAMES, BACKDROPS, FONTS, CORNERS, MENUS, LOOKS, COLORS, LAYOUTS, [...DARK_TONES, ...LIGHT_TONES]]
+export const CODE_LISTS: readonly (readonly { key: string }[])[] = [PALETTE_NAMES, ACCENT_NAMES, BACKDROPS, FONTS, CORNERS, MENUS, LOOKS, COLORS, LAYOUTS, [...DARK_TONES, ...LIGHT_TONES], BORDERS]
 
 /** OUROX-NEO-ROS-GRE-TEC-RET-ICO-SOL-APP-BLO-GRA: só a aparência, nada da conta nem dos jogos. */
 export function themeCode(a: Appearance): string {
   const s = styleOf(a)
   const palette = activePalette(a) ? s.palette : 'sempre'
   const tone = a.mode === 'claro' ? a.lightTone : a.darkTone
-  return ['ourox', palette, s.accent, s.backdrop, s.font, s.corners, s.menu, a.look, a.colors, a.layout, tone].map((k, i) => (i === 0 ? 'OUROX' : token(k))).join('-')
+  // sem borda, o código fica igual ao das versões anteriores e serve também nelas
+  const border = s.border === 'nenhuma' ? [] : [s.border]
+  return ['ourox', palette, s.accent, s.backdrop, s.font, s.corners, s.menu, a.look, a.colors, a.layout, tone, ...border].map((k, i) => (i === 0 ? 'OUROX' : token(k))).join('-')
 }
 
 /** Aplica o código de um amigo por cima da aparência atual; null se não for um código válido. */
 export function applyThemeCode(a: Appearance, code: string): Appearance | null {
   const parts = code.trim().toUpperCase().split('-')
-  if (parts.shift() !== 'OUROX' || parts.length !== CODE_LISTS.length) return null
+  if (parts.shift() !== 'OUROX') return null
+  if (parts.length === CODE_LISTS.length - 1) parts.push(token('nenhuma'))
+  if (parts.length !== CODE_LISTS.length) return null
   const keys = CODE_LISTS.map((list, i) => list.find((o) => token(o.key) === parts[i])?.key)
   if (keys.some((k) => k === undefined)) return null
-  const [palette, accent, backdrop, font, corners, menu, look, colors, layout, tone] = keys as string[]
+  const [palette, accent, backdrop, font, corners, menu, look, colors, layout, tone, border] = keys as string[]
   const light = LIGHT_TONES.some((t) => t.key === tone)
   const mode: ModeChoice = palette === 'sempre' ? (light ? 'claro' : 'escuro') : PALETTES[palette as keyof typeof PALETTES].mode
   if ((mode === 'claro') !== light) return null
   return {
     ...a, mode, look: look as Appearance['look'], colors: colors as Appearance['colors'], layout: layout as Appearance['layout'],
     ...(light ? { lightTone: tone } : { darkTone: tone }),
-    custom: { ...styleOf(a), palette, accent, backdrop, font, corners, menu } as AppStyle
+    custom: { ...styleOf(a), palette, accent, backdrop, font, corners, menu, border } as AppStyle
   }
 }

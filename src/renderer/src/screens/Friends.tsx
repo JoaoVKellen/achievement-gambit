@@ -10,6 +10,7 @@ import { STATUS_LABEL, useFriendCard } from '../components/FriendCard'
 import { CHAT_LIMIT } from '../components/OverlayWidgets'
 import { useSendQueue } from '../sendQueue'
 import { FriendProfileScreen } from './FriendProfile'
+import { Plate } from '../components/Cosmetics'
 
 const SEND_ERRORS = {
   vazio: 'Escreve uma mensagem.',
@@ -109,11 +110,12 @@ function FriendRow({ f, now, hover, onChat, onProfile }: { f: FriendView; now: n
   const dot = f.status === 'online' ? t.green : f.status === 'idle' ? t.gold : f.status === 'dnd' ? t.warn : t.sep
   const small = { height: 32, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 } as const
   return (
-    <li style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: `1px solid ${t.sep}` }}>
-      <div {...hover} style={{ flex: 1, minWidth: 0 }}>
+    <li style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: f.look && f.look.plate !== 'nenhuma' ? '10px 12px' : '10px 0', borderBottom: `1px solid ${t.sep}` }}>
+      {f.look && <Plate look={f.look} owner={f.id} />}
+      <div {...hover} style={{ position: 'relative', flex: 1, minWidth: 0 }}>
         <div data-friend-who="" style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'fit-content', maxWidth: '100%' }}>
           <span style={{ position: 'relative' }}>
-            <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={36} />
+            <Avatar url={f.avatarUrl} name={f.name} emblem={null} size={36} shape={f.look?.shape} />
             <span aria-hidden style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: rad(999), background: dot, border: `2px solid ${t.surface}` }} />
           </span>
           <div style={{ minWidth: 0 }}>
@@ -124,7 +126,7 @@ function FriendRow({ f, now, hover, onChat, onProfile }: { f: FriendView; now: n
           </div>
         </div>
       </div>
-      <div data-friend-actions="" style={{ display: 'flex', gap: 12 }}>
+      <div data-friend-actions="" style={{ position: 'relative', display: 'flex', gap: 12 }}>
         <button type="button" onClick={onChat} style={small} aria-label={`Conversar com ${f.name}`}><IconChat size={14} />Conversar</button>
         <button type="button" onClick={onProfile} style={small} aria-label={`Ver perfil de ${f.name}`}><IconUser size={14} />Ver perfil</button>
       </div>

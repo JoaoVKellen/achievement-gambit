@@ -43,7 +43,7 @@ function Tile({ image, title, line, onClick, children }: { image?: string | null
   const t = useTheme()
   const body = (
     <>
-      {image && <img src={image} alt="" style={{ width: 92, height: 43, flex: '0 0 auto', objectFit: 'cover', borderRadius: rad(6) }} />}
+      {image && <img src={image} alt="" className="ag-art" style={{ width: 92, height: 43, flex: '0 0 auto', objectFit: 'cover', borderRadius: rad(6) }} />}
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
         <span style={{ fontSize: 13, color: t.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line}</span>
@@ -52,7 +52,7 @@ function Tile({ image, title, line, onClick, children }: { image?: string | null
     </>
   )
   const style = { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, padding: 14, borderRadius: rad(16), color: t.text, font: 'inherit', textAlign: 'left', ...glass(t) } as const
-  return onClick ? <button type="button" className="ag-lift" onClick={onClick} style={{ ...style, cursor: 'pointer' }}>{body}</button> : <div style={style}>{body}</div>
+  return onClick ? <button type="button" className="ag-lift ag-tile" onClick={onClick} style={{ ...style, cursor: 'pointer' }}>{body}</button> : <div className="ag-tile" style={style}>{body}</div>
 }
 
 export function ClosestPiece({ items, onOpenGame }: { items: AchievementView[]; onOpenGame: (id: number) => void }): JSX.Element | null {

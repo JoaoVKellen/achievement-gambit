@@ -10,12 +10,31 @@ import '@fontsource/ibm-plex-mono/700.css'
 import '@fontsource/pixelify-sans/400.css'
 import '@fontsource/pixelify-sans/700.css'
 import '@fontsource/bangers/400.css'
+import '@fontsource/alegreya-sans/400.css'
+import '@fontsource/alegreya-sans/500.css'
+import '@fontsource/alegreya-sans/700.css'
+import '@fontsource/yeseva-one/400.css'
+import '@fontsource/special-elite/400.css'
+import '@fontsource/anton/400.css'
+import '@fontsource/arimo/400.css'
+import '@fontsource/arimo/700.css'
+import '@fontsource/eb-garamond/400.css'
+import '@fontsource/eb-garamond/600.css'
+import '@fontsource/eb-garamond/700.css'
+import '@fontsource/pirata-one/400.css'
+import '@fontsource/vt323/400.css'
+import '@fontsource/overpass/400.css'
+import '@fontsource/overpass/600.css'
+import '@fontsource/overpass/800.css'
 import { createContext, useContext, type CSSProperties } from 'react'
-import { DEFAULT_APP_STYLE, iconFile, type AppStyle, type CornersKey, type FontKey } from '../../shared/appStyle'
+import { DEFAULT_APP_STYLE, iconFile, type AppStyle, type CornersKey, type FontKey, type SkinKey } from '../../shared/appStyle'
 import gold from './assets/app-icon.webp'
 
 /** Personalização em uso (Definições › Aparência), para os ecrãs que não mudam só de cor. */
 export const AppStyleContext = createContext<AppStyle>(DEFAULT_APP_STYLE)
+/** Tema que manda na disposição (skins.ts); null nos outros. */
+export const SkinContext = createContext<SkinKey | null>(null)
+export const useSkin = (): SkinKey | null => useContext(SkinContext)
 export const useAppStyle = (): AppStyle => useContext(AppStyleContext)
 
 const INTER = 'Inter, system-ui, sans-serif'
@@ -26,8 +45,16 @@ export const FONT_STACKS: Record<FontKey, { body: string; title: string }> = {
   tecnica: { body: `"Chakra Petch", ${INTER}`, title: `"Chakra Petch", ${INTER}` },
   maquina: { body: `"IBM Plex Mono", ui-monospace, monospace`, title: `"IBM Plex Mono", ui-monospace, monospace` },
   pixel: { body: INTER, title: `"Pixelify Sans", ${INTER}` },
-  cartaz: { body: INTER, title: `Bangers, Impact, ${INTER}` }
+  cartaz: { body: INTER, title: `Bangers, Impact, ${INTER}` },
+  faianca: { body: `"Alegreya Sans", ${INTER}`, title: `"Yeseva One", Georgia, serif` },
+  recorte: { body: `"Special Elite", "Courier New", monospace`, title: `Anton, Impact, ${INTER}` },
+  sistema: { body: 'Arimo, Arial, sans-serif', title: 'Arimo, Arial, sans-serif' },
+  gotica: { body: '"EB Garamond", Georgia, serif', title: '"Pirata One", Georgia, serif' },
+  video: { body: 'VT323, "IBM Plex Mono", monospace', title: 'VT323, "IBM Plex Mono", monospace' },
+  sinal: { body: 'Overpass, Arial, sans-serif', title: 'Overpass, Arial, sans-serif' }
 }
+/** Letras de olho pequeno: crescem até a altura das minúsculas ficar perto da de sempre, para o texto pequeno se ler. */
+const X_HEIGHT: Partial<Record<FontKey, number>> = { faianca: 0.5, gotica: 0.47, video: 0.58 }
 const RADIUS: Record<CornersKey, { r: string; pill: string }> = {
   retos: { r: '0.15', pill: '3px' },
   suaves: { r: '1', pill: '999px' },
@@ -38,7 +65,7 @@ const RADIUS: Record<CornersKey, { r: string; pill: string }> = {
 export function rootStyle(s: AppStyle): CSSProperties {
   const f = FONT_STACKS[s.font]
   const c = RADIUS[s.corners]
-  return { fontFamily: f.body, '--ag-title': f.title, '--ag-body': f.body, '--ag-r': c.r, '--ag-pill': c.pill } as CSSProperties
+  return { fontFamily: f.body, ...(X_HEIGHT[s.font] && { fontSizeAdjust: X_HEIGHT[s.font] }), '--ag-title': f.title, '--ag-body': f.body, '--ag-r': c.r, '--ag-pill': c.pill } as CSSProperties
 }
 
 const FILES = import.meta.glob<string>('./assets/icones/*.webp', { eager: true, import: 'default' })

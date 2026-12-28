@@ -101,7 +101,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
 
       {tab === 'backlog' ? <Backlog onOpenGame={onOpenGame ?? (() => undefined)} /> : (<>
 
-      <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: rad(20), ...pane(t) }}>
+      <section className="ag-pane" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: rad(20), ...pane(t) }}>
         <div style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
           <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={`Nível ${p?.level ?? 1}, ${Math.round(pct * 100)}% do caminho para o nível seguinte`}>
             <circle cx="64" cy="64" r={R} fill="none" stroke={t.fill} strokeWidth="12" />

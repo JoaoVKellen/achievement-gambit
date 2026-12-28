@@ -9,6 +9,7 @@ import { installFakeApi, profile } from './fakeApi'
 /** A personalização só aparece depois de carregar em "Editar perfil". */
 async function openEditor(tab?: 'Aspeto' | 'Título' | 'Etiquetas' | 'Secções'): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Aspeto' }))
   if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }))
 }
 const editor = (): HTMLElement => screen.getByRole('complementary', { name: 'Editor do perfil' })

@@ -2,12 +2,14 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
 import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
 import { Backdrop } from './components/Backdrop'
-import { AppStyleContext, rootStyle } from './appStyle'
-import { styleOf } from '../../shared/appStyle'
+import { AppStyleContext, SkinContext, rootStyle } from './appStyle'
+import { SKIN_CSS, borderVars } from './skins'
+import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isTopMenu } from './components/SkinMenu'
+import { activeSkin, styleOf, type SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
@@ -25,6 +27,7 @@ import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
 import { PlatformLabelContext } from './components/PlatformLabel'
 import { TitleBar } from './components/TitleBar'
+import { ReactionBurst } from './components/ReactionBurst'
 import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
@@ -70,6 +73,9 @@ export function App(): JSX.Element {
 
   // cores do jogo: arte do jogo em destaque (o Início e a página do jogo dizem qual) e o acento tirado dela
   const style = styleOf(appearance)
+  const skin = activeSkin(appearance)
+  /** menu de um dos temas que mudam a disposição; null nos três de sempre */
+  const skinMenu: SkinMenuKey | null = style.menu === 'lado' || style.menu === 'icones' || style.menu === 'baixo' ? null : style.menu
   const [art, setArt] = useState<string | null>(null)
   const [palette, setPalette] = useState<AmbientPalette | null>(null)
   const ambientOn = appearance.colors !== 'app'
@@ -304,12 +310,14 @@ export function App(): JSX.Element {
   return (
     <ThemeContext.Provider value={theme}>
       <AppStyleContext.Provider value={style}>
+      <SkinContext.Provider value={skin}>
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div
-        data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout} data-palette={style.palette} data-font={style.font} data-menu={style.menu} className="ag-root"
-        style={{ ...rootStyle(style), height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, color: theme.text }}
+        data-testid="app-root" data-theme={theme.dark ? 'dark' : 'light'} data-look={appearance.look} data-layout={appearance.layout} data-palette={style.palette} data-font={style.font} data-menu={style.menu} data-skin={skin ?? undefined} data-screen={screen} data-border={style.border} className="ag-root"
+        style={{ ...rootStyle(style), ...borderVars(style.border), ...({ '--ag-edge': theme.edge, '--ag-screen': `"${BACK_LABELS[screen]}"` } as CSSProperties), height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', isolation: 'isolate', background: theme.wall, color: theme.text }}
       >
         <style>{GLASS_CSS}</style>
+        <style>{SKIN_CSS}</style>
         {shownArt && (
           <>
             {/* a arte do jogo desfocada e, por cima, um véu do tom escolhido */}
@@ -317,7 +325,7 @@ export function App(): JSX.Element {
             <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
           </>
         )}
-        <Backdrop kind={style.backdrop} />
+        <Backdrop kind={style.backdrop} skin={skin} />
         <AmbientArtContext.Provider value={setArt}>
         <ProfileSceneContext.Provider value={setScene}>
         <LaunchProvider>
@@ -330,13 +338,14 @@ export function App(): JSX.Element {
           onBigPicture={enterBigPicture} padConnected={pads.connected} onOpenGame={openGame}
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          {style.menu !== 'baixo' && (
-            <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${rail ? 76 : 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
-              <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={rail} />
+        {skinMenu && isTopMenu(skinMenu) && <SkinMenu kind={skinMenu} active={screen} onNavigate={go} />}
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: style.menu === 'recortes' ? 'row-reverse' : 'row' }}>
+          {style.menu !== 'baixo' && !isTopMenu(style.menu) && (
+            <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${rail ? 76 : SKIN_MENU_WIDTH[style.menu] ?? 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
+              {skinMenu && !rail ? <SkinMenu kind={skinMenu} active={screen} onNavigate={go} /> : <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={rail} />}
             </div>
           )}
-          <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start', ...(style.menu === 'baixo' ? { boxSizing: 'border-box', padding: `0 0 ${DOCK_SPACE}px 12px` } : {}) }}>
+          <div ref={scroller} data-testid="content" className="ag-scroll" style={{ flex: 1, minWidth: 0, overflowY: 'auto', display: 'flex', alignItems: 'flex-start', ...(style.menu === 'baixo' ? { boxSizing: 'border-box', padding: `0 0 ${DOCK_SPACE}px 12px` } : style.menu === 'ambiente' ? { boxSizing: 'border-box', paddingBottom: TASKBAR } : {}) }}>
           {screen === 'home' && <Home onOpenGame={openGame} onNavigate={go} onOpenFriend={openFriend} onOpenBacklog={openBacklog} />}
           {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
@@ -348,6 +357,7 @@ export function App(): JSX.Element {
           </div>
         </div>
         {style.menu === 'baixo' && <Dock profile={profile.data} active={screen} onNavigate={go} />}
+        {style.menu === 'ambiente' && <Taskbar profile={profile.data} active={screen} onNavigate={go} />}
         </>)}
         {prompt && !bigPicture && (
           <ControllerPrompt
@@ -356,6 +366,7 @@ export function App(): JSX.Element {
           />
         )}
         <SessionRecap profile={profile.data} auto={bigPicture} onOpenGame={(id) => { if (bigPicture) exitBigPicture(); openGame(id) }} />
+        <ReactionBurst />
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
@@ -363,6 +374,7 @@ export function App(): JSX.Element {
         </AmbientArtContext.Provider>
       </div>
       </PlatformLabelContext.Provider>
+      </SkinContext.Provider>
       </AppStyleContext.Provider>
     </ThemeContext.Provider>
   )

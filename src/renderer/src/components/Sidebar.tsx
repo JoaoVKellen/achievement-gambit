@@ -10,7 +10,7 @@ import { Slider, useGrow } from './motion'
 
 export type ScreenName = 'home' | 'library' | 'game' | 'achievements' | 'discover' | 'friends' | 'profile' | 'settings'
 
-const ITEMS: { key: ScreenName; label: string; icon: ReactNode; also?: ScreenName }[] = [
+export const ITEMS: { key: ScreenName; label: string; icon: ReactNode; also?: ScreenName }[] = [
   { key: 'home', label: 'Início', icon: <IconHome /> },
   { key: 'library', label: 'Biblioteca', icon: <IconGrid />, also: 'game' },
   { key: 'achievements', label: 'Conquistas', icon: <IconTrophy /> },

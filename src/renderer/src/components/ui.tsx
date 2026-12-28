@@ -31,13 +31,13 @@ export function Segmented<T extends string>({
 
 export function Panel({ children, style }: { children: ReactNode; style?: CSSProperties }): JSX.Element {
   const t = useTheme()
-  return <div style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t), ...style }}>{children}</div>
+  return <div className="ag-pane" style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t), ...style }}>{children}</div>
 }
 
 export function StatTile({ label, value, color }: { label: string; value: string; color?: string }): JSX.Element {
   const t = useTheme()
   return (
-    <div style={{ borderRadius: rad(20), padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...pane(t) }}>
+    <div className="ag-tile" style={{ borderRadius: rad(20), padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4, ...pane(t) }}>
       <span style={{ fontSize: 12, color: t.sub }}>{label}</span>
       <span style={{ fontSize: 24, fontWeight: 700, color }}>{value}</span>
     </div>
@@ -57,7 +57,8 @@ export function Empty({ children }: { children: ReactNode }): JSX.Element {
   return <p style={{ margin: 0, padding: 24, fontSize: 14, color: t.sub }}>{children}</p>
 }
 
-export function Screen({ children, gap = 28, top = 36 }: { children: ReactNode; gap?: number; top?: number }): JSX.Element {
+/** home: o Início, que cada tema radical arruma à sua maneira (skins.ts) */
+export function Screen({ children, gap = 28, top = 36, home = false }: { children: ReactNode; gap?: number; top?: number; home?: boolean }): JSX.Element {
   const t = useTheme()
   if (t.flow) {
     // Contínuo: o ecrã inteiro é um só painel; as secções separam-se por linhas finas
@@ -68,7 +69,7 @@ export function Screen({ children, gap = 28, top = 36 }: { children: ReactNode; 
     )
   }
   return (
-    <main style={{ flex: '999 1 560px', minWidth: 0, boxSizing: 'border-box', padding: `${top - 8}px 40px 48px 28px`, display: 'flex', flexDirection: 'column', gap }}>
+    <main className={home ? 'ag-main ag-home' : 'ag-main'} style={{ flex: '999 1 560px', minWidth: 0, boxSizing: 'border-box', padding: `${top - 8}px 40px 48px 28px`, display: 'flex', flexDirection: 'column', gap }}>
       {children}
     </main>
   )

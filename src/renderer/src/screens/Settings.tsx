@@ -23,6 +23,7 @@ import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../s
 import { DEFAULT_CHAT_HOTKEY, MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, defaultOverlayLayout, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
 import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
 import { playSound } from '../sound'
+import { OwnerPanel } from '../components/OwnerPanel'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -899,10 +900,11 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
 const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string }[] = [
   { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
   { key: 'shareProfile', label: 'Partilhar o meu perfil Ourox com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
-  { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' }
+  { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' },
+  { key: 'reactions', label: 'Mostrar as reações dos amigos', help: 'Quando um amigo te manda um coração, uma moeda ou um susto, rebenta no teu ecrã com o nome de quem o mandou.' }
 ]
 
-/** Definições › Discord: conta e os três interruptores. */
+/** Definições › Discord: conta e os interruptores; para o dono, também os códigos. */
 export function DiscordSection(): JSX.Element | null {
   const { data } = useData((a) => a.getDiscord(), [])
   const [s, setS] = useState<DiscordSettings | null>(null)
@@ -916,6 +918,7 @@ export function DiscordSection(): JSX.Element | null {
     void api().setDiscordSettings(next).then(setS).catch(() => setS(prev))
   }
   return (
+    <>
     <section id="discord" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Discord</SectionTitle>
       <Rows>
@@ -923,5 +926,7 @@ export function DiscordSection(): JSX.Element | null {
         {DISCORD_TOGGLES.map((x) => <SwitchRow key={x.key} title={x.label} help={x.help} checked={s[x.key]} onChange={(v) => save({ [x.key]: v })} />)}
       </Rows>
     </section>
+    <OwnerPanel connected={data.status === 'ligado'} />
+    </>
   )
 }

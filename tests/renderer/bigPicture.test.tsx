@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { SecretInfo } from '../../src/shared/api'
+import { SCENES } from '../../src/shared/cosmetics'
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
@@ -149,6 +151,7 @@ describe('Big Picture', () => {
     // os ombros saltam de grupo
     press('nextTab')
     press('nextTab')
+    press('nextTab')
     expect(screen.getByRole('button', { name: /^Números/ }).getAttribute('aria-current')).toBe('true')
     press('confirm')
     // fechar com mudanças por guardar guarda-as
@@ -160,6 +163,31 @@ describe('Big Picture', () => {
     press('down')
     press('confirm')
     await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(1))
+  })
+
+  it('Perfil: um conjunto muda tudo com um botão, e os abertos com código também aparecem', async () => {
+    const veu = { set: { key: 'veu', name: 'O véu', colors: { acc: '#FF5148', ac2: '#5E0D12', cd: '#1A1114', fd: '#0C0709' }, look: { shape: 'escudo', nameFx: 'cortado', outline: 'x:veu' }, fx: null, frame: null }, art: {} } as SecretInfo
+    const { api, press } = setup({
+      listSecretSets: async () => [{ key: 'veu', name: 'O véu', blur: null, open: true }, { key: 'fechado', name: 'Fechado', blur: null, open: false }],
+      getSecretSet: vi.fn(async () => veu)
+    })
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 3; i++) press('nextTab')
+    await screen.findByRole('button', { name: 'Editar perfil' })
+    press('confirm')
+    await screen.findByRole('img', { name: 'Como fica o teu perfil' })
+    await waitFor(() => expect(api.getSecretSet).toHaveBeenCalledTimes(1))
+    await act(async () => undefined)
+    press('nextTab')
+    expect(screen.getByRole('button', { name: /^Conjunto: Nenhum/ }).getAttribute('aria-current')).toBe('true')
+    press('right')
+    expect(screen.getByRole('button', { name: `Conjunto: ${SCENES[0].name}` })).toBeTruthy()
+    press('left')
+    press('left')
+    expect(screen.getByRole('button', { name: 'Conjunto: O véu' })).toBeTruthy()
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ scene: 'x:veu', accent: '#FF5148', shape: 'escudo', nameFx: 'cortado', outline: 'x:veu' })))
+    press('right')
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ scene: 'nenhum', accent: 'jogo', shape: 'circulo', outline: 'nenhuma' })))
   })
 
   it('Perfil: se não der para guardar, volta ao que estava e avisa', async () => {

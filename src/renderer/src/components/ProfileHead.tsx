@@ -1,7 +1,7 @@
 import '@fontsource/cinzel/700.css'
 import '@fontsource/cinzel/900.css'
 import '@fontsource/permanent-marker/400.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EMBLEMS, recentMedals } from '../../../shared/profileLook'
@@ -15,6 +15,9 @@ import { ThemeContext, themes, useTheme, type Theme } from '../theme'
 import { ProgressBar } from './ProgressBar'
 import { FrameRing } from './ProfileEffects'
 import { frameLook } from './ProfileEditor'
+import { COSMETICS_CSS, NameText, Outlined, colorVars, followMouse, useArtColors } from './Cosmetics'
+import { openingOf } from '../../../shared/cosmetics'
+import { playOpening } from '../openings'
 
 /* ───────────── letra do nome ───────────── */
 
@@ -96,18 +99,25 @@ button.pf-stk:active{cursor:grabbing}
 .pf-ent-portal{background:#0B090E;-webkit-mask-image:radial-gradient(circle,transparent var(--pf-hole),#000 calc(var(--pf-hole) + 1%));mask-image:radial-gradient(circle,transparent var(--pf-hole),#000 calc(var(--pf-hole) + 1%));animation:pfPortal 1.3s cubic-bezier(.6,0,.4,1) both}
 @keyframes pfPortal{to{--pf-hole:100%}}
 @media (prefers-reduced-motion: reduce){.pf-ent{display:none}.pf-mat-holo>*::after{animation:none;opacity:.5}}
-`
+${COSMETICS_CSS}`
 
 /* ───────────── entrada ───────────── */
 
 /** O que se vê ao abrir o perfil de alguém: passa uma vez, sem tapar cliques. */
-export function EntranceFx({ kind }: { kind: Entrance }): JSX.Element | null {
+export function EntranceFx({ kind, banner = null }: { kind: Entrance; /** a imagem do banner, para as aberturas que a usam */ banner?: string | null }): JSX.Element | null {
   const [done, setDone] = useState(false)
+  const drawn = openingOf(kind) !== null
+  // antes de o ecrã se pintar, para o perfil não se ver um instante antes da abertura
+  useLayoutEffect(() => {
+    if (!drawn) return
+    return playOpening({ kind, banner })
+    // só uma vez por perfil aberto (quem o usa muda a key)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const id = window.setTimeout(() => setDone(true), 1450)
     return () => window.clearTimeout(id)
   }, [])
-  if (done || kind === 'nenhuma') return null
+  if (done || drawn || kind === 'nenhuma') return null
   return createPortal(
     <div className={`pf-ent pf-ent-${kind}`} data-testid="entrada" data-kind={kind} aria-hidden="true">{kind === 'cortina' && <><i /><i /></>}</div>,
     document.body
@@ -189,9 +199,11 @@ export function ProfileHead(p: HeadProps): JSX.Element {
   const t = useTheme()
   const c = p.custom
   const medals = recentMedals(p.level)
+  const colors = useArtColors(c)
   const id = <HeadText {...p} />
   return (
-    <section aria-label={p.label} className="pf-headbox" style={{ borderRadius: rad(20), overflow: 'hidden', ...pane(t) }}>
+    <Outlined outline={c.outline} tint={c.tint}>
+    <section aria-label={p.label} className="pf-headbox" {...followMouse} style={{ ...colorVars(colors, c.header === 'cartaz' ? '#FFFFFF' : t.text, t.dark || c.header === 'cartaz'), borderRadius: rad(20), overflow: 'hidden', ...pane(t) }}>
       <div className="pf-head" data-h={c.header}>
         <div className="pf-ban">
           {p.banner}
@@ -209,8 +221,13 @@ export function ProfileHead(p: HeadProps): JSX.Element {
           : id}
       </div>
     </section>
+    </Outlined>
   )
 }
+
+/** O brilho da moldura segue a forma da foto. */
+export const frameGlow = (shape: ProfileCustom['shape'], glow: string): CSSProperties =>
+  shape === 'circulo' ? { borderRadius: '50%', boxShadow: glow } : glow === 'none' ? {} : { filter: `drop-shadow(${glow})` }
 
 function HeadText({ custom: c, name, title, titleEffect, level, xpIntoLevel, xpForNext, avatarUrl, emblem, tags, children, actions }: HeadProps): JSX.Element {
   const t = useTheme()
@@ -218,14 +235,14 @@ function HeadText({ custom: c, name, title, titleEffect, level, xpIntoLevel, xpF
   return (
     <div className="pf-id">
       <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-        <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: c.header === 'classico' ? -44 : 0, width: 102, height: 102, flex: '0 0 102px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', boxShadow: frame.glow }}>
-          <FrameRing frame={c.frame} look={frame} size={102} />
-          <div style={{ position: 'relative' }}><Avatar url={avatarUrl} name={name} emblem={emblem} size={96} /></div>
+        <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: c.header === 'classico' ? -44 : 0, width: 102, height: 102, flex: '0 0 102px', padding: 3, boxSizing: 'border-box', ...frameGlow(c.shape, frame.glow) }}>
+          <FrameRing frame={c.frame} look={frame} size={102} shape={c.shape} />
+          <div style={{ position: 'relative' }}><Avatar url={avatarUrl} name={name} emblem={emblem} size={96} shape={c.shape} /></div>
         </div>
         <div style={{ flex: `1 1 ${c.header === 'dividido' ? 220 : 320}px`, minWidth: 0, paddingTop: c.header === 'classico' ? 12 : 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {/* nome, título e nível na mesma linha de texto */}
           <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap' }}>
-            <h1 className="pf-name" data-font={c.nameFont} style={NAME_STYLE[c.nameFont]}>{name}</h1>
+            <h1 className="pf-name" data-font={c.nameFont} style={NAME_STYLE[c.nameFont]}><NameText fx={c.nameFx}>{name}</NameText></h1>
             {title && <TitleText text={title} effect={titleEffect} size={15} align="baseline" />}
             <span style={{ fontSize: 13, color: t.sub }}>Nível {level}</span>
           </div>

@@ -54,7 +54,8 @@ import { STEAM_STORE_PARTITION, disconnectFamily, familyView, setFamilyConnected
 import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS, levelTitlesFor } from '../shared/profileLook'
 import { isOpen } from '../shared/profileTags'
 import { earnedTags, markTagsSeen } from './xp/tags'
-import { checkProfileCustom, cleanSong, parseProfileCustom, type ProfileCustom } from '../shared/profileCustom'
+import { secretKey, secretSet } from '../shared/cosmetics'
+import { checkProfileCustom, cleanSong, parseProfileCustom, secretSetsOf, type ProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, saveMedia } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
@@ -158,6 +159,8 @@ export interface IpcDeps {
   storeTarget?(link: repo.PlatformLink, kind: 'play' | 'install'): Promise<LaunchTarget | 'sem-heroic' | 'so-windows' | null>
   /** Discord (0.11.0): amigos, chat, Rich Presence e perfis partilhados */
   discord?: DiscordService
+  /** quantos jogos estão abertos (as animações do perfil param) */
+  runningGames?(): number
   /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
   devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom'>
   mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
@@ -396,7 +399,7 @@ const NO_DISCORD: DiscordView = {
   detail: 'O Discord ainda não está configurado nesta versão.',
   me: null,
   friends: [],
-  settings: { presence: true, shareProfile: true, notifyMessages: true }
+  settings: { presence: true, shareProfile: true, notifyMessages: true, reactions: true }
 }
 
 export const NATIVE_IGNORED_KEY = 'native_ignored'
@@ -733,6 +736,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
   const requireWishId = (id: unknown): number => {
     if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) throw new Error('Jogo da lista inválido')
     return id
+  }
+
+  const requireDiscord = (): DiscordService => {
+    if (!deps.discord) throw new Error('Liga primeiro o Discord')
+    return deps.discord
   }
 
   return {
@@ -1286,6 +1294,26 @@ export function createHandlers(deps: IpcDeps): Handlers {
       return r
     },
 
+    getSecretSet: async (key, owner) => (typeof key === 'string' && secretSet(secretKey(key)) ? deps.discord?.secretSet(key, typeof owner === 'string' ? owner : null) ?? null : null),
+    listSecretSets: async () => deps.discord?.secretSets() ?? [],
+    async useCode(code) {
+      const r = (await deps.discord?.useCode(code)) ?? { ok: false as const, error: 'sem-sessao' as const }
+      if (r.ok) deps.onChanged?.()
+      return r
+    },
+    sendReaction: async (friendId, kind) => deps.discord?.sendReaction(friendId, kind) ?? 'sem-sessao',
+    getPulse: async () => ({ gameOpen: (deps.runningGames?.() ?? 0) > 0, reactions: deps.discord?.takeReactions() ?? [] }),
+    getOwnerPanel: async () => deps.discord?.ownerPanel() ?? null,
+    async createCode(set, max) {
+      if (typeof set !== 'string' || !Number.isInteger(max) || max < 1 || max > 1000) throw new Error('Código inválido')
+      return requireDiscord().createCode(set, max)
+    },
+    cancelCode: async (id) => requireDiscord().cancelCode(String(id)),
+    async uploadSecretSet(json) {
+      if (typeof json !== 'string' || json.length > 8_000_000) throw new Error('O ficheiro é grande demais')
+      return requireDiscord().uploadSet(json)
+    },
+
     getActivities: async () => deps.activities?.list() ?? [],
 
     async dismissActivity(id) {
@@ -1755,7 +1783,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
 
     async setProfileCustom(c) {
-      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db))))
+      // o que já lá estava pode ter vindo de outro aparelho, com o código usado lá: não impede de mudar o resto
+      const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(parseProfileCustom(repo.getSyncState(db, 'profile_custom')))]
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db), sets)))
       deps.onChanged?.()
     },
 

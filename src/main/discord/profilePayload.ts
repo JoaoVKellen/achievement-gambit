@@ -5,7 +5,7 @@ import type { ProfilePayload } from './profileServer'
 import * as repo from '../db/repo'
 import type { AchievementView, GameCard, MediaKind } from '../../shared/api'
 import { FRIEND_PAGE_LIMITS, type FriendPage } from '../../shared/friendPage'
-import { parseProfileCustom, shelfOrder } from '../../shared/profileCustom'
+import { parseProfileCustom, shelfOrder, shortLook } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
 
 /** O perfil Ourox que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
@@ -30,7 +30,8 @@ export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
       .flatMap((e) => (e.kind === 'achievement' ? [e.achievement] : []))
       .slice(0, 6)
       .map((a) => ({ name: a.name, gameName: a.gameName, iconUrl: a.iconUrl && /^https:\/\//.test(a.iconUrl) ? a.iconUrl : null, rarityPct: a.rarityPct })),
-    playing: null
+    playing: null,
+    look: shortLook(parseProfileCustom(repo.getSyncState(db, 'profile_custom')))
   }
 }
 

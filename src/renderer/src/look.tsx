@@ -2,6 +2,7 @@ import { rad } from './glass'
 import { useState, type CSSProperties } from 'react'
 import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
 import { earnedTag } from '../../shared/profileTags'
+import { SHAPE_CLIP, type ShapeKey } from '../../shared/cosmetics'
 import { useTheme } from './theme'
 
 const icons = import.meta.glob('./assets/perfil/icones/*.webp', { eager: true, import: 'default' }) as Record<string, string>
@@ -34,16 +35,19 @@ export function TitleText({ text, effect, size = 17, align = 'flex-start' }: { t
 }
 
 /** Foto da Steam (ou inicial) com o emblema escolhido no canto. */
-export function Avatar({ url, name, emblem, size }: { url: string | null; name: string; emblem: string | null; size: number }): JSX.Element {
+export function Avatar({ url, name, emblem, size, shape = 'circulo' }: { url: string | null; name: string; emblem: string | null; size: number; shape?: ShapeKey }): JSX.Element {
+  const clip = SHAPE_CLIP[shape]
+  // recortada, a borda ficava cortada aos bocados: sai
+  const edge: CSSProperties = clip ? { clipPath: clip } : { borderRadius: '50%', border: '2px solid rgba(255,255,255,0.7)' }
   const badge = Math.round(size * 0.42)
   // imagem que não carrega (sem internet, link antigo): mostra a inicial em vez do ícone partido
   const [broken, setBroken] = useState<string | null>(null)
   return (
     <span style={{ position: 'relative', width: size, height: size, flexShrink: 0, display: 'inline-block' }}>
       {url && broken !== url ? (
-        <img src={url} alt="" width={size} height={size} onError={() => setBroken(url)} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', display: 'block', border: '2px solid rgba(255,255,255,0.7)', boxSizing: 'border-box' }} />
+        <img src={url} alt="" width={size} height={size} onError={() => setBroken(url)} style={{ width: size, height: size, objectFit: 'cover', display: 'block', boxSizing: 'border-box', ...edge }} />
       ) : (
-        <span aria-hidden="true" style={{ width: size, height: size, borderRadius: '50%', background: '#3B4A5E', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.4), border: '2px solid rgba(255,255,255,0.7)', boxSizing: 'border-box' }}>
+        <span aria-hidden="true" style={{ width: size, height: size, background: '#3B4A5E', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.4), boxSizing: 'border-box', ...edge }}>
           {(name.trim().charAt(0) || '?').toUpperCase()}
         </span>
       )}

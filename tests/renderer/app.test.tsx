@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
 import { installFakeApi, settings } from './fakeApi'
+import { applyTheme } from '../../src/shared/appStyle'
+import { DEFAULT_APPEARANCE } from '../../src/renderer/src/theme'
 
 describe('aparência', () => {
   it('abre no escuro com vidro e blocos por defeito, com a barra de título própria', async () => {
@@ -21,6 +23,23 @@ describe('aparência', () => {
     await waitFor(() => expect(root.getAttribute('data-theme')).toBe('light'))
     expect(root.getAttribute('data-look')).toBe('solido')
     expect(root.getAttribute('data-layout')).toBe('continuo')
+  })
+  it('os temas radicais trocam o menu, as bordas e a disposição, e continua a dar para navegar', async () => {
+    for (const k of ['azulejo', 'fanzine', 'secretaria', 'grimorio', 'cassete', 'metro'] as const) {
+      installFakeApi({ getSettings: async () => ({ ...settings, appearance: applyTheme(DEFAULT_APPEARANCE, k) }) })
+      const { unmount } = render(<App />)
+      const root = await screen.findByTestId('app-root')
+      await waitFor(() => expect(root.getAttribute('data-skin')).toBe(k))
+      expect(root.getAttribute('data-border')).toBe(k)
+      expect(screen.queryByTestId('taskbar') !== null).toBe(k === 'secretaria')
+      const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
+      expect(within(nav).getAllByRole('button')).toHaveLength(7)
+      fireEvent.click(within(nav).getByRole('button', { name: 'Biblioteca' }))
+      await waitFor(() => expect(within(nav).getByRole('button', { name: 'Biblioteca' }).getAttribute('aria-current')).toBe('page'))
+      fireEvent.click(screen.getByRole('button', { name: /Mudar para o tema/ }))
+      expect(root.getAttribute('data-skin')).toBeNull()
+      unmount()
+    }
   })
   it('a lua/sol da barra de título troca o tema e guarda', async () => {
     const api = installFakeApi()

@@ -11,6 +11,8 @@ import { BannerFx } from '../components/ProfileEffects'
 import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
 import { BANNER_HEIGHT, HEAD_CSS, Material, ProfileHead, Stickers } from '../components/ProfileHead'
 import { PlayerCard } from '../components/PlayerCard'
+import { SceneArt, useBannerArt } from '../components/Cosmetics'
+import { NO_SCENE } from '../../../shared/cosmetics'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { MAX_MEDIA_BYTES, MAX_TAGS } from '../../../shared/profileLook'
 import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey, type Sticker } from '../../../shared/profileCustom'
@@ -52,7 +54,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const page = useData((a) => a.getProfilePage(), [], 'profilePage')
   const settings = useData((a) => a.getSettings(), [], 'settings')
   const [editing, setEditing] = useState(false)
-  const [startTab, setStartTab] = useState<EditorTab>('aspeto')
+  const [startTab, setStartTab] = useState<EditorTab>('arte')
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)
   const [tags, setTags] = useState<string[]>([])
@@ -75,9 +77,10 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   useAmbientArt(gameArt)
   const c = custom ?? data?.custom ?? null
   const bg = c?.background ?? 'jogo'
+  const bannerArt = useBannerArt(data?.banner ?? null, c)
   useProfileScene({
     // "Arte do jogo" é uma escolha do perfil: aparece mesmo com as cores "Da app" no resto da app
-    art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(data.banner) : data.backgroundUrl,
+    art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerArt : data.backgroundUrl,
     blur: c?.blur,
     accent: c && c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: editing
@@ -151,7 +154,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       case 'atividade': return <RecentFeed items={pd.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} onOpenGame={onOpenGame} />
       case 'estante': return <TrophyShelf level={data.level} items={pd.completed} shelf={c.shelf} onChange={editing ? (shelf) => saveCustom({ ...c, shelf }) : undefined} />
-      case 'cartao': return <PlayerCard name={name} title={shownTitle} level={data.level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={data.banner} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
+      case 'cartao': return <PlayerCard name={name} title={shownTitle} level={data.level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={data.banner} scene={c.scene === NO_SCENE ? null : bannerArt} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
       case 'linha': return <LifeLine items={pd.timeline} />
       case 'som': return <Soundtrack song={c.song} onChange={editing ? (song) => saveCustom({ ...c, song }) : undefined} />
       case 'adn': return <GenreDna genres={pd.genres} />
@@ -182,7 +185,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
         label="Cabeçalho do perfil" custom={c} name={name} title={shownTitle} titleEffect={data.titleEffect} level={data.level}
         xpIntoLevel={data.xpIntoLevel} xpForNext={data.xpForNext} avatarUrl={avatarUrl} emblem={emblem} tags={tags}
         banner={<Banner banner={data.banner} custom={c} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} onStickers={(stickers) => saveCustom({ ...c, stickers })} />}
-        actions={<EditAndPlatforms editing={editing} settings={settings.data} onToggle={() => { setStartTab('aspeto'); setEditing((e) => !e); setMessage(null) }} />}
+        actions={<EditAndPlatforms editing={editing} settings={settings.data} onToggle={() => { setStartTab('arte'); setEditing((e) => !e); setMessage(null) }} />}
       >
         {page.data && <BioAndStatus page={page.data} editing={editing} />}
       </ProfileHead>
@@ -202,7 +205,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     {editing && (
       <ProfileEditor
         data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
-        run={run} upload={upload} removeMedia={removeMedia} gameArt={gameArt} startTab={startTab} onDone={() => { setEditing(false); setMessage(null) }}
+        run={run} upload={upload} removeMedia={removeMedia} page={page.data} gameArt={gameArt} startTab={startTab} onDone={() => { setEditing(false); setMessage(null) }}
       />
     )}
     </>
@@ -298,7 +301,9 @@ export function Banner({ banner, custom, editing = false, onFrame, onStickers }:
   const { bannerY: y, bannerDark: dark, bannerFx: fx, header } = custom
   const t = useTheme()
   const key = banner.kind === 'preset' ? banner.key : null
-  const img = bannerImage(banner)
+  const drawn = custom.scene !== NO_SCENE
+  const img = drawn ? null : bannerImage(banner)
+  const framed = drawn || img !== null
   const fade = t.dark ? 'rgba(14,15,20,0.85)' : 'rgba(228,231,237,0.85)'
   const grab = useRef<{ startY: number; from: number; h: number } | null>(null)
   const [live, setLive] = useState<number | null>(null)
@@ -306,7 +311,7 @@ export function Banner({ banner, custom, editing = false, onFrame, onStickers }:
   return (
     <div
       data-testid="profile-banner"
-      onPointerDown={editing && img ? (e) => { grab.current = { startY: e.clientY, from: y, h: e.currentTarget.clientHeight || BANNER_HEIGHT[header] }; e.currentTarget.setPointerCapture?.(e.pointerId) } : undefined}
+      onPointerDown={editing && framed ? (e) => { grab.current = { startY: e.clientY, from: y, h: e.currentTarget.clientHeight || BANNER_HEIGHT[header] }; e.currentTarget.setPointerCapture?.(e.pointerId) } : undefined}
       onPointerMove={(e) => {
         const g = grab.current
         if (!g) return
@@ -315,9 +320,10 @@ export function Banner({ banner, custom, editing = false, onFrame, onStickers }:
       }}
       onPointerUp={() => { if (grab.current && live !== null && live !== y) onFrame?.(live); grab.current = null; setLive(null) }}
       onPointerCancel={() => { grab.current = null; setLive(null) }}
-      style={{ position: 'relative', minHeight: BANNER_HEIGHT[header], height: '100%', overflow: 'hidden', background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A', cursor: editing && img ? (live !== null ? 'grabbing' : 'grab') : undefined, touchAction: editing ? 'none' : undefined }}
+      style={{ position: 'relative', minHeight: BANNER_HEIGHT[header], height: '100%', overflow: 'hidden', background: key && BANNER_GRADIENTS[key] ? BANNER_GRADIENTS[key] : '#2A2D3A', cursor: editing && framed ? (live !== null ? 'grabbing' : 'grab') : undefined, touchAction: editing ? 'none' : undefined }}
     >
       {img && <img src={img} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${shownY}%`, display: 'block', userSelect: 'none' }} />}
+      {drawn && <SceneArt custom={{ ...custom, bannerY: shownY }} />}
       {dark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${dark / 100})` }} />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: header === 'cartaz' ? 'linear-gradient(0deg, rgba(10,8,14,0.92) 0%, rgba(10,8,14,0.72) 45%, rgba(10,8,14,0.05) 85%)' : `linear-gradient(0deg, ${fade} 0%, rgba(14,15,20,0.15) 60%, rgba(14,15,20,0.05) 100%)` }} />
       <BannerFx fx={fx} />
@@ -325,7 +331,7 @@ export function Banner({ banner, custom, editing = false, onFrame, onStickers }:
       <div style={{ position: 'absolute', inset: header === 'cartaz' ? '0 0 46% 0' : 0, pointerEvents: 'none' }}>
         <Stickers items={custom.stickers} size={header === 'classico' ? 58 : 76} onChange={editing ? onStickers : undefined} />
       </div>
-      {editing && img && (
+      {editing && framed && (
         <span aria-hidden="true" style={{ position: 'absolute', left: 16, top: 14, height: 28, padding: '0 12px', display: 'inline-flex', alignItems: 'center', borderRadius: rad(999), background: 'rgba(8,9,12,0.55)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', fontSize: 12, fontWeight: 600, pointerEvents: 'none' }}>
           Arrasta para enquadrar
         </span>
