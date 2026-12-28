@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.28.3',
+    items: [
+      'O nível, as horas e a biblioteca passam mesmo a ficar iguais no PC e na Steam Deck. Faltavam as horas da Steam e das outras lojas quando só um dos aparelhos tinha as contas ligadas.',
+      'Basta ligar as contas das lojas num aparelho: o outro recebe os jogos, as horas e as conquistas, e também o nome e a fotografia da Steam. A chave da Steam continua a não sair de cada um.'
+    ]
+  },
+  {
     version: '0.28.2',
     items: [
       'Ligar o PC à Steam Deck aguenta melhor uma rede fraca: se a internet falhar a meio, o mesmo código continua a servir.',

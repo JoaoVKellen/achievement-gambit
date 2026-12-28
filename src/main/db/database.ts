@@ -76,6 +76,10 @@ export function openDatabase(path: string): Db {
     // o número da sessão no aparelho onde nasceu, para nunca entrar duas vezes
     if (table === 'sessions' && !cols.some((c) => c.name === 'remote_id')) db.exec('ALTER TABLE sessions ADD COLUMN remote_id INTEGER')
   }
+  // migração: horas oficiais que vieram da conta ligada noutro aparelho (0.28.3)
+  if (!linkCols.includes('minutes_device')) {
+    db.exec('ALTER TABLE game_platforms ADD COLUMN minutes_device TEXT')
+  }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS sessions_remote ON sessions (device, remote_id, started_at) WHERE device IS NOT NULL')
   // migração: a app passou a chamar-se Ourox, e o título do nível 100 mudou com ela
   db.exec("UPDATE profile SET title = 'Ourox Supremo' WHERE title = 'Gambit Supremo'")

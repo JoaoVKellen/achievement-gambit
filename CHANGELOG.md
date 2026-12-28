@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.28.3
+
+- O nível, as horas e a biblioteca passam mesmo a ficar iguais no PC e na Steam Deck. Faltavam as horas da Steam e das outras lojas quando só um dos aparelhos tinha as contas ligadas.
+- Basta ligar as contas das lojas num aparelho: o outro recebe os jogos, as horas e as conquistas, e também o nome e a fotografia da Steam. A chave da Steam continua a não sair de cada um.
+
 ## 0.28.2
 
 - Ligar o PC à Steam Deck aguenta melhor uma rede fraca: se a internet falhar a meio, o mesmo código continua a servir.
