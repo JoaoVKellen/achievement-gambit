@@ -28,7 +28,7 @@ export const PROFILE_CARD_CSS = `
 .fc-back{position:absolute;inset:0;transform:rotateY(180deg);overflow-y:auto}
 .fc-shine{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.75;z-index:4}
 .fc-luz{background:radial-gradient(220px at calc(50% + var(--mx,0)*100%) calc(50% + var(--my,0)*100%),rgba(255,255,255,.42),transparent)}
-.fc-holo{mix-blend-mode:color-dodge;opacity:.42;background:repeating-linear-gradient(115deg,#ff5f8a55 0 28px,#ffd95f55 56px,#6bff9d55 84px,#5fd0ff55 112px,#b58aff55 140px,#ff5f8a55 168px) calc(var(--mx,0)*260px) calc(var(--my,0)*200px)/240% 240%}
+.fc-holo{mix-blend-mode:color-dodge;opacity:.26;background:repeating-linear-gradient(115deg,#ff5f8a55 0 28px,#ffd95f55 56px,#6bff9d55 84px,#5fd0ff55 112px,#b58aff55 140px,#ff5f8a55 168px) calc(var(--mx,0)*260px) calc(var(--my,0)*200px)/240% 240%}
 .fc-metal{background:linear-gradient(110deg,transparent 38%,rgba(255,240,190,.7) 50%,transparent 62%) calc(50% - var(--mx,0)*240%) 0/260% 100%}
 .fc-in-salto{animation:fcSalto .55s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes fcSalto{from{opacity:0;transform:translateY(46px) scale(.55)}}

@@ -32,13 +32,15 @@ export const COSMETICS_CSS = `
 @keyframes cxFall{to{transform:translate(18px,calc(100cqh + 96px)) rotate(300deg)}}
 .cx-rain[data-rises="1"] i{top:auto;bottom:-46px;animation-name:cxRise}
 @keyframes cxRise{50%{transform:translate(14px,calc(-50cqh - 48px)) rotate(9deg)}to{transform:translate(-10px,calc(-100cqh - 96px)) rotate(-7deg)}}
-.cx-over{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.cx-out .pf-headbox{padding:24px}
+.cx-over{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;opacity:.3;animation:cxSettle 2.2s ease-in-out}
+@keyframes cxSettle{0%,62%{opacity:1;z-index:5}100%{opacity:.3;z-index:2}}
 .cx-over span,.cx-over img{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:2/3}
 .cx-over>div{position:absolute;inset:0;transform:translate(calc(var(--mx,0)*var(--k)*1px),calc(var(--my,0)*var(--k)*1px));transition:transform .2s ease-out}
 .cx-over>div>div{position:absolute;inset:0;animation:cxBreathe 5s ease-in-out infinite alternate}
 .cx-over span{-webkit-mask:var(--src) 0 0/100% 100% no-repeat;mask:var(--src) 0 0/100% 100% no-repeat;background:var(--dots,#fff)}
 @keyframes cxBreathe{from{transform:none}to{transform:translateY(-1.2%) scale(1.012)}}
-@media (prefers-reduced-motion: reduce){.cx-scene,.cx-over>div{transition:none;transform:none}.cx-n-lava,.cx-over>div>div{animation:none}.cx-rain{display:none}}
+@media (prefers-reduced-motion: reduce){.cx-scene,.cx-over>div{transition:none;transform:none}.cx-n-lava,.cx-over,.cx-over>div>div{animation:none}.cx-rain{display:none}}
 `
 
 /* ───────────── pausa ───────────── */
@@ -156,7 +158,7 @@ export function Outlined({ outline, tint, children }: { outline: string; tint: T
   if (!l) return <>{children}</>
   const crest = secret?.set.frame?.crest
   return (
-    <div data-testid="moldura" data-outline={outline} style={{ position: 'relative', margin: `${l.inset + (crest ? 18 : 0)}px ${l.inset}px ${l.inset}px` }}>
+    <div data-testid="moldura" data-outline={outline} className="cx-out" style={{ position: 'relative', margin: `${l.inset + (crest ? 18 : 0)}px ${l.inset}px ${l.inset}px` }}>
       {children}
       <div className="cx-line" aria-hidden="true" style={{ inset: -l.inset, borderWidth: l.width, borderImage: `url(${JSON.stringify(l.src)}) ${l.slice} / ${l.width} ${l.repeat}`, filter: tinted(tint) }} />
       {crest && secret?.art.enfeite && <img className="cx-crest" src={secret.art.enfeite} alt="" width={crest} style={{ filter: tinted(tint) }} />}
@@ -196,7 +198,7 @@ const OVER_LAYERS: Record<Exclude<CardOverKey, 'nenhum'>, { src: string; depth: 
   gato: [{ src: 'gato', depth: 8, seconds: 4.6 }]
 }
 
-/** Desenho em pontos encostado ao vidro do cartão; tapa o fundo atrás dele mas deixa ler o texto entre os pontos. */
+/** Desenho em pontos encostado ao vidro do cartão: chega por cima de tudo e depois recua para trás do texto, para se ler. */
 export function CardOver({ over, tint }: { over: CardOverKey; tint: TintKey }): JSX.Element | null {
   if (over === 'nenhum') return null
   return (
