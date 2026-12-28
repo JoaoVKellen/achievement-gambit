@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
 import { Friends } from '../../src/renderer/src/screens/Friends'
 import { DiscordSection } from '../../src/renderer/src/screens/Settings'
@@ -114,6 +114,28 @@ describe('Amigos', () => {
     expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '← Amigos' }))
     expect(await screen.findByRole('region', { name: 'Online' })).toBeTruthy()
+  })
+
+  it('com o perfil aberto, o que o amigo muda aparece no sítio, sem voltar a carregar', async () => {
+    let changed: () => void = () => undefined
+    let pageAt = 1
+    const refreshFriends = vi.fn(async () => undefined)
+    const getFriendPage = vi.fn(async () => cleanFriendPage({ name: pageAt === 1 ? 'Dikatra' : 'Dikatra Novo', page: {} }))
+    installFakeApi({
+      getFriendProfile: vi.fn(async (id: string) => ({ ...diogoProfile(id)!, pageAt })), getFriendPage, refreshFriends,
+      onDataChanged: vi.fn((cb: () => void) => { const before = changed; changed = () => { before(); cb() }; return () => undefined })
+    })
+    render(<Friends openId="222222222222" />)
+    await screen.findByRole('region', { name: 'Perfil de Dikatra' })
+    expect(refreshFriends).toHaveBeenCalled()
+    // um aviso que não é dele não volta a pedir a página
+    await act(async () => changed())
+    expect(getFriendPage).toHaveBeenCalledTimes(1)
+    pageAt = 2
+    act(() => changed())
+    expect(screen.queryByText('A carregar o perfil…')).toBeNull()
+    expect(await screen.findByRole('region', { name: 'Perfil de Dikatra Novo' })).toBeTruthy()
+    expect(getFriendPage).toHaveBeenCalledTimes(2)
   })
 
   it('na app, o fundo e a cor do perfil são os do amigo, e saem ao voltar', async () => {

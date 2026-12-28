@@ -11,7 +11,9 @@
  * imagens pequenas e secções, para o amigo ver o perfil inteiro. Lê-se uma de cada vez (/v1/pagina?id=).
  *
  * As imagens que não cabem na página (GIF e WebP até 8 MB) guardam-se inteiras, uma por tipo, em
- * imagem:<id>:<tipo>, com a versão em imagem-v:<id>:<tipo> (/v1/imagem e /v1/imagens). Só os amigos as leem.
+ * imagem:<id>:<tipo>:<versão>, com a versão atual em imagem-v:<id>:<tipo> (/v1/imagem e /v1/imagens). Só os amigos as leem.
+ *
+ * Perfis, listas de amigos, páginas e versões das imagens ficam em profiles.ts, para uma mudança se ver logo.
  *
  * Trocas de pets (0.19): cada pessoa guarda as suas propostas (trocas:<id>) e as suas respostas
  * (respostas:<id>). Cada chave só tem um dono a escrever; quem pergunta (/v1/trocas?ids=) recebe só
@@ -25,6 +27,7 @@ import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, PAGE_IMAGES } from
 import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
 import { routeDevices } from './devices'
 import { routeExtras } from './extras'
+import { profileStorage, type ProfileStorage } from './profiles'
 import { cleanLook, type ShortLook } from '../src/shared/profileCustom'
 import { sniffImage } from '../src/shared/imageType'
 import { MAX_MEDIA_BYTES } from '../src/shared/profileLook'
@@ -36,10 +39,13 @@ export interface Kv {
   get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>
   put(key: string, value: string | ArrayBuffer, opts?: { expirationTtl?: number }): Promise<void>
   delete(key: string): Promise<void>
+  list?(opts: { prefix: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>
 }
 
 export interface Env {
   PERFIS: Kv
+  /** perfis, páginas e listas de amigos, sem a espera do KV (profiles.ts) */
+  PERFIS_JA?: MobileNamespace
   /** Ourox no telemóvel (mobile.ts) */
   MOVEL?: MobileNamespace
   /** o mesmo Ourox no PC e na Steam Deck (devices.ts) */
@@ -72,6 +78,8 @@ export interface SharedProfile {
   /** o que se vê na lista de amigos; null nas versões até à 0.29 */
   look: ShortLook | null
   updatedAt: number
+  /** quando a página mudou pela última vez (só ao ler): quem a tem guardada sabe se ainda serve */
+  pageAt?: number | null
 }
 
 export interface SharedPetCard {
@@ -115,10 +123,8 @@ const MAX_BODY = 64 * 1024
 const MAX_IDS = 100
 const MAX_FRIENDS = 1000
 const TOKEN_TTL = 600
-/** escritas do mesmo perfil: no mínimo 30 s entre elas (a app envia no máximo a cada 10 min) */
-const MIN_WRITE_GAP_MS = 30_000
-/** escritas da página do perfil: no mínimo 60 s entre elas (a app envia no máximo a cada 30 min) */
-const MIN_PAGE_GAP_MS = 60_000
+/** escritas do mesmo perfil, da mesma página e da mesma imagem: no mínimo 5 s entre elas (a app espera 10 s) */
+const MIN_WRITE_GAP_MS = 5_000
 /** propostas e respostas esquecidas apagam-se sozinhas ao fim de 30 dias */
 const TRADE_TTL = 30 * 86400
 /** escritas das trocas e das respostas de cada pessoa: no mínimo 3 s entre elas (o KV conta as escritas) */
@@ -236,27 +242,34 @@ export function cleanProfile(body: unknown, user: DiscordUser, now: number): Sha
   }
 }
 
-const imageKey = (id: string, kind: string): string => `imagem:${id}:${kind}`
+const imageKey = (id: string, kind: string, v: string): string => `imagem:${id}:${kind}:${v}`
+/** onde ficavam até à 0.30, sem a versão no nome */
+const oldImageKey = (id: string, kind: string): string => `imagem:${id}:${kind}`
 const imageVersionKey = (id: string, kind: string): string => `imagem-v:${id}:${kind}`
 
-async function storedImage(env: Env, id: string, kind: string): Promise<{ v: string; at: number } | null> {
-  const raw = await env.PERFIS.get(imageVersionKey(id, kind))
-  return raw ? (JSON.parse(raw) as { v: string; at: number }) : null
+interface StoredImage { v: string; at: number; /** guardada na chave com a versão */ own?: boolean }
+async function storedImage(store: ProfileStorage, id: string, kind: string): Promise<StoredImage | null> {
+  const raw = await store.read(imageVersionKey(id, kind))
+  return raw ? (JSON.parse(raw) as StoredImage) : null
 }
+const keyOf = (id: string, kind: string, im: StoredImage): string => (im.own ? imageKey(id, kind, im.v) : oldImageKey(id, kind))
 
 /** apaga as imagens inteiras que o perfil já não usa */
-async function dropImages(env: Env, id: string, keep: Partial<Record<string, string>>): Promise<void> {
+async function dropImages(env: Env, store: ProfileStorage, id: string, keep: Partial<Record<string, string>>): Promise<void> {
   for (const kind of PAGE_IMAGES) {
-    if (keep[kind] || !(await env.PERFIS.get(imageVersionKey(id, kind)))) continue
-    await env.PERFIS.delete(imageKey(id, kind))
-    await env.PERFIS.delete(imageVersionKey(id, kind))
+    const im = keep[kind] ? null : await storedImage(store, id, kind)
+    if (!im) continue
+    await env.PERFIS.delete(keyOf(id, kind, im))
+    await store.write({ [imageVersionKey(id, kind)]: null })
   }
 }
 
 /** só quem está na lista de amigos do dono (o próprio também vê o que é seu) */
-async function canRead(env: Env, ownerId: string, readerId: string): Promise<boolean> {
+async function canRead(store: ProfileStorage, ownerId: string, readerId: string): Promise<boolean> {
   if (ownerId === readerId) return true
-  const friends = await env.PERFIS.get(`amigos:${ownerId}`)
+  return inList(await store.read(`amigos:${ownerId}`), ownerId, readerId)
+}
+async function inList(friends: string | null, ownerId: string, readerId: string): Promise<boolean> {
   const list = friends ? (JSON.parse(friends) as unknown) : null
   return Array.isArray(list) && list.includes(await friendKey(ownerId, readerId))
 }
@@ -270,16 +283,15 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
   const user = await whoIs(req, env, deps)
   if (!user) return json(401, { erro: 'sem-sessao' })
 
-  const extra = await routeExtras(req, env, user, (owner, reader) => canRead(env, owner, reader))
+  const store = profileStorage(env)
+  const extra = await routeExtras(req, env, user, (owner, reader) => canRead(store, owner, reader))
   if (extra) return extra
 
   if (url.pathname === '/v1/perfil') {
     const key = `perfil:${user.id}`
     if (req.method === 'DELETE') {
-      await env.PERFIS.delete(key)
-      await env.PERFIS.delete(`amigos:${user.id}`)
-      await env.PERFIS.delete(`pagina:${user.id}`)
-      await dropImages(env, user.id, {})
+      await store.write({ [key]: null, [`amigos:${user.id}`]: null, [`pagina:${user.id}`]: null, [`pagina-em:${user.id}`]: null })
+      await dropImages(env, store, user.id, {})
       return json(200, { ok: true })
     }
     if (req.method === 'PUT') {
@@ -291,22 +303,20 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       } catch {
         return json(400, { erro: 'json' })
       }
-      const prev = await env.PERFIS.get(key)
+      const prev = await store.read(key)
       if (prev && deps.now() - (JSON.parse(prev) as SharedProfile).updatedAt < MIN_WRITE_GAP_MS) return json(429, { erro: 'cedo-demais' })
       const profile = cleanProfile(body, user, deps.now())
       if (!profile) return json(400, { erro: 'perfil' })
-      await env.PERFIS.put(key, JSON.stringify(profile))
-      // a lista de amigos só se escreve quando muda (o KV conta as escritas)
+      const next: Record<string, string> = { [key]: JSON.stringify(profile) }
+      // a lista de amigos só se escreve quando muda (as escritas contam)
       const friends = cleanFriends(body)
-      if (friends) {
-        const fkey = `amigos:${user.id}`
-        const next = JSON.stringify(friends)
-        if ((await env.PERFIS.get(fkey)) !== next) await env.PERFIS.put(fkey, next)
-      }
+      const fkey = `amigos:${user.id}`
+      if (friends && (await store.read(fkey)) !== JSON.stringify(friends)) next[fkey] = JSON.stringify(friends)
+      await store.write(next)
       return json(200, { ok: true })
     }
     if (req.method === 'GET') {
-      const p = await env.PERFIS.get(key)
+      const p = await store.read(key)
       return json(200, { perfil: p ? JSON.parse(p) : null, eu: user })
     }
     return json(405, { erro: 'metodo' })
@@ -323,18 +333,19 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
         return json(400, { erro: 'json' })
       }
       const key = `pagina:${user.id}`
-      const prev = await env.PERFIS.get(key)
-      if (prev && deps.now() - ((JSON.parse(prev) as { at?: number }).at ?? 0) < MIN_PAGE_GAP_MS) return json(429, { erro: 'cedo-demais' })
+      const prev = await store.read(key)
+      if (prev && deps.now() - ((JSON.parse(prev) as { at?: number }).at ?? 0) < MIN_WRITE_GAP_MS) return json(429, { erro: 'cedo-demais' })
       const page = cleanFriendPage(body)
       if (!page) return json(400, { erro: 'pagina' })
-      await env.PERFIS.put(key, JSON.stringify({ at: deps.now(), page }))
-      await dropImages(env, user.id, page.images ?? {})
+      const at = deps.now()
+      await store.write({ [key]: JSON.stringify({ at, page }), [`pagina-em:${user.id}`]: String(at) })
+      await dropImages(env, store, user.id, page.images ?? {})
       return json(200, { ok: true })
     }
     if (req.method === 'GET') {
       const id = url.searchParams.get('id') ?? ''
       if (!isId(id)) return json(400, { erro: 'id' })
-      const [p, allowed] = await Promise.all([env.PERFIS.get(`pagina:${id}`), canRead(env, id, user.id)])
+      const [p, allowed] = await Promise.all([store.read(`pagina:${id}`), canRead(store, id, user.id)])
       if (!allowed) return json(200, { pagina: null })
       return json(200, { pagina: p ? (JSON.parse(p) as { page: unknown }).page : null })
     }
@@ -343,7 +354,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
 
   // as versões das minhas imagens inteiras, para a app só enviar o que mudou
   if (url.pathname === '/v1/imagens' && req.method === 'GET') {
-    const list = await Promise.all(PAGE_IMAGES.map(async (kind) => [kind, (await storedImage(env, user.id, kind))?.v] as const))
+    const list = await Promise.all(PAGE_IMAGES.map(async (kind) => [kind, (await storedImage(store, user.id, kind))?.v] as const))
     return json(200, { imagens: Object.fromEntries(list.filter(([, v]) => v)) })
   }
 
@@ -354,19 +365,22 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       const v = url.searchParams.get('v')
       if (!isImageVersion(v)) return json(400, { erro: 'versao' })
       if (Number(req.headers.get('content-length') ?? 0) > MAX_MEDIA_BYTES) return json(413, { erro: 'grande-demais' })
-      const prev = await storedImage(env, user.id, kind)
-      if (prev && deps.now() - prev.at < MIN_PAGE_GAP_MS) return json(429, { erro: 'cedo-demais' })
+      const prev = await storedImage(store, user.id, kind)
+      if (prev && deps.now() - prev.at < MIN_WRITE_GAP_MS) return json(429, { erro: 'cedo-demais' })
       const bytes = await req.arrayBuffer()
       if (bytes.byteLength > MAX_MEDIA_BYTES) return json(413, { erro: 'grande-demais' })
       if (!sniffImage(new Uint8Array(bytes))) return json(400, { erro: 'imagem' })
-      await env.PERFIS.put(imageKey(user.id, kind), bytes)
-      await env.PERFIS.put(imageVersionKey(user.id, kind), JSON.stringify({ v, at: deps.now() }))
+      const next: StoredImage = { v, at: deps.now(), own: true }
+      await env.PERFIS.put(keyOf(user.id, kind, next), bytes)
+      await store.write({ [imageVersionKey(user.id, kind)]: JSON.stringify(next) })
+      if (prev && keyOf(user.id, kind, prev) !== keyOf(user.id, kind, next)) await env.PERFIS.delete(keyOf(user.id, kind, prev))
       return json(200, { ok: true })
     }
     if (req.method === 'GET') {
       const id = url.searchParams.get('id') ?? ''
       if (!isId(id)) return json(400, { erro: 'id' })
-      const bytes = (await canRead(env, id, user.id)) ? await env.PERFIS.get(imageKey(id, kind), 'arrayBuffer') : null
+      const im = (await canRead(store, id, user.id)) ? await storedImage(store, id, kind) : null
+      const bytes = im ? await env.PERFIS.get(keyOf(id, kind, im), 'arrayBuffer') : null
       if (!bytes) return json(404, { erro: 'nao-existe' })
       return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
     }
@@ -415,7 +429,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       if (new Set(clean.map((p) => p.id)).size !== clean.length) return json(400, { erro: 'repetida' })
       // só se propõe a quem está na lista de amigos que veio com o perfil
       if (clean.length > 0) {
-        const friends = await env.PERFIS.get(`amigos:${user.id}`)
+        const friends = await store.read(`amigos:${user.id}`)
         const mine = friends ? (JSON.parse(friends) as unknown) : null
         for (const p of clean) {
           if (!Array.isArray(mine) || !mine.includes(await friendKey(user.id, p.para))) return json(403, { erro: 'nao-amigo', id: p.id })
@@ -451,16 +465,11 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
   if (url.pathname === '/v1/perfis' && req.method === 'GET') {
     const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').filter(isId))].slice(0, MAX_IDS)
     const perfis: Record<string, SharedProfile> = {}
-    await Promise.all(
-      ids.map(async (id) => {
-        // só os amigos do dono: quem não está na lista dele (ou um perfil sem lista, de uma versão antiga) não vê nada
-        const [p, friends] = await Promise.all([env.PERFIS.get(`perfil:${id}`), env.PERFIS.get(`amigos:${id}`)])
-        if (!p || !friends) return
-        const list = JSON.parse(friends) as unknown
-        if (!Array.isArray(list) || !list.includes(await friendKey(id, user.id))) return
-        perfis[id] = JSON.parse(p) as SharedProfile
-      })
-    )
+    const rows = await store.rows(ids)
+    for (const [id, row] of Object.entries(rows)) {
+      // só os amigos do dono: quem não está na lista dele (ou um perfil sem lista, de uma versão antiga) não vê nada
+      if (await inList(row.amigos, id, user.id)) perfis[id] = { ...(JSON.parse(row.perfil) as SharedProfile), pageAt: row.paginaEm }
+    }
     return json(200, { perfis })
   }
   return json(404, { erro: 'nao-existe' })
@@ -469,6 +478,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
 export { MobileStore } from './mobile'
 export { DeviceStore } from './devices'
 export { ExtrasStore } from './extras'
+export { ProfileStore } from './profiles'
 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {

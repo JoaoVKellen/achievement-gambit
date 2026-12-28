@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
-import { DiscordService, PUSH_EVERY_MS, REACTIONS_EVERY_MS } from '../../src/main/discord/service'
+import { DiscordService, FRIENDS_EVERY_MS, LOOK_DELAY_MS, PUSH_EVERY_MS, REACTIONS_EVERY_MS } from '../../src/main/discord/service'
 import { unavailableSocial, type DiscordSocial, type SocialActivity, type SocialFriend } from '../../src/main/discord/social'
 import { createProfileServer, friendKeys, imageVersion, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
 import { friendKey } from '../../server/worker'
@@ -124,7 +124,7 @@ describe('Discord', () => {
     ])
   })
 
-  it('o perfil só segue quando muda e no máximo a cada 10 minutos; o jogo aberto passa à frente', async () => {
+  it('o perfil só segue quando muda e no máximo a cada 2 minutos; o jogo aberto passa à frente', async () => {
     await svc.connect()
     await svc.tick()
     expect(server.puts).toHaveLength(1)
@@ -193,11 +193,11 @@ describe('Discord', () => {
 })
 
 describe('Discord: perfil só para amigos', () => {
-  it('a lista de amigos segue com o perfil, cifrada, e uma mudança na lista volta a enviar em 30 s', async () => {
+  it('a lista de amigos segue com o perfil, cifrada, e uma mudança na lista volta a enviar no tick seguinte', async () => {
     await svc.connect()
     expect(server.friends[0]).toEqual(friendKeys(ME.id, ['222222222222', '333333333333', '444444444444']))
     expect(server.friends[0].join(',')).not.toContain('222222222222')
-    // um amigo novo no Discord: não espera 10 minutos
+    // um amigo novo no Discord: não espera pelos 2 minutos
     social.list = [...social.list, { id: '555555555555', name: 'Novo', avatarUrl: null, status: 'online' }]
     now += 31_000
     await svc.tick()
@@ -235,7 +235,7 @@ describe('cliente do servidor de perfis', () => {
     }
     const c = createProfileServer('https://perfis.example/', http)
     expect(await c.put('t', {} as ProfilePayload, [])).toBe('cedo')
-    expect(Object.keys(await c.get('t', ['222222222222', 'x']))).toEqual(['222222222222'])
+    expect(Object.keys((await c.get('t', ['222222222222', 'x']))!)).toEqual(['222222222222'])
     expect(await c.get('t', ['x'])).toEqual({})
     expect(calls).toEqual([
       ['https://perfis.example/v1/perfil', 'PUT'],
@@ -252,7 +252,7 @@ describe('cliente do servidor de perfis', () => {
   it('os pets saíram (0.19.4): o pet que amigos com versões antigas ainda mandam é ignorado', async () => {
     const old = { ...profile(), pet: { speciesId: 'ouro', nickname: null, level: 30, phase: 'adulto' } }
     const http = async () => ({ ok: true, status: 200, json: async () => ({ perfis: { '222222222222': old } }) })
-    const got = await createProfileServer('https://perfis.example', http).get('t', ['222222222222'])
+    const got = (await createProfileServer('https://perfis.example', http).get('t', ['222222222222']))!
     expect(got['222222222222']).not.toHaveProperty('pet')
     expect(got['222222222222'].level).toBe(old.level)
   })
@@ -295,7 +295,7 @@ describe('Discord: mensagens novas para o overlay', () => {
 })
 
 describe('Discord: jogo aberto no perfil', () => {
-  it('uma mudança de jogo dentro dos 30 s não se perde: segue no tick seguinte', async () => {
+  it('uma mudança de jogo logo a seguir a um envio não se perde: segue no tick seguinte', async () => {
     await svc.connect()
     expect(server.puts).toHaveLength(1)
     now += 5_000
@@ -334,7 +334,7 @@ describe('Discord: jogo aberto no perfil', () => {
       })
     })
 
-    it('segue ao ligar e depois só quando muda, no máximo a cada 30 min', async () => {
+    it('segue ao ligar e depois só quando muda, no máximo a cada 10 min', async () => {
       await paged.connect()
       expect(server.pages.map((p) => p.page.bio)).toEqual(['olá'])
       bio = 'nova'
@@ -400,7 +400,10 @@ describe('Discord: jogo aberto no perfil', () => {
       server.storedPages['222222222222'] = { ...withGif, images: { banner: 'f'.repeat(32) } }
       delete stored.banner
       now += PAGE_EVERY_MS
-      expect((await svc.friendPage('222222222222'))?.banner.kind).toBe('preset')
+      const late = await svc.friendPage('222222222222')
+      expect(late?.banner.kind).toBe('preset')
+      // o ecrã sabe que falta uma imagem e volta a pedir
+      expect(late?.images).toEqual({ banner: 'f'.repeat(32) })
       stored.banner = gif
       expect((await svc.friendPage('222222222222'))?.banner.kind).toBe('file')
     })
@@ -429,6 +432,107 @@ describe('Discord: jogo aberto no perfil', () => {
       now += PAGE_EVERY_MS
       expect((await paged.friendPage('222222222222'))?.page.bio).toBe('do Diogo')
     })
+  })
+})
+
+describe('Discord: mudanças que chegam depressa', () => {
+  const page = (bio: string): FriendPage => cleanFriendPage({ name: 'João', page: { bio } }) as FriendPage
+  const DIOGO = '222222222222'
+  let look: string
+  let changed: number
+  let d: DiscordService
+  beforeEach(() => {
+    vi.useFakeTimers()
+    look = 'um'
+    changed = 0
+    d = new DiscordService({
+      db, social, server, now: () => now, log: () => undefined, changed: () => { changed++ },
+      buildProfile: () => ({ level, title: look, titleEffect: null, stats: { games: 0, hours: 0, achievements: 0, legendary: 0 }, favorite: null, showcase: [], playing: null }),
+      buildPage: () => page(look), lookKey: () => look
+    })
+  })
+  afterEach(() => void vi.useRealTimers())
+  const pass = async (ms: number): Promise<void> => {
+    now += ms
+    await vi.advanceTimersByTimeAsync(ms)
+  }
+  const bios = (): string[] => server.pages.map((p) => p.page.bio)
+
+  it('mexer no perfil envia-o segundos depois, com várias mudanças num só envio', async () => {
+    await d.connect()
+    await pass(60_000)
+    look = 'dois'
+    d.touched()
+    await pass(1_000)
+    look = 'três'
+    d.touched()
+    await pass(LOOK_DELAY_MS)
+    expect(bios()).toEqual(['um', 'três'])
+    expect(server.puts.map((p) => p.title)).toEqual(['um', 'três'])
+  })
+
+  it('duas mudanças coladas: a segunda espera 10 s e não se perde', async () => {
+    await d.connect()
+    await pass(60_000)
+    look = 'dois'
+    d.touched()
+    await pass(LOOK_DELAY_MS)
+    look = 'três'
+    d.touched()
+    await pass(LOOK_DELAY_MS)
+    expect(bios()).toEqual(['um', 'dois'])
+    await pass(10_000)
+    expect(bios()).toEqual(['um', 'dois', 'três'])
+    expect(server.puts.at(-1)?.title).toBe('três')
+  })
+
+  it('o que não é aspeto não apressa nada, e com a partilha desligada nada segue', async () => {
+    await d.connect()
+    await pass(60_000)
+    level = 8
+    d.touched()
+    await pass(20_000)
+    expect(server.puts).toHaveLength(1)
+    await d.setSettings({ shareProfile: false })
+    look = 'dois'
+    d.touched()
+    await pass(20_000)
+    expect(server.puts).toHaveLength(1)
+    expect(bios()).toEqual(['um'])
+  })
+
+  it('a página de um amigo volta a pedir-se quando ele a muda, e só então', async () => {
+    server.stored[DIOGO] = profile({ pageAt: 1 })
+    server.storedPages[DIOGO] = page('antes')
+    await d.connect()
+    expect((await d.friendPage(DIOGO))?.page.bio).toBe('antes')
+    now += FRIENDS_EVERY_MS * 20
+    await d.friendPage(DIOGO)
+    expect(server.pageGets).toBe(1)
+    server.stored[DIOGO] = profile({ pageAt: 2 })
+    server.storedPages[DIOGO] = page('depois')
+    await d.refreshFriends()
+    expect((await d.friendPage(DIOGO))?.page.bio).toBe('depois')
+  })
+
+  it('só avisa os ecrãs quando algo mudou, e uma falha não apaga os amigos', async () => {
+    server.stored[DIOGO] = profile()
+    await d.connect()
+    changed = 0
+    now += 60_000
+    await d.tick()
+    expect(changed).toBe(0)
+    const get = server.get
+    server.get = async () => null
+    now += 60_000
+    await d.tick()
+    expect(d.view().friends.find((f) => f.id === DIOGO)?.hasOurox).toBe(true)
+    server.get = get
+    server.stored[DIOGO] = profile({ level: 6 })
+    now += 60_000
+    await d.tick()
+    expect(changed).toBe(1)
+    expect((await d.friendProfile(DIOGO))?.level).toBe(6)
   })
 })
 

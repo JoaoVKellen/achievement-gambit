@@ -14,18 +14,25 @@ import { imageDataUrl } from '../profileMedia'
 
 export const SETTINGS_KEY = 'discord_settings'
 const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true, reactions: true }
-/** o perfil só segue quando muda, e no máximo a cada 10 min (o jogo aberto passa à frente, com 30 s de intervalo) */
-export const PUSH_EVERY_MS = 10 * 60_000
-const PLAYING_GAP_MS = 30_000
-/** perfis dos amigos: voltam a pedir-se de 5 em 5 min */
-export const FRIENDS_EVERY_MS = 5 * 60_000
+/**
+ * O perfil só segue quando muda. Os números (horas, conquistas) esperam 2 min; o jogo aberto, os amigos novos
+ * e o que se muda no perfil passam à frente, com 10 s de intervalo.
+ */
+export const PUSH_EVERY_MS = 2 * 60_000
+const URGENT_GAP_MS = 10_000
+/** depois de mexer no perfil espera-se um pouco, para várias escolhas seguidas irem num só envio */
+export const LOOK_DELAY_MS = 3_000
+/** perfis dos amigos: pedem-se de minuto a minuto (um pouco menos, para o tick de 60 s não falhar um) */
+export const FRIENDS_EVERY_MS = 55_000
+/** com os amigos no ecrã pedem-se mais vezes (o ecrã pede de 15 em 15 s) */
+const LIVE_GAP_MS = 5_000
 /** um "a jogar" com mais de 15 min sem o perfil ser atualizado já não conta */
 const PLAYING_STALE_MS = 15 * 60_000
 /** enquanto se joga, o perfil volta a seguir de 10 em 10 min para não passar a "velho" nos amigos */
 const PLAYING_REFRESH_MS = 10 * 60_000
-/** a página do perfil (imagens e secções) só segue quando muda, e no máximo a cada 30 min */
-export const PAGE_EVERY_MS = 30 * 60_000
-/** a página de um amigo aberta há menos de 5 min não se volta a pedir */
+/** a página do perfil (imagens e secções) só segue quando muda, e no máximo a cada 10 min; o que se muda no perfil segue logo */
+export const PAGE_EVERY_MS = 10 * 60_000
+/** a página de um amigo só se volta a pedir quando muda; se o servidor não disser quando mudou, ao fim de 5 min */
 const FRIEND_PAGE_TTL_MS = 5 * 60_000
 /** imagens inteiras dos amigos guardadas em memória (cada uma pode ter 8 MB) */
 const MAX_IMAGES = 6
@@ -50,6 +57,8 @@ export interface DiscordServiceDeps {
   buildProfile(): ProfilePayload
   /** a página do perfil (personalização, imagens pequenas e secções), para os amigos verem o perfil inteiro */
   buildPage?(): FriendPage
+  /** muda quando o jogador muda o aspeto do perfil (escolhas, textos, imagens): é barato, chama-se muitas vezes */
+  lookKey?(): string
   /** os bytes de uma imagem do perfil, para as que seguem inteiras (page.images) */
   readImage?(kind: MediaKind): Uint8Array<ArrayBuffer> | null
   log(m: string): void
@@ -67,6 +76,8 @@ export class DiscordService {
   private detail: string | null = null
   private friendProfiles = new Map<string, FriendProfile>()
   private friendsAt = 0
+  /** o que os ecrãs já mostram dos amigos: só se avisa quando muda */
+  private friendsSeen = ''
   /** última leitura de cada conversa, só em memória */
   private lastChats = new Map<string, ChatMessage[]>()
   private lastPush = { at: 0, hash: '', friends: '' }
@@ -75,12 +86,15 @@ export class DiscordService {
   private pageRun: Promise<void> | null = null
   /** muda quando o envio em curso deixa de valer (partilha desligada ou saída do Discord) */
   private pageTurn = 0
-  private friendPages = new Map<string, { at: number; page: FriendPage | null }>()
+  private friendPages = new Map<string, { at: number; version: number | null; page: FriendPage | null }>()
   /** imagens inteiras dos amigos, por "id:tipo:versão" */
   private friendImages = new Map<string, string>()
   private playing: { name: string; since: number; state?: string } | null = null
   /** o jogo aberto mudou mas o envio ficou para depois (intervalo de 30 s): o tick seguinte envia */
   private playingPending = false
+  /** o aspeto do perfil que já seguiu */
+  private sentLook = ''
+  private lookTimer: ReturnType<typeof setTimeout> | null = null
   private reactionsAt = 0
   private reactions: Reaction[] = []
 
@@ -175,10 +189,13 @@ export class DiscordService {
     await this.deps.social.setActivity(null).catch(() => undefined)
     await this.deps.social.disconnect().catch(() => undefined)
     this.pageTurn++
+    if (this.lookTimer) clearTimeout(this.lookTimer)
+    this.lookTimer = null
     this.status = 'desligado'
     this.detail = null
     this.friendProfiles.clear()
     this.friendsAt = 0
+    this.friendsSeen = ''
     this.lastPush = { at: 0, hash: '', friends: '' }
     this.lastPage = { at: 0, hash: '' }
     this.friendPages.clear()
@@ -189,6 +206,7 @@ export class DiscordService {
   }
 
   private async afterConnect(): Promise<void> {
+    this.sentLook = this.deps.lookKey?.() ?? ''
     await this.applyActivity()
     await this.pushProfile(true)
     // sem esperar: uma imagem grande numa ligação lenta não atrasa os perfis dos amigos
@@ -227,8 +245,37 @@ export class DiscordService {
     await this.deps.social.setActivity(act).catch((e) => this.deps.log(`Discord: Rich Presence falhou (${String(e)})`))
   }
 
-  /** envia o perfil se mudou (no máximo a cada 10 min; o jogo aberto pode passar à frente) */
-  async pushProfile(force = false, playingChanged = false): Promise<void> {
+  /** algo mudou na app: se foi o aspeto do perfil, segue daqui a uns segundos */
+  touched(): void {
+    if (this.lookTimer || !this.lookChanged()) return
+    this.sendLookIn(LOOK_DELAY_MS)
+  }
+
+  private lookChanged(): boolean {
+    return this.status === 'ligado' && this.settings().shareProfile && !!this.deps.lookKey && this.deps.lookKey() !== this.sentLook
+  }
+
+  private sendLookIn(ms: number): void {
+    this.lookTimer = setTimeout(() => {
+      this.lookTimer = null
+      void this.pushLook().catch((e) => this.deps.log(`Discord: mudança no perfil não enviada (${String(e)})`))
+    }, ms)
+  }
+
+  private async pushLook(): Promise<void> {
+    if (!this.lookChanged()) return
+    // o servidor recusa envios colados; os dois relógios contam desde o último, seja qual for
+    const wait = Math.max(this.lastPush.at, this.lastPage.at) + URGENT_GAP_MS - this.deps.now()
+    if (wait > 0) return this.sendLookIn(wait)
+    // marca-se antes: o que mudar durante o envio volta a seguir. Uma falha repete-se nos intervalos normais
+    this.sentLook = this.deps.lookKey?.() ?? ''
+    await this.pushProfile(false, true)
+    await this.pushPage(true)
+    this.touched()
+  }
+
+  /** envia o perfil se mudou (no máximo a cada 2 min; com `urgent`, 10 s depois do último) */
+  async pushProfile(force = false, urgentNow = false): Promise<void> {
     const token = this.deps.social.accessToken()
     const meId = this.deps.social.me()?.id
     if (this.status !== 'ligado' || !token || !meId || !this.deps.server || !this.settings().shareProfile) return
@@ -238,17 +285,17 @@ export class DiscordService {
     const hash = JSON.stringify([payload, friends])
     const now = this.deps.now()
     const gap = now - this.lastPush.at
-    // amigos novos (ou a lista a chegar do Discord logo depois de ligar) seguem como o jogo aberto, com 30 s de intervalo
+    // amigos novos (ou a lista a chegar do Discord logo depois de ligar) seguem como o jogo aberto, com 10 s de intervalo
     const friendsChanged = this.lastPush.friends !== JSON.stringify(friends)
-    const urgent = playingChanged || this.playingPending || friendsChanged
+    const urgent = urgentNow || this.playingPending || friendsChanged
     // a jogar: o perfil volta a seguir antes de os amigos o darem como velho (15 min), mesmo sem mudanças
     const keepAlive = this.playing !== null && gap >= PLAYING_REFRESH_MS
     if (!force && hash === this.lastPush.hash && !keepAlive) {
       this.playingPending = false
       return
     }
-    if (!force && !keepAlive && gap < (urgent ? PLAYING_GAP_MS : PUSH_EVERY_MS)) {
-      if (playingChanged) this.playingPending = true
+    if (!force && !keepAlive && gap < (urgent ? URGENT_GAP_MS : PUSH_EVERY_MS)) {
+      if (urgentNow) this.playingPending = true
       return
     }
     const r = await this.deps.server.put(token, payload, friends)
@@ -258,7 +305,7 @@ export class DiscordService {
     } else this.deps.log(`Discord: perfil não enviado (${r})`)
   }
 
-  /** envia a página do perfil se mudou (no máximo a cada 30 min; ao ligar segue logo) */
+  /** envia a página do perfil se mudou (no máximo a cada 10 min; ao ligar e ao mexer no perfil segue logo) */
   async pushPage(force = false): Promise<void> {
     while (this.pageRun) {
       if (!force) return
@@ -323,11 +370,11 @@ export class DiscordService {
     }
   }
 
-  /** a página com as imagens inteiras no sítio; `missing` se alguma não chegou */
-  private async withImages(token: string, id: string, page: FriendPage): Promise<{ page: FriendPage; missing: boolean }> {
+  /** a página com as imagens inteiras no sítio; em `images` ficam só as que não chegaram */
+  private async withImages(token: string, id: string, page: FriendPage): Promise<FriendPage> {
     const server = this.deps.server
     const out = { ...page }
-    let missing = false
+    const missing: NonNullable<FriendPage['images']> = {}
     await Promise.all(PAGE_IMAGES.map(async (kind) => {
       const version = page.images?.[kind]
       if (!version || !server) return
@@ -338,7 +385,7 @@ export class DiscordService {
         url = bytes ? imageDataUrl(bytes) : null
       }
       if (!url) {
-        missing = true
+        missing[kind] = version
         return
       }
       // a usada há mais tempo é a primeira a sair
@@ -349,7 +396,14 @@ export class DiscordService {
       else if (kind === 'avatar') out.avatarUrl = url
       else out.backgroundUrl = url
     }))
-    return { page: out, missing }
+    if (Object.keys(missing).length > 0) out.images = missing
+    else delete out.images
+    return out
+  }
+
+  /** com os amigos à vista */
+  async refreshFriends(): Promise<void> {
+    if (this.deps.now() - this.friendsAt >= LIVE_GAP_MS) await this.refreshFriendProfiles(true)
   }
 
   private async refreshFriendProfiles(force = false): Promise<void> {
@@ -359,7 +413,11 @@ export class DiscordService {
     if (!force && now - this.friendsAt < FRIENDS_EVERY_MS) return
     this.friendsAt = now
     const got = await this.deps.server.get(token, this.deps.social.friends().map((f) => f.id))
-    this.friendProfiles = new Map(Object.entries(got))
+    // sem resposta fica o que já se sabia; "a jogar" pode ter passado a velho
+    if (got && this.status === 'ligado') this.friendProfiles = new Map(Object.entries(got))
+    const seen = JSON.stringify([this.view().friends, [...this.friendProfiles]])
+    if (seen === this.friendsSeen) return
+    this.friendsSeen = seen
     this.deps.changed?.()
   }
 
@@ -499,14 +557,16 @@ export class DiscordService {
     const now = this.deps.now()
     const token = this.deps.social.accessToken()
     const cached = this.friendPages.get(id)
+    const version = this.friendProfiles.get(id)?.pageAt ?? null
+    const fresh = cached && (version === null ? now - cached.at < FRIEND_PAGE_TTL_MS : cached.version === version)
     // guarda-se sem as imagens inteiras, que têm a sua própria memória, mais pequena
-    let page = cached && now - cached.at < FRIEND_PAGE_TTL_MS ? cached.page : undefined
+    let page = fresh ? cached.page : undefined
     if (page === undefined) {
       if (!this.deps.server) return null
       try {
         if (!token) throw new Error('Sem sessão do Discord')
         page = await this.deps.server.getPage(token, id)
-        this.friendPages.set(id, { at: now, page })
+        this.friendPages.set(id, { at: now, version, page })
       } catch (e) {
         // sem resposta: vale a última página que se leu
         if (!cached?.page) throw e
@@ -514,10 +574,7 @@ export class DiscordService {
       }
     }
     if (!page?.images || !token) return page
-    const full = await this.withImages(token, id, page)
-    // a imagem ainda não chegou ao servidor: a próxima abertura volta a pedir tudo
-    if (full.missing) this.friendPages.delete(id)
-    return full.page
+    return this.withImages(token, id, page)
   }
 
   async friendProfile(id: string): Promise<FriendProfile | null> {
@@ -527,8 +584,8 @@ export class DiscordService {
     const token = this.deps.social.accessToken()
     if (!token || !this.deps.server) return null
     const got = await this.deps.server.get(token, [id])
-    if (got[id]) this.friendProfiles.set(id, got[id])
-    return got[id] ?? null
+    if (got?.[id]) this.friendProfiles.set(id, got[id])
+    return got?.[id] ?? null
   }
 
   private isFriend(id: unknown): id is string {

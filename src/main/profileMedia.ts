@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { MAX_MEDIA_BYTES } from '../shared/profileLook'
 import type { MediaKind } from '../shared/api'
@@ -31,6 +31,18 @@ export function saveMedia(dir: string, kind: MediaKind, base64: string | null): 
   if (bytes) {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, `${kind}.${ext}`), bytes)
+  }
+}
+
+/** Muda quando a imagem guardada muda, sem a ler (nome, tamanho e hora do ficheiro); '' se não houver. */
+export function mediaStamp(dir: string, kind: MediaKind): string {
+  const f = existing(dir, kind)[0]
+  if (!f) return ''
+  try {
+    const s = statSync(join(dir, f))
+    return `${f}:${s.size}:${s.mtimeMs}`
+  } catch {
+    return ''
   }
 }
 

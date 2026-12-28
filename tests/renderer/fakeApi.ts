@@ -225,6 +225,7 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
     sendDiscordMessage: vi.fn(async () => ({ ok: true as const })),
     getFriendProfile: vi.fn(async () => null),
     getFriendPage: vi.fn(async () => null),
+    refreshFriends: vi.fn(async () => undefined),
     setDiscordSettings: vi.fn(async (p) => ({ ...discordView.settings, ...p })),
     setChosenPlatform: vi.fn(async () => undefined),
     getActivities: vi.fn(async () => []),

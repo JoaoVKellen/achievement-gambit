@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AccountId, FriendProfile, FriendView } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { accentPalette, sectionLayout, type SectionKey } from '../../../shared/profileCustom'
@@ -51,6 +51,36 @@ export function FriendProfileScreen({ friend, onBack, onChat }: { friend: Friend
       .then(([profile, page]) => { if (live) setState({ profile, page }) })
     return () => { live = false }
   }, [friend.id, attempt])
+  // com o perfil aberto: o que o amigo muda troca-se no sítio, sem voltar a "A carregar"
+  const shown = useRef(state)
+  shown.current = state
+  useEffect(() => {
+    let live = true
+    let busy = false
+    const update = async (again = false): Promise<void> => {
+      if (busy || !shown.current) return
+      busy = true
+      try {
+        const profile = await api().getFriendProfile(friend.id)
+        const old = shown.current
+        if (!live || !old || (!again && JSON.stringify(profile) === JSON.stringify(old.profile))) return
+        const page = again || profile?.pageAt !== old.profile?.pageAt || !old.page ? await api().getFriendPage(friend.id) : old.page
+        if (live) setState({ profile, page })
+      } catch {
+        // sem ligação: fica o que já se via
+      } finally {
+        busy = false
+      }
+    }
+    const off = api().onDataChanged(() => void update())
+    // uma imagem grande ainda não tinha chegado
+    const late = setInterval(() => { if (shown.current?.page?.images) void update(true) }, 15_000)
+    return () => {
+      live = false
+      off()
+      clearInterval(late)
+    }
+  }, [friend.id])
 
   const back = (
     <button type="button" onClick={onBack} style={{ ...btn(t), alignSelf: 'flex-start' }}>← Amigos</button>

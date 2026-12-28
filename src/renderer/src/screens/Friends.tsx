@@ -149,6 +149,19 @@ export function Friends({ openId = null }: { openId?: string | null } = {}): JSX
     }, 30_000)
     return () => clearInterval(id)
   }, [reload])
+  const connected = view?.status === 'ligado'
+  useEffect(() => {
+    if (!connected) return
+    // com os amigos à vista (lista ou perfil), o que eles mudam aparece em segundos
+    const ask = (): void => { if (document.visibilityState !== 'hidden') void api().refreshFriends().catch(() => undefined) }
+    ask()
+    const id = setInterval(ask, 15_000)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', ask)
+    }
+  }, [connected])
   if (!view) return <Screen><PageTitle>Amigos</PageTitle></Screen>
   const friend = open ? view.friends.find((f) => f.id === open.id) : undefined
   // "Ver perfil": o perfil inteiro do amigo, no lugar da lista

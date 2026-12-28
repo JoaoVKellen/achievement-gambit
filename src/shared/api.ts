@@ -1223,6 +1223,8 @@ export interface OuroxApi {
   discordDisconnect(): Promise<DiscordView>
   getDiscordChat(friendId: string): Promise<ChatMessage[]>
   sendDiscordMessage(friendId: string, text: string): Promise<SendMessageResult>
+  /** com os amigos à vista: volta já a ler os perfis deles; se algo mudou, avisa com onDataChanged */
+  refreshFriends(): Promise<void>
   getFriendProfile(friendId: string): Promise<FriendProfile | null>
   /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Ourox ou não partilhar. Falha se o servidor não responder */
   getFriendPage(friendId: string): Promise<FriendPage | null>
@@ -1424,6 +1426,8 @@ export interface FriendProfile {
   look?: FriendLook | null
   /** milissegundos */
   updatedAt: number
+  /** quando a página do perfil mudou pela última vez (milissegundos); falta nos perfis que ainda não a enviaram */
+  pageAt?: number | null
 }
 
 export interface FriendView {
@@ -1567,6 +1571,7 @@ export const INVOKE_METHODS = [
   'sendDiscordMessage',
   'getFriendProfile',
   'getFriendPage',
+  'refreshFriends',
   'setDiscordSettings',
   'setChosenPlatform',
   'getActivities',
