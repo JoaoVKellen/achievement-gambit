@@ -18,7 +18,7 @@ const recent = [
 
 function setup(over: Parameters<typeof installFakeApi>[0] = {}, padKind: 'xbox' | 'playstation' | 'switch' = 'xbox', connected = true, deck = false) {
   const api = installFakeApi({
-    getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }),
+    getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }),
     getLibrary: async () => recent,
     ...over
   })

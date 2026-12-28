@@ -1,6 +1,7 @@
 import { rad } from '../glass'
 import { useEffect, useRef, useState } from 'react'
-import type { GameCard, NewsItem } from '../../../shared/api'
+import type { ElsewhereView, GameCard, NewsItem } from '../../../shared/api'
+import { installedHere, withElsewhere } from '../elsewhere'
 import { fmtDay, fmtHours } from '../format'
 import { actionLabel, mainPlatform } from '../launch'
 import { useAmbientArt } from '../ambient'
@@ -12,12 +13,13 @@ import { PlayButton } from './PlayButton'
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
 
 export type HeroSlide =
-  | { kind: 'game'; game: GameCard }
+  /** from: o aparelho onde se abriu, se foi noutro */
+  | { kind: 'game'; game: GameCard; from: string | null }
   | { kind: 'news'; news: NewsItem }
 
-/** Últimos jogos jogados, com a notícia mais recente intercalada depois do primeiro. */
-export function heroSlides(recent: GameCard[], news: NewsItem[]): HeroSlide[] {
-  const games: HeroSlide[] = recent.slice(0, 3).map((game) => ({ kind: 'game', game }))
+/** Últimos jogos jogados (o que se abriu noutro aparelho nunca falta), com a notícia mais recente intercalada depois do primeiro. */
+export function heroSlides(recent: GameCard[], news: NewsItem[], elsewhere: ElsewhereView | null = null): HeroSlide[] {
+  const games: HeroSlide[] = withElsewhere(recent, elsewhere, 3).map((game) => ({ kind: 'game', game, from: elsewhere?.game.id === game.id ? elsewhere.device : null }))
   const extra: HeroSlide[] = news.slice(0, 2).map((n) => ({ kind: 'news', news: n }))
   const out: HeroSlide[] = []
   games.forEach((g, i) => { out.push(g); if (extra[i]) out.push(extra[i]) })
@@ -89,9 +91,9 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
   if (s.kind === 'game') {
     const g = s.game
     const p = mainPlatform(g)
-    tag = `ÚLTIMO JOGADO${p ? ` · ${PLATFORM_NAMES[p].toUpperCase()}` : ''}`
+    tag = `${s.from ? `ÚLTIMO JOGO EM ${s.from.toUpperCase()}` : 'ÚLTIMO JOGADO'}${p ? ` · ${PLATFORM_NAMES[p].toUpperCase()}` : ''}`
     title = g.name
-    const parts = [fmtHours(g.hoursPlayed)]
+    const parts = s.from ? [installedHere(g), fmtHours(g.hoursPlayed)] : [fmtHours(g.hoursPlayed)]
     if (g.achievementsTotal > 0) parts.push(`${g.achievementsUnlocked} de ${g.achievementsTotal} conquistas`)
     if (g.lastPlayedAt) parts.push(`jogado ${fmtDay(g.lastPlayedAt).toLowerCase()}`)
     line = parts.join(' · ')

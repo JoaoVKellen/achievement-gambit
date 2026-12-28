@@ -113,7 +113,7 @@ export const devices: DevicesView = { available: true, linked: false, sameLook: 
 const mobile: MobileView = { available: true, devices: [], full: false, pairing: null, problem: null }
 
 export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
-  const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], profile }
+  const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }
   const api: OuroxApi = {
     getHome: vi.fn(async () => home),
     getDevices: vi.fn(async () => devices),

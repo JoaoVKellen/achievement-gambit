@@ -32,7 +32,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []
   const openNews = (n: NewsItem): void => { void api().openNews(n.steamAppId, n.id).catch(() => undefined) }
-  const slides = heroSlides(data.recentGames, items)
+  const slides = heroSlides(data.recentGames, items, data.elsewhere)
   const pieces: Record<HomePiece, ReactNode> = {
     desafios: <Challenges data={challenges.data} onOpenBacklog={onOpenBacklog} />,
     continuar: (

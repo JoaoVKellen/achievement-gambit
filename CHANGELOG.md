@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.30.1
+
+- Com o PC e a Steam Deck ligados, o Início mostra o último jogo que abriste no outro aparelho e diz se está instalado neste. Continuas com Jogar ou Instalar, também no Big Picture.
+
 ## 0.30.0
 
 - Seis temas novos mudam o Ourox inteiro, do menu à disposição do Início: Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro. Estão em Definições › Aparência, e as bordas desenhadas servem em qualquer tema.

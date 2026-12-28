@@ -559,6 +559,16 @@ describe('tema e definições', () => {
   })
 })
 
+it('o Início recebe os nomes dos aparelhos ligados, para dizer onde se abriu o último jogo', async () => {
+  const id = repo.upsertGame(db, { name: 'Celeste', coverUrl: null, preferredPlatform: null, exePath: null, installed: false })
+  const at = Math.floor(Date.now() / 1000) - 7200
+  repo.endSession(db, repo.startSession(db, id, at), at + 60)
+  db.prepare("UPDATE sessions SET device = 'deck1', remote_id = 1 WHERE game_id = ?").run(id)
+  const linked = createHandlers({ ...deps, devices: { names: () => new Map([['deck1', 'steamdeck']]) } as unknown as IpcDeps['devices'] })
+  expect((await linked.getHome()).elsewhere).toMatchObject({ device: 'steamdeck', game: { name: 'Celeste', installed: false } })
+  expect((await h.getHome()).elsewhere).toBeNull()
+})
+
 describe('play e install', () => {
   it('play usa a preferida e vigia a pasta', async () => {
     expect(await h.play(gameId)).toEqual({ ok: true })
