@@ -123,6 +123,7 @@ export const WALL_GLASS = glow('#1A1C22', 0.3, 0.24, 0.16)
 export const withAccent = (th: Theme, amb: AmbientPalette): Theme => withAmbient(th, amb)
 
 const INK = '#14110B'
+const inkOn = (c: string): string => (contrast(c, INK) > contrast(c, '#FFFFFF') ? INK : '#FFFFFF')
 
 /** Cor da app escolhida em Definições › Aparência: clara nos temas escuros, escura nos claros. */
 function withAppAccent(th: Theme, key: AccentKey): Theme {
@@ -130,7 +131,7 @@ function withAppAccent(th: Theme, key: AccentKey): Theme {
   const c = th.dark ? ACCENTS[key].dark : ACCENTS[key].light
   return {
     ...th,
-    accentText: c, accentBtn: c, onAccent: contrast(c, INK) > contrast(c, '#FFFFFF') ? INK : '#FFFFFF',
+    accentText: c, accentBtn: c, onAccent: inkOn(c),
     accentBright: ACCENTS[key].dark, accentSoft: rgba(c, th.dark ? 0.16 : 0.12), ring: c,
     wall: th.solid ? th.wall : tintedGlow(th.bg, c, th.dark ? 0.16 : 0.10, th.dark ? 0.10 : 0.08)
   }
@@ -180,7 +181,8 @@ function paletteTheme(p: Palette, solid: boolean, flow: boolean): Theme {
   const dark = p.mode === 'escuro'
   return {
     ...(dark ? darkBase : lightBase), solid, flow,
-    bg: p.bg, side: p.side, surface: p.surface, text: p.text, sub: p.sub, edge: p.edge, line: p.line, wall: p.bg,
+    bg: p.bg, side: p.side, surface: p.surface, text: p.text, sub: p.sub, edge: p.edge, line: p.line, wall: p.wall ?? p.bg,
+    ...(p.accent && { accentText: p.accent.text, accentBtn: p.accent.btn, onAccent: inkOn(p.accent.btn), accentBright: p.accent.bright, accentSoft: rgba(p.accent.text, dark ? 0.16 : 0.12), ring: p.accent.text }),
     fill: rgba(p.text, 0.09), sep: rgba(p.text, dark ? 0.10 : 0.22),
     glass: solid ? p.surface : `linear-gradient(160deg, ${rgba(p.field, 0.72)} 0%, ${rgba(p.surface, 0.66)} 100%)`,
     glassStrong: solid ? p.field : `linear-gradient(160deg, ${rgba(p.field, 0.90)} 0%, ${rgba(p.surface, 0.84)} 100%)`,

@@ -263,7 +263,7 @@ export function StoreChoice({
       style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}
     >
       <div
-        ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher a loja para ${verb} ${game.name}`}
+        className="ag-pane" ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher a loja para ${verb} ${game.name}`}
         style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: rad(20), display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div>
@@ -322,7 +322,7 @@ export function EmulatorChoice({
       style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }}
     >
       <div
-        ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher o emulador para jogar ${game.name}`}
+        className="ag-pane" ref={pop} role="dialog" aria-modal="true" aria-label={`Escolher o emulador para jogar ${game.name}`}
         style={{ ...glass(t, true), width: 380, maxWidth: 'calc(100vw - 48px)', padding: 22, borderRadius: rad(20), display: 'flex', flexDirection: 'column', gap: 14, color: t.text }}
       >
         <div>

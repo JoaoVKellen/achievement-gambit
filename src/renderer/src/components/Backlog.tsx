@@ -102,7 +102,7 @@ export function Backlog({ onOpenGame }: { onOpenGame: (id: number) => void }): J
         />
         <span style={{ fontSize: 12, color: t.sub }}>Horas ao teu ritmo em cada jogo; as conquistas raras contam a dobrar.</span>
       </div>
-      <div style={{ borderRadius: rad(20), overflow: 'hidden', ...glass(t) }}>
+      <div className="ag-pane" style={{ borderRadius: rad(20), overflow: 'hidden', ...glass(t) }}>
         {items.length === 0 ? (
           <Empty>Não há jogos a meio. Quando desbloqueares a primeira conquista de um jogo, ele aparece aqui até chegares aos 100%.</Empty>
         ) : (

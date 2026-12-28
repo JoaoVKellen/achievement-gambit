@@ -14,7 +14,7 @@ export function rowButton(t: Theme, kind: 'normal' | 'principal' | 'texto' = 'no
 /** Painel de linhas: cada filho é uma linha, com um traço fino entre elas. */
 export function Rows({ children, style }: { children: ReactNode; style?: CSSProperties }): JSX.Element {
   const t = useTheme()
-  return <div className="ag-rows" style={{ borderRadius: rad(16), overflow: 'hidden', ...pane(t), ...style, '--ag-sep': t.sep } as CSSProperties}>{children}</div>
+  return <div className="ag-rows ag-pane fino" style={{ borderRadius: rad(16), overflow: 'hidden', ...pane(t), ...style, '--ag-sep': t.sep } as CSSProperties}>{children}</div>
 }
 
 /** Uma definição: nome e explicação à esquerda, controlo à direita; below fica por baixo, a toda a largura. */

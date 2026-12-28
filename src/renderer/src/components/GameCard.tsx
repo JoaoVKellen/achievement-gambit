@@ -68,7 +68,7 @@ export function GameCard({
           >
             {art && (
               <img
-                src={art} alt="" data-testid="card-art" onError={() => setArtFailed(true)}
+                src={art} alt="" data-testid="card-art" className="ag-art" onError={() => setArtFailed(true)}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
               />
             )}

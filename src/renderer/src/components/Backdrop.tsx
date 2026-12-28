@@ -1,4 +1,4 @@
-import type { BackdropKey } from '../../../shared/appStyle'
+import type { BackdropKey, SkinKey } from '../../../shared/appStyle'
 import { useTheme } from '../theme'
 
 /** Só transform e opacity mudam, para o movimento correr na placa gráfica sem voltar a desenhar a janela. */
@@ -17,12 +17,28 @@ const CSS = `
 .bd-ceu{position:absolute;inset:0}
 .bd-ceu.b{animation:bdPisca 6s ease-in-out infinite alternate}
 @keyframes bdPisca{from{opacity:.25}to{opacity:.8}}
+.bd-ruido{position:absolute;left:0;right:0;top:0;height:44px;opacity:.35;background:repeating-linear-gradient(0deg,rgba(255,255,255,.5) 0 2px,transparent 2px 5px,rgba(255,255,255,.22) 5px 6px,transparent 6px 11px);animation:bdRuido 9s linear infinite}
+@keyframes bdRuido{from{transform:translateY(-60px)}to{transform:translateY(105vh)}}
 @media (prefers-reduced-motion:reduce){.bd *{animation:none!important}}
 `
 const WAVE = (y: number, h: number): string => `M0 ${y} C240 ${y - h} 480 ${y + h} 720 ${y} S1200 ${y - h} 1440 ${y} S1920 ${y + h} 2160 ${y} S2640 ${y - h} 2880 ${y} V700 H0Z`
 
+/** Um azulejo de 120 px; repetido, os cantos fazem círculos inteiros. */
+const TILE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path fill="#F7FAFE" d="M0 0h120v120H0z"/><g fill="none" stroke="#1D4FA3" stroke-width="5"><circle r="46"/><circle cx="120" r="46"/><circle cy="120" r="46"/><circle cx="120" cy="120" r="46"/></g><g fill="#5C88CC"><circle r="30"/><circle cx="120" r="30"/><circle cy="120" r="30"/><circle cx="120" cy="120" r="30"/></g><path fill="#1D4FA3" d="M60 14Q74 38 60 60Q46 38 60 14ZM60 106Q74 82 60 60Q46 82 60 106ZM14 60Q38 74 60 60Q38 46 14 60ZM106 60Q82 74 60 60Q82 46 106 60Z"/><g fill="#F0B429"><circle cx="60" cy="60" r="9"/><circle r="11"/><circle cx="120" r="11"/><circle cy="120" r="11"/><circle cx="120" cy="120" r="11"/></g><path fill="none" stroke="#B9C9E0" stroke-width="2" d="M0 0h120v120H0z"/></svg>')}`
+
+/** O livro do Grimório: duas páginas abertas sobre a capa de couro. */
+function Book(): JSX.Element {
+  const page = (dir: string): string => `linear-gradient(${dir},#C9A162 0,#E3C98F 7%,#EDD9AC 20%,#EDD9AC 90%,#D8BC83 100%)`
+  return (
+    <div style={{ position: 'absolute', inset: '62px 26px 12px', display: 'flex', borderRadius: 8, boxShadow: '0 0 0 8px #4A2115,0 10px 30px rgba(0,0,0,.6)' }}>
+      <div style={{ flex: 1, background: page('270deg'), borderRadius: '6px 0 0 6px' }} />
+      <div style={{ flex: 1, background: page('90deg'), borderRadius: '0 6px 6px 0' }} />
+    </div>
+  )
+}
+
 /** Fundo vivo por trás de toda a janela (Definições › Aparência › Fundo), na cor da app. */
-export function Backdrop({ kind }: { kind: BackdropKey }): JSX.Element | null {
+export function Backdrop({ kind, skin = null }: { kind: BackdropKey; skin?: SkinKey | null }): JSX.Element | null {
   const t = useTheme()
   if (kind === 'nenhum') return null
   const c = t.dark ? t.accentBright : t.accentText
@@ -57,6 +73,31 @@ export function Backdrop({ kind }: { kind: BackdropKey }): JSX.Element | null {
       )}
       {kind === 'pontos' && (
         <div className="bd-ceu" style={{ opacity: 0.14, background: `radial-gradient(circle,${t.text} 0 26%,transparent 28%) 0 0/16px 16px`, WebkitMaskImage: 'linear-gradient(115deg,transparent 35%,#000)', maskImage: 'linear-gradient(115deg,transparent 35%,#000)' }} />
+      )}
+      {/* no tema dele a parede fica cheia de cor; com outros temas o texto assenta nela, por isso fica ao de leve */}
+      {kind === 'azulejos' && <div className="bd-ceu" style={{ opacity: skin === 'azulejo' ? 1 : 0.1, background: `url("${TILE}") 0 0/110px` }} />}
+      {kind === 'colagem' && (
+        <>
+          <div className="bd-ceu" style={{ opacity: 0.16, background: `radial-gradient(circle,${t.text} 0 1.5px,transparent 2px) 0 0/8px 8px` }} />
+          <div className="bd-ceu" style={{ opacity: skin === 'fanzine' ? 1 : 0.25, background: skin === 'fanzine' ? '#FF2E7E' : c, clipPath: 'polygon(100% 0,82% 0,90% 34%,84% 62%,100% 74%)' }} />
+        </>
+      )}
+      {kind === 'livro' && (skin === 'grimorio' ? <Book /> : (
+        <div className="bd-ceu" style={{ opacity: 0.5, background: `linear-gradient(90deg,transparent 44%,${t.side} 50%,transparent 56%)` }} />
+      ))}
+      {kind === 'fita' && (
+        <>
+          <div className="bd-ceu" style={{ background: 'repeating-linear-gradient(transparent 0 3px,rgba(0,0,40,.16) 3px 5px)' }} />
+          <div className="bd-ruido" />
+        </>
+      )}
+      {kind === 'linhas' && (
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style={{ height: '100%', opacity: t.dark ? 0.22 : 0.16 }}>
+          <g fill="none" strokeWidth="14" strokeLinejoin="round">
+            <path d="M-20 700 H420 L640 480 H1460" stroke="#0F6FC5" /><path d="M260 920 V620 L560 320 V-20" stroke="#14804A" /><path d="M-20 260 H820 L1180 620 V920" stroke="#C92A23" /><path d="M1460 180 H1080 L700 560 V920" stroke="#C47A10" />
+          </g>
+          <g fill={t.bg} stroke={t.text} strokeWidth="7"><circle cx="420" cy="480" r="15" /><circle cx="560" cy="260" r="15" /><circle cx="1040" cy="480" r="15" /><circle cx="700" cy="560" r="15" /><circle cx="1180" cy="480" r="15" /></g>
+        </svg>
       )}
       {kind === 'ecra' && (
         <div className="bd-ceu" style={{ background: `repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,${t.dark ? 0.3 : 0.07}) 3px 5px),radial-gradient(ellipse at 50% 40%,${t.accentSoft},transparent 65%)` }} />

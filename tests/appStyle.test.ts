@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENTS, ACCENT_NAMES, CODE_LISTS, DEFAULT_APP_STYLE, PALETTES, PALETTE_NAMES, activePalette, applyTheme, applyThemeCode, checkAppStyle, parseAppStyle, styleOf, themeCode, token
+  ACCENTS, ACCENT_NAMES, CODE_LISTS, DEFAULT_APP_STYLE, PALETTES, PALETTE_NAMES, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, parseAppStyle, styleOf, themeCode, token
 } from '../src/shared/appStyle'
 import { DEFAULT_APPEARANCE, makeTheme } from '../src/renderer/src/theme'
 import { styledBounds } from '../src/main/notify/feed'
@@ -52,6 +52,22 @@ describe('personalização da app', () => {
     }
     const claro = { ...DEFAULT_APPEARANCE, mode: 'claro' as const, lightTone: 'pedra' }
     expect(applyThemeCode(DEFAULT_APPEARANCE, themeCode(claro))).toMatchObject({ mode: 'claro', lightTone: 'pedra' })
+  })
+
+  it('sem borda o código fica como nas versões anteriores, e um perfil antigo sem bordas continua a servir', () => {
+    expect(themeCode(DEFAULT_APPEARANCE).split('-')).toHaveLength(11)
+    expect(themeCode(applyTheme(DEFAULT_APPEARANCE, 'metro')).endsWith('-MET')).toBe(true)
+    const { border: _, ...old } = DEFAULT_APP_STYLE
+    expect(checkAppStyle(old)).toEqual(DEFAULT_APP_STYLE)
+    expect(checkAppStyle({ ...DEFAULT_APP_STYLE, border: 'corda' })).toBeNull()
+  })
+
+  it('só os temas radicais mandam na disposição, e a lua/sol tira-a', () => {
+    const metro = applyTheme(DEFAULT_APPEARANCE, 'metro')
+    expect(activeSkin(metro)).toBe('metro')
+    expect(activeSkin({ ...metro, mode: 'escuro' })).toBeNull()
+    expect(activeSkin(applyTheme(DEFAULT_APPEARANCE, 'neon'))).toBeNull()
+    expect(styleOf(applyTheme(metro, 'neon')).border).toBe('nenhuma')
   })
 
   it('códigos estragados são recusados inteiros', () => {
