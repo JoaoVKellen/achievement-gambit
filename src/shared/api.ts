@@ -506,6 +506,15 @@ export interface HomeView {
   closest: AchievementView[]
   /** Neste dia: o que aconteceu neste dia do ano, em anos anteriores */
   onThisDay: OnThisDayItem[]
+  /** Continuar noutro aparelho: o último jogo aberto num dos aparelhos ligados, enquanto não se continua neste */
+  elsewhere: ElsewhereView | null
+}
+
+export interface ElsewhereView {
+  /** installed diz se está instalado neste aparelho */
+  game: GameCard
+  /** nome do aparelho onde se abriu */
+  device: string
 }
 
 /** complete: o jogo chegou aos 100% nesse dia; first: a primeira sessão; unlock: a conquista mais rara do dia */
