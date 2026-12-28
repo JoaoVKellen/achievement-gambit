@@ -15,6 +15,7 @@ const withCustom = (c: Partial<ProfileCustom>, extra: Parameters<typeof installF
 const all = { hidden: [], optIn: [...OPT_IN_SECTIONS] }
 const edit = async (): Promise<HTMLElement> => {
   fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Aspeto' }))
   return screen.getByRole('complementary', { name: 'Editor do perfil' })
 }
 const lastSaved = (api: ReturnType<typeof installFakeApi>): ProfileCustom => vi.mocked(api.setProfileCustom).mock.calls.at(-1)![0]

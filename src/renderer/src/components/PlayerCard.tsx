@@ -33,6 +33,8 @@ export interface CardData {
   complete: number
   avatarUrl: string | null
   banner: BannerView
+  /** o banner desenhado, quando há um */
+  scene?: string | null
   custom: Pick<ProfileCustom, 'nameFont' | 'bannerY'>
 }
 
@@ -81,7 +83,7 @@ async function draw(canvas: HTMLCanvasElement, d: CardData, live: () => boolean)
   // uma imagem de outro site impedia de guardar o cartão: a foto vem já lida pela app
   const avatarSrc = d.avatarUrl && /^https:/.test(d.avatarUrl) ? await api().readAvatar(d.avatarUrl).catch(() => null) : d.avatarUrl
   const [banner, avatar, medalImg] = await Promise.all([
-    loadImage(d.banner.kind === 'file' ? d.banner.url : bannerSrc(d.banner.key)), loadImage(avatarSrc), loadImage(medal && medalSrc(medal.medal as string)),
+    loadImage(d.scene ?? (d.banner.kind === 'file' ? d.banner.url : bannerSrc(d.banner.key))), loadImage(avatarSrc), loadImage(medal && medalSrc(medal.medal as string)),
     document.fonts?.load(`${nameFont.fontWeight} 56px ${nameFont.fontFamily}`, d.name).catch(() => undefined)
   ])
   if (!live()) return

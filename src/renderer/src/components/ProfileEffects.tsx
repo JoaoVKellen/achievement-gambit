@@ -1,3 +1,4 @@
+import { SHAPE_CLIP, type ShapeKey } from '../../../shared/cosmetics'
 import type { AvatarFrame, BannerEffect } from '../../../shared/profileCustom'
 
 /** Efeitos do perfil: o que cai no banner e o que anda à volta da foto. Só CSS, para não pesar. */
@@ -45,13 +46,15 @@ export function BannerFx({ fx }: { fx: BannerEffect }): JSX.Element | null {
 }
 
 /** O anel da foto, com os satélites (Órbita) ou os chifres (Chifres de ouro). `size` é o lado do anel em px. */
-export function FrameRing({ frame, look, size }: { frame: AvatarFrame; look: { background: string; spin: boolean; seconds?: number }; size: number }): JSX.Element {
+export function FrameRing({ frame, look, size, shape = 'circulo' }: { frame: AvatarFrame; look: { background: string; spin: boolean; seconds?: number }; size: number; shape?: ShapeKey }): JSX.Element {
+  const clip = SHAPE_CLIP[shape]
+  const ring = <span className={look.spin ? 'pf-spin' : undefined} style={{ position: 'absolute', inset: clip ? '-25%' : 0, borderRadius: '50%', background: look.background, animationDuration: look.seconds ? `${look.seconds}s` : undefined }} />
   const dot = (s: number, seconds: number, c: string, back: boolean): JSX.Element => (
     <span className="pf-orb" style={{ ['--s' as string]: `${Math.max(3, size * s)}px`, ['--d' as string]: `${seconds}s`, ['--c' as string]: c, animationDirection: back ? 'reverse' : undefined }} />
   )
   return (
     <span aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
-      <span className={look.spin ? 'pf-spin' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: look.background, animationDuration: look.seconds ? `${look.seconds}s` : undefined }} />
+      {clip ? <span style={{ position: 'absolute', inset: 0, overflow: 'hidden', clipPath: clip }}>{ring}</span> : ring}
       {frame === 'orbita' && <>{dot(0.09, 4, '#8CA9FF', false)}{dot(0.065, 6.5, '#D59BF2', true)}</>}
       {frame === 'chifres' && (
         <svg viewBox="0 0 130 70" style={{ position: 'absolute', left: '-17.7%', top: '-31%', width: '135.4%', height: '73%' }}>

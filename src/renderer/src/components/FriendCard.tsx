@@ -1,21 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import type { FriendProfile, FriendStatus, FriendView } from '../../../shared/api'
+import type { FriendProfile, FriendStatus, FriendView, ReactionKind, ReactionResult } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
-import { DEFAULT_PROFILE_CUSTOM, accentPalette } from '../../../shared/profileCustom'
 import { api } from '../data'
-import { fmtNum } from '../format'
-import { rad } from '../glass'
-import { Avatar, Tag, TitleText } from '../look'
-import { bannerImage } from '../screens/Profile'
-import { ThemeContext, useTheme, withAccent } from '../theme'
-import { BANNER_GRADIENTS, EDITOR_CSS, frameLook } from './ProfileEditor'
-import { BannerFx, FrameRing } from './ProfileEffects'
-import { NAME_STYLE } from './ProfileHead'
+import { ArtOwner } from './Cosmetics'
+import { CARD_WIDTH as WIDTH, ProfileCard } from './ProfileCard'
 
 export const STATUS_LABEL: Record<FriendStatus, string> = { online: 'Online', idle: 'Ausente', dnd: 'Não incomodar', offline: 'Offline' }
 
-const WIDTH = 320
 const GAP = 12
 /** o rato tem de parar um bocado em cima do amigo: a passar pela lista não abre nada */
 export const OPEN_MS = 350
@@ -32,57 +24,27 @@ function since(ms: number, now: number): string {
   return min < 60 ? `há ${min} min` : `há ${Math.floor(min / 60)} h ${min % 60} min`
 }
 
-function CardFace({ friend, info }: { friend: FriendView; info: CardInfo | undefined }): JSX.Element {
-  const base = useTheme()
-  const page = info?.page ?? null
-  const profile = info?.profile ?? null
-  const c = page?.custom ?? DEFAULT_PROFILE_CUSTOM
-  const accent = page ? accentPalette(c.accent) : null
-  const t = accent ? withAccent(base, accent) : base
-  const level = profile?.level ?? 0
-  const frame = frameLook(c.frame, t, level)
-  const name = page?.name ?? friend.name
-  const img = page ? bannerImage(page.banner) : null
-  const preset = page?.banner.kind === 'preset' ? BANNER_GRADIENTS[page.banner.key] : undefined
-  const dot = friend.status === 'online' ? t.green : friend.status === 'idle' ? t.gold : friend.status === 'dnd' ? t.warn : t.sub
-  // os números escondidos no perfil também não aparecem aqui: enquanto a página não chega, não se sabe e não se mostram
-  const stats = profile && info?.page !== undefined && !c.hidden.includes('numeros') ? profile.stats : null
+const REACT_ERROR: Record<Exclude<ReactionResult, 'ok'>, string> = {
+  limite: 'Já mandaste muitas reações a este amigo. Tenta daqui a uma hora.',
+  'sem-sessao': 'Liga o Discord para mandares reações.',
+  falhou: 'A reação não seguiu. Vê a ligação à internet.'
+}
+
+function CardFace({ friend, info, entering }: { friend: FriendView; info: CardInfo | undefined; entering: boolean }): JSX.Element {
+  const status = friend.playing ? `A jogar ${friend.playing.name} · ${since(friend.playing.since, Date.now())}` : STATUS_LABEL[friend.status]
+  const react = async (kind: ReactionKind): Promise<string | null> => {
+    const r = await api().sendReaction(friend.id, kind).catch((): ReactionResult => 'falhou')
+    return r === 'ok' ? `Enviado a ${info?.page?.name ?? friend.name}.` : REACT_ERROR[r]
+  }
   return (
-    <ThemeContext.Provider value={t}>
-      <style>{EDITOR_CSS}</style>
-      {friend.hasOurox && (
-        <div data-testid="friend-card-banner" style={{ position: 'relative', height: 104, overflow: 'hidden', background: preset ?? BANNER_GRADIENTS.ardosia }}>
-          {img && <img src={img} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${c.bannerY}%` }} />}
-          {c.bannerDark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${c.bannerDark / 100})` }} />}
-          {page && <BannerFx fx={c.bannerFx} />}
-        </div>
-      )}
-      <div style={{ position: 'relative', padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginTop: friend.hasOurox ? -34 : 16 }}>
-          <div style={{ position: 'relative', width: 72, height: 72, flex: '0 0 72px', borderRadius: '50%', padding: 3, boxSizing: 'border-box', background: t.surface, boxShadow: page ? frame.glow : 'none' }}>
-            {page && <FrameRing frame={c.frame} look={frame} size={72} />}
-            <div style={{ position: 'relative' }}><Avatar url={page?.avatarUrl ?? profile?.discordAvatarUrl ?? friend.avatarUrl} name={name} emblem={page?.emblem ?? null} size={66} /></div>
-          </div>
-          {profile && <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 700, color: t.accentText }}>Nível {level}</span>}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <strong style={{ fontSize: 20, lineHeight: 1.15, overflowWrap: 'anywhere', fontSynthesis: 'none', ...NAME_STYLE[c.nameFont] }}>{name}</strong>
-          {profile?.title && <TitleText text={profile.title} effect={page?.titleEffect ?? profile.titleEffect ?? ''} size={14} />}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, color: t.sub }}>
-          <span aria-hidden="true" style={{ width: 8, height: 8, flex: '0 0 8px', borderRadius: '50%', background: dot }} />
-          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{friend.playing ? `A jogar ${friend.playing.name} · ${since(friend.playing.since, Date.now())}` : STATUS_LABEL[friend.status]}</span>
-        </div>
-        {page && page.tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{page.tags.map((k) => <Tag key={k} k={k} />)}</div>}
-        {stats && (
-          <div style={{ display: 'flex', gap: 16, paddingTop: 10, borderTop: `1px solid ${t.sep}`, fontSize: 12, color: t.sub }}>
-            {([['jogos', stats.games], ['horas', Math.round(stats.hours)], ['conquistas', stats.achievements]] as const).map(([label, n]) => (
-              <span key={label}><strong style={{ fontSize: 14, color: t.text, fontVariantNumeric: 'tabular-nums' }}>{fmtNum(n)}</strong> {label}</span>
-            ))}
-          </div>
-        )}
-      </div>
-    </ThemeContext.Provider>
+    <ArtOwner.Provider value={friend.id}>
+      <ProfileCard
+        who={{ name: friend.name, avatarUrl: friend.avatarUrl, status, dot: friend.status, hasOurox: friend.hasOurox }}
+        // os números escondidos no perfil também não aparecem aqui: enquanto a página não chega, não se sabe e não se mostram
+        page={info?.page ?? null} profile={info?.profile ?? null} statsKnown={info?.page !== undefined}
+        entering={entering} onReact={friend.hasOurox && info?.page ? react : undefined}
+      />
+    </ArtOwner.Provider>
   )
 }
 
@@ -105,7 +67,6 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
   bind: (f: FriendView) => Pick<HTMLAttributes<HTMLElement>, 'onPointerEnter' | 'onPointerLeave' | 'onPointerDown'>
   card: JSX.Element | null
 } {
-  const t = useTheme()
   const [open, setOpen] = useState<{ id: string; anchor: HTMLElement } | null>(null)
   const [, redraw] = useState(0)
   const [at, setAt] = useState<{ left: number; top: number } | null>(null)
@@ -113,7 +74,7 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
   const openTimer = useRef(0)
   const closeTimer = useRef(0)
   const live = useRef(true)
-  const box = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
 
   const hide = useCallback(() => {
     window.clearTimeout(closeTimer.current)
@@ -207,13 +168,15 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
   })
 
   const card = open && friend ? createPortal(
-    <button
-      key={friend.id} ref={box} type="button" tabIndex={-1} data-testid="friend-card" className="ag-scrim" aria-label={`Cartão de ${friend.name}: abrir perfil`}
+    // carregar no cartão abre o perfil; os botões dele (reações, virar) não passam daqui
+    <div
+      key={friend.id} ref={box} data-testid="friend-card" className="ag-scrim" role="group" aria-label={`Cartão de ${friend.name}: carrega para abrir o perfil`}
       onClick={() => { close(); onProfile(friend.id) }}
-      style={{ position: 'fixed', zIndex: 55, left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden', width: WIDTH, boxSizing: 'border-box', padding: 0, overflow: 'hidden', textAlign: 'left', borderRadius: rad(16), border: `1px solid ${t.edge}`, background: t.surface, color: t.text, font: 'inherit', boxShadow: '0 18px 44px rgba(8,10,20,.42)', cursor: 'pointer' }}
+      style={{ position: 'fixed', zIndex: 55, left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden', width: WIDTH, cursor: 'pointer' }}
     >
-      <CardFace friend={friend} info={seen.current.get(friend.id)} />
-    </button>,
+      {/* a entrada espera pela página, que é quem diz qual é */}
+      <CardFace key={seen.current.get(friend.id)?.page ? 'pronto' : 'a-chegar'} friend={friend} info={seen.current.get(friend.id)} entering />
+    </div>,
     open.anchor.closest('.ag-root') ?? document.body
   ) : null
   return { bind, card }

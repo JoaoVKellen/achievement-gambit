@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { secretSet, type SecretArtKind, type SecretSet } from '../../shared/cosmetics'
+import type { SecretInfo } from '../../shared/api'
+import { secretSet } from '../../shared/cosmetics'
 import { api } from './data'
 
 /** Imagens da cosmética. Só o PC as usa: a app do telemóvel não importa este ficheiro. */
@@ -15,9 +16,6 @@ export const borderSrc = (key: string): string | undefined => file('borda', key)
 export const fxSrc = (key: string): string | undefined => file('efeito', key)
 export const overSrc = (key: string): string | undefined => file('sobre', key)
 export const openingSrc = (key: string): string | undefined => file('abertura', key)
-
-export type SecretArt = Partial<Record<SecretArtKind, string>>
-export interface SecretInfo { set: SecretSet; art: SecretArt }
 
 const KEEP_MS = 5 * 60_000
 const seen = new Map<string, { at: number; info: Promise<SecretInfo | null> }>()

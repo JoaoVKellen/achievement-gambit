@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { MediaKind, ProfileView } from '../../../shared/api'
+import type { MediaKind, ProfilePageView, ProfileView } from '../../../shared/api'
 import {
-  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, ENTRANCES, HEADER_LAYOUTS, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
+  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, HEADER_LAYOUTS, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
   MAX_STICKERS, NAME_FONTS, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
-  type AvatarFrame, type Entrance, type ProfileCustom, type SectionKey
+  type AvatarFrame, type ProfileCustom, type SectionKey
 } from '../../../shared/profileCustom'
+import { NO_SCENE } from '../../../shared/cosmetics'
 import { BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
 import { EARNED_TAGS, TAG_GROUPS, isOpen, needText, type EarnedTag, type Unlockable } from '../../../shared/profileTags'
 import { api } from '../data'
@@ -17,7 +18,8 @@ import { useTheme, type Theme } from '../theme'
 import { IconImage, IconLock } from './Icons'
 import { Slider as SlidingPill } from './motion'
 import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
-import { EntranceFx, NAME_STYLE } from './ProfileHead'
+import { ArtTab, CardTab } from './ProfileArtEditor'
+import { NAME_STYLE } from './ProfileHead'
 import { TITLE_BAR_HEIGHT } from './TitleBar'
 
 export { BANNER_GRADIENTS, frameLook, levelMetal } from '../profileFrames'
@@ -42,7 +44,7 @@ export function readAsBase64(file: File): Promise<string> {
   })
 }
 
-function selected(t: Theme, on: boolean): CSSProperties {
+export function selected(t: Theme, on: boolean): CSSProperties {
   return { border: `1px solid ${on ? t.ring : t.sep}`, background: on ? t.accentSoft : 'transparent' }
 }
 
@@ -57,7 +59,7 @@ function Need({ x, locked, text }: { x: Unlockable; locked: boolean; text?: stri
 }
 
 /** Escolha única em botões, duas por linha. */
-function Choices<T extends string>({ label, value, options, onPick }: {
+export function Choices<T extends string>({ label, value, options, onPick }: {
   label: string; value: T; options: { key: T; name: string; how?: string; style?: CSSProperties }[]; onPick: (v: T) => void
 }): JSX.Element {
   const t = useTheme()
@@ -103,7 +105,7 @@ function StickerPicker({ data, custom, onCustom }: Pick<EditorProps, 'data' | 'c
   )
 }
 
-function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): JSX.Element {
+export function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): JSX.Element {
   const t = useTheme()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -146,6 +148,8 @@ function Slider({ label, value, min, max, unit, disabled = false, onChange }: {
 }
 
 const TABS = [
+  { key: 'arte', name: 'Arte' },
+  { key: 'cartao', name: 'Cartão' },
   { key: 'aspeto', name: 'Aspeto' },
   { key: 'titulo', name: 'Título' },
   { key: 'etiquetas', name: 'Etiquetas' },
@@ -165,6 +169,8 @@ export interface EditorProps {
   upload: (kind: MediaKind, f: File) => void
   /** tira a imagem própria (o fundo volta a "Arte do jogo") */
   removeMedia: (kind: MediaKind) => void
+  /** as secções do perfil, para a amostra do cartão */
+  page: ProfilePageView | null
   /** arte do jogo favorito, para a amostra "Do jogo" */
   gameArt: string | null
   /** separador com que abre */
@@ -175,7 +181,7 @@ export interface EditorProps {
 /** Editor do perfil (v14): painel à direita, com o perfil à vista ao lado. */
 export function ProfileEditor(p: EditorProps): JSX.Element {
   const t = useTheme()
-  const [tab, setTab] = useState<EditorTab>(p.startTab ?? 'aspeto')
+  const [tab, setTab] = useState<EditorTab>(p.startTab ?? 'arte')
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const onTabKey = (e: React.KeyboardEvent, i: number): void => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -204,7 +210,7 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
               <button
                 key={x.key} ref={(el) => { tabs.current[i] = el }} type="button" role="tab" id={`pf-tab-${x.key}`} aria-selected={on} aria-controls="pf-tabpanel"
                 tabIndex={on ? 0 : -1} onClick={() => setTab(x.key)} onKeyDown={(e) => onTabKey(e, i)}
-                style={{ position: 'relative', flex: 1, height: 30, border: 0, borderRadius: rad(8), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? t.onAccent : t.sub }}
+                style={{ position: 'relative', flex: '1 1 auto', height: 30, padding: '0 4px', border: 0, borderRadius: rad(8), font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: 'transparent', color: on ? t.onAccent : t.sub }}
               >
                 {x.name}
               </button>
@@ -213,6 +219,8 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
         </div>
         <div id="pf-tabpanel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`} className="ag-scroll"
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+          {tab === 'arte' && <ArtTab {...p} />}
+          {tab === 'cartao' && <CardTab {...p} />}
           {tab === 'aspeto' && <LookTab {...p} />}
           {tab === 'titulo' && <TitleTab {...p} />}
           {tab === 'etiquetas' && <TagsTab {...p} />}
@@ -240,7 +248,11 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const isHex = custom.accent.startsWith('#')
-  const [preview, setPreview] = useState<{ kind: Entrance; n: number }>({ kind: 'nenhuma', n: 0 })
+  /** escolher um banner destes tira o desenhado, que ficava por cima */
+  const pickPlain = (then: () => void): void => {
+    if (custom.scene !== NO_SCENE) set({ scene: NO_SCENE })
+    then()
+  }
   const swatch = (on: boolean): CSSProperties => ({
     width: 34, height: 34, padding: 0, borderRadius: '50%', cursor: 'pointer', border: 0,
     boxShadow: on ? `0 0 0 2px ${t.bg}, 0 0 0 4px ${t.ring}` : `inset 0 0 0 1px ${t.edge}`
@@ -302,13 +314,13 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
         )}
       </Block>
 
-      <Block title="Banner" hint="PNG, JPG, WebP ou GIF animado, até 8 MB. Arrasta o banner para o enquadrar.">
+      <Block title="Banner" hint={custom.scene === NO_SCENE ? 'PNG, JPG, WebP ou GIF animado, até 8 MB. Arrasta o banner para o enquadrar.' : 'Tens um banner desenhado (separador Arte). Escolher um destes tira-o.'}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {BANNER_PRESETS.map((b) => {
-            const on = data.banner.kind === 'preset' && data.banner.key === b.key
+            const on = custom.scene === NO_SCENE && data.banner.kind === 'preset' && data.banner.key === b.key
             const src = bannerSrc(b.key)
             return (
-              <button key={b.key} type="button" aria-pressed={on} onClick={() => run(api().setBannerPreset(b.key), 'o banner')}
+              <button key={b.key} type="button" aria-pressed={on} onClick={() => pickPlain(() => run(api().setBannerPreset(b.key), 'o banner'))}
                 style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 5, borderRadius: rad(12), ...selected(t, on), color: t.text, font: 'inherit', cursor: 'pointer' }}>
                 <span aria-hidden="true" style={{ display: 'block', width: '100%', height: 44, borderRadius: rad(8), background: src ? `center / cover no-repeat url(${src})` : BANNER_GRADIENTS[b.key] }} />
                 <span style={{ fontSize: 12, padding: '0 2px 2px', textAlign: 'left' }}>{b.name}</span>
@@ -317,7 +329,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
           })}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <FileButton label="Carregar imagem ou GIF" ariaLabel="Banner: carregar imagem ou GIF" onFile={(f) => upload('banner', f)} />
+          <FileButton label="Carregar imagem ou GIF" ariaLabel="Banner: carregar imagem ou GIF" onFile={(f) => pickPlain(() => upload('banner', f))} />
           {data.banner.kind === 'file' && (
             <button type="button" onClick={() => removeMedia('banner')}
               style={{ height: 34, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
@@ -347,11 +359,6 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
 
       <Block title="Autocolantes" hint={`Os emblemas que já ganhaste, até ${MAX_STICKERS}. Depois arrasta-os no banner, ou usa as setas.`}>
         <StickerPicker data={data} custom={custom} onCustom={onCustom} />
-      </Block>
-
-      <Block title="Entrada" hint="O que os amigos veem ao abrir o teu perfil. Carrega outra vez para repetir.">
-        <Choices label="Entrada" value={custom.entrance} options={ENTRANCES} onPick={(entrance) => { set({ entrance }); setPreview((p) => ({ kind: entrance, n: p.n + 1 })) }} />
-        <EntranceFx key={preview.n} kind={preview.kind} />
       </Block>
 
       <Block title="Foto">

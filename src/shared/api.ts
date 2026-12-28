@@ -6,6 +6,7 @@ import type { AppStyle } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
+import type { PlateKey, SecretArtKind, SecretSet, ShapeKey, TintKey } from './cosmetics'
 import type { FriendPage } from './friendPage'
 import type { ConnectRetroResult, RetroView } from './retro'
 export type { AvatarFrame, PageBackground, ProfileCustom, SectionKey } from './profileCustom'
@@ -1243,6 +1244,20 @@ export interface OuroxApi {
   setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
   /** cor, fundo, moldura, banner, nome a mostrar e secções do perfil */
   setProfileCustom(c: ProfileCustom): Promise<void>
+  /** um conjunto com código; owner = id do amigo cujo perfil se está a ver, null = meu */
+  getSecretSet(key: string, owner: string | null): Promise<SecretInfo | null>
+  listSecretSets(): Promise<SecretListItem[]>
+  useCode(code: string): Promise<CodeResult>
+  sendReaction(friendId: string, kind: ReactionKind): Promise<ReactionResult>
+  /** as reações só vêm uma vez */
+  getPulse(): Promise<PulseView>
+  /** painel dos códigos; null para quem não é o dono do Ourox */
+  getOwnerPanel(): Promise<OwnerPanel | null>
+  /** devolve o texto do código, que não se volta a ver */
+  createCode(set: string, max: number): Promise<string>
+  cancelCode(id: string): Promise<void>
+  /** conteúdo do ficheiro de um conjunto (JSON) */
+  uploadSecretSet(json: string): Promise<void>
   /** as etiquetas novas já foram vistas no perfil */
   markTagsSeen(): Promise<void>
   /** atualização encontrada (a descarregar ou pronta), ou null */
@@ -1357,6 +1372,29 @@ export interface DiscordSettings {
 }
 
 /** Perfil Ourox de um amigo, como o servidor de perfis o guarda. */
+/** O que se vê de um amigo na lista de Amigos, além do nome (só com esta versão ou mais nova). */
+export interface FriendLook { plate: PlateKey; scene: string; shape: ShapeKey; tint: TintKey }
+
+/** Um conjunto que só abre com código, com as imagens dele (endereços data:). */
+export interface SecretInfo { set: SecretSet; art: Partial<Record<SecretArtKind, string>> }
+/** Na lista do editor: os que ainda não abri só têm o nome e uma amostra desfocada. */
+export interface SecretListItem { key: string; name: string; blur: string | null; open: boolean }
+export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
+export type CodeResult = { ok: true; key: string; name: string } | { ok: false; error: CodeError }
+
+export const REACTIONS = ['coracao', 'raio', 'moeda', 'fantasma', 'caveira'] as const
+export type ReactionKind = (typeof REACTIONS)[number]
+/** Uma reação que um amigo mandou no meu cartão. */
+export interface Reaction { from: string; name: string; kind: ReactionKind; at: number }
+export type ReactionResult = 'ok' | 'limite' | 'sem-sessao' | 'falhou'
+/** O que a janela principal precisa de saber a cada mudança: se há um jogo aberto e as reações por mostrar. */
+export interface PulseView { gameOpen: boolean; reactions: Reaction[] }
+
+/** Um código criado no painel do dono: o texto só se vê ao criar. */
+export interface OwnerCode { id: string; set: string; max: number; used: number; cancelled: boolean; createdAt: number }
+export interface OwnerSet { key: string; name: string; /** pessoas que o podem ter ao todo; null = sem limite */ max: number | null; people: number }
+export interface OwnerPanel { sets: OwnerSet[]; codes: OwnerCode[] }
+
 export interface FriendProfile {
   discordId: string
   discordName: string
@@ -1368,6 +1406,8 @@ export interface FriendProfile {
   favorite: { name: string; steamAppId: number | null; hours: number; pct: number } | null
   showcase: { name: string; gameName: string; iconUrl: string | null; rarityPct: number | null }[]
   playing: { name: string; since: number } | null
+  /** falta nas versões até à 0.29 */
+  look?: FriendLook | null
   /** milissegundos */
   updatedAt: number
 }
@@ -1380,6 +1420,7 @@ export interface FriendView {
   /** jogo aberto no Ourox do amigo (só amigos com o Ourox e a partilha ligada) */
   playing: { name: string; since: number } | null
   hasOurox: boolean
+  look?: FriendLook | null
 }
 
 export interface DiscordView {
@@ -1532,6 +1573,15 @@ export const INVOKE_METHODS = [
   'disconnectAccount',
   'setProfileLook',
   'setProfileCustom',
+  'getSecretSet',
+  'listSecretSets',
+  'useCode',
+  'sendReaction',
+  'getPulse',
+  'getOwnerPanel',
+  'createCode',
+  'cancelCode',
+  'uploadSecretSet',
   'markTagsSeen',
   'getUpdateState',
   'getWhatsNew',

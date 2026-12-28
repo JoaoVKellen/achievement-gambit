@@ -10,6 +10,9 @@ import { EDITOR_CSS } from '../components/ProfileEditor'
 import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
 import { EntranceFx, HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
 import { PlayerCard } from '../components/PlayerCard'
+import { ArtOwner, useBannerArt } from '../components/Cosmetics'
+import { NO_SCENE } from '../../../shared/cosmetics'
+import { playOpening } from '../openings'
 import { IconChat } from '../components/Icons'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { pane, rad } from '../glass'
@@ -17,7 +20,7 @@ import { Avatar } from '../look'
 import { api } from '../data'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
-import { Banner, GRID_CSS, PlatformChips, bannerImage } from './Profile'
+import { Banner, GRID_CSS, PlatformChips } from './Profile'
 
 /** Texto do convite, para o amigo que ainda não tem o Ourox (abre na conversa, para enviar ou mudar). */
 export const INVITE_TEXT = 'Experimenta o Ourox: junta os jogos de todas as lojas e as conquistas num sítio só. https://github.com/joaovkellen/ourox/releases/latest'
@@ -53,7 +56,10 @@ export function FriendProfileScreen({ friend, onBack, onChat }: { friend: Friend
     <button type="button" onClick={onBack} style={{ ...btn(t), alignSelf: 'flex-start' }}>← Amigos</button>
   )
   if (state === undefined) return <Screen>{back}<p style={{ margin: 0, fontSize: 13, color: t.sub }}>A carregar o perfil…</p></Screen>
-  if (state.page && state.profile) return <FullProfile friend={friend} profile={state.profile} fp={state.page} back={back} onChat={() => onChat()} />
+  if (state.page && state.profile) {
+    // os conjuntos com código deste perfil pedem-se em nome do amigo
+    return <ArtOwner.Provider value={friend.id}><FullProfile friend={friend} profile={state.profile} fp={state.page} onBack={onBack} onChat={() => onChat()} /></ArtOwner.Provider>
+  }
   return (
     <Screen>
       {back}
@@ -105,7 +111,7 @@ function ShortStats({ p }: { p: FriendProfile }): JSX.Element {
   )
 }
 
-function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView; profile: FriendProfile; fp: FriendPage; back: JSX.Element; onChat: () => void }): JSX.Element {
+function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendView; profile: FriendProfile; fp: FriendPage; onBack: () => void; onChat: () => void }): JSX.Element {
   const t = useTheme()
   const pd = fp.page
   const c = fp.custom
@@ -113,8 +119,9 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
   const gameArt = pd.favorite ? artOf(pd.favorite) : profile.favorite ? artOf({ steamAppId: profile.favorite.steamAppId, coverUrl: null }) : null
   useAmbientArt(gameArt)
   const bg = c.background
+  const bannerArt = useBannerArt(fp.banner, c)
   useProfileScene({
-    art: bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerImage(fp.banner) : fp.backgroundUrl ?? undefined,
+    art: bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerArt : fp.backgroundUrl ?? undefined,
     blur: c.blur,
     accent: c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: false
@@ -140,7 +147,7 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
       case 'atividade': return <RecentFeed items={pd.recent} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} />
       case 'estante': return <TrophyShelf level={level} items={pd.completed} shelf={c.shelf} />
-      case 'cartao': return <PlayerCard name={name} title={profile.title} level={level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={fp.banner} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
+      case 'cartao': return <PlayerCard name={name} title={profile.title} level={level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={fp.banner} scene={c.scene === NO_SCENE ? null : bannerArt} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
       case 'linha': return <LifeLine items={pd.timeline} />
       case 'som': return <Soundtrack song={c.song} />
       case 'adn': return <GenreDna genres={pd.genres} />
@@ -151,8 +158,9 @@ function FullProfile({ friend, profile, fp, back, onChat }: { friend: FriendView
   return (
     <Screen gap={gap} top={24}>
       <style>{PROFILE_CSS + GRID_CSS + EDITOR_CSS + HEAD_CSS}</style>
-      {back}
-      <EntranceFx key={friend.id} kind={c.entrance} />
+      {/* as aberturas desenhadas também fecham o perfil; as outras saem logo */}
+      <button type="button" onClick={() => playOpening({ kind: c.entrance, banner: bannerArt, reverse: true, onDone: onBack })} style={{ ...btn(t), alignSelf: 'flex-start' }}>← Amigos</button>
+      <EntranceFx key={friend.id} kind={c.entrance} banner={bannerArt} />
       <Material kind={c.material}>
       <ProfileHead
         label={`Perfil de ${name}`} custom={c} name={name} title={profile.title} titleEffect={fp.titleEffect ?? profile.titleEffect ?? ''} level={level}

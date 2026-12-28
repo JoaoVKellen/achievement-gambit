@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, useState, type CSSProperties, typ
 import {
   CARD_FX, NO_SCENE, SHAPE_CLIP, sceneOf, secretSet, tintOf, type ArtColors, type CardOverKey, type NameFxKey, type ShapeKey, type TintKey
 } from '../../../shared/cosmetics'
+import type { BannerView, FriendLook, SecretInfo } from '../../../shared/api'
 import type { ProfileCustom } from '../../../shared/profileCustom'
-import { fxSrc, outlineSrc, overSrc, sceneSrc, useSecret, type SecretInfo } from '../cosmeticArt'
+import { fxSrc, outlineSrc, overSrc, sceneSrc, useSecret } from '../cosmeticArt'
+import { bannerSrc } from '../look'
 import { useTheme } from '../theme'
 import { calm, useWindowVisible } from './motion'
 
@@ -69,10 +71,24 @@ export function useArtColors(c: Pick<ProfileCustom, 'tint' | 'scene'>): ArtColor
   const secret = useSecret(c.scene, useContext(ArtOwner))
   return tintOf(c.tint).colors ?? secret?.set.colors ?? sceneOf(c.scene)?.colors ?? { acc: t.accentText, ac2: t.accentBtn, cd: t.surface, fd: t.bg }
 }
-export const colorVars = (k: ArtColors, text: string): CSSProperties => ({ ['--acc' as string]: k.acc, ['--ac2' as string]: k.ac2, ['--nm' as string]: text })
+export const colorVars = (k: ArtColors, text: string, dark = true): CSSProperties => ({
+  // sobre painéis claros o destaque escurece, para se ler
+  ['--acc' as string]: dark ? k.acc : `color-mix(in srgb, ${k.acc} 45%, #1E2128)`, ['--ac2' as string]: k.ac2, ['--nm' as string]: text
+})
 const tinted = (tint: TintKey, more = ''): string | undefined => [tintOf(tint).filter, more].filter(Boolean).join(' ') || undefined
 
 /* ───────────── banner desenhado ───────────── */
+
+/** A imagem parada do banner que se vê: o desenhado, a do jogador ou a pré-definida; null nos gradientes. */
+export function useBannerArt(banner: BannerView | null, c: Pick<ProfileCustom, 'scene'> | null): string | null {
+  const secret = useSecret(c?.scene ?? NO_SCENE, useContext(ArtOwner))
+  if (c && c.scene !== NO_SCENE) {
+    const src = secretSet(c.scene) ? secret?.art.parado : sceneSrc(c.scene, 'b')
+    if (src) return src
+  }
+  if (!banner) return null
+  return banner.kind === 'file' ? banner.url : bannerSrc(banner.key) ?? null
+}
 
 /** O banner desenhado que enche a caixa de fora; quem o mostra dá as variáveis --mx e --my (-0,5 a 0,5) para fugir do rato. */
 export function SceneArt({ custom: c, still = false }: { custom: Pick<ProfileCustom, 'scene' | 'sceneMoves' | 'tint' | 'bannerY'>; still?: boolean }): JSX.Element | null {
@@ -195,4 +211,25 @@ export function CardOver({ over, tint }: { over: CardOverKey; tint: TintKey }): 
       ))}
     </div>
   )
+}
+
+/* ───────────── lista de amigos ───────────── */
+
+/** O fundo próprio de alguém na lista de amigos; a imagem fica à direita e desaparece antes do nome. */
+export function Plate({ look, owner }: { look: Pick<FriendLook, 'plate' | 'scene' | 'tint'>; owner: string | null }): JSX.Element | null {
+  const t = useTheme()
+  const secret = useSecret(look.scene, owner)
+  if (look.plate === 'nenhuma') return null
+  const k = tintOf(look.tint).colors ?? secret?.set.colors ?? sceneOf(look.scene)?.colors ?? { acc: t.accentText, ac2: t.accentBtn }
+  const box: CSSProperties = { position: 'absolute', inset: '2px 0', borderRadius: 'calc(12px * var(--ag-r,1))', pointerEvents: 'none', overflow: 'hidden' }
+  const fade = 'linear-gradient(90deg, transparent 22%, #000 78%)'
+  if (look.plate === 'cena') {
+    const src = secretSet(look.scene) ? secret?.art.parado : sceneSrc(look.scene, 'b')
+    if (!src) return null
+    return <span aria-hidden="true" data-testid="placa" data-plate="cena" style={box}><span style={{ position: 'absolute', inset: 0, background: `right 45% / 62% auto no-repeat url(${JSON.stringify(src)})`, filter: tinted(look.tint), opacity: 0.75, WebkitMaskImage: fade, maskImage: fade }} /></span>
+  }
+  const bg = look.plate === 'riscas'
+    ? `repeating-linear-gradient(115deg, ${k.acc}30 0 14px, ${k.ac2}38 14px 28px)`
+    : 'linear-gradient(100deg, rgba(148,112,31,.08), rgba(247,215,116,.36) 55%, rgba(148,112,31,.30))'
+  return <span aria-hidden="true" data-testid="placa" data-plate={look.plate} style={{ ...box, background: bg, boxShadow: `inset 0 0 0 1px ${look.plate === 'ouro' ? 'rgba(247,215,116,.45)' : `${k.acc}40`}` }} />
 }
