@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.30.1',
+    items: [
+      'Com o PC e a Steam Deck ligados, o Início mostra o último jogo que abriste no outro aparelho e diz se está instalado neste. Continuas com Jogar ou Instalar, também no Big Picture.'
+    ]
+  },
+  {
     version: '0.30.0',
     items: [
       'Seis temas novos mudam o Ourox inteiro, do menu à disposição do Início: Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro. Estão em Definições › Aparência, e as bordas desenhadas servem em qualquer tema.',

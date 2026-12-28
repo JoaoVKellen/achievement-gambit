@@ -9,6 +9,7 @@ import { clipFrom, type OriginRect } from '../origin'
 import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
+import { withElsewhere } from '../elsewhere'
 import type { PadEvent } from '../gamepad'
 import { BpProfileEditor } from './BpProfileEditor'
 import { BpDevices } from './BpDevices'
@@ -220,7 +221,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
   }, [library.data])
   const recent = useMemo(() => {
     const r = home.data?.recentGames ?? []
-    return (r.length > 0 ? r : allGames).slice(0, 6)
+    return withElsewhere(r.length > 0 ? r : allGames, home.data?.elsewhere ?? null, 6)
   }, [home.data, allGames])
   const libList = useMemo(() => {
     const q = plain(query.trim())
@@ -428,6 +429,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
   const hero = tab === 0 ? recent[cur] ?? null : recent[0] ?? null
   const profile = home.data?.profile ?? null
+  const elsewhere = hero && home.data?.elsewhere?.game.id === hero.id ? home.data.elsewhere : null
 
   return (
     <div
@@ -460,6 +462,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
               <div style={{ position: 'absolute', left: 96, top: 250, width: 900, display: 'flex', flexDirection: 'column', gap: 18 }}>
                 <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#C9D4FF' }}>{[hero.preferredPlatform ? PLATFORM_NAMES[hero.preferredPlatform] : null, hero.installed ? 'Instalado' : 'Não instalado'].filter(Boolean).join(' · ')}</span>
                 <h1 style={{ margin: 0, fontSize: 92, lineHeight: 0.98, fontWeight: 800, letterSpacing: '-0.035em', textShadow: '0 6px 30px rgba(0,0,0,0.45)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{hero.name}</h1>
+                {elsewhere && <span style={{ fontSize: 24, fontWeight: 600, color: '#C9D4FF' }}>Último jogo em {elsewhere.device}{hero.lastPlayedAt ? ` · ${fmtAgo(hero.lastPlayedAt)}` : ''}</span>}
                 <span style={{ fontSize: 24, color: '#D5D8E0' }}>{fmtHours(hero.hoursPlayed)} jogadas{hero.achievementsTotal > 0 ? ` · ${pctOf(hero)}% concluído` : ''}</span>
                 {hero.achievementsTotal > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 6 }}>

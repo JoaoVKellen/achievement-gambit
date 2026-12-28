@@ -102,6 +102,42 @@ describe('homeView', () => {
     expect(got.map((o) => [o.kind, o.gameName, o.years])).toEqual([['first', 'Hades', 2], ['unlock', 'Hades', 3]])
   })
 
+  describe('o último jogo aberto noutro aparelho', () => {
+    const DAY = 86_400
+    const NOW = 1_798_000_000
+    const names = new Map([['deck1', 'steamdeck'], ['pc2', 'PC-DO-JOAO']])
+    const played = (game: number, at: number, device: string | null): void => {
+      repo.endSession(db, repo.startSession(db, game, at), at + 600)
+      db.prepare('UPDATE sessions SET device = ?, remote_id = id WHERE started_at = ? AND game_id = ?').run(device, at, game)
+    }
+    const got = (n = names): unknown => {
+      const e = homeView(db, NOW, n).elsewhere
+      return e && [e.game.name, e.device, e.game.installed]
+    }
+
+    it('é o mais recente dos outros aparelhos, com o nome do aparelho e se está instalado neste', () => {
+      expect(got()).toBeNull()
+      played(ds3, NOW - 3 * DAY, 'deck1')
+      expect(got()).toEqual(['Dark Souls III', 'steamdeck', true])
+      played(hades, NOW - DAY, 'pc2')
+      expect(got()).toEqual(['Hades', 'PC-DO-JOAO', false])
+    })
+    it('jogar outra coisa neste aparelho não o esconde; continuar o mesmo jogo aqui esconde', () => {
+      played(hades, NOW - 2 * DAY, 'deck1')
+      played(ds3, NOW - DAY, null)
+      expect(got()).toEqual(['Hades', 'steamdeck', false])
+      played(hades, NOW - 3600, null)
+      expect(got()).toBeNull()
+    })
+    it('sem o aparelho ligado, ou ao fim de 30 dias, não aparece', () => {
+      played(hades, NOW - 29 * DAY, 'deck1')
+      expect(got()).toEqual(['Hades', 'steamdeck', false])
+      expect(got(new Map())).toBeNull()
+      expect(homeView(db, NOW).elsewhere).toBeNull()
+      expect(homeView(db, NOW + 2 * DAY, names).elsewhere).toBeNull()
+    })
+  })
+
   it('distintivos em progresso: tier < 4, mais perto do próximo primeiro', () => {
     repo.setBadge(db, 'completista', 0, 0) // 0/1
     repo.setBadge(db, 'cacador-lendarias', 1, 4) // 4/5

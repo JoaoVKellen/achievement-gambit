@@ -15,6 +15,7 @@ import type {
   AchievementFilter,
   AchievementView,
   BadgeView,
+  ElsewhereView,
   GameCard,
   GameView,
   HomeView,
@@ -364,7 +365,21 @@ export function onThisDay(db: Db, now: number, games: GameCard[]): OnThisDayItem
   return out.filter((o) => o.years > 0).sort((a, b) => weight[a.kind] - weight[b.kind] || b.years - a.years).slice(0, 4)
 }
 
-export function homeView(db: Db, now = Math.floor(Date.now() / 1000)): HomeView {
+/** Ao fim deste tempo, o que se abriu no outro aparelho já não é para continuar. */
+const ELSEWHERE_MAX_S = 30 * 86_400
+
+/** O último jogo aberto num dos aparelhos ligados (others: nome por id); null se entretanto se abriu esse jogo neste. */
+function lastElsewhere(db: Db, now: number, games: GameCard[], others: ReadonlyMap<string, string>): ElsewhereView | null {
+  if (others.size === 0) return null
+  const s = db.prepare(
+    `SELECT game_id AS id, device, started_at AS at FROM sessions
+     WHERE device IN (${[...others].map(() => '?').join(', ')}) AND started_at > ? ORDER BY started_at DESC, id DESC LIMIT 1`
+  ).get(...others.keys(), now - ELSEWHERE_MAX_S) as { id: number; device: string; at: number } | undefined
+  const game = s && games.find((g) => g.id === s.id)
+  return game && (game.lastPlayedAt ?? 0) <= s.at ? { game, device: others.get(s.device) as string } : null
+}
+
+export function homeView(db: Db, now = Math.floor(Date.now() / 1000), others: ReadonlyMap<string, string> = new Map()): HomeView {
   const games = cards(db)
   const recentGames = games
     .filter((g) => g.lastPlayedAt !== null)
@@ -381,6 +396,7 @@ export function homeView(db: Db, now = Math.floor(Date.now() / 1000)): HomeView 
     badgesInProgress,
     closest: closestUnlocks(db, recentGames.map((g) => g.id)),
     onThisDay: onThisDay(db, now, games),
+    elsewhere: lastElsewhere(db, now, games, others),
     profile: profileView(db)
   }
 }

@@ -162,7 +162,7 @@ export interface IpcDeps {
   /** quantos jogos estão abertos (as animações do perfil param) */
   runningGames?(): number
   /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
-  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom'>
+  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom' | 'names'>
   mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
   db: Db
   opener: Opener
@@ -744,7 +744,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   return {
-    getHome: async () => homeView(db),
+    getHome: async () => homeView(db, undefined, deps.devices?.names()),
     async getDiscover() {
       kickDiscover(false)
       return discoverView(db, keysOn(), discoverRefreshing())

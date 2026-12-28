@@ -119,6 +119,11 @@ export class DeviceService {
     return Object.values(this.state?.link?.others ?? {}).find((o) => o.steam)?.name ?? null
   }
 
+  /** Nome de cada um dos outros aparelhos ligados, pelo id. */
+  names(): Map<string, string> {
+    return new Map(Object.entries(this.state?.link?.others ?? {}).map(([id, o]) => [id, o.name]))
+  }
+
   /** Mostra um código para escrever no outro aparelho. O primeiro cria a conta. */
   startPairing(): Promise<DevicesView> {
     return this.serial(async () => {

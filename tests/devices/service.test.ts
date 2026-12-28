@@ -8,6 +8,7 @@ import type { DeviceData } from '../../src/main/devices/merge'
 import { DeviceService, packData } from '../../src/main/devices/service'
 import type { ProfileFetch } from '../../src/main/discord/profileServer'
 import type { Cipher } from '../../src/main/secrets'
+import { homeView } from '../../src/main/views'
 import { ME_HEADER } from '../../src/shared/devices/protocol'
 import { PAIRING_MS } from '../../src/shared/mobile/protocol'
 import { claimLink } from '../../src/movel/link'
@@ -121,6 +122,26 @@ describe('ligar o PC e a Steam Deck', () => {
     expect(pc.svc.steamFrom()).toBe('steamdeck')
     await pc.svc.unlink(false)
     expect(pc.svc.steamFrom()).toBeNull()
+  })
+  it('cada um sabe qual foi o último jogo aberto no outro, também depois de reabrir, e deixa de o dizer ao desligar', async () => {
+    const last = (m: Machine): unknown => {
+      const e = homeView(m.db, Math.floor(now / 1000), m.svc.names()).elsewhere
+      return e && [e.game.name, e.device]
+    }
+    expect(last(pc)).toBeNull()
+    await link()
+    expect(last(pc)).toEqual(['Celeste', 'steamdeck'])
+    expect(last(deck)).toEqual(['Hades', 'PC-DO-JOAO'])
+    now += 7_200_000
+    deck.play('Hades', '1', 1, 1)
+    await deck.svc.sync()
+    pc.restart()
+    await pc.svc.sync()
+    expect(last(pc)).toEqual(['Hades', 'steamdeck'])
+    // a Deck já continuou o Hades que vinha do PC
+    expect(last(deck)).toBeNull()
+    await pc.svc.unlink(false)
+    expect(last(pc)).toBeNull()
   })
   it('dizer que não deixa tudo como estava, nos dois lados', async () => {
     const v = await pc.svc.startPairing()
