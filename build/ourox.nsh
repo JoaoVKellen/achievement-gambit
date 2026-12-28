@@ -1,68 +1,38 @@
 ; Passagem do nome antigo (Achievement Gambit) para Ourox na atualização: a pasta de instalação muda de nome.
-; O instalador antigo é encontrado pelo nsis.guid do electron-builder.yml, que não muda.
+; O instalador encontra a versão antiga pelo nsis.guid do electron-builder.yml, que não muda, e tira-a.
+; Isto corre com os ficheiros novos já na pasta e antes de o instalador escrever o registo e os atalhos. É o único
+; sítio por onde passam todas as instalações: em silêncio, com janela e para todos os utilizadores.
 !ifndef BUILD_UNINSTALLER
   !include LogicLib.nsh
   !include FileFunc.nsh
 
-  ; pasta onde está a versão com o nome antigo (vazia se não houver mudança)
-  Var ouroxOldDir
+  Var ouroxParent
+  Var ouroxName
+  Var ouroxTries
 
-  Function ouroxNewDir
-    Push $R0
-    Push $R1
-    ${GetFileName} $INSTDIR $R0
-    ${GetParent} $INSTDIR $R1
-    ${If} $R0 == "Achievement Gambit"
+  !macro customFiles_x64
+    ${GetFileName} $INSTDIR $ouroxName
+    ${GetParent} $INSTDIR $ouroxParent
+    ${If} $ouroxName == "Achievement Gambit"
     ; se já houver uma pasta Ourox ao lado, não se mexe no que lá está
-    ${AndIfNot} ${FileExists} "$R1\Ourox\*.*"
-      StrCpy $ouroxOldDir $INSTDIR
-      StrCpy $INSTDIR "$R1\Ourox"
-    ${EndIf}
-    Pop $R1
-    Pop $R0
-  FunctionEnd
-
-  ; atualização em silêncio: não passa por nenhuma página
-  !macro customInit
-    ${If} ${Silent}
-      Call ouroxNewDir
-    ${EndIf}
-  !macroend
-
-  ; instalação com janela: a página "para quem instalar" volta a pôr a pasta antiga, por isso muda-se depois dela
-  !macro customPageAfterChangeDir
-    Page custom ouroxDirPage
-    Function ouroxDirPage
-      Call ouroxNewDir
-      Abort
-    FunctionEnd
-  !macroend
-
-  !include getProcessInfo.nsh
-  Var pid
-
-  ; a app que pode estar aberta ainda é a da pasta antiga
-  !macro customCheckAppRunning
-    !insertmacro IS_POWERSHELL_AVAILABLE
-    ${If} $ouroxOldDir != ""
-      StrCpy $R9 $INSTDIR
-      StrCpy $INSTDIR $ouroxOldDir
-      ${If} $IsPowerShellAvailable != 0
-        nsExec::Exec `"$SYSDIR\taskkill.exe" /F /IM "Achievement Gambit.exe"`
-        Pop $R8
-      ${EndIf}
-    ${EndIf}
-    !insertmacro _CHECK_APP_RUNNING
-    ${If} $ouroxOldDir != ""
-      StrCpy $INSTDIR $R9
-    ${EndIf}
-  !macroend
-
-  ; a pasta antiga só sai se estiver vazia
-  !macro customInstall
-    ${If} $ouroxOldDir != ""
+    ${AndIfNot} ${FileExists} "$ouroxParent\Ourox\*.*"
+      ; o instalador não pode estar dentro da pasta que muda de nome
+      SetOutPath $TEMP
+      StrCpy $ouroxTries 0
+      ${Do}
+        ClearErrors
+        Rename $INSTDIR "$ouroxParent\Ourox"
+        ${IfNot} ${Errors}
+          StrCpy $INSTDIR "$ouroxParent\Ourox"
+          StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+          ${Break}
+        ${EndIf}
+        ; um antivírus pode estar a ver os ficheiros novos; se não passar, a app fica na pasta de sempre
+        IntOp $ouroxTries $ouroxTries + 1
+        Sleep 1000
+      ${LoopUntil} $ouroxTries >= 10
+      ClearErrors
       SetOutPath $INSTDIR
-      RMDir $ouroxOldDir
     ${EndIf}
   !macroend
 !endif

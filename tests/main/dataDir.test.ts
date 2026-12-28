@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openDataDir } from '../../src/main/dataDir'
+import { dropOldDownloads, openDataDir } from '../../src/main/dataDir'
 
 let base: string
 beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'ourox-dados-')) })
@@ -73,6 +73,13 @@ describe('pasta dos dados com o nome novo', () => {
     writeFileSync(join(now(), 'ourox.db'), 'nova')
     expect(openDataDir(base).dir).toBe(now())
     expect(existsSync(join(old(), 'gambit.db'))).toBe(true)
+  })
+
+  it('apaga só os instaladores guardados com o nome antigo', async () => {
+    mkdirSync(join(base, 'achievement-gambit-updater', 'pending'), { recursive: true })
+    mkdirSync(join(base, 'ourox-updater'))
+    await dropOldDownloads({ LOCALAPPDATA: base }, '/ninguem')
+    expect(readdirSync(base)).toEqual(['ourox-updater'])
   })
 
   it.skipIf(process.platform === 'win32')('em Linux não mexe na pasta de uma app antiga aberta', () => {

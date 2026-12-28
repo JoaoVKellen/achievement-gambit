@@ -5,3 +5,4 @@ dist/
 build/discord/
 server/publico/
 server/.wrangler/
+server/ourox/.wrangler/

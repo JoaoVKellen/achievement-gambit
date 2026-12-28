@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readlinkSync, renameSync, rmdirSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** Pasta dos dados e base de dados. Até à 0.28 tinham o nome antigo da app. */
@@ -52,6 +53,12 @@ function moveDb(dir: string, rename: Deps['rename']): { db: string; problem: str
     for (const end of done) renameSync(db + end, old + end)
     return { db: old, problem: message(e) }
   }
+}
+
+/** Os instaladores descarregados pelas versões com o nome antigo: já não servem para nada. */
+export async function dropOldDownloads(env: Record<string, string | undefined>, home: string): Promise<void> {
+  const base = env['LOCALAPPDATA'] || env['XDG_CACHE_HOME'] || join(home, '.cache')
+  await rm(join(base, `${OLD_DATA_DIR}-updater`), { recursive: true, force: true })
 }
 
 /**

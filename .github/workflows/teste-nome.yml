@@ -59,3 +59,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: node scripts/teste-nome.mjs ${{ matrix.cenario }} (Resolve-Path feed) (Get-ChildItem antigas | Sort-Object { [version]($_.BaseName -replace '.*?(\d+\.\d+\.\d+).*','$1') } | % FullName)
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'ecra-${{ matrix.cenario }}', path: ecra.png, if-no-files-found: ignore }

@@ -81,7 +81,7 @@ import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambi
 import { DISCORD_APP_ID, PROFILE_SERVER_URL, sdkFile } from './discord/config'
 import { cards } from './views'
 import { installLogFile } from './logFile'
-import { openDataDir } from './dataDir'
+import { dropOldDownloads, openDataDir } from './dataDir'
 import { moveLoginItem } from './startup'
 import { isGameMode, isLinux } from './deck/env'
 import { createLinuxOpener } from './deck/opener'
@@ -1010,6 +1010,7 @@ if (!data) {
         if (ipcDeps) ipcDeps.discord = svc
       }).catch((e) => console.warn('Discord falhou', e))
       mainWindow = openMainWindow()
+      if (app.isPackaged) dropOldDownloads(process.env, homedir()).catch(() => undefined)
       if (app.isPackaged && !LINUX) {
         moveLoginItem(winRegistry, loginPath, STARTUP_FLAG, {
           remove: (name) => app.setLoginItemSettings({ openAtLogin: false, name, path: loginPath, args: [STARTUP_FLAG] }),

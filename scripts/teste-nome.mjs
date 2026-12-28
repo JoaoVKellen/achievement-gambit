@@ -107,10 +107,20 @@ public class W {
   }
 }
 '@
-$quiet = 0
-for ($i = 0; $i -lt 90; $i++) { $r = [W]::Click(); if ($r) { Write-Output $r; $quiet = 0 }; Start-Sleep -Seconds 2; if (-not (Get-Process | ? { $_.Path -eq '${setup.replaceAll("'", "''")}' })) { break } }
+for ($i = 0; $i -lt 60; $i++) {
+  $r = [W]::Click(); if ($r) { Write-Output $r }
+  Start-Sleep -Seconds 2
+  $p = Get-Process | ? { $_.ProcessName -like 'Ourox-Setup*' }
+  if (-not $p) { break }
+  if ($i % 5 -eq 4) { Write-Output ("a correr: " + (Get-Process | ? { $_.MainWindowTitle } | % { $_.ProcessName + '=' + $_.MainWindowTitle }) + ' | ' + (Get-CimInstance Win32_Process | ? { $_.ParentProcessId -in $p.Id } | % { $_.CommandLine })) }
+  if ($i -eq 30) {
+    Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width,$b.Height
+    [Drawing.Graphics]::FromImage($m).CopyFromScreen(0,0,0,0,$m.Size); $m.Save("$PWD\\ecra.png")
+  }
+}
 `)
-  console.log(spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'clicar.ps1'], { encoding: 'utf8' }))
+  console.log(spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'clicar.ps1'], { encoding: 'utf8' }).stdout)
 } else {
   const srv = createServer((q, r) => {
     const f = join(feed, decodeURIComponent(q.url.split('?')[0].slice(1)))
@@ -132,6 +142,7 @@ console.log('\n== Depois')
 const u = uninstall()
 check('uma só app instalada, com a versão nova', u.length === 1 && u[0].DisplayVersion === version, u)
 const dir = installed()
+if (!dir) process.exit(1)
 check('pasta de instalação com o nome novo', basename(dir) === 'Ourox' && dirname(dir) === dirname(oldDir), dir)
 check('Ourox.exe existe', existsSync(join(dir, 'Ourox.exe')))
 check('a pasta antiga saiu', dir === oldDir || !existsSync(oldDir))

@@ -27,7 +27,7 @@ Cada jogo tem um pacote (um objeto JSON), escrito uma vez. Os pacotes da app est
 `src/main/saves/packs/`. Cada pacote tem de vir com um teste feito com um save de exemplo real.
 
 Para experimentar ou partilhar um pacote sem esperar por uma versão nova, põe o ficheiro `.json` em
-`%APPDATA%\achievement-gambit\regras-de-save\`. Um pacote nesta pasta substitui o da app com o mesmo `id`.
+`%APPDATA%\Ourox\regras-de-save\`. Um pacote nesta pasta substitui o da app com o mesmo `id`.
 Ficheiros com a forma errada são ignorados.
 
 ```json
