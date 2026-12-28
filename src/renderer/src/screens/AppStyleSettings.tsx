@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
-  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, PALETTES, PALETTE_NAMES, TOAST_STYLES,
-  activePalette, applyTheme, applyThemeCode, styleOf, themeCode, type AppStyle, type HomePiece, type PaletteKey
+  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, PALETTE_NAMES, SCENES, TOAST_STYLES,
+  activePalette, applyTheme, applyThemeCode, isScene, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { DARK_TONES, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
 import { FONT_STACKS, appIconUrl } from '../appStyle'
+import { Backdrop, sceneUrl } from '../components/Backdrop'
+import { MiniApp } from '../components/MiniApp'
 import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel'
-import { Dropdown, Fold, Row, Switch, rowButton } from '../components/SettingRows'
-import { SectionTitle, Segmented, Panel } from '../components/ui'
+import { Dropdown, Row, Rows, Switch, rowButton } from '../components/SettingRows'
+import { isLowMenu, isTopMenu } from '../components/SkinMenu'
+import { Chips, SectionTitle, Segmented } from '../components/ui'
 import { api, useData } from '../data'
 import { pane, rad } from '../glass'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
@@ -18,7 +21,6 @@ import { useTheme } from '../theme'
 
 const opts = <K extends string>(list: readonly { key: K; name: string }[]): { value: K; label: string }[] => list.map((o) => ({ value: o.key, label: o.name }))
 const nameOf = <K extends string>(list: readonly { key: K; name: string }[], key: K): string => list.find((o) => o.key === key)?.name ?? ''
-const labelOf = <T extends string>(list: readonly { value: T; label: string }[], value: T): string => list.find((o) => o.value === value)?.label ?? ''
 
 const MODE_OPTIONS: { value: ModeChoice; label: string }[] = [{ value: 'escuro', label: 'Escuro' }, { value: 'claro', label: 'Claro' }]
 const COLORS_OPTIONS: { value: ColorsChoice; label: string }[] = [{ value: 'jogo', label: 'Do jogo' }, { value: 'app', label: 'Da app' }]
@@ -32,86 +34,356 @@ const TOAST_HELP: Record<AppStyle['toast'], string> = {
   minimo: 'Uma lingueta na borda do ecrã, sem distrair.'
 }
 
-/**
- * Definições › Aparência: os temas e os tons à vista em cima; o resto em grupos que abrem e fecham,
- * cada um com o resumo do que está escolhido.
- */
-export function AppStyleSettings({ appearance, change }: { appearance: Appearance; change: (a: Appearance) => void }): JSX.Element {
+/** O Início com cada tema, fotografado com jogos inventados (como se refazem: docs/especificacao-aparencia-temas-novos.md). */
+const SHOTS = import.meta.glob<string>('../assets/temas/*.webp', { eager: true, import: 'default' })
+const shotOf = (k: PaletteKey): string => SHOTS[`../assets/temas/${k}.webp`]
+
+type Group = 'todos' | 'sombrios' | 'retro' | 'claros' | 'calmos'
+const GROUPS: { value: Group; label: string }[] = [
+  { value: 'todos', label: 'Todos' }, { value: 'sombrios', label: 'Sombrios' }, { value: 'retro', label: 'Retro' }, { value: 'claros', label: 'Claros' }, { value: 'calmos', label: 'Só cor e fundo' }
+]
+const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
+  sempre: { groups: ['calmos'], text: 'A app de origem, em vidro, com a cor do jogo em destaque.' },
+  ourox: { groups: ['calmos'], text: 'Preto quente e ouro, com dunas ao fundo.' },
+  neon: { groups: ['calmos', 'retro'], text: 'Roxo e rosa, com uma grelha até ao horizonte.' },
+  terminal: { groups: ['calmos', 'retro'], text: 'Verde sobre preto, como um ecrã de fósforo.' },
+  bd: { groups: ['claros', 'calmos'], text: 'Contornos grossos e sombra dura, como numa vinheta.' },
+  cartucho: { groups: ['calmos', 'retro'], text: 'Píxeis e menu em baixo, como numa consola.' },
+  abismo: { groups: ['calmos'], text: 'O azul do fundo do mar, com ondas.' },
+  azulejo: { groups: ['claros'], text: 'Painéis de azulejo azul e branco.' },
+  fanzine: { groups: ['claros'], text: 'Recortes, fita-cola e fotocópias.' },
+  secretaria: { groups: ['claros', 'retro'], text: 'Janelas cinzentas e barra de tarefas.' },
+  grimorio: { groups: ['claros'], text: 'Um livro aberto, com runas à volta.' },
+  cassete: { groups: ['retro'], text: 'O menu de um gravador de vídeo.' },
+  metro: { groups: ['claros'], text: 'Cada ecrã é uma paragem da linha.' },
+  eclipse: { groups: ['sombrios'], text: 'Os jogos são sóis tapados e o menu segue as fases da lua.' },
+  cripta: { groups: ['sombrios'], text: 'Caveiras na moldura, lápides no menu e velas ao fundo.' },
+  vitral: { groups: ['sombrios'], text: 'Uma catedral à noite: cada jogo é uma janela em ogiva.' },
+  horizonte: { groups: ['sombrios'], text: 'Um buraco negro vermelho puxa os jogos para dentro.' },
+  espectro: { groups: ['sombrios'], text: 'Fotocópia a preto e branco, com espinhos e ossos.' },
+  tarot: { groups: ['sombrios'], text: 'Os jogos são cartas numeradas e o menu é a tua mão.' },
+  novela: { groups: ['retro'], text: 'Um computador japonês dos anos 90, com caixa de diálogo.' },
+  aero: { groups: ['claros', 'retro'], text: 'Vidro brilhante, bolhas e erva, como em 2007.' }
+}
+/** os mais recentes primeiro */
+const GALLERY = [...PALETTE_NAMES.filter((p) => isScene(p.key)), ...PALETTE_NAMES.filter((p) => !isScene(p.key))]
+
+/** O tema já não é o de origem: a fotografia dele não chega para mostrar o que está em uso. */
+function isTweaked(a: Appearance, palette: PaletteKey): boolean {
+  const pure = applyTheme(a, palette)
+  return JSON.stringify(styleOf(pure)) !== JSON.stringify(styleOf(a)) || pure.look !== a.look || pure.layout !== a.layout || pure.colors !== a.colors || pure.mode !== a.mode
+    || (palette === 'sempre' && a.mode === 'claro')
+}
+
+type Part = 'temas' | 'medida' | 'inicio' | 'avisos'
+const PARTS: { value: Part; label: string }[] = [
+  { value: 'temas', label: 'Temas' }, { value: 'medida', label: 'À tua medida' }, { value: 'inicio', label: 'Início e Biblioteca' }, { value: 'avisos', label: 'Avisos e ícone' }
+]
+/** a parte aberta, enquanto a app está aberta */
+let lastPart: Part = 'temas'
+
+interface Props { appearance: Appearance; change: (a: Appearance) => void }
+const setter = ({ appearance, change }: Props) => (p: Partial<AppStyle>): void => change({ ...appearance, custom: { ...styleOf(appearance), ...p } })
+
+const CSS = `
+.ap-palco{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+.ap-medida{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:28px;align-items:start}
+.ap-caixa{container-type:inline-size}
+.ap-lado{position:sticky;top:12px}
+@media (min-height:800px){.ap-palco{position:sticky;top:0;z-index:6}}
+@container (max-width:860px){.ap-medida{grid-template-columns:minmax(0,1fr)}.ap-lado{order:-1;position:static;max-width:520px}}
+@container (max-width:680px){.ap-palco{grid-template-columns:minmax(0,1fr);position:static}}
+.ap-amostra .bd *{animation:none!important}
+`
+
+/** Definições › Aparência, em quatro partes: escolher um tema, mexer nas peças dele, o Início e a Biblioteca, e os avisos. */
+export function AppStyleSettings(props: Props): JSX.Element {
+  const [part, setPart] = useState<Part>(lastPart)
+  const go = (p: Part): void => { lastPart = p; setPart(p) }
+  return (
+    <div className="ap-caixa" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <style>{CSS}</style>
+      <Segmented label="Partes da Aparência" value={part} onChange={go} options={PARTS} />
+      {part === 'temas' && <Themes {...props} onCustomize={() => go('medida')} />}
+      {part === 'medida' && <Customize {...props} />}
+      {part === 'inicio' && <HomeAndLibrary {...props} />}
+      {part === 'avisos' && <Alerts {...props} />}
+    </div>
+  )
+}
+
+// ---- Temas ----
+
+function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () => void }): JSX.Element {
   const t = useTheme()
   const s = styleOf(appearance)
-  const set = (p: Partial<AppStyle>): void => change({ ...appearance, custom: { ...s, ...p } })
   const inTheme = activePalette(appearance) !== null
   const current: PaletteKey = inTheme ? s.palette : 'sempre'
-  const labels = appearance.platformLabels ?? 'nome'
-  const [libView, setLibView] = useState(readLibraryView)
+  const [group, setGroup] = useState<Group>('todos')
+  const [peek, setPeek] = useState<PaletteKey | MyTheme | null>(null)
   /** um tom traz a app de sempre: com um tema posto, sai dele por inteiro (letra, cantos e menu também) */
   const base = s.palette === 'sempre' ? appearance : applyTheme(appearance, 'sempre')
-  const sub = { fontSize: 13, color: t.sub, lineHeight: 1.45 } as const
+  const list = GALLERY.filter((p) => group === 'todos' || ABOUT[p.key].groups.includes(group))
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 12 }}>
-        <SectionTitle>Temas e cores</SectionTitle>
-        <Panel style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 20, ...pane(t) }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>Temas completos</span>
-            <div role="radiogroup" aria-label="Tema completo" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(108px, 1fr))', gap: 12 }}>
-              {PALETTE_NAMES.map((p) => <ThemeTile key={p.key} id={p.key} name={p.name} on={p.key === current} appearance={appearance} onPick={() => change(applyTheme(appearance, p.key))} />)}
-            </div>
-            <span style={sub}>Um toque muda cores, fundo, letra, cantos e menu. Os seis últimos mudam também as bordas e a disposição do Início.</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px 28px' }}>
-            <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} active={t.dark} onChange={(darkTone) => change({ ...base, darkTone, mode: 'escuro' })} />
-            <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={inTheme ? '' : appearance.lightTone} active={!t.dark} onChange={(lightTone) => change({ ...base, lightTone, mode: 'claro' })} />
-          </div>
-          {inTheme && <span style={sub}>Escolher um tom sai do tema {nameOf(PALETTE_NAMES, current)} e volta à app de sempre nessa cor.</span>}
-        </Panel>
-      </section>
+    <>
+      <Stage appearance={appearance} current={current} peek={peek} onCustomize={onCustomize} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px 28px' }}>
+          <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} active={t.dark} onChange={(darkTone) => change({ ...base, darkTone, mode: 'escuro' })} />
+          <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={inTheme ? '' : appearance.lightTone} active={!t.dark} onChange={(lightTone) => change({ ...base, lightTone, mode: 'claro' })} />
+        </div>
+        {inTheme && <span style={{ fontSize: 13, lineHeight: 1.45, color: t.sub }}>Escolher um tom sai do tema {nameOf(PALETTE_NAMES, current)} e volta à app de sempre nessa cor.</span>}
+      </div>
+      <MyThemes appearance={appearance} change={change} onPeek={setPeek} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px 16px', flexWrap: 'wrap' }}>
+        <Chips label="Tipo de tema" value={group} onChange={setGroup} options={GROUPS} />
+        <span style={{ fontSize: 13, color: t.sub }}>Passa o rato para espreitar, carrega para usar.</span>
+      </div>
+      <div role="radiogroup" aria-label="Tema completo" onMouseLeave={() => setPeek(null)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '18px 16px' }}>
+        {list.map((p) => {
+          const on = p.key === current
+          return (
+            <button
+              key={p.key} type="button" role="radio" aria-checked={on} aria-label={`Tema ${p.name}`} onClick={() => change(applyTheme(appearance, p.key))}
+              onMouseEnter={() => setPeek(p.key)} onFocus={() => setPeek(p.key)} onBlur={() => setPeek(null)}
+              style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: 0, border: 0, background: 'none', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+            >
+              <img src={shotOf(p.key)} alt="" loading="lazy" decoding="async" className="ag-lift" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', background: t.fill, borderRadius: rad(12), outline: on ? `3px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 3 : 0 }} />
+              <span style={{ alignSelf: 'stretch', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span>
+                {on ? <span style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Em uso</span> : (SCENES as readonly string[]).includes(p.key) && <span style={{ fontSize: 12, color: t.sub }}>Novo</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <SectionTitle>Trocar temas com amigos</SectionTitle>
+      <Rows><ThemeCode appearance={appearance} change={change} /></Rows>
+    </>
+  )
+}
 
-      <Fold id="aparencia-cores" title="Cores e fundo" initialOpen summary={[labelOf(MODE_OPTIONS, appearance.mode), `cores ${labelOf(COLORS_OPTIONS, appearance.colors).toLowerCase()}`, labelOf(LOOK_OPTIONS, appearance.look).toLowerCase()].join(', ')}>
-        <Row title="Modo" help="Também na lua/sol da barra de cima.">
-          <Segmented label="Tema" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
-        </Row>
-        <Row title="Cores" help="Acompanham o jogo em destaque, ou ficam fixas.">
-          <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS} />
-        </Row>
-        <Row title="Cor da app" help={appearance.colors === 'jogo' ? 'Agora manda a cor do jogo. Escolher uma aqui passa para "Da app".' : 'A cor dos botões e dos destaques.'}>
-          <div role="radiogroup" aria-label="Cor da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+/** O tema em grande: o que está em uso, ou aquele onde o rato está. */
+function Stage({ appearance, current, peek, onCustomize }: { appearance: Appearance; current: PaletteKey; peek: PaletteKey | MyTheme | null; onCustomize: () => void }): JSX.Element {
+  const t = useTheme()
+  const mine = peek !== null && typeof peek === 'object' ? peek : null
+  const key = peek !== null && typeof peek !== 'object' ? peek : current
+  const inUse = !mine && key === current
+  const tweaked = inUse && isTweaked(appearance, current)
+  const shown = mine ? applyThemeCode(appearance, mine.code) ?? appearance : inUse ? appearance : applyTheme(appearance, key)
+  const parts = styleOf(shown)
+  const facts = [['Bordas', nameOf(BORDERS, parts.border)], ['Fundo', nameOf(BACKDROPS, parts.backdrop)], ['Letra', nameOf(FONTS, parts.font)], ['Menu', nameOf(MENUS, parts.menu)]]
+  const name = mine?.name ?? nameOf(PALETTE_NAMES, key)
+  return (
+    <section className="ag-pane fino ap-palco" aria-label="O tema em grande" style={{ padding: 16, borderRadius: rad(20), ...pane(t), background: t.surface }}>
+      {mine || tweaked ? <MiniApp appearance={shown} /> : <img src={shotOf(key)} alt={`O Início com o tema ${name}`} style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', borderRadius: rad(12) }} />}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', minWidth: 0 }}>
+        <span style={{ fontSize: 13, color: t.sub }}>{inUse ? (tweaked ? 'Em uso, com escolhas tuas' : 'Em uso') : 'A espreitar'}</span>
+        <span style={{ fontSize: 34, lineHeight: 1.1, fontFamily: FONT_STACKS[parts.font].title, fontWeight: 700, fontSynthesis: 'none', overflowWrap: 'anywhere' }}>{name}</span>
+        <span style={{ fontSize: 14, lineHeight: 1.5, color: t.sub }}>{mine ? 'Uma mistura guardada por ti.' : ABOUT[key].text}</span>
+        <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px 16px', margin: '4px 0' }}>
+          {facts.map(([k, v]) => <div key={k}><dt style={{ fontSize: 12, color: t.sub }}>{k}</dt><dd style={{ margin: '2px 0 0', fontSize: 13, fontWeight: 600 }}>{v}</dd></div>)}
+        </dl>
+        <div><button type="button" className="ag-btn" onClick={onCustomize} style={rowButton(t)}>Mudar as peças</button></div>
+      </div>
+    </section>
+  )
+}
+
+/** As misturas guardadas; sem nenhuma, não ocupa lugar. */
+function MyThemes({ appearance, change, onPeek }: Props & { onPeek: (m: MyTheme | null) => void }): JSX.Element | null {
+  const t = useTheme()
+  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes')
+  const [removed, setRemoved] = useState<{ list: MyTheme[]; name: string } | null>(null)
+  const [error, setError] = useState(false)
+  const list = data ?? []
+  if (list.length === 0 && !removed) return null
+  const now = themeCode(appearance)
+  const save = (next: MyTheme[], after: typeof removed): void => {
+    api().setMyThemes(next).then(() => { setRemoved(after); setError(false) }, () => setError(true))
+  }
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Os meus temas</SectionTitle>
+      {list.length > 0 && (
+        <div role="group" aria-label="Os meus temas" onMouseLeave={() => onPeek(null)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 14 }}>
+          {list.map((m) => {
+            const look = applyThemeCode(appearance, m.code) ?? appearance
+            return (
+              <div key={m.name} onMouseEnter={() => onPeek(m)} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <ThemeTile name={m.name} on={m.code === now} appearance={look} onPick={() => change(look)} />
+                <button type="button" aria-label={`Apagar o tema ${m.name}`} onClick={() => { onPeek(null); save(list.filter((x) => x.name !== m.name), { list, name: m.name }) }} style={{ alignSelf: 'flex-start', minHeight: 28, padding: 0, border: 0, background: 'none', color: t.sub, font: 'inherit', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>Apagar</button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {error && <span role="status" style={{ fontSize: 13, color: t.warn }}>Não deu para guardar. Tenta outra vez.</span>}
+      {removed && !error && (
+        <span role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, color: t.sub }}>
+          {removed.name} apagado.
+          <button type="button" className="ag-btn" onClick={() => save(removed.list, null)} style={rowButton(t)}>Anular</button>
+        </span>
+      )}
+    </section>
+  )
+}
+
+// ---- À tua medida ----
+
+function Group({ title, help, children }: { title: string; help?: string; children: ReactNode }): JSX.Element {
+  const t = useTheme()
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
+        {help && <span style={{ fontSize: 13, lineHeight: 1.45, color: t.sub }}>{help}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Escolher pela imagem: cada opção mostra-se a si própria. */
+function Samples<K extends string>({ label, list, value, onPick, draw }: { label: string; list: readonly { key: K; name: string }[]; value: K; onPick: (k: K) => void; draw: (k: K) => ReactNode }): JSX.Element {
+  const t = useTheme()
+  return (
+    <div role="radiogroup" aria-label={label} className="ap-amostra" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '14px 12px' }}>
+      {list.map((o) => {
+        const on = o.key === value
+        return (
+          <button key={o.key} type="button" role="radio" aria-checked={on} aria-label={`${label}: ${o.name}`} onClick={() => onPick(o.key)} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7, padding: 0, border: 0, background: 'none', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+            <span aria-hidden="true" style={{ alignSelf: 'stretch', height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: rad(12), background: t.surface, outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 3 : 0 }}>{draw(o.key)}</span>
+            <span style={{ fontSize: 12, fontWeight: on ? 700 : 500, lineHeight: 1.25 }}>{o.name}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function BorderSample({ url }: { url: string | null }): JSX.Element {
+  const t = useTheme()
+  const frame: CSSProperties = url ? { border: '18px solid transparent', borderImage: `url("${url}") 25% / 24px round` } : { margin: 14, height: 44, border: `1px solid ${t.edge}`, borderRadius: rad(8) }
+  return <span style={{ boxSizing: 'border-box', width: '100%', height: 72, ...frame }} />
+}
+
+/** Onde fica o menu: a barra cheia é o menu, o resto é a página. */
+function MenuSample({ menu }: { menu: MenuKey }): JSX.Element {
+  const t = useTheme()
+  const [bar, page] = isTopMenu(menu) ? [[4, 4, 64, 9], [4, 17, 64, 23]]
+    : menu === 'baixo' || isLowMenu(menu) ? [[4, 31, 64, 9], [4, 4, 64, 23]]
+      : menu === 'recortes' ? [[46, 4, 22, 36], [4, 4, 38, 36]]
+        : menu === 'icones' ? [[4, 4, 9, 36], [17, 4, 51, 36]] : [[4, 4, 22, 36], [30, 4, 38, 36]]
+  const rect = ([x, y, width, height]: number[], fill: string, opacity: number): JSX.Element => <rect x={x} y={y} width={width} height={height} rx="3" fill={fill} opacity={opacity} />
+  return <svg width="72" height="44" viewBox="0 0 72 44">{rect(page, t.sub, 0.35)}{rect(bar, t.accentText, 1)}</svg>
+}
+
+function Customize({ appearance, change }: Props): JSX.Element {
+  const t = useTheme()
+  const s = styleOf(appearance)
+  const set = setter({ appearance, change })
+  return (
+    <div className="ap-medida">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 30, minWidth: 0 }}>
+        <Group title="Cor" help={appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : 'A cor dos botões e dos destaques. O modo também se muda na lua/sol da barra de cima.'}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <Segmented label="Modo" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
+            <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS} />
+          </div>
+          <div role="radiogroup" aria-label="Cor da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, padding: '4px 5px' }}>
             {ACCENT_NAMES.map((a) => {
-              const c = a.key === 'sempre' ? '#3D63D6' : ACCENTS[a.key][t.dark ? 'dark' : 'light']
+              const own = activePalette(appearance)?.accent?.btn ?? '#3D63D6'
+              const c = a.key === 'sempre' ? own : ACCENTS[a.key][t.dark ? 'dark' : 'light']
               const on = a.key === s.accent
               return (
                 <button
                   key={a.key} type="button" role="radio" aria-checked={on} aria-label={a.name} title={a.name}
                   onClick={() => change({ ...appearance, colors: 'app', custom: { ...s, accent: a.key } })}
-                  style={{ width: 28, height: 28, padding: 0, border: 0, borderRadius: '50%', background: c, cursor: 'pointer', boxShadow: on ? `0 0 0 2px ${t.bg}, 0 0 0 4px ${t.text}` : `inset 0 0 0 1px ${t.sep}` }}
+                  style={{ width: 34, height: 34, padding: 0, border: 0, borderRadius: '50%', background: c, cursor: 'pointer', boxShadow: on ? `0 0 0 3px ${t.bg}, 0 0 0 5px ${t.text}` : `inset 0 0 0 1px ${t.sep}` }}
                 />
               )
             })}
           </div>
-        </Row>
-        <Row title="Fundo" help="O desenho por trás de toda a janela.">
-          <Dropdown label="Fundo" value={s.backdrop} onChange={(backdrop) => set({ backdrop })} options={opts(BACKDROPS)} />
-        </Row>
-        <Row title="Material" help="Vidro fosco translúcido, ou painéis sólidos.">
-          <Segmented label="Material" value={appearance.look} onChange={(look) => change({ ...appearance, look })} options={LOOK_OPTIONS} />
-        </Row>
-      </Fold>
+        </Group>
+        <Group title="Bordas" help="Uma moldura à volta dos painéis, dos cartões e das janelas. Serve em qualquer tema.">
+          <Samples label="Bordas" list={BORDERS} value={s.border} onPick={(border) => set({ border })} draw={(k) => <BorderSample url={borderUrl(k)} />} />
+        </Group>
+        <Group title="Fundo" help="O desenho por trás de toda a janela.">
+          <Samples label="Fundo" list={BACKDROPS} value={s.backdrop} onPick={(backdrop) => set({ backdrop })} draw={(k) => isScene(k) ? <img src={sceneUrl(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
+            <span style={{ flex: 'none', position: 'relative', isolation: 'isolate', width: 480, height: 288, transform: 'scale(.34)', overflow: 'hidden', background: t.bg }}><Backdrop kind={k} /></span>
+          )} />
+        </Group>
+        <Group title="Letra" help="Algumas mudam só os títulos, para o texto pequeno se ler bem.">
+          <Samples label="Letra" list={FONTS} value={s.font} onPick={(font) => set({ font })} draw={(k) => <span style={{ fontFamily: FONT_STACKS[k].title, fontSize: 34, lineHeight: 1, fontWeight: 700, fontSynthesis: 'none', fontSizeAdjust: 'none' }}>Ag</span>} />
+        </Group>
+        <Group title="Menu" help="Onde fica o menu principal da app.">
+          <Samples label="Menu" list={MENUS} value={s.menu} onPick={(menu) => set({ menu })} draw={(k) => <MenuSample menu={k} />} />
+        </Group>
+        <Group title="Forma" help="Cantos dos painéis, vidro fosco ou painéis sólidos, e painéis separados ou tudo num só com linhas.">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <Segmented label="Cantos" value={s.corners} onChange={(corners) => set({ corners })} options={opts(CORNERS)} />
+            <Segmented label="Material" value={appearance.look} onChange={(look) => change({ ...appearance, look })} options={LOOK_OPTIONS} />
+            <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
+          </div>
+        </Group>
+      </div>
+      <aside className="ag-pane fino ap-lado" aria-label="Como fica" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 14, borderRadius: rad(20), ...pane(t), background: t.surface }}>
+        <MiniApp appearance={appearance} />
+        <span style={{ fontSize: 13, lineHeight: 1.5, color: t.sub }}>É o teu Início, com os teus jogos. O que escolheres aparece logo aqui e em toda a app.</span>
+        <SaveTheme appearance={appearance} />
+        {activePalette(appearance) && isTweaked(appearance, s.palette) && (
+          <button type="button" className="ag-btn" onClick={() => change(applyTheme(appearance, s.palette))} style={{ ...rowButton(t), alignSelf: 'flex-start' }}>Repor o tema {nameOf(PALETTE_NAMES, s.palette)}</button>
+        )}
+      </aside>
+    </div>
+  )
+}
 
-      <Fold id="aparencia-forma" title="Letra, bordas, cantos e menu" summary={`${nameOf(FONTS, s.font)}, ${s.border === 'nenhuma' ? 'sem bordas' : `bordas ${nameOf(BORDERS, s.border).toLowerCase()}`}, cantos ${nameOf(CORNERS, s.corners).toLowerCase()}, menu ${nameOf(MENUS, s.menu).toLowerCase()}`}>
-        <Row title="Letra" help="Píxel e Cartaz mudam só os títulos.">
-          <Dropdown label="Letra" value={s.font} onChange={(font) => set({ font })} options={FONTS.map((f) => ({ value: f.key, label: f.name, node: <span style={{ fontFamily: FONT_STACKS[f.key].title, fontSynthesis: 'none', fontSize: f.key === 'cartaz' ? 16 : 13 }}>{f.name}</span> }))} />
-        </Row>
-        <Row title="Bordas" help="Uma moldura desenhada à volta dos painéis, dos cartões e das janelas. Serve em qualquer tema.">
-          <Dropdown label="Bordas" value={s.border} onChange={(border) => set({ border })} options={opts(BORDERS)} />
-        </Row>
-        <Row title="Cantos"><Dropdown label="Cantos" value={s.corners} onChange={(corners) => set({ corners })} options={opts(CORNERS)} /></Row>
-        <Row title="Menu" help="Onde fica o menu principal da app."><Dropdown label="Menu" value={s.menu} onChange={(menu) => set({ menu })} options={opts(MENUS)} /></Row>
-        <Row title="Disposição" help="Painéis separados, ou tudo num só painel com linhas.">
-          <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
-        </Row>
-      </Fold>
+function SaveTheme({ appearance }: { appearance: Appearance }): JSX.Element {
+  const t = useTheme()
+  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes')
+  const [name, setName] = useState('')
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const clean = name.replace(/\s+/g, ' ').trim()
+  const save = (): void => {
+    if (!clean || !data) return
+    const next = [{ name: clean, code: themeCode(appearance) }, ...data.filter((m) => m.name !== clean)]
+    if (next.length > MY_THEMES_MAX) { setNote({ ok: false, text: `Já tens ${MY_THEMES_MAX} temas guardados. Apaga um em Temas para guardar este.` }); return }
+    api().setMyThemes(next).then(
+      () => { setName(''); setNote({ ok: true, text: `${clean} guardado. Está em Temas, em "Os meus temas".` }) },
+      () => setNote({ ok: false, text: 'Não deu para guardar. Tenta outra vez.' })
+    )
+  }
+  const ready = !!clean && data !== null
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save() }} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <input
+          aria-label="Nome do tema" placeholder="Dá-lhe um nome" value={name} maxLength={MY_THEME_NAME_MAX} onChange={(e) => { setName(e.target.value); setNote(null) }}
+          style={{ flex: '1 1 150px', minWidth: 0, height: 36, boxSizing: 'border-box', padding: '0 14px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }}
+        />
+        <button type="submit" className="ag-btn" disabled={!ready} style={{ ...rowButton(t, 'principal'), opacity: ready ? 1 : 0.5 }}>Guardar como tema meu</button>
+      </div>
+      {note && <span role="status" style={{ fontSize: 13, lineHeight: 1.45, color: note.ok ? t.sub : t.warn }}>{note.text}</span>}
+    </form>
+  )
+}
 
-      <Fold id="aparencia-biblioteca" title="Biblioteca" summary={`${labelOf(LIBRARY_VIEWS, libView)}, lojas com ${labelOf(PLATFORM_LABEL_OPTIONS, labels).toLowerCase()}`}>
+// ---- Início e Biblioteca, Avisos e ícone ----
+
+function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
+  const t = useTheme()
+  const s = styleOf(appearance)
+  const set = setter({ appearance, change })
+  const labels = appearance.platformLabels ?? 'nome'
+  const [libView, setLibView] = useState(readLibraryView)
+  return (
+    <>
+      <SectionTitle>O teu Início, por peças</SectionTitle>
+      <Rows><HomeOrder value={s.home} onChange={(home) => set({ home })} /></Rows>
+      <SectionTitle>Biblioteca</SectionTitle>
+      <Rows>
         <Row title="Jogos na Biblioteca" help="A imagem de cada jogo. Em Disco, as consolas de cartucho aparecem como cartucho.">
           <Dropdown label="Jogos na Biblioteca" value={libView} onChange={(v) => { setLibView(v); saveLibraryView(v) }} options={LIBRARY_VIEWS} />
         </Row>
@@ -130,24 +402,23 @@ export function AppStyleSettings({ appearance, change }: { appearance: Appearanc
         >
           <Dropdown label="Lojas" value={labels} onChange={(platformLabels) => change({ ...appearance, platformLabels })} options={PLATFORM_LABEL_OPTIONS} />
         </Row>
-      </Fold>
+      </Rows>
+    </>
+  )
+}
 
-      <Fold id="aparencia-inicio" title="O teu Início, por peças" summary={s.home.length === 0 ? 'Só o destaque' : s.home.map((k) => nameOf(HOME_PIECES, k)).join(', ')}>
-        <HomeOrder value={s.home} onChange={(home) => set({ home })} />
-      </Fold>
-
-      <Fold id="aparencia-avisos" title="Aviso de conquista e ícone" summary={`${nameOf(TOAST_STYLES, s.toast)}, ícone ${nameOf(APP_ICONS, s.icon).toLowerCase()}`}>
-        <Row title="Aviso de conquista" help={TOAST_HELP[s.toast]}>
-          <button type="button" className="ag-btn" onClick={() => void api().testNotification().catch(() => undefined)} style={rowButton(t)}>Experimentar</button>
-          <Dropdown label="Aviso de conquista" value={s.toast} onChange={(toast) => set({ toast })} options={opts(TOAST_STYLES)} />
-        </Row>
-        <Row title="Ícone da app" help="Na janela, na barra de tarefas e junto ao relógio. O atalho do ambiente de trabalho fica com o de ouro." below={<IconPicker style={s} onPick={(icon) => set({ icon })} />} />
-      </Fold>
-
-      <Fold id="aparencia-partilhar" title="Partilhar o tema" summary="Copiar o teu código ou usar o de um amigo">
-        <ThemeCode appearance={appearance} change={change} />
-      </Fold>
-    </div>
+function Alerts({ appearance, change }: Props): JSX.Element {
+  const t = useTheme()
+  const s = styleOf(appearance)
+  const set = setter({ appearance, change })
+  return (
+    <Rows>
+      <Row title="Aviso de conquista" help={TOAST_HELP[s.toast]}>
+        <button type="button" className="ag-btn" onClick={() => void api().testNotification().catch(() => undefined)} style={rowButton(t)}>Experimentar</button>
+        <Dropdown label="Aviso de conquista" value={s.toast} onChange={(toast) => set({ toast })} options={opts(TOAST_STYLES)} />
+      </Row>
+      <Row title="Ícone da app" help="Na janela, na barra de tarefas e junto ao relógio. O atalho do ambiente de trabalho fica com o de ouro." below={<IconPicker style={s} onPick={(icon) => set({ icon })} />} />
+    </Rows>
   )
 }
 
@@ -181,16 +452,17 @@ function ToneSwatches({ label, tones, value, active, onChange }: { label: string
   )
 }
 
-function ThemeTile({ id, name, on, appearance, onPick }: { id: PaletteKey; name: string; on: boolean; appearance: Appearance; onPick: () => void }): JSX.Element {
+/** Um tema guardado, em esquema: fundo, menu, painel, cor e borda. */
+function ThemeTile({ name, on, appearance, onPick }: { name: string; on: boolean; appearance: Appearance; onPick: () => void }): JSX.Element {
   const t = useTheme()
-  const preview = applyTheme(appearance, id)
-  const custom = styleOf(preview)
+  const custom = styleOf(appearance)
+  const palette = activePalette(appearance)
   const border = borderUrl(custom.border)
-  const p = id === 'sempre' ? (appearance.mode === 'claro' ? lightTone(appearance.lightTone) : darkTone(appearance.darkTone)) : PALETTES[id]
-  const accent = custom.accent === 'sempre' ? (id !== 'sempre' && PALETTES[id].accent?.btn) || '#3D63D6' : ACCENTS[custom.accent][preview.mode === 'claro' ? 'light' : 'dark']
+  const p = palette ?? (appearance.mode === 'claro' ? lightTone(appearance.lightTone) : darkTone(appearance.darkTone))
+  const accent = custom.accent === 'sempre' ? palette?.accent?.btn ?? '#3D63D6' : ACCENTS[custom.accent][appearance.mode === 'claro' ? 'light' : 'dark']
   return (
     <button
-      type="button" role="radio" aria-checked={on} aria-label={`Tema ${name}`} onClick={onPick}
+      type="button" aria-pressed={on} aria-label={`Usar o tema ${name}`} onClick={onPick}
       style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 0, border: 0, background: 'transparent', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
     >
       <span aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6, height: 56, padding: '0 8px', borderRadius: rad(12), background: ('wall' in p && p.wall) || p.bg, ...(border && { borderImage: `url("${border}") 90 / 14px round`, borderWidth: 9, borderStyle: 'solid', borderRadius: 0, boxSizing: 'border-box' as const }), outline: on ? `2px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>

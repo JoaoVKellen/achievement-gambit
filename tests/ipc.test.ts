@@ -486,6 +486,18 @@ describe('tema e definições', () => {
     expect(readAppearance(db).custom?.palette).toBe('abismo')
   })
 
+  it('os meus temas guardam-se com nome e recusam códigos estranhos', async () => {
+    expect(await h.getMyThemes()).toEqual([])
+    const mine = [{ name: 'Noite', code: 'OUROX-ECL-SEM-ECL-ECL-SUA-FAS-SOL-APP-BLO-GRA-ECL' }]
+    await h.setMyThemes(mine)
+    expect(await h.getMyThemes()).toEqual(mine)
+    await expect(h.setMyThemes([{ name: 'x', code: 'OUROX-NADA' }])).rejects.toThrow('Tema inválido')
+    await expect(h.setMyThemes('x' as never)).rejects.toThrow('Tema inválido')
+    expect(await h.getMyThemes()).toEqual(mine)
+    await h.setMyThemes([])
+    expect(await h.getMyThemes()).toEqual([])
+  })
+
   it('setAppearance guarda e aplica; valores estranhos são recusados', async () => {
     expect(readAppearance(db)).toEqual({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' })
     await h.setAppearance({ mode: 'claro', colors: 'jogo', look: 'solido', layout: 'continuo', darkTone: 'ameixa', lightTone: 'pedra', platformLabels: 'nome' })

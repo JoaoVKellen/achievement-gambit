@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { SkinMenu as Kind } from '../../../shared/appStyle'
 import type { ProfileView } from '../../../shared/api'
+import { SCENE_MENU_CSS } from '../skinsScene'
 import { useTheme } from '../theme'
 import { ITEMS, type ScreenName } from './Sidebar'
 
-/** Menus por cima do conteúdo; os outros ficam ao lado. */
-export const isTopMenu = (m: string): boolean => m === 'fitas' || m === 'metro'
-export const SKIN_MENU_WIDTH: Partial<Record<string, number>> = { mosaico: 228, recortes: 232, ambiente: 124, gravador: 252 }
+/** Menus por cima e por baixo do conteúdo; os outros ficam ao lado. */
+export const isTopMenu = (m: string): boolean => ['fitas', 'metro', 'ogivas', 'bolhas'].includes(m)
+export const isLowMenu = (m: string): boolean => m === 'cartas' || m === 'comandos'
+export const SKIN_MENU_WIDTH: Partial<Record<string, number>> = { mosaico: 228, recortes: 232, ambiente: 124, gravador: 252, fases: 218, lapides: 236, orbita: 262, letreiro: 284 }
 /** altura que a barra de tarefas tapa no fim de cada ecrã */
 export const TASKBAR = 48
 
@@ -80,7 +82,7 @@ export function SkinMenu({ kind, active, onNavigate }: { kind: Kind; active: Scr
   } as React.CSSProperties
   return (
     <nav aria-label="Navegação principal" data-testid="skin-menu" data-kind={kind} className={`sm sm-${kind}`} style={vars}>
-      <style>{CSS}</style>
+      <style>{CSS + SCENE_MENU_CSS}</style>
       {kind === 'gravador' && <p aria-hidden="true">Menu</p>}
       {ITEMS.map((i) => (
         <button key={i.key} type="button" onClick={() => onNavigate(i.key)} aria-current={active === i.key || active === i.also ? 'page' : undefined}>

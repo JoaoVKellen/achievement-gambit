@@ -66,7 +66,7 @@ describe('Vistas da Biblioteca', () => {
     lib.unmount()
 
     const settings = render(<Settings initialTab="aparencia" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Biblioteca' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Início e Biblioteca' }))
     const list = screen.getByRole('combobox', { name: 'Jogos na Biblioteca' })
     expect(list.textContent).toBe('Banner')
     fireEvent.click(list)

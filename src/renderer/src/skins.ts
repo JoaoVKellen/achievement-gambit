@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { BorderKey } from '../../shared/appStyle'
+import { SCENE_CSS } from './skinsScene'
 
 const FILES = import.meta.glob<string>('./assets/cosmetica/borda/*.webp', { eager: true, import: 'default' })
 export const borderUrl = (b: BorderKey): string | null => FILES[`./assets/cosmetica/borda/${b}.webp`] ?? null
@@ -7,7 +8,8 @@ export const borderUrl = (b: BorderKey): string | null => FILES[`./assets/cosmet
 /** Quanto se corta da imagem (px), a largura nos painéis e quanto sai para fora, por causa das pontas irregulares. */
 const CUT: Partial<Record<BorderKey, [slice: number, width: number, out: number]>> = {
   azulejo: [66, 24, 0], fanzine: [96, 34, 8], secretaria: [70, 22, 0], grimorio: [92, 32, 0],
-  cassete: [92, 34, 2], metro: [72, 26, 0], eclipse: [92, 36, 6], caveiras: [88, 34, 5]
+  cassete: [92, 34, 2], metro: [72, 26, 0], eclipse: [92, 36, 6], caveiras: [88, 34, 5],
+  vitral: [120, 44, 0], horizonte: [118, 42, 5], espectro: [104, 38, 6], tarot: [118, 42, 0], novela: [104, 40, 0], aero: [84, 34, 0], morcegos: [142, 50, 0]
 }
 
 /** Variáveis da borda para a raiz da app; sem borda não há nenhuma. */
@@ -26,7 +28,7 @@ const SHEET = ':is([data-skin=azulejo],[data-skin=secretaria])'
 /**
  * Cada raiz (.ag-root) só manda no que está dentro dela até à raiz seguinte: o perfil de um amigo, com o tema dele,
  * fica dentro da janela de quem o vê, com outro tema.
- * Bordas e disposição dos temas Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro.
+ * Bordas e disposição dos temas Azulejo, Fanzine, Secretária antiga, Grimório, Cassete e Metro; os que têm cenário estão em skinsScene.ts.
  */
 export const SKIN_CSS = `@scope (.ag-root) to (.ag-root){
 .ag-piece:empty{display:none}
@@ -122,5 +124,5 @@ ${S('metro')} .ag-home{padding-left:44px!important}
 ${S('metro')} [data-piece=continuar] section>div:last-child{padding-top:46px;row-gap:62px!important}
 ${S('metro')} [data-piece=continuar] .ag-card{position:relative;overflow:visible!important;content-visibility:visible!important}
 ${S('metro')} [data-piece=continuar] .ag-card::before{content:"";position:absolute;left:-12px;right:-48px;top:-60px;height:34px;z-index:1;pointer-events:none;background:radial-gradient(circle at 17px 17px,#fff 10px,#14181C 10.5px 16.5px,transparent 17px),linear-gradient(#0F6FC5,#0F6FC5) 17px 12px/100% 10px no-repeat}
-}
+${SCENE_CSS}}
 `

@@ -1,9 +1,10 @@
-import type { BackdropKey, SkinKey } from '../../../shared/appStyle'
+import { isScene, type BackdropKey, type SceneKey, type SkinKey } from '../../../shared/appStyle'
 import { useTheme } from '../theme'
 
 /** Só transform e opacity mudam, para o movimento correr na placa gráfica sem voltar a desenhar a janela. */
 const CSS = `
-.bd{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bd{container-type:size;position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bd-eclipse{transform:scaleX(-1);inset:44% auto auto -200px!important;width:1480px;height:833px;-webkit-mask:linear-gradient(transparent,#000 18%);mask:linear-gradient(transparent,#000 18%)}
 .bd svg{position:absolute;left:0;bottom:0;width:100%;height:70%}
 .bd-sol{animation:bdSol 14s ease-in-out infinite alternate}
 @keyframes bdSol{from{transform:translateY(0)}to{transform:translateY(26px)}}
@@ -21,6 +22,19 @@ const CSS = `
 @keyframes bdRuido{from{transform:translateY(-60px)}to{transform:translateY(105vh)}}
 @media (prefers-reduced-motion:reduce){.bd *{animation:none!important}}
 `
+const SCENE = import.meta.glob<string>('../assets/cosmetica/fundo/*.webp', { eager: true, import: 'default' })
+/** a imagem do cenário de um tema */
+export const sceneUrl = (k: SceneKey): string => SCENE[`../assets/cosmetica/fundo/${k}.webp`]
+/** véu por cima do cenário, para o texto que assenta nele se ler */
+const VEIL: Partial<Record<SceneKey, string>> = {
+  horizonte: 'linear-gradient(90deg,transparent 14%,rgba(6,3,4,.82) 25%)',
+  cripta: 'linear-gradient(rgba(12,10,7,.55),rgba(12,10,7,.72))',
+  vitral: 'linear-gradient(rgba(10,11,18,.25),rgba(10,11,18,.78) 60%)',
+  espectro: 'linear-gradient(90deg,rgba(0,0,0,.4),rgba(0,0,0,.8))',
+  tarot: 'linear-gradient(rgba(13,20,48,.62),rgba(13,20,48,.62))',
+  novela: 'linear-gradient(rgba(23,18,58,.3),rgba(23,18,58,.72) 60%)',
+  aero: 'linear-gradient(rgba(255,255,255,.18),rgba(255,255,255,.18))'
+}
 const WAVE = (y: number, h: number): string => `M0 ${y} C240 ${y - h} 480 ${y + h} 720 ${y} S1200 ${y - h} 1440 ${y} S1920 ${y + h} 2160 ${y} S2640 ${y - h} 2880 ${y} V700 H0Z`
 
 /** Um azulejo de 120 px; repetido, os cantos fazem círculos inteiros. */
@@ -45,6 +59,7 @@ export function Backdrop({ kind, skin = null }: { kind: BackdropKey; skin?: Skin
   return (
     <div className="bd" aria-hidden="true" data-testid="backdrop" data-kind={kind}>
       <style>{CSS}</style>
+      {isScene(kind) && <div className={`bd-ceu bd-${kind}`} style={{ background: `${VEIL[kind] ? `${VEIL[kind]}, ` : ''}${kind === 'horizonte' ? '0 50%/max(130cqw,178cqh) auto' : 'center/cover'} no-repeat url("${sceneUrl(kind)}")` }} />}
       {kind === 'dunas' && (
         <svg viewBox="0 0 1440 700" preserveAspectRatio="xMidYMax slice">
           <circle className="bd-sol" cx="960" cy="230" r="110" fill={c} opacity=".5" />

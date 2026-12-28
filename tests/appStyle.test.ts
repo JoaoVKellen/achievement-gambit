@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENTS, ACCENT_NAMES, CODE_LISTS, DEFAULT_APP_STYLE, PALETTES, PALETTE_NAMES, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, parseAppStyle, styleOf, themeCode, token
+  ACCENTS, ACCENT_NAMES, CODE_LISTS, DEFAULT_APP_STYLE, PALETTES, PALETTE_NAMES, SCENES, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, parseAppStyle, parseMyThemes, styleOf, themeCode, token
 } from '../src/shared/appStyle'
 import { DEFAULT_APPEARANCE, makeTheme } from '../src/renderer/src/theme'
+import { cleanFriendPage } from '../src/shared/friendPage'
 import { styledBounds } from '../src/main/notify/feed'
 
 const over = (fg: string, bg: string): number => contrast(fg, bg)
@@ -68,6 +69,22 @@ describe('personalização da app', () => {
     expect(activeSkin({ ...metro, mode: 'escuro' })).toBeNull()
     expect(activeSkin(applyTheme(DEFAULT_APPEARANCE, 'neon'))).toBeNull()
     expect(styleOf(applyTheme(metro, 'neon')).border).toBe('nenhuma')
+  })
+
+  it('os temas com cenário têm o fundo, a letra e o código que os amigos conseguem ler', () => {
+    for (const k of SCENES) {
+      const a = applyTheme(DEFAULT_APPEARANCE, k)
+      expect(activeSkin(a)).toBe(k)
+      expect(styleOf(a)).toMatchObject({ palette: k, backdrop: k, font: k })
+      expect(cleanFriendPage({ theme: themeCode(a) })?.theme).toBe(themeCode(a))
+    }
+  })
+
+  it('os meus temas: limpa nomes, tira repetidos e códigos que não existem', () => {
+    const code = themeCode(applyTheme(DEFAULT_APPEARANCE, 'eclipse'))
+    expect(parseMyThemes([{ name: '  A   b ', code: code.toLowerCase() }, { name: 'A b', code }, { name: 'x', code: 'OUROX-NADA' }, { name: ' ', code }, null], DEFAULT_APPEARANCE)).toEqual([{ name: 'A b', code }])
+    expect(parseMyThemes(Array.from({ length: 40 }, (_, i) => ({ name: `t${i}`, code })), DEFAULT_APPEARANCE)).toHaveLength(24)
+    expect(parseMyThemes('nada', DEFAULT_APPEARANCE)).toEqual([])
   })
 
   it('códigos estragados são recusados inteiros', () => {

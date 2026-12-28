@@ -137,7 +137,7 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
-import { APP_ICONS, checkAppStyle, parseAppStyle, type AppStyle } from '../shared/appStyle'
+import { APP_ICONS, checkAppStyle, parseAppStyle, parseMyThemes, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -322,6 +322,16 @@ function readAppStyle(db: Db): { custom?: AppStyle } {
     return { custom: parseAppStyle(JSON.parse(raw)) }
   } catch {
     return {}
+  }
+}
+
+/** fora de "appearance_": guardar um tema não muda o que os amigos veem */
+export const MY_THEMES_KEY = 'my_themes'
+export function readMyThemes(db: Db): MyTheme[] {
+  try {
+    return parseMyThemes(JSON.parse(repo.getSyncState(db, MY_THEMES_KEY) || '[]'), readAppearance(db))
+  } catch {
+    return []
   }
 }
 
@@ -1814,6 +1824,17 @@ export function createHandlers(deps: IpcDeps): Handlers {
       repo.setSyncState(db, 'appearance_platform_labels', platformLabels)
       if (custom) repo.setSyncState(db, 'appearance_custom', JSON.stringify(custom))
       deps.applyAppearance(readAppearance(db))
+      deps.onChanged?.()
+    },
+
+    async getMyThemes() {
+      return readMyThemes(db)
+    },
+
+    async setMyThemes(themes) {
+      const clean = parseMyThemes(themes, readAppearance(db))
+      if (!Array.isArray(themes) || clean.length !== themes.length) throw new Error('Tema inválido')
+      repo.setSyncState(db, MY_THEMES_KEY, clean.length > 0 ? JSON.stringify(clean) : '')
       deps.onChanged?.()
     },
 
