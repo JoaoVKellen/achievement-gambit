@@ -4,7 +4,7 @@ import { profilePageView } from '../profilePage'
 import type { ProfilePayload } from './profileServer'
 import * as repo from '../db/repo'
 import type { AchievementView, GameCard, MediaKind } from '../../shared/api'
-import { FRIEND_PAGE_LIMITS, type FriendPage } from '../../shared/friendPage'
+import { FRIEND_PAGE_LIMITS, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
 import { parseProfileCustom, shelfOrder, shortLook } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
 
@@ -33,6 +33,16 @@ export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
     playing: null,
     look: shortLook(parseProfileCustom(repo.getSyncState(db, 'profile_custom')))
   }
+}
+
+/**
+ * As escolhas do jogador que se veem no perfil (não os números, que mudam a jogar). Serve para saber quando
+ * mandar o perfil logo aos amigos (o tema da app também segue), por isso só lê o que está guardado, sem montar nada.
+ */
+export function profileLookKey(db: Db, stamp: (kind: MediaKind) => string): string {
+  const rows = db.prepare("SELECT key, value FROM sync_state WHERE key LIKE 'profile\\_%' ESCAPE '\\' OR key LIKE 'appearance\\_%' ESCAPE '\\' OR key IN ('title_custom', 'title_effect') ORDER BY key").all()
+  const p = repo.getProfile(db)
+  return JSON.stringify([rows, p.name, p.avatarUrl, p.title, PAGE_IMAGES.map(stamp)])
 }
 
 /** As imagens do perfil, já reduzidas para partilhar (data: URL), ou null. */

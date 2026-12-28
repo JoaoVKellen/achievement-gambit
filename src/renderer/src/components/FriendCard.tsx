@@ -13,8 +13,8 @@ const GAP = 12
 export const OPEN_MS = 350
 /** tempo para o rato ir do amigo até ao cartão */
 export const CLOSE_MS = 180
-/** o cartão visto há menos de um minuto aparece logo, sem voltar a pedir */
-const KEEP_MS = 60_000
+/** o cartão visto há menos de 10 s aparece logo, sem voltar a pedir */
+const KEEP_MS = 10_000
 
 /** page: undefined enquanto não chega; null quando o amigo tem uma versão antiga */
 interface CardInfo { at: number; profile?: FriendProfile | null; page?: FriendPage | null }

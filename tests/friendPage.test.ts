@@ -3,7 +3,29 @@ import { cleanFriendPage, imageUrl } from '../src/shared/friendPage'
 import { OPT_IN_SECTIONS } from '../src/shared/profileCustom'
 import { openDatabase } from '../src/main/db/database'
 import * as repo from '../src/main/db/repo'
-import { buildFriendPage } from '../src/main/discord/profilePayload'
+import { buildFriendPage, profileLookKey } from '../src/main/discord/profilePayload'
+
+describe('profileLookKey', () => {
+  it('muda com as escolhas do perfil e com as imagens, não com o resto', () => {
+    const db = openDatabase(':memory:')
+    let stamp = ''
+    const key = (): string => profileLookKey(db, () => stamp)
+    const seen = [key()]
+    repo.setSyncState(db, 'last_sync', '123')
+    repo.setSyncState(db, 'profileXoutro', '1')
+    expect(key()).toBe(seen[0])
+    for (const change of [
+      () => repo.setSyncState(db, 'profile_custom', '{"accent":"verde"}'),
+      () => repo.setSyncState(db, 'title_effect', 'halo'),
+      () => repo.setSyncState(db, 'appearance_custom', '{"skin":"metro"}'),
+      () => { stamp = 'banner.gif:10:1' }
+    ]) {
+      change()
+      expect(seen).not.toContain(key())
+      seen.push(key())
+    }
+  })
+})
 
 describe('cleanFriendPage', () => {
   it('fica só com o que se conhece, com limites', () => {

@@ -42,6 +42,15 @@ class_name = "ExtrasStore"
 tag = "extras-1"
 new_sqlite_classes = ["ExtrasStore"]
 
+# Perfis, páginas e listas de amigos: uma mudança vê-se logo, sem o minuto de espera do KV
+[[durable_objects.bindings]]
+name = "PERFIS_JA"
+class_name = "ProfileStore"
+
+[[migrations]]
+tag = "perfis-1"
+new_sqlite_classes = ["ProfileStore"]
+
 # pedidos por minuto e por endereço IP em /v1/movel
 [[ratelimits]]
 name = "LIMITE"

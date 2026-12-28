@@ -66,8 +66,8 @@ import { createExtrasServer } from './discord/extrasServer'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
 import { createProfileServer, imageVersion, type ProfileFetch } from './discord/profileServer'
-import { buildFriendPage, buildProfilePayload } from './discord/profilePayload'
-import { loadMedia, readMedia } from './profileMedia'
+import { buildFriendPage, buildProfilePayload, profileLookKey } from './discord/profilePayload'
+import { loadMedia, mediaStamp, readMedia } from './profileMedia'
 import { loadCredentials } from './accounts/credentials'
 import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
@@ -167,7 +167,17 @@ async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra'
  * como estão se forem pequenos; senão vão inteiros à parte (page.images, /v1/imagem).
  */
 const THUMB_SIZE = { banner: { width: 1200, limit: FRIEND_PAGE_LIMITS.banner }, fundo: { width: 800, limit: FRIEND_PAGE_LIMITS.background }, avatar: { width: 192, limit: FRIEND_PAGE_LIMITS.avatar } } as const
-function profileThumb(kind: 'banner' | 'avatar' | 'fundo'): string | null {
+const thumbs = new Map<MediaKind, { stamp: string; url: string | null }>()
+/** reduzir uma imagem é pesado: só se repete quando ela muda */
+function profileThumb(kind: MediaKind): string | null {
+  const stamp = mediaStamp(join(app.getPath('userData'), 'perfil'), kind)
+  const known = thumbs.get(kind)
+  if (known?.stamp === stamp) return known.url
+  const url = makeThumb(kind)
+  thumbs.set(kind, { stamp, url })
+  return url
+}
+function makeThumb(kind: MediaKind): string | null {
   const url = loadMedia(join(app.getPath('userData'), 'perfil'), kind)
   if (!url) return null
   const { width, limit } = THUMB_SIZE[kind]
@@ -218,6 +228,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now()),
     buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion, themeCode(readAppearance(db))),
+    lookKey: () => profileLookKey(db, (kind) => mediaStamp(join(app.getPath('userData'), 'perfil'), kind)),
     readImage: profileImage,
     log: console.warn,
     changed: () => notifyDataChanged(),
@@ -378,6 +389,7 @@ function notifyDataChanged(): void {
   if (changedTimer) return
   changedTimer = setTimeout(() => {
     changedTimer = null
+    discord?.touched()
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
     }

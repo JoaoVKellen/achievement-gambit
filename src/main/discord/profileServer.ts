@@ -6,7 +6,7 @@ import { cleanLook } from '../../shared/profileCustom'
 import { MAX_MEDIA_BYTES } from '../../shared/profileLook'
 
 /** O que se envia para o servidor; o nome e o avatar do Discord junta-os o servidor. */
-export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | 'discordAvatarUrl' | 'updatedAt'>
+export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | 'discordAvatarUrl' | 'updatedAt' | 'pageAt'>
 
 /** Como o Fetch das lojas, mas também envia e recebe bytes (as imagens do perfil). */
 export type ProfileFetch = (
@@ -35,7 +35,8 @@ export interface ProfileServer {
   /** friends: as chaves de friendKeys; só quem lá está vê o perfil */
   put(token: string, profile: ProfilePayload, friends: string[]): Promise<PutResult>
   remove(token: string): Promise<boolean>
-  get(token: string, ids: string[]): Promise<Record<string, FriendProfile>>
+  /** os perfis dos amigos que o partilham; null se o servidor não respondeu */
+  get(token: string, ids: string[]): Promise<Record<string, FriendProfile> | null>
   /** a página do perfil (personalização, imagens pequenas e secções) */
   putPage(token: string, page: FriendPage): Promise<PutResult>
   /** a página do perfil de um amigo; null se não houver ou não for amigo. Falha (throw) quando não se sabe: sem rede ou com o servidor em erro */
@@ -76,9 +77,9 @@ export function createProfileServer(baseUrl: string, http: ProfileFetch): Profil
       if (clean.length === 0) return {}
       try {
         const r = await http(`${base}/v1/perfis?ids=${clean.join(',')}`, { headers: auth(token) })
-        if (!r.ok) return {}
+        if (!r.ok) return null
         const body = (await r.json()) as { perfis?: Record<string, FriendProfile & { pet?: unknown }> }
-        if (!body.perfis || typeof body.perfis !== 'object') return {}
+        if (!body.perfis || typeof body.perfis !== 'object') return null
         // amigos com versões até à 0.19.3 ainda mandam o pet no perfil: os pets saíram da app, ignora-se
         return Object.fromEntries(Object.entries(body.perfis).map(([id, p]) => {
           if (!p || typeof p !== 'object') return [id, p]
@@ -86,7 +87,7 @@ export function createProfileServer(baseUrl: string, http: ProfileFetch): Profil
           return [id, { ...rest, look: cleanLook(rest.look) }]
         }))
       } catch {
-        return {}
+        return null
       }
     },
     async putPage(token, page) {
@@ -135,10 +136,10 @@ export function createProfileServer(baseUrl: string, http: ProfileFetch): Profil
     async getImage(token, id, kind, version) {
       if (!/^\d{5,25}$/.test(id)) return null
       try {
-        const r = await http(`${base}/v1/imagem?id=${id}&tipo=${kind}`, { headers: auth(token) })
+        const r = await http(`${base}/v1/imagem?id=${id}&tipo=${kind}&v=${version}`, { headers: auth(token) })
         if (!r.ok || !r.arrayBuffer) return null
         const bytes = new Uint8Array(await r.arrayBuffer())
-        // o KV pode demorar até um minuto a mostrar a imagem nova: a antiga não serve
+        // o dono pode já ter outra: só serve a que esta página pede
         return bytes.length <= MAX_MEDIA_BYTES && imageVersion(bytes) === version ? bytes : null
       } catch {
         return null

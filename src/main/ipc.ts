@@ -1280,6 +1280,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!deps.discord) return { ok: false, error: 'desligado' }
       return deps.discord.send(friendId, text)
     },
+    refreshFriends: async () => deps.discord?.refreshFriends(),
     async getFriendProfile(friendId) {
       return deps.discord && typeof friendId === 'string' ? deps.discord.friendProfile(friendId) : null
     },

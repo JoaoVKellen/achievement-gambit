@@ -140,7 +140,7 @@ describe('servidor de perfis', () => {
 
   it('escritas seguidas demais são recusadas e apagar tira o perfil', async () => {
     expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)).status).toBe(200)
-    now += 5_000
+    now += 3_000
     expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)).status).toBe(429)
     now += 60_000
     expect((await handle(req('PUT', '/v1/perfil', 'token-do-joao-123', PERFIL), env, deps)).status).toBe(200)
@@ -227,7 +227,7 @@ describe('servidor de perfis', () => {
       expect((await get('111111111111', 'token-do-joao-123')).pagina?.name).toBe('João')
     })
 
-    it('sem lista de amigos ninguém a lê; escritas seguidas esperam 60 s; apagar o perfil leva a página', async () => {
+    it('sem lista de amigos ninguém a lê; escritas seguidas esperam; apagar o perfil leva a página', async () => {
       await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', PAGINA), env, deps)
       expect((await get('111111111111', 'token-do-amigo-456')).pagina).toBeNull()
       expect((await handle(req('PUT', '/v1/pagina', 'token-do-joao-123', PAGINA), env, deps)).status).toBe(429)
