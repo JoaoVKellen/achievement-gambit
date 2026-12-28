@@ -58,7 +58,7 @@ nsis:
 publish:
   provider: github
   owner: JoaoVKellen
-  repo: achievement-gambit
+  repo: ourox
   # a release nasce em rascunho e o workflow torna-a pública no fim
   releaseType: draft
 portable:

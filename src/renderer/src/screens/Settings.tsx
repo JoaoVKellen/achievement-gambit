@@ -510,7 +510,7 @@ function NotificationSound({ n, customSound, save }: { n: NotificationSettings; 
   )
 }
 
-export const RELEASES_URL = 'https://github.com/JoaoVKellen/achievement-gambit/releases/latest'
+export const RELEASES_URL = 'https://github.com/JoaoVKellen/ourox/releases/latest'
 
 type CheckUi = ManualCheck | { status: 'checking' } | null
 

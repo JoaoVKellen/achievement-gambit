@@ -22,7 +22,7 @@ describe('a app chama-se Ourox', () => {
     expect(builder).not.toContain('Achievement Gambit.exe')
     expect(pkg['name']).toBe('ourox')
     expect(pkg['productName']).toBeUndefined()
-    expect(`${UPDATE_OWNER}/${UPDATE_REPO}`).toBe('JoaoVKellen/achievement-gambit')
+    expect(`${UPDATE_OWNER}/${UPDATE_REPO}`).toBe('JoaoVKellen/ourox')
   })
 
   it('as capas escolhidas à mão passam para o endereço novo', () => {

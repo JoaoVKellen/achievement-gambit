@@ -33,7 +33,7 @@ O Discord não deixa pôr o SDK num repositório público, por isso ele fica num
     - **Repository access:** *Only select repositories* › `gambit-discord-sdk`;
     - **Permissions › Repository permissions › Contents:** *Read-only*;
     - carrega em **Generate token** e copia o token.
-11. Abre <https://github.com/JoaoVKellen/achievement-gambit/settings/secrets/actions>, carrega em **New repository secret**, nome `DISCORD_SDK_TOKEN`, cola o token e carrega em **Add secret**.
+11. Abre <https://github.com/JoaoVKellen/ourox/settings/secrets/actions>, carrega em **New repository secret**, nome `DISCORD_SDK_TOKEN`, cola o token e carrega em **Add secret**.
 
 ## 4. Cloudflare, para o servidor de perfis (5 min)
 
@@ -41,7 +41,7 @@ O Discord não deixa pôr o SDK num repositório público, por isso ele fica num
 12a. Abre **Workers & Pages** uma vez e, se pedir, escolhe o nome do subdomínio `workers.dev` (por exemplo o teu nome de utilizador). É lá que o servidor de perfis vai ficar.
 13. (Já feito) Copia o **Account ID**: na página inicial da conta, no menu **⋯** ao lado do nome da conta, **Copy account ID**.
 14. Abre <https://dash.cloudflare.com/profile/api-tokens>, carrega em **Create Token**, escolhe o modelo **Edit Cloudflare Workers**, **Continue to summary** e **Create Token**. Copia o token.
-15. Em <https://github.com/JoaoVKellen/achievement-gambit/settings/secrets/actions> junta o segredo `CLOUDFLARE_API_TOKEN` com o token do passo 14.
+15. Em <https://github.com/JoaoVKellen/ourox/settings/secrets/actions> junta o segredo `CLOUDFLARE_API_TOKEN` com o token do passo 14.
 
 ## Depois
 
