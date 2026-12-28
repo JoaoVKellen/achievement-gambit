@@ -40,7 +40,7 @@ export const discordView: DiscordView = {
     { id: '333333333333', name: 'Rita', avatarUrl: null, status: 'idle', playing: null, hasOurox: false },
     { id: '444444444444', name: 'Tiago', avatarUrl: null, status: 'offline', playing: null, hasOurox: true }
   ],
-  settings: { presence: true, shareProfile: true, notifyMessages: true }
+  settings: { presence: true, shareProfile: true, notifyMessages: true, reactions: true }
 }
 
 export const backlog: BacklogView = { items: [], hidden: [], totals: { games: 0, left: 0, hoursLeft: 0, xpLeft: 0 } }

@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
-import { DiscordService, PUSH_EVERY_MS } from '../../src/main/discord/service'
+import { DiscordService, PUSH_EVERY_MS, REACTIONS_EVERY_MS } from '../../src/main/discord/service'
 import { unavailableSocial, type DiscordSocial, type SocialActivity, type SocialFriend } from '../../src/main/discord/social'
 import { createProfileServer, friendKeys, imageVersion, type ProfilePayload, type ProfileServer } from '../../src/main/discord/profileServer'
 import { friendKey } from '../../server/worker'
-import type { FriendProfile } from '../../src/shared/api'
+import type { FriendProfile, Reaction, SecretInfo } from '../../src/shared/api'
+import type { ExtrasServer } from '../../src/main/discord/extrasServer'
 import { cleanFriendPage, type FriendPage } from '../../src/shared/friendPage'
 import { PAGE_EVERY_MS } from '../../src/main/discord/service'
 
@@ -153,7 +154,7 @@ describe('Discord', () => {
     level = 99
     await svc.tick()
     expect(server.puts).toHaveLength(before)
-    expect(svc.settings()).toEqual({ presence: false, shareProfile: false, notifyMessages: true })
+    expect(svc.settings()).toEqual({ presence: false, shareProfile: false, notifyMessages: true, reactions: true })
   })
 
   it('chat: só com amigos, mensagens por ordem e erros claros', async () => {
@@ -431,3 +432,73 @@ describe('Discord: jogo aberto no perfil', () => {
   })
 })
 
+describe('conjuntos com código e reações', () => {
+  const VEU = { set: { key: 'veu', name: 'O véu', colors: { acc: '#FF5148', ac2: '#5E0D12', cd: '#1A1114', fd: '#0C0709' }, look: { shape: 'escudo', nameFx: 'cortado', outline: 'x:veu' }, fx: null, frame: null }, art: { cena: 'data:image/webp;base64,AAAA' } } as SecretInfo
+  let extras: ExtrasServer
+  let waiting: Reaction[]
+  let online: boolean
+  let d: DiscordService
+  beforeEach(async () => {
+    waiting = []
+    online = true
+    const open = new Set<string>()
+    extras = {
+      sets: async () => (online ? [{ key: 'veu', name: 'O véu', blur: null, open: open.has('veu') }] : null),
+      set: async (_t, key, owner) => (online && (owner || open.has(key)) ? VEU : null),
+      useCode: async (_t, code) => { if (code !== 'CERTO') return { ok: false, error: 'invalido' }; open.add('veu'); return { ok: true, key: 'veu', name: 'O véu' } },
+      react: async () => 'ok',
+      reactions: async () => waiting.splice(0),
+      owner: async () => null, createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined
+    }
+    d = new DiscordService({ db, social, server, extras, now: () => now, log: () => undefined, buildProfile: () => ({}) as ProfilePayload })
+    await d.connect()
+  })
+
+  it('um conjunto aberto continua a ver-se sem rede e com o Discord desligado', async () => {
+    expect(await d.useCode('ERRADO')).toEqual({ ok: false, error: 'invalido' })
+    expect(d.openSets()).toEqual([])
+    expect((await d.useCode('CERTO')).ok).toBe(true)
+    expect(d.openSets()).toEqual(['veu'])
+    expect(await d.secretSet('veu', null)).toEqual(VEU)
+    online = false
+    expect(await d.secretSet('veu', null)).toEqual(VEU)
+    await d.disconnect()
+    expect(await d.secretSet('veu', null)).toEqual(VEU)
+    expect(await d.secretSets()).toEqual([{ key: 'veu', name: 'O véu', blur: null, open: true }])
+    expect(await d.useCode('CERTO')).toEqual({ ok: false, error: 'sem-sessao' })
+  })
+
+  it('cancelado pelo dono, deixa de contar como aberto', async () => {
+    await d.useCode('CERTO')
+    extras.sets = async () => [{ key: 'veu', name: 'O véu', blur: null, open: false }]
+    await d.secretSets()
+    expect(d.openSets()).toEqual([])
+    extras.set = async () => null
+    expect(await d.secretSet('veu', null)).toBeNull()
+  })
+
+  it('só pede o conjunto de quem é meu amigo', async () => {
+    expect(await d.secretSet('veu', '222222222222')).toEqual(VEU)
+    expect(await d.secretSet('veu', '999999999999')).toBeNull()
+  })
+
+  it('as reações chegam de 3 em 3 minutos, entregam-se uma vez e podem desligar-se', async () => {
+    const r: Reaction = { from: '222222222222', name: 'Diogo', kind: 'coracao', at: 1 }
+    waiting.push(r)
+    now += 60_000
+    await d.tick()
+    expect(d.takeReactions()).toEqual([])
+    now += REACTIONS_EVERY_MS
+    await d.tick()
+    expect(d.takeReactions()).toEqual([r])
+    expect(d.takeReactions()).toEqual([])
+    await d.setSettings({ reactions: false })
+    waiting.push(r)
+    now += REACTIONS_EVERY_MS
+    await d.tick()
+    await d.setSettings({ reactions: true })
+    expect(d.takeReactions()).toEqual([])
+    expect(await d.sendReaction('999999999999', 'raio')).toBe('falhou')
+    expect(await d.sendReaction('222222222222', 'raio')).toBe('ok')
+  })
+})

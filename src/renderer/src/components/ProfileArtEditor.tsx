@@ -26,7 +26,9 @@ const CODE_ERROR: Record<CodeError, string> = {
   falhou: 'Não foi possível confirmar o código. Vê a ligação à internet.'
 }
 
-const lookPatch = (l: SetLook): Partial<ProfileCustom> => ({ shape: l.shape, nameFx: l.nameFx, outline: l.outline })
+/** sem conjunto: tudo o que ele muda volta ao de origem */
+export const NO_SET: Partial<ProfileCustom> = { scene: NO_SCENE, tint: 'original', accent: DEFAULT_PROFILE_CUSTOM.accent, shape: 'circulo', nameFx: 'simples', outline: 'nenhuma' }
+export const lookPatch = (l: SetLook): Partial<ProfileCustom> => ({ shape: l.shape, nameFx: l.nameFx, outline: l.outline })
 
 /** Amostra quadrada ou larga, com nome por baixo. */
 function Sample({ name, on, locked = false, onClick, height = 54, children }: { name: string; on: boolean; locked?: boolean; onClick: () => void; height?: number; children: ReactNode }): JSX.Element {
@@ -139,7 +141,7 @@ export function ArtTab({ data, custom, onCustom }: EditorProps): JSX.Element {
         {custom.scene !== NO_SCENE && (
           <>
             <Toggle label="Banner a mexer" on={custom.sceneMoves} onChange={(sceneMoves) => set({ sceneMoves })} />
-            <button type="button" onClick={() => set({ scene: NO_SCENE, tint: 'original', accent: DEFAULT_PROFILE_CUSTOM.accent, shape: 'circulo', nameFx: 'simples', outline: 'nenhuma' })}
+            <button type="button" onClick={() => set(NO_SET)}
               style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>Tirar o conjunto</button>
           </>
         )}

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Fetch } from '../accounts/types'
 import type { FriendProfile, MediaKind } from '../../shared/api'
 import { cleanFriendPage, isImageVersion, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
+import { cleanLook } from '../../shared/profileCustom'
 import { MAX_MEDIA_BYTES } from '../../shared/profileLook'
 
 /** O que se envia para o servidor; o nome e o avatar do Discord junta-os o servidor. */
@@ -82,7 +83,7 @@ export function createProfileServer(baseUrl: string, http: ProfileFetch): Profil
         return Object.fromEntries(Object.entries(body.perfis).map(([id, p]) => {
           if (!p || typeof p !== 'object') return [id, p]
           const { pet: _pet, ...rest } = p
-          return [id, rest]
+          return [id, { ...rest, look: cleanLook(rest.look) }]
         }))
       } catch {
         return {}

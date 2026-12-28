@@ -62,6 +62,7 @@ import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type MediaKind, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
+import { createExtrasServer } from './discord/extrasServer'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
 import { createProfileServer, imageVersion, type ProfileFetch } from './discord/profileServer'
@@ -213,6 +214,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     db,
     social,
     server: PROFILE_SERVER_URL ? createProfileServer(PROFILE_SERVER_URL, storeFetch) : null,
+    extras: PROFILE_SERVER_URL ? createExtrasServer(PROFILE_SERVER_URL, storeFetch) : null,
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now()),
     buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion),
@@ -898,6 +900,7 @@ if (!data) {
         (handlers = createHandlers((ipcDeps = {
           mobile,
           devices,
+          runningGames: () => watcher.runningGames().length,
           db,
           opener,
           hasPadCombo: LINUX,

@@ -27,6 +27,7 @@ import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent } from './theme'
 import { PlatformLabelContext } from './components/PlatformLabel'
 import { TitleBar } from './components/TitleBar'
+import { ReactionBurst } from './components/ReactionBurst'
 import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
@@ -365,6 +366,7 @@ export function App(): JSX.Element {
           />
         )}
         <SessionRecap profile={profile.data} auto={bigPicture} onOpenGame={(id) => { if (bigPicture) exitBigPicture(); openGame(id) }} />
+        <ReactionBurst />
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>

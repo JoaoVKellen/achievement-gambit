@@ -1,13 +1,19 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
-import type { ChatMessage, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, MediaKind, SendMessageResult } from '../../shared/api'
+import type {
+  ChatMessage, CodeResult, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, MediaKind, OwnerPanel, Reaction, ReactionKind, ReactionResult,
+  SecretInfo, SecretListItem, SendMessageResult
+} from '../../shared/api'
 import type { DiscordSocial } from './social'
+import type { ExtrasServer } from './extrasServer'
+import { cleanSecretSet } from '../../shared/cosmetics'
+import { REACTION_KINDS } from '../../shared/reactions'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
 import { PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
 import { imageDataUrl } from '../profileMedia'
 
 export const SETTINGS_KEY = 'discord_settings'
-const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true }
+const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true, reactions: true }
 /** o perfil só segue quando muda, e no máximo a cada 10 min (o jogo aberto passa à frente, com 30 s de intervalo) */
 export const PUSH_EVERY_MS = 10 * 60_000
 const PLAYING_GAP_MS = 30_000
@@ -23,6 +29,12 @@ export const PAGE_EVERY_MS = 30 * 60_000
 const FRIEND_PAGE_TTL_MS = 5 * 60_000
 /** imagens inteiras dos amigos guardadas em memória (cada uma pode ter 8 MB) */
 const MAX_IMAGES = 6
+/** reações dos amigos: procuram-se de 3 em 3 min */
+export const REACTIONS_EVERY_MS = 3 * 60_000
+/** conjuntos com código que já abri: { [ID do Discord]: chaves } */
+const SETS_KEY = 'secret_sets'
+/** o conjunto e as imagens dele, para o meu perfil não depender da rede */
+const setKey = (key: string): string => `secret_set:${key}`
 export const MAX_MESSAGE = 2000
 
 export interface DiscordServiceDeps {
@@ -30,6 +42,8 @@ export interface DiscordServiceDeps {
   social: DiscordSocial
   /** null enquanto o servidor de perfis não está configurado */
   server: ProfileServer | null
+  /** conjuntos com código e reações (o mesmo servidor) */
+  extras?: ExtrasServer | null
   /** milissegundos */
   now(): number
   /** o perfil Ourox atual, para partilhar */
@@ -67,6 +81,8 @@ export class DiscordService {
   private playing: { name: string; since: number; state?: string } | null = null
   /** o jogo aberto mudou mas o envio ficou para depois (intervalo de 30 s): o tick seguinte envia */
   private playingPending = false
+  private reactionsAt = 0
+  private reactions: Reaction[] = []
 
   constructor(private deps: DiscordServiceDeps) {
     const reason = deps.social.unavailableReason()
@@ -87,7 +103,8 @@ export class DiscordService {
       return {
         presence: typeof raw.presence === 'boolean' ? raw.presence : DEFAULTS.presence,
         shareProfile: typeof raw.shareProfile === 'boolean' ? raw.shareProfile : DEFAULTS.shareProfile,
-        notifyMessages: typeof raw.notifyMessages === 'boolean' ? raw.notifyMessages : DEFAULTS.notifyMessages
+        notifyMessages: typeof raw.notifyMessages === 'boolean' ? raw.notifyMessages : DEFAULTS.notifyMessages,
+        reactions: typeof raw.reactions === 'boolean' ? raw.reactions : DEFAULTS.reactions
       }
     } catch {
       return { ...DEFAULTS }
@@ -99,7 +116,8 @@ export class DiscordService {
     const next: DiscordSettings = {
       presence: typeof p.presence === 'boolean' ? p.presence : cur.presence,
       shareProfile: typeof p.shareProfile === 'boolean' ? p.shareProfile : cur.shareProfile,
-      notifyMessages: typeof p.notifyMessages === 'boolean' ? p.notifyMessages : cur.notifyMessages
+      notifyMessages: typeof p.notifyMessages === 'boolean' ? p.notifyMessages : cur.notifyMessages,
+      reactions: typeof p.reactions === 'boolean' ? p.reactions : cur.reactions
     }
     repo.setSyncState(this.deps.db, SETTINGS_KEY, JSON.stringify(next))
     if (cur.presence && !next.presence) await this.deps.social.setActivity(null).catch(() => undefined)
@@ -165,6 +183,8 @@ export class DiscordService {
     this.lastPage = { at: 0, hash: '' }
     this.friendPages.clear()
     this.friendImages.clear()
+    this.reactions = []
+    this.reactionsAt = 0
     return this.view()
   }
 
@@ -174,6 +194,7 @@ export class DiscordService {
     // sem esperar: uma imagem grande numa ligação lenta não atrasa os perfis dos amigos
     this.pushPageLater()
     await this.refreshFriendProfiles(true)
+    await this.checkReactions(true)
   }
 
   view(): DiscordView {
@@ -183,7 +204,7 @@ export class DiscordService {
       ? this.deps.social.friends().map((f) => {
           const p = this.friendProfiles.get(f.id)
           const fresh = p?.playing && f.status !== 'offline' && now - p.updatedAt < PLAYING_STALE_MS ? p.playing : null
-          return { id: f.id, name: f.name, avatarUrl: f.avatarUrl, status: f.status, playing: fresh, hasOurox: !!p }
+          return { id: f.id, name: f.name, avatarUrl: f.avatarUrl, status: f.status, playing: fresh, hasOurox: !!p, look: p?.look ?? null }
         })
       : []
     const rank = (f: FriendView): number => (f.playing ? 0 : f.status === 'offline' ? 2 : 1)
@@ -347,6 +368,126 @@ export class DiscordService {
     await this.pushProfile()
     await this.pushPage()
     await this.refreshFriendProfiles()
+    await this.checkReactions()
+  }
+
+  /** o acesso ao servidor dos conjuntos e das reações, ou null sem o Discord ligado */
+  private extrasAccess(): { token: string; meId: string; server: ExtrasServer } | null {
+    const token = this.deps.social.accessToken()
+    const meId = this.deps.social.me()?.id
+    return this.status === 'ligado' && token && meId && this.deps.extras ? { token, meId, server: this.deps.extras } : null
+  }
+
+  private async checkReactions(force = false): Promise<void> {
+    const x = this.extrasAccess()
+    const now = this.deps.now()
+    if (!x || (!force && now - this.reactionsAt < REACTIONS_EVERY_MS)) return
+    this.reactionsAt = now
+    const got = await x.server.reactions(x.token)
+    // desligadas: tiram-se na mesma do servidor, para não aparecerem todas juntas ao voltar a ligar
+    if (!got || got.length === 0 || !this.settings().reactions) return
+    this.reactions.push(...got)
+    this.deps.changed?.()
+  }
+
+  /** as reações por mostrar; cada uma só se entrega uma vez */
+  takeReactions(): Reaction[] {
+    const list = this.reactions
+    this.reactions = []
+    return this.settings().reactions ? list : []
+  }
+
+  async sendReaction(friendId: string, kind: ReactionKind): Promise<ReactionResult> {
+    const x = this.extrasAccess()
+    if (!x) return 'sem-sessao'
+    return this.isFriend(friendId) && REACTION_KINDS.includes(kind) ? x.server.react(x.token, friendId, kind) : 'falhou'
+  }
+
+  private savedSets(): Record<string, string[]> {
+    try {
+      const v = JSON.parse(repo.getSyncState(this.deps.db, SETS_KEY) ?? '{}') as unknown
+      return v && typeof v === 'object' ? (v as Record<string, string[]>) : {}
+    } catch {
+      return {}
+    }
+  }
+
+  /** os conjuntos com código abertos neste PC; sem o Discord ligado valem os da última vez */
+  openSets(): string[] {
+    const all = this.savedSets()
+    const meId = this.deps.social.me()?.id
+    return meId ? all[meId] ?? [] : Object.values(all).flat()
+  }
+
+  private saveSets(meId: string, keys: string[]): void {
+    repo.setSyncState(this.deps.db, SETS_KEY, JSON.stringify({ ...this.savedSets(), [meId]: keys }))
+  }
+
+  async secretSets(): Promise<SecretListItem[]> {
+    const x = this.extrasAccess()
+    const list = x ? await x.server.sets(x.token) : null
+    if (x && list) {
+      this.saveSets(x.meId, list.filter((s) => s.open).map((s) => s.key))
+      return list
+    }
+    return this.openSets().flatMap((key) => {
+      const own = this.savedSet(key)
+      return own ? [{ key, name: own.set.name, blur: null, open: true }] : []
+    })
+  }
+
+  private savedSet(key: string): SecretInfo | null {
+    try {
+      const v = JSON.parse(repo.getSyncState(this.deps.db, setKey(key)) ?? 'null') as SecretInfo | null
+      const set = cleanSecretSet(v?.set)
+      return v && set ? { set, art: v.art ?? {} } : null
+    } catch {
+      return null
+    }
+  }
+
+  /** um conjunto com código: o meu (guardado no PC) ou o do amigo cujo perfil se está a ver */
+  async secretSet(key: string, owner: string | null): Promise<SecretInfo | null> {
+    const x = this.extrasAccess()
+    if (owner && owner !== x?.meId) return x && this.isFriend(owner) ? x.server.set(x.token, key, owner) : null
+    const got = x ? await x.server.set(x.token, key, null) : null
+    if (got) repo.setSyncState(this.deps.db, setKey(key), JSON.stringify(got))
+    return got ?? (this.openSets().includes(key) ? this.savedSet(key) : null)
+  }
+
+  async useCode(code: unknown): Promise<CodeResult> {
+    const x = this.extrasAccess()
+    if (!x) return { ok: false, error: 'sem-sessao' }
+    if (typeof code !== 'string' || !code.trim() || code.length > 60) return { ok: false, error: 'invalido' }
+    const r = await x.server.useCode(x.token, code)
+    if (r.ok) this.saveSets(x.meId, [...new Set([...(this.savedSets()[x.meId] ?? []), r.key])])
+    return r
+  }
+
+  async ownerPanel(): Promise<OwnerPanel | null> {
+    const x = this.extrasAccess()
+    return x ? x.server.owner(x.token) : null
+  }
+
+  private ownerAccess(): { token: string; server: ExtrasServer } {
+    const x = this.extrasAccess()
+    if (!x) throw new Error('Liga primeiro o Discord')
+    return x
+  }
+
+  async createCode(set: string, max: number): Promise<string> {
+    const { server, token } = this.ownerAccess()
+    return server.createCode(token, set, max)
+  }
+
+  async cancelCode(id: string): Promise<void> {
+    const { server, token } = this.ownerAccess()
+    await server.cancelCode(token, id)
+  }
+
+  async uploadSet(json: string): Promise<void> {
+    const { server, token } = this.ownerAccess()
+    await server.uploadSet(token, json)
   }
 
   /**

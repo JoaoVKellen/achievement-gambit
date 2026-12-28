@@ -8,10 +8,12 @@ on:
       - main
     paths:
       - 'server/**'
+      - 'src/shared/cosmetics.ts'
       - 'src/shared/friendPage.ts'
       - 'src/shared/imageType.ts'
       - 'src/shared/petTrade.ts'
       - 'src/shared/profileCustom.ts'
+      - 'src/shared/reactions.ts'
       - 'src/shared/profileLook.ts'
       - 'src/shared/profileTags.ts'
       - 'src/shared/ambient.ts'
@@ -69,8 +71,10 @@ jobs:
       - name: Publicar
         if: steps.cfg.outputs.ok == '1'
         working-directory: server
-        run: npx --yes wrangler@4 deploy
+        # OUROX_DONO: ID do Discord de quem vê o painel dos códigos; sem ele o painel não aparece a ninguém
+        run: npx --yes wrangler@4 deploy --var "DONO:$OUROX_DONO"
         env:
+          OUROX_DONO: ${{ secrets.OUROX_DONO }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '7e696e28185b7fc4bdf401e27e2095ad' }}
 

@@ -1,11 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
-import { PROFILE_STATUSES, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
+import { PROFILE_STATUSES, type SecretInfo, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
 import {
   ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_PAGE_BLUR, NAME_FONTS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
   accentPalette, sectionLayout, type ProfileCustom
 } from '../../../shared/profileCustom'
+import {
+  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretKey, tintOf, type ArtColors, type SetLook
+} from '../../../shared/cosmetics'
 import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
 import { EARNED_TAGS, isOpen, type Unlockable } from '../../../shared/profileTags'
+import { sceneSrc } from '../cosmeticArt'
+import { NO_SET, lookPatch } from '../components/ProfileArtEditor'
 import { EDITOR_CSS } from '../components/ProfileEditor'
 import { HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
 import { artOf } from '../components/ProfileSections'
@@ -74,6 +79,16 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   // o que o jogador escreveu ou escolheu no modo normal continua na lista depois de se passar por cima
   const [own] = useState(() => ({ accent: profile.custom.accent.startsWith('#') ? profile.custom.accent : null, title: profile.titleCustom && profile.title ? profile.title : null }))
 
+  // os conjuntos que o jogador abriu com um código; escrever o código é no modo normal
+  const [secrets, setSecrets] = useState<SecretInfo[]>([])
+  useEffect(() => {
+    let live = true
+    void api().listSecretSets()
+      .then((list) => Promise.all(list.filter((s) => s.open).map((s) => api().getSecretSet(s.key, null))))
+      .then((got) => { if (live) setSecrets(got.filter((x): x is SecretInfo => x !== null)) }, () => undefined)
+    return () => { live = false }
+  }, [])
+
   // toques seguidos partem sempre do último valor, e não do que ainda está a ser guardado
   const latest = useRef(d)
   const timers = useRef(new Map<Part, number>())
@@ -112,7 +127,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   const open = (x: Unlockable): boolean => isOpen(x, profile.level, profile.earnedTags)
   const row = (id: string, title: string, value: string, step: (dir: -1 | 1) => void, more: Partial<BpRow> = {}): BpRow => ({ id, title, value, step, press: () => step(1), ...more })
   /** uma lista de chaves de ProfileCustom; as ainda fechadas não aparecem */
-  const pick = <K extends 'background' | 'frame' | 'bannerFx' | 'header' | 'nameFont' | 'material' | 'entrance'>(
+  const pick = <K extends 'background' | 'frame' | 'bannerFx' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardFx' | 'cardOver' | 'cardShine' | 'cardEntrance'>(
     k: K, title: string, list: readonly { key: ProfileCustom[K]; name: string }[], more: Partial<BpRow> = {}
   ): BpRow => row(k, title, nameOf(list, c[k]), (dir) => custom((v) => ({ [k]: cycle(keys(list), v[k], dir) })), more)
   const slide = (k: 'blur' | 'bannerY' | 'bannerDark', title: string, max: number, unit: string): BpRow =>
@@ -137,6 +152,20 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     change('look', { tags: out })
   }
 
+  const secretChoices = (name: (x: SecretInfo) => string | null): { key: string; name: string }[] =>
+    secrets.flatMap((x) => { const n = name(x); return n ? [{ key: secretKey(x.set.key), name: n }] : [] })
+  const sets: { key: string; name: string; colors: ArtColors; look: SetLook }[] = [...SCENES, ...secrets.map(({ set }) => ({ ...set, key: secretKey(set.key) }))]
+  const setName = c.scene === NO_SCENE ? 'Nenhum' : nameOf(sets, c.scene)
+  const stepSet = (dir: -1 | 1): void => custom((v) => {
+    const next = sets.find((x) => x.key === cycle([NO_SCENE, ...keys(sets)], v.scene, dir))
+    return next ? { scene: next.key, tint: 'original', accent: next.colors.acc.toUpperCase(), ...lookPatch(next.look) } : NO_SET
+  })
+  const stepTint = (dir: -1 | 1): void => custom((v) => {
+    const tint = cycle(keys(TINTS), v.tint, dir)
+    const k = tintOf(tint).colors ?? sets.find((x) => x.key === v.scene)?.colors
+    return { tint, ...(k ? { accent: k.acc.toUpperCase() } : {}) }
+  })
+
   const rows: BpRow[] = [
     row('status', 'Estado', STATUS_NAME[d.status], (dir) => change('status', { status: cycle(PROFILE_STATUSES, latest.current.status, dir) }), { group: 'Aspeto', help: 'O que os teus amigos veem.' }),
     row('accent', 'Cor do perfil', c.accent === 'jogo' ? 'Do jogo favorito' : c.accent.startsWith('#') ? 'A tua cor' : nameOf(ACCENT_SWATCHES, c.accent), (dir) => custom((v) => ({ accent: cycle(accents, v.accent, dir) }))),
@@ -145,6 +174,12 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     pick('background', 'Fundo da página', PAGE_BACKGROUNDS.filter((b) => b.key !== 'imagem' || profile.backgroundUrl !== null)),
     ...(c.background === 'liso' ? [] : [slide('blur', 'Desfoque do fundo', MAX_PAGE_BLUR, ' px')]),
     pick('entrance', 'Entrada', ENTRANCES, { help: 'O que os amigos veem ao abrir o teu perfil.' }),
+
+    row('scene', 'Conjunto', setName, stepSet, { group: 'Arte', help: 'Muda o banner, as cores, a foto, o nome e a moldura.' }),
+    ...(c.scene === NO_SCENE ? [] : [row('sceneMoves', 'Banner a mexer', onOff(c.sceneMoves), () => custom((v) => ({ sceneMoves: !v.sceneMoves })))]),
+    row('tint', 'Cor da arte', nameOf(TINTS, c.tint), stepTint),
+    pick('outline', 'Moldura do perfil', [...OUTLINES, ...secretChoices((x) => (x.set.frame ? x.set.name : null))]),
+    pick('plate', 'Na lista de amigos', PLATES),
 
     d.banner.kind === 'preset'
       ? row('banner', 'Banner', nameOf(BANNER_PRESETS, d.banner.key), (dir) => {
@@ -158,8 +193,10 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     pick('bannerFx', 'Efeito do banner', BANNER_EFFECTS.filter(open), locked(BANNER_EFFECTS)),
 
     pick('frame', 'Moldura da foto', AVATAR_FRAMES.filter(open), { group: 'Foto e nome', ...locked(AVATAR_FRAMES) }),
+    pick('shape', 'Forma da foto', SHAPES),
     row('emblem', 'Emblema', d.emblem ? emblemName(d.emblem) : 'Nenhum', (dir) => change('look', { emblem: cycle(emblems, latest.current.emblem, dir) }), locked(EMBLEMS)),
     pick('nameFont', 'Letra do nome', NAME_FONTS),
+    pick('nameFx', 'Efeito do nome', NAME_FX),
     row('title', 'Título', d.title ?? 'Sem título', (dir) => {
       const title = cycle(titles, latest.current.title, dir)
       change('title', { title, titleCustom: title !== null && title === own.title })
@@ -169,6 +206,11 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     // uma linha por etiqueta escolhida e mais uma para juntar outra
     ...Array.from({ length: Math.min(MAX_TAGS, d.tags.length + 1) }, (_, i) =>
       row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { group: 'Etiquetas', help: `Tens ${openTags.length} para escolher.` } : {})),
+
+    pick('cardFx', 'O que cai', [...CARD_FX, ...secretChoices((x) => x.set.fx)], { group: 'Cartão', help: 'O cartão que os amigos veem ao passar o rato por ti.' }),
+    pick('cardOver', 'Por cima', CARD_OVER),
+    pick('cardShine', 'Brilho', CARD_SHINES),
+    pick('cardEntrance', 'Como aparece', CARD_ENTRANCES),
 
     ...c.order.map((k, i) => row(`sec-${k}`, nameOf(PROFILE_SECTIONS, k), onOff(!c.hidden.includes(k)),
       () => custom((v) => ({ hidden: v.hidden.includes(k) ? v.hidden.filter((x) => x !== k) : [...v.hidden, k] })), i === 0 ? { group: 'Secções' } : {})),
@@ -198,7 +240,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   useEffect(() => { focused.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [at])
 
   const favorite = page?.playing?.game ?? page?.favorite ?? null
-  const art = c.background === 'jogo' ? (favorite ? artOf(favorite) : null) : c.background === 'banner' ? bannerImage(d.banner) : c.background === 'imagem' ? profile.backgroundUrl : null
+  const art = c.background === 'jogo' ? (favorite ? artOf(favorite) : null) : c.background === 'banner' ? sceneSrc(c.scene, 'b') ?? secrets.find((x) => secretKey(x.set.key) === c.scene)?.art.parado ?? bannerImage(d.banner) : c.background === 'imagem' ? profile.backgroundUrl : null
   const name = profile.name ?? 'Jogador'
   return (
     <ThemeContext.Provider value={t}>

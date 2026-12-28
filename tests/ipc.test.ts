@@ -295,6 +295,13 @@ describe('perfil v2', () => {
     expect(p.custom.hidden).toEqual(['mapa'])
     // o ecrã não as escondeu: ficam ligadas
     expect(p.custom.optIn).toHaveLength(6)
+    // um conjunto fechado só se guarda com o código; o que já veio do outro aparelho não impede de mudar o resto
+    await expect(h.setProfileCustom({ ...base, scene: 'x:veu' })).rejects.toThrow('só abre com um código')
+    const saved = repo.getSyncState(db, 'profile_custom')
+    repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...base, scene: 'x:veu' }))
+    await h.setProfileCustom({ ...base, scene: 'x:veu', cardPhrase: 'olá' })
+    expect((await h.getProfile()).custom).toMatchObject({ scene: 'x:veu', cardPhrase: 'olá' })
+    repo.setSyncState(db, 'profile_custom', saved ?? '')
     await expect(h.setProfileCustom({ ...base, frame: 'aura' })).rejects.toThrow('abre no nível 50')
     await expect(h.setProfileCustom({ ...base, accent: 'roxo' })).rejects.toThrow('Cor inválida')
     await expect(h.setProfileCustom({ ...base, displayName: 'x'.repeat(25) })).rejects.toThrow()

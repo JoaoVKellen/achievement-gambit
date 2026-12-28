@@ -308,6 +308,13 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
   }
 }
 
+/** O que se vê de uma pessoa na lista de amigos; segue com o perfil curto. */
+export type ShortLook = Pick<ProfileCustom, 'plate' | 'scene' | 'shape' | 'tint'>
+export const shortLook = ({ plate, scene, shape, tint }: ShortLook): ShortLook => ({ plate, scene, shape, tint })
+/** O que veio de outra pessoa; null se a versão dela ainda não o mandava. */
+export const cleanLook = (v: unknown): ShortLook | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? shortLook(parseProfileCustom(JSON.stringify(v))) : null
+
 /** Os conjuntos com código que esta personalização usa. */
 export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'cardFx'>): string[] =>
   [...new Set([c.scene, c.outline, c.cardFx].flatMap((k) => secretSet(k) ?? []))]

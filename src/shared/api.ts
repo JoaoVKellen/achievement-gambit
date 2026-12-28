@@ -6,7 +6,9 @@ import type { AppStyle } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
-import type { PlateKey, SecretArtKind, SecretSet, ShapeKey, TintKey } from './cosmetics'
+import type { SecretArtKind, SecretSet } from './cosmetics'
+import type { ShortLook } from './profileCustom'
+import type { ReactionKind } from './reactions'
 import type { FriendPage } from './friendPage'
 import type { ConnectRetroResult, RetroView } from './retro'
 export type { AvatarFrame, PageBackground, ProfileCustom, SectionKey } from './profileCustom'
@@ -1369,11 +1371,12 @@ export interface DiscordSettings {
   shareProfile: boolean
   /** aviso de mensagens novas */
   notifyMessages: boolean
+  /** mostrar as reações que os amigos mandam no meu cartão */
+  reactions: boolean
 }
 
-/** Perfil Ourox de um amigo, como o servidor de perfis o guarda. */
 /** O que se vê de um amigo na lista de Amigos, além do nome (só com esta versão ou mais nova). */
-export interface FriendLook { plate: PlateKey; scene: string; shape: ShapeKey; tint: TintKey }
+export type FriendLook = ShortLook
 
 /** Um conjunto que só abre com código, com as imagens dele (endereços data:). */
 export interface SecretInfo { set: SecretSet; art: Partial<Record<SecretArtKind, string>> }
@@ -1382,8 +1385,7 @@ export interface SecretListItem { key: string; name: string; blur: string | null
 export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
 export type CodeResult = { ok: true; key: string; name: string } | { ok: false; error: CodeError }
 
-export const REACTIONS = ['coracao', 'raio', 'moeda', 'fantasma', 'caveira'] as const
-export type ReactionKind = (typeof REACTIONS)[number]
+export { REACTION_KINDS as REACTIONS, type ReactionKind } from './reactions'
 /** Uma reação que um amigo mandou no meu cartão. */
 export interface Reaction { from: string; name: string; kind: ReactionKind; at: number }
 export type ReactionResult = 'ok' | 'limite' | 'sem-sessao' | 'falhou'
@@ -1395,6 +1397,7 @@ export interface OwnerCode { id: string; set: string; max: number; used: number;
 export interface OwnerSet { key: string; name: string; /** pessoas que o podem ter ao todo; null = sem limite */ max: number | null; people: number }
 export interface OwnerPanel { sets: OwnerSet[]; codes: OwnerCode[] }
 
+/** Perfil Ourox de um amigo, como o servidor de perfis o guarda. */
 export interface FriendProfile {
   discordId: string
   discordName: string

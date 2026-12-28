@@ -17,11 +17,15 @@
  * (respostas:<id>). Cada chave só tem um dono a escrever; quem pergunta (/v1/trocas?ids=) recebe só
  * as propostas e as respostas que lhe dizem respeito. Aceitar só passa se a proposta ainda existir.
  *
+ * Os conjuntos que só abrem com código e as reações entre amigos (0.30) estão em extras.ts.
+ *
  * O Ourox no telemóvel (/v1/movel/…) está em mobile.ts; a app dele (src/movel) sai em / como ficheiros estáticos.
  */
 import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, PAGE_IMAGES } from '../src/shared/friendPage'
 import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
 import { routeDevices } from './devices'
+import { routeExtras } from './extras'
+import { cleanLook, type ShortLook } from '../src/shared/profileCustom'
 import { sniffImage } from '../src/shared/imageType'
 import { MAX_MEDIA_BYTES } from '../src/shared/profileLook'
 import { cleanAck, cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
@@ -41,6 +45,10 @@ export interface Env {
   /** o mesmo Ourox no PC e na Steam Deck (devices.ts) */
   APARELHOS?: MobileNamespace
   LIMITE?: RateLimit
+  /** conjuntos com código e reações (extras.ts) */
+  EXTRAS?: MobileNamespace
+  /** ID do Discord de quem cria os códigos */
+  DONO?: string
 }
 
 export interface DiscordUser {
@@ -61,6 +69,8 @@ export interface SharedProfile {
   showcase: { name: string; gameName: string; iconUrl: string | null; rarityPct: number | null }[]
   playing: { name: string; since: number } | null
   pet: SharedPetCard | null
+  /** o que se vê na lista de amigos; null nas versões até à 0.29 */
+  look: ShortLook | null
   updatedAt: number
 }
 
@@ -221,6 +231,7 @@ export function cleanProfile(body: unknown, user: DiscordUser, now: number): Sha
       .map((a) => ({ name: str(a.name, 120) as string, gameName: str(a.gameName, 120) ?? '', iconUrl: httpsUrl(a.iconUrl), rarityPct: typeof a.rarityPct === 'number' ? num(a.rarityPct, 100) : null })),
     playing: play && str(play.name, 120) ? { name: str(play.name, 120) as string, since: num(play.since, 1e13) } : null,
     pet: cleanPet(b.pet),
+    look: cleanLook(b.look),
     updatedAt: now
   }
 }
@@ -258,6 +269,9 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
   if (url.pathname.startsWith('/v1/aparelhos/')) return routeDevices(req, env)
   const user = await whoIs(req, env, deps)
   if (!user) return json(401, { erro: 'sem-sessao' })
+
+  const extra = await routeExtras(req, env, user, (owner, reader) => canRead(env, owner, reader))
+  if (extra) return extra
 
   if (url.pathname === '/v1/perfil') {
     const key = `perfil:${user.id}`
@@ -454,6 +468,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
 
 export { MobileStore } from './mobile'
 export { DeviceStore } from './devices'
+export { ExtrasStore } from './extras'
 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {
