@@ -81,9 +81,10 @@ export function useBpSettings(onOpenSettings: () => void, devices: { view: Devic
     const v = devices.view
     if (!v?.available) return []
     const bad = v.problem && DEVICE_PROBLEMS[v.problem]
-    if (!v.linked) return [button({ id: 'ligar', group: 'PC e Steam Deck', title: 'Ligar a outro aparelho', help: bad || 'A biblioteca, as horas, as conquistas e o nível ficam iguais nos dois.' }, devices.open)]
+    if (!v.linked) return [button({ id: 'ligar', group: 'PC e Steam Deck', title: 'Ligar a outro aparelho', help: bad || 'A biblioteca, as horas, as conquistas, o nível e o perfil ficam iguais nos dois.' }, devices.open)]
     return [
       button({ id: 'trocar', group: 'PC e Steam Deck', title: v.devices.length > 0 ? `Ligado a ${v.devices.map(deviceName).join(', ')}` : 'À espera do outro aparelho', help: bad || (v.syncedAt === null ? 'Ainda não trocou dados.' : `Iguais ${fmtAgo(Math.floor(v.syncedAt / 1000))}. Carrega para atualizar agora.`) }, () => devices.run(() => api().syncDevices())),
+      choice({ id: 'aparencia', title: 'Mesma aparência em todos', help: 'Tema, cores e avisos de conquista.', value: onOff(v.sameLook) }, () => devices.run(() => api().setDeviceSameLook(!v.sameLook))),
       button({ id: 'desligar', title: 'Desligar dos outros aparelhos' }, devices.open)
     ]
   }
