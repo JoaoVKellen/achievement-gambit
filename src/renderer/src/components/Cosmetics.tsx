@@ -224,7 +224,7 @@ export function Plate({ look, owner }: { look: Pick<FriendLook, 'plate' | 'scene
   if (look.plate === 'nenhuma') return null
   const k = tintOf(look.tint).colors ?? secret?.set.colors ?? sceneOf(look.scene)?.colors ?? { acc: t.accentText, ac2: t.accentBtn }
   const box: CSSProperties = { position: 'absolute', inset: '2px 0', borderRadius: 'calc(12px * var(--ag-r,1))', pointerEvents: 'none', overflow: 'hidden' }
-  const fade = 'linear-gradient(90deg, transparent 22%, #000 78%)'
+  const fade = 'linear-gradient(90deg, transparent 39%, #000 88%)'
   if (look.plate === 'cena') {
     const src = secretSet(look.scene) ? secret?.art.parado : sceneSrc(look.scene, 'b')
     if (!src) return null

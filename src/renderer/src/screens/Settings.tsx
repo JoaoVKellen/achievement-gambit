@@ -901,7 +901,7 @@ const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string
   { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
   { key: 'shareProfile', label: 'Partilhar o meu perfil Ourox com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
   { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' },
-  { key: 'reactions', label: 'Mostrar as reações dos amigos', help: 'Quando um amigo te manda um coração, uma moeda ou um susto, rebenta no teu ecrã com o nome dele.' }
+  { key: 'reactions', label: 'Mostrar as reações dos amigos', help: 'Quando um amigo te manda um coração, uma moeda ou um susto, rebenta no teu ecrã com o nome de quem o mandou.' }
 ]
 
 /** Definições › Discord: conta e os interruptores; para o dono, também os códigos. */
