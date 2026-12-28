@@ -72,6 +72,7 @@ import { accountView } from './accounts/sync'
 import { ACCOUNT_IDS } from '../shared/api'
 import { FRIEND_PAGE_LIMITS } from '../shared/friendPage'
 import { MobileService } from './mobile/service'
+import { mediaFiles } from './devices/media'
 import { DeviceService } from './devices/service'
 import { createDeviceClient, withTimeout } from './devices/client'
 import { backupDb } from './db/backup'
@@ -283,7 +284,11 @@ function startDevices(store: SecretStore): DeviceService {
     backup: () => void backupDb(db, join(app.getPath('userData'), 'copias'), 'antes-de-ligar', Date.now()),
     now: Date.now,
     log: console.warn,
-    changed: () => notifyDataChanged()
+    media: mediaFiles(join(app.getPath('userData'), 'perfil'), join(app.getPath('userData'), 'sons'), join(app.getPath('userData'), 'copias', 'perfil-antes-de-ligar')),
+    changed: (look) => {
+      if (look) applyAppearance(readAppearance(db))
+      notifyDataChanged()
+    }
   })
   const run = (): void => void svc.sync().catch((e) => console.warn('Aparelhos: troca falhou', e))
   run()
@@ -909,7 +914,10 @@ if (!data) {
           applyAppearance,
           mediaDir: join(app.getPath('userData'), 'perfil'),
           soundDir: join(app.getPath('userData'), 'sons'),
-          onChanged: notifyDataChanged,
+          onChanged: () => {
+            devices?.noticeChanges()
+            notifyDataChanged()
+          },
           now: Date.now,
           http: storeFetch,
           readImage,

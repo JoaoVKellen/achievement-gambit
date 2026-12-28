@@ -1009,6 +1009,8 @@ export interface DevicesView {
   /** false sem a cifra do sistema: as chaves não se podiam guardar em segurança */
   available: boolean
   linked: boolean
+  /** a aparência e os avisos também são iguais aos dos outros */
+  sameLook: boolean
   /** os outros aparelhos; name null enquanto não enviou nada. Datas em milissegundos */
   devices: { id: string; name: string | null; kind: 'pc' | 'deck' | null; sentAt: number | null }[]
   /** já não cabem mais aparelhos */
@@ -1046,6 +1048,7 @@ export interface OuroxApi {
   /** desliga este aparelho; undo tira também o que veio dos outros */
   unlinkThisDevice(undo: boolean): Promise<DevicesView>
   removeDevice(id: string): Promise<DevicesView>
+  setDeviceSameLook(on: boolean): Promise<DevicesView>
   getMobile(): Promise<MobileView>
   /** pergunta ao servidor se o código já foi lido e quando cada telemóvel recebeu dados */
   refreshMobile(): Promise<MobileView>
@@ -1408,6 +1411,7 @@ export const INVOKE_METHODS = [
   'cancelDeviceLink',
   'unlinkThisDevice',
   'removeDevice',
+  'setDeviceSameLook',
   'getMobile',
   'refreshMobile',
   'startMobilePairing',

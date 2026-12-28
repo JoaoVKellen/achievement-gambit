@@ -4,6 +4,7 @@ import type { Origin, Platform } from '../db/repo'
 import { normalizeName } from '../library/normalize'
 import { recomputeProgress } from '../steam/sync'
 import { levelFromXp } from '../xp/rules'
+import type { SharedPrefs } from './prefs'
 import { emuLinkId, isSystemId, parseEmuLinkId, type SystemId } from '../../shared/emulation'
 
 /**
@@ -66,6 +67,19 @@ export interface DeviceData {
   challenges: SharedChallenge[]
   /** nome e fotografia da conta Steam, para o aparelho que não a tem ligada */
   profile?: { name: string; avatar: string | null }
+  /** escolhas do perfil e da aparência (prefs.ts) */
+  prefs?: SharedPrefs
+}
+
+/** Um jogo dito de maneira que outro aparelho o reconheça. */
+export type GameRef = Pick<SharedGame, 'name' | 'system'> & { links: [platform: Platform, id: string][] }
+export function gameRef(g: repo.GameWithPlatforms): GameRef {
+  const emu = g.platforms.find((p) => p.platform === 'emulacao')
+  return {
+    name: g.name,
+    system: emu ? parseEmuLinkId(emu.platformGameId)?.system ?? null : null,
+    links: g.platforms.filter((p) => p.platform !== 'native' && p.platform !== 'emulacao').map((p) => [p.platform, p.platformGameId])
+  }
 }
 
 const https = (u: string | null): string | null => (u && /^https:\/\//.test(u) ? u : null)
@@ -130,7 +144,7 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
 }
 
 /** O jogo deste aparelho que é o mesmo: pelo id em qualquer loja; sem loja, pelo nome entre jogos do mesmo tipo. */
-function createMatcher(db: Db): (g: SharedGame) => number | null {
+export function createMatcher(db: Db): (g: GameRef | SharedGame) => number | null {
   const pc = new Map<string, number>()
   const emulated = new Map<string, number>()
   for (const g of repo.listGames(db)) {

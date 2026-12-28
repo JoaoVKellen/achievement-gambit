@@ -1,6 +1,11 @@
 {
+<<<<<<< HEAD
   "name": "ourox",
   "version": "0.28.3",
+=======
+  "name": "achievement-gambit",
+  "version": "0.28.4",
+>>>>>>> origin/main
   "description": "Ourox",
   "main": "./out/main/index.js",
   "private": true,

@@ -80,6 +80,8 @@ export function openDatabase(path: string): Db {
   if (!linkCols.includes('minutes_device')) {
     db.exec('ALTER TABLE game_platforms ADD COLUMN minutes_device TEXT')
   }
+  // perfil e aparência entre aparelhos (0.28.4); ver devices/prefs.ts
+  db.exec('CREATE TABLE IF NOT EXISTS device_prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL, origin TEXT NOT NULL, seen TEXT NOT NULL, own TEXT)')
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS sessions_remote ON sessions (device, remote_id, started_at) WHERE device IS NOT NULL')
   // migração: a app passou a chamar-se Ourox, e o título do nível 100 mudou com ela
   db.exec("UPDATE profile SET title = 'Ourox Supremo' WHERE title = 'Gambit Supremo'")

@@ -46,6 +46,10 @@ export function setBacklogHidden(db: Db, gameId: number, hidden: boolean): void 
   const set = backlogHidden(db)
   if (hidden) set.add(gameId)
   else set.delete(gameId)
+  saveBacklogHidden(db, set)
+}
+
+export function saveBacklogHidden(db: Db, set: Set<number>): void {
   repo.setSyncState(db, HIDDEN_KEY, JSON.stringify([...set].sort((a, b) => a - b)))
 }
 

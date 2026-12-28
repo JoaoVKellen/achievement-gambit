@@ -43,6 +43,11 @@ async function open(exe) {
   return { run, close: () => ws.close() }
 }
 // só fecha a app que este teste instalou
+const leave = async () => {
+  // fechar como uma pessoa, para o Chromium gravar o que tem em memória (a chave da cifra e o localStorage)
+  ps(`Get-Process | ? { $_.ProcessName -match '^(Ourox|Achievement Gambit)$' -and $_.MainWindowHandle -ne 0 } | % { [void]$_.CloseMainWindow() }`)
+  await until('a app fechar pela janela', () => procs().length === 0, 40000)
+}
 const quit = async () => { ps(`Get-CimInstance Win32_Process | ? { $_.Name -match '^(Ourox|Achievement Gambit)\\.exe$' } | % { Stop-Process -Id $_.ProcessId -Force }`); await until('a app fechar', () => procs().length === 0) }
 
 for (const setup of old) {
@@ -55,6 +60,8 @@ const oldDir = installed()
 console.log({ oldDir, uninstall: uninstall(), links: links() })
 const data = join(process.env.APPDATA, 'achievement-gambit')
 
+// na versão antiga as atualizações vêm daqui, e não do GitHub; ao guardar os dados ainda não há nenhuma
+writeFileSync(join(oldDir, 'resources', 'app-update.yml'), 'provider: generic\nurl: http://127.0.0.1:8099/\nupdaterCacheDirName: achievement-gambit-updater\n')
 console.log('\n== Guardar dados na versão antiga')
 let app = await open(exeIn(oldDir))
 const API = '(window.ourox || window.gambit)'
@@ -65,9 +72,14 @@ await app.run(`localStorage.setItem('gambit-biblioteca-vista', 'disco')`)
 const before = await app.run(`${API}.getSettings()`)
 check('dados guardados na versão antiga', before.imageKey && before.openAtLogin && before.closeToTray === false, { imageKey: before.imageKey, openAtLogin: before.openAtLogin, closeToTray: before.closeToTray })
 console.log('Arranque com o Windows', runEntries())
-await sleep(3000)
+await sleep(12000)
 app.close()
-await quit()
+await leave()
+app = await open(exeIn(oldDir))
+await sleep(3000)
+check('a versão antiga lê o que guardou', (await app.run(`${API}.getSettings()`)).imageKey && (await app.run(`localStorage.getItem('gambit-biblioteca-vista')`)) === 'disco')
+app.close()
+await leave()
 console.log('Pasta antiga', readdirSync(data).join(', '))
 
 console.log('\n== Atualizar')
@@ -127,7 +139,6 @@ for ($i = 0; $i -lt 60; $i++) {
     if (!existsSync(f)) { r.writeHead(404); r.end(); return }
     r.writeHead(200, { 'content-length': statSync(f).size }); createReadStream(f).pipe(r)
   }).listen(8099, '127.0.0.1')
-  writeFileSync(join(oldDir, 'resources', 'app-update.yml'), 'provider: generic\nurl: http://127.0.0.1:8099/\nupdaterCacheDirName: achievement-gambit-updater\n')
   app = await open(exeIn(oldDir))
   await until('descarregar a atualização', async () => (await app.run(`${API}.getUpdateState()`))?.ready)
   console.log('Descarregada. A instalar pelo botão da app.')
@@ -165,7 +176,7 @@ const names = readdirSync(process.env.APPDATA).filter((f) => /ourox|gambit/i.tes
 check('uma só pasta de dados, chamada Ourox', names.length === 1 && names[0] === 'Ourox', names)
 if (existsSync(nd)) {
   check('base de dados com o nome novo', existsSync(join(nd, 'ourox.db')) && !existsSync(join(nd, 'gambit.db')), readdirSync(nd).join(', '))
-  if (existsSync(join(nd, 'registo.txt'))) console.log(readFileSync(join(nd, 'registo.txt'), 'utf8').split('\n').slice(-40).join('\n'))
+  if (existsSync(join(nd, 'registo.txt'))) console.log(readFileSync(join(nd, 'registo.txt'), 'utf8').split('\n').slice(-8).join('\n'))
 }
 console.log('LocalAppData', readdirSync(process.env.LOCALAPPDATA).filter((f) => /ourox|gambit/i.test(f)))
 if (problems.length) { console.log(`\n${problems.length} FALHAS:\n${problems.join('\n')}`); process.exit(1) }

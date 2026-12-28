@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatCode } from '../../../shared/mobile/crypto'
-import { Row, Rows, rowButton } from '../components/SettingRows'
+import { Row, Rows, rowButton, SwitchRow } from '../components/SettingRows'
 import { SectionTitle } from '../components/ui'
 import { api } from '../data'
 import { codeProblem, DEVICE_PROBLEMS, deviceKind, deviceName, previewLines, useDevices } from '../devices'
@@ -36,7 +36,7 @@ export function DevicesSection(): JSX.Element | null {
           <div role="group" aria-label="O que vai mudar" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 22, fontSize: 14, lineHeight: 1.5 }}>
             <strong style={{ fontSize: 17 }}>{preview.from.length > 0 ? `Juntar o histórico de ${preview.from.join(' e ')}?` : 'Ligar este aparelho?'}</strong>
             <ul style={{ margin: 0, paddingLeft: 20 }}>{previewLines(preview).map((l) => <li key={l}>{l}</li>)}</ul>
-            <span style={{ color: t.sub }}>O que já tens neste aparelho fica, e passa também para o outro. Antes de juntar guarda-se uma cópia, e podes desfazer mais tarde.</span>
+            <span style={{ color: t.sub }}>O que já tens neste aparelho fica, e passa também para o outro. O perfil e a aparência também ficam iguais: vale a última escolha, ou a do PC se já tinhas escolhido nos dois. Antes de juntar guarda-se uma cópia, e podes desfazer mais tarde.</span>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {button(busy ? 'A juntar…' : 'Juntar', () => { stopTyping(); run(() => api().confirmDeviceLink()) }, 'principal')}
               {button('Cancelar', () => { stopTyping(); run(() => api().cancelDeviceLink()) }, 'texto')}
@@ -70,7 +70,7 @@ export function DevicesSection(): JSX.Element | null {
         ) : (
           <Row
             title={linked ? 'Ligar mais um aparelho' : 'O mesmo Ourox no PC e na Steam Deck'}
-            help={view.full ? 'Já tens cinco aparelhos ligados. Tira um para ligares outro.' : 'A biblioteca, as horas, as conquistas e o nível ficam iguais nos dois, mesmo que só um tenha as contas das lojas ligadas. A chave da Steam e as contas nunca saem de cada aparelho.'}
+            help={view.full ? 'Já tens cinco aparelhos ligados. Tira um para ligares outro.' : 'A biblioteca, as horas, as conquistas, o nível, o perfil e a aparência ficam iguais nos dois, mesmo que só um tenha as contas das lojas ligadas. A chave da Steam e as contas nunca saem de cada aparelho.'}
           >
             {!linked && button('Escrever código', () => setTyping(true))}
             {!view.full && button(busy ? 'A preparar…' : 'Mostrar código', start, 'principal')}
@@ -89,6 +89,12 @@ export function DevicesSection(): JSX.Element | null {
             </Row>
           )
         })}
+        {linked && !pairing && (
+          <SwitchRow
+            title="Mesma aparência em todos" help="Tema, cores, Início e avisos de conquista. Desliga para este aparelho ter os seus; o perfil continua igual em todos."
+            checked={view.sameLook} onChange={(on) => run(() => api().setDeviceSameLook(on))}
+          />
+        )}
         {linked && !pairing && (
           <Row
             title="Este aparelho"

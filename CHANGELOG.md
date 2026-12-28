@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/achievement-gambit/releases).
 
+## 0.28.4
+
+- O perfil passa a ser o mesmo no PC e na Steam Deck: nome, bio, título, etiquetas, imagens, banner, vitrine e jogo favorito. Mudas num e aparece no outro.
+- A aparência, o som próprio e os avisos de conquista também passam. Se quiseres cada aparelho com os seus, desliga "Mesma aparência em todos" em Definições › Aparelhos.
+- Quando mudas a mesma coisa nos dois, vale a última escolha. No que já tinhas escolhido nos dois antes desta versão, vale a do PC.
+
 ## 0.28.3
 
 - O nível, as horas e a biblioteca passam mesmo a ficar iguais no PC e na Steam Deck. Faltavam as horas da Steam e das outras lojas quando só um dos aparelhos tinha as contas ligadas.
