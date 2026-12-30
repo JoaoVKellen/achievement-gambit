@@ -5,6 +5,7 @@ As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atua
 ## 0.33.0
 
 - Os temas foram refeitos: Néon, BD, Fanzine, Terminal, Torres, Onda, Encaixe, Secretária antiga, Grimório, Novela 98 e Aero. O fundo de vários deles mexe, e para quando abres um jogo.
+- O Big Picture tem um tema novo, o Bolso: um menu em cruz com uma cor por mês. L1 e R1 mostram só os jogos instalados ou por instalar, e X procura um jogo com um teclado no ecrã. Escolhe-se em Definições › Big Picture.
 - Dez temas têm agora opções próprias, como as cores do Néon, da BD, do Torres e da Onda, a trama da BD ou o cenário do Néon. Estão em Definições › Aparência › À tua medida.
 - Há sete fundos novos em alta definição, que servem em qualquer tema, e podes pôr uma fotografia tua. A fotografia fica só neste PC: os teus amigos não a veem.
 - Os jogos na Biblioteca são agora peças a sério. As caixas têm plástico, lombada e a cor da loja, e abrem-se com o disco lá dentro quando deixas o rato em cima. Os discos têm espessura e reflexos, as consolas antigas têm caixa de cartão e cartucho, e os logótipos vêm em relevo numa placa de metal.
