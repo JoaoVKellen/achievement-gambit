@@ -1,0 +1,31 @@
+name: Teste no Windows
+# Temporário: experimenta num Windows o que o Ourox põe no sistema. Sai antes de juntar ao main.
+on:
+  push:
+    branches: [claude/project-thread-zf1ysu]
+permissions:
+  contents: read
+concurrency:
+  group: teste-windows-zf1ysu
+  cancel-in-progress: true
+jobs:
+  testar:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Gerar o instalador (não é publicado) e descarregar a versão pública
+        shell: bash
+        run: |
+          mkdir -p build/discord antigas
+          gh release download -D antigas -p '*Setup*.exe' &
+          npx electron-vite build
+          npx electron-builder --win nsis --x64 --publish never
+          wait
+          ls -l dist antigas
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/teste-windows.mjs (Get-ChildItem antigas -Filter *.exe | % FullName) (Get-ChildItem dist -Filter *Setup*.exe | % FullName)
