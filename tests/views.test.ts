@@ -161,6 +161,19 @@ describe('profileView', () => {
     expect(p.stats).toEqual({ games: 2, hoursPlayed: 2, achievements: 1, legendary: 1 })
   })
 
+  it('soma as horas sem uma leitura por jogo (o Perfil e o Início não abrandam com a biblioteca)', () => {
+    const reads = (): number => {
+      const prepare = db.prepare.bind(db)
+      let n = 0
+      db.prepare = ((sql: string) => { n++; return prepare(sql) }) as typeof db.prepare
+      try { profileView(db) } finally { db.prepare = prepare as typeof db.prepare }
+      return n
+    }
+    const few = reads()
+    for (let i = 0; i < 40; i++) repo.upsertGame(db, { name: `Jogo ${i}`, coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: false })
+    expect(reads()).toBe(few)
+  })
+
   it('perfil vazio não falha', () => {
     const p = profileView(openDatabase(':memory:'))
     expect(p).toMatchObject({ level: 1, xpIntoLevel: 0, name: null })

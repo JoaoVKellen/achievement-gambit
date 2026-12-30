@@ -137,7 +137,7 @@ function FriendRow({ f, now, hover, onChat, onProfile }: { f: FriendView; now: n
 /** Amigos do Discord: quem está a jogar no Ourox, online e offline, com chat e perfil Ourox. openId: abre logo no perfil deste amigo. */
 export function Friends({ openId = null }: { openId?: string | null } = {}): JSX.Element {
   const t = useTheme()
-  const { data: view, reload } = useData((a) => a.getDiscord(), [], 'discord')
+  const { data: view, reload } = useData((a) => a.getDiscord(), [], 'discord', ['discord'])
   const [open, setOpen] = useState<{ kind: 'chat' | 'perfil'; id: string; text?: string } | null>(openId ? { kind: 'perfil', id: openId } : null)
   const [now, setNow] = useState(Date.now())
   const hover = useFriendCard(view?.friends ?? [], (id) => setOpen({ kind: 'perfil', id }))

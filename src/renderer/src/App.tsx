@@ -12,7 +12,7 @@ import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
-import { gameKey, libraryKey, prefetch, useData } from './data'
+import { GENERAL_ONLY, gameKey, libraryKey, prefetch, useData } from './data'
 import { changeScreen, visibleArt } from './transition'
 import { Achievements, type AchievementsTab } from './screens/Achievements'
 import { Game } from './screens/Game'
@@ -59,8 +59,8 @@ export function App(): JSX.Element {
   const restoreTo = useRef<number | null>(null)
   const [override, setOverride] = useState<Appearance | null>(null)
 
-  const settings = useData((a) => a.getSettings(), [], 'settings')
-  const profile = useData((a) => a.getProfile(), [], 'profile')
+  const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
+  const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
 
   // o meu perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto); o de um amigo tem a sua própria área (FriendLook)

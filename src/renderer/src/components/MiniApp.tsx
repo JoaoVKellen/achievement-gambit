@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type CSSProperties } from 'react'
 import type { Appearance } from '../../../shared/api'
-import { useData } from '../data'
+import { GENERAL_ONLY, useData } from '../data'
 import { rad } from '../glass'
 import { Home } from '../screens/Home'
 import { LookLayers, LookProvider, rootProps, useLook } from '../themeArea'
@@ -17,7 +17,7 @@ const still = (el: HTMLElement | null): void => { if (el) el.inert = true }
 /** O Início do jogador, a sério, encolhido e com outra aparência (Definições › Aparência). */
 export function MiniApp({ appearance }: { appearance: Appearance }): JSX.Element {
   const look = useLook(appearance, null)
-  const profile = useData((a) => a.getProfile(), [], 'profile')
+  const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const [width, setWidth] = useState(0)
   const watch = useRef<ResizeObserver | null>(null)
   const box = useCallback((el: HTMLDivElement | null) => {

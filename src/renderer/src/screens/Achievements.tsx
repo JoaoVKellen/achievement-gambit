@@ -8,7 +8,7 @@ import { ProgressBar } from '../components/ProgressBar'
 import { PlatformLabel, usePlatformNode } from '../components/PlatformLabel'
 import { RarityPill } from '../components/RarityPill'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, SectionTitle, Segmented, StatTile } from '../components/ui'
-import { useData } from '../data'
+import { GENERAL_ONLY, useData } from '../data'
 import { fmtDay, fmtNum } from '../format'
 import { glass, pane, rad } from '../glass'
 import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
@@ -32,8 +32,8 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
   const [search, setSearch] = useState('')
-  const all = useData((a) => a.getAllAchievements({}), [], 'achievements')
-  const profile = useData((a) => a.getProfile(), [], 'profile')
+  const all = useData((a) => a.getAllAchievements({}), [], 'achievements', GENERAL_ONLY)
+  const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const list = useMemo(() => all.data ?? [], [all.data])
 
   // contas sobre a lista inteira (dezenas de milhares de conquistas): só quando a lista muda

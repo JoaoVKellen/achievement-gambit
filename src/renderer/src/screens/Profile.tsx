@@ -18,7 +18,7 @@ import { MAX_MEDIA_BYTES, MAX_TAGS } from '../../../shared/profileLook'
 import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey, type Sticker } from '../../../shared/profileCustom'
 import { pane, rad } from '../glass'
 import { Tag, bannerSrc } from '../look'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
 
@@ -50,9 +50,9 @@ export function bannerImage(banner: BannerView): string | null {
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getProfile(), [], 'profile')
-  const page = useData((a) => a.getProfilePage(), [], 'profilePage')
-  const settings = useData((a) => a.getSettings(), [], 'settings')
+  const { data } = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
+  const page = useData((a) => a.getProfilePage(), [], 'profilePage', GENERAL_ONLY)
+  const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const [editing, setEditing] = useState(false)
   const [startTab, setStartTab] = useState<EditorTab>('arte')
   const [message, setMessage] = useState<string | null>(null)

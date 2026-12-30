@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { OuroxApi, LaunchResult, NativeExeError } from '../../shared/api'
+import type { DataTopic, OuroxApi, LaunchResult, NativeExeError } from '../../shared/api'
 
 export const api = (): OuroxApi => (window as unknown as { ourox: OuroxApi }).ourox
 
@@ -40,22 +40,47 @@ export function prefetch<T>(key: string, load: (a: OuroxApi) => Promise<T>, fres
 }
 
 /**
+ * Leituras começadas neste instante, por chave: um aviso acorda todos os sítios ao mesmo tempo, e os
+ * que mostram os mesmos dados (o perfil no menu e no ecrã Conquistas) fazem uma só leitura.
+ */
+const starting = new WeakMap<OuroxApi, Map<string, Promise<unknown>>>()
+function sharedRead<T>(key: string | undefined, load: (a: OuroxApi) => Promise<T>): Promise<T> {
+  const a = api()
+  if (key === undefined) return load(a)
+  let m = starting.get(a)
+  if (!m) starting.set(a, (m = new Map()))
+  const known = m.get(key) as Promise<T> | undefined
+  if (known) return known
+  const read = load(a)
+  m.set(key, read)
+  const reads = m
+  setTimeout(() => reads.delete(key), 0)
+  return read
+}
+
+/** Só os avisos gerais: para os jogos, as conquistas, o perfil e as definições, em que nenhum dos assuntos soltos mexe. */
+export const GENERAL_ONLY: DataTopic[] = []
+
+/**
  * Vai buscar dados ao núcleo e repete quando o núcleo avisa que mudaram.
  * key: guarda o resultado, para o ecrã abrir com ele da próxima vez (e atualizar logo a seguir).
+ * topics: os assuntos que mexem nestes dados, além dos avisos gerais; sem isto, volta a ler com qualquer aviso.
  */
-export function useData<T>(load: (a: OuroxApi) => Promise<T>, deps: unknown[], key?: string): { data: T | null; error: boolean; reload: () => void } {
+export function useData<T>(load: (a: OuroxApi) => Promise<T>, deps: unknown[], key?: string, topics?: DataTopic[]): { data: T | null; error: boolean; reload: () => void } {
   const [data, setData] = useState<T | null>(() => cached<T>(key))
   const [error, setError] = useState(false)
   const loadRef = useRef(load)
   loadRef.current = load
   const keyRef = useRef(key)
   keyRef.current = key
+  const topicsRef = useRef(topics)
+  topicsRef.current = topics
   const seq = useRef(0)
 
-  const run = useCallback(() => {
+  const run = useCallback((shared: boolean) => {
     const n = ++seq.current
     const k = keyRef.current
-    loadRef.current(api()).then(
+    ;(shared ? sharedRead(k, loadRef.current) : loadRef.current(api())).then(
       (d) => { if (n === seq.current) { if (k !== undefined) remember(k, d); setData(d); setError(false) } },
       () => { if (n === seq.current) { if (k !== undefined) cache().delete(k); setError(true) } }
     )
@@ -64,13 +89,17 @@ export function useData<T>(load: (a: OuroxApi) => Promise<T>, deps: unknown[], k
   useEffect(() => {
     const known = cached<T>(keyRef.current)
     if (known !== null) setData(known)
-    run()
-    const off = api().onDataChanged(run)
+    run(true)
+    const off = api().onDataChanged((about) => {
+      const mine = topicsRef.current
+      if (!about || !mine || about.some((x) => mine.includes(x))) run(true)
+    })
     return () => { seq.current++; off() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 
-  return { data, error, reload: run }
+  const reload = useCallback(() => run(false), [run])
+  return { data, error, reload }
 }
 
 const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {

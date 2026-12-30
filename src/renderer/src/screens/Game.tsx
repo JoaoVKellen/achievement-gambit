@@ -11,7 +11,7 @@ import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { PlatformLabel, emulationText } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
-import { api, gameKey, nativeExeMessage, useData } from '../data'
+import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
@@ -70,13 +70,13 @@ const PC_STORE_PLATFORMS: Platform[] = ['steam', 'epic', 'gog', 'ubisoft', 'ea',
 
 export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: { id: number; onBack: () => void; backLabel?: string; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
-  const { data: game, error } = useData((a) => a.getGame(id), [id], gameKey(id))
+  const { data: game, error } = useData((a) => a.getGame(id), [id], gameKey(id), GENERAL_ONLY)
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
   const [showOptions, setShowOptions] = useState(false)
   const [coverNote, setCoverNote] = useState<string | null>(null)
   // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
-  const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id], `details:${id}`)
+  const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id], `details:${id}`, GENERAL_ONLY)
   const details = store.data?.d ?? null
   useEffect(() => setTab('conquistas'), [id])
   const launch = useLauncher()

@@ -5,7 +5,7 @@ import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
 import { usePlatformNode } from '../components/PlatformLabel'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
-import { api, libraryKey, nativeExeMessage, useData } from '../data'
+import { GENERAL_ONLY, api, libraryKey, nativeExeMessage, useData } from '../data'
 import { useLauncher } from '../launch'
 import { readLibraryView } from '../libraryViewPref'
 import { PLATFORM_SHORT, useTheme } from '../theme'
@@ -53,9 +53,9 @@ export function Library({
     }
   }
   const query = libraryQuery({ search, platform, state })
-  const { data } = useData((a) => a.getLibrary(query), [search, platform, state], libraryKey(query))
+  const { data } = useData((a) => a.getLibrary(query), [search, platform, state], libraryKey(query), GENERAL_ONLY)
   // só as plataformas com jogos na biblioteca (a escolhida fica sempre, para se poder voltar a Todas)
-  const all = useData((a) => a.getLibrary({}), [], libraryKey({}))
+  const all = useData((a) => a.getLibrary({}), [], libraryKey({}), GENERAL_ONLY)
   const [view] = useState(readLibraryView)
   const shown = all.data ? PLATFORMS.filter((p) => p === platform || all.data?.some((g) => g.platforms.includes(p))) : PLATFORMS
   return (

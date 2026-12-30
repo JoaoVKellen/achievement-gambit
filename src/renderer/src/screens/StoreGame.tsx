@@ -6,7 +6,7 @@ import { BuyTab } from '../components/BuyTab'
 import { IconBack, IconCheck, IconHeart } from '../components/Icons'
 import { RarityPill } from '../components/RarityPill'
 import { Empty, Panel, Screen, Segmented } from '../components/ui'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
@@ -51,7 +51,7 @@ export function achievementsNote(v: StoreAchievementsView): string | null {
 
 function AchievementsTab({ appId }: { appId: number }): JSX.Element {
   const t = useTheme()
-  const { data, error } = useData((a) => a.getStoreAchievements(appId), [appId])
+  const { data, error } = useData((a) => a.getStoreAchievements(appId), [appId], undefined, GENERAL_ONLY)
   if (!data && !error) return <Panel><Empty>A ler as conquistas na Steam…</Empty></Panel>
   if (!data) return <Panel><Empty>Não foi possível ler as conquistas na Steam. Tenta mais tarde.</Empty></Panel>
   const note = achievementsNote(data)
@@ -99,7 +99,7 @@ export function StoreGame({
 }): JSX.Element {
   const t = useTheme()
   const ref: StoreGameRef = { appId: game.appId, title: game.title }
-  const { data, error, reload } = useData((a) => a.getStoreGame(ref), [game.appId, game.title])
+  const { data, error, reload } = useData((a) => a.getStoreGame(ref), [game.appId, game.title], undefined, ['loja'])
   const [tab, setTab] = useState<StoreTab>(initialTab)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

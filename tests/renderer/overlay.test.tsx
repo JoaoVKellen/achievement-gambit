@@ -291,7 +291,7 @@ describe('quick overlay: chat do Discord', () => {
   it('mostra a conversa toda; a ler as antigas, uma mensagem nova não puxa para baixo', async () => {
     const msgs = Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, mine: i % 2 === 0, text: `linha ${i}.`, at: i }))
     let changed = (): void => undefined
-    installFakeApi({ getDiscordChat: async () => [...msgs], onDataChanged: (cb) => { const prev = changed; changed = () => { prev(); cb() }; return () => undefined } })
+    installFakeApi({ getDiscordChat: async () => [...msgs], onDataChanged: (cb) => { const prev = changed; changed = () => { prev(); cb(null) }; return () => undefined } })
     render(<OverlayView />)
     expect(await screen.findByText('linha 0.')).toBeTruthy()
     expect(screen.getByText('linha 39.')).toBeTruthy()

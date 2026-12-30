@@ -44,7 +44,7 @@ describe('Profile com refresco', () => {
     installFakeApi({
       getProfile: async () => ({ ...profile, title, availableTitles: ['Novato', 'Aprendiz'] }),
       setTitle: async (t) => { title = t; emit() },
-      onDataChanged: (cb) => { const prev = emit; emit = () => { prev(); cb() }; return () => undefined }
+      onDataChanged: (cb) => { const prev = emit; emit = () => { prev(); cb(null) }; return () => undefined }
     })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir perfil' }))

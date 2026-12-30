@@ -8,7 +8,7 @@ import { Empty, Panel, Screen, SectionTitle } from '../components/ui'
 import { ClosestPiece, DayPiece, FriendsPiece, SoonPiece } from '../components/HomePieces'
 import type { HomePiece } from '../../../shared/appStyle'
 import { useAppStyle } from '../appStyle'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { useLauncher } from '../launch'
 import { useTheme } from '../theme'
 
@@ -21,13 +21,13 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   onOpenBacklog?: () => void
 }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getHome(), [], 'home')
-  const news = useData((a) => a.getNews(), [], 'news')
-  const challenges = useData((a) => a.getChallenges(), [], 'challenges')
+  const { data } = useData((a) => a.getHome(), [], 'home', GENERAL_ONLY)
+  const news = useData((a) => a.getNews(), [], 'news', GENERAL_ONLY)
+  const challenges = useData((a) => a.getChallenges(), [], 'challenges', GENERAL_ONLY)
   const { home } = useAppStyle()
   // só se lê o que as peças à vista pedem
-  const discord = useData((a) => (home.includes('amigos') ? a.getDiscord() : Promise.resolve(null)), [home.includes('amigos')])
-  const discover = useData((a) => (home.includes('breve') ? a.getDiscover() : Promise.resolve(null)), [home.includes('breve')])
+  const discord = useData((a) => (home.includes('amigos') ? a.getDiscord() : Promise.resolve(null)), [home.includes('amigos')], undefined, ['discord'])
+  const discover = useData((a) => (home.includes('breve') ? a.getDiscover() : Promise.resolve(null)), [home.includes('breve')], undefined, ['loja'])
   const launch = useLauncher()
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []

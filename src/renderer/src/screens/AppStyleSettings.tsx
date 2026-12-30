@@ -13,7 +13,7 @@ import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel
 import { Dropdown, Row, Rows, Switch, rowButton } from '../components/SettingRows'
 import { isLowMenu, isTopMenu } from '../components/SkinMenu'
 import { Chips, SectionTitle, Segmented } from '../components/ui'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { pane, rad } from '../glass'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
 import { borderUrl } from '../skins'
@@ -193,7 +193,7 @@ function Stage({ appearance, current, peek, onCustomize }: { appearance: Appeara
 /** As misturas guardadas; sem nenhuma, não ocupa lugar. */
 function MyThemes({ appearance, change, onPeek }: Props & { onPeek: (m: MyTheme | null) => void }): JSX.Element | null {
   const t = useTheme()
-  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes')
+  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes', GENERAL_ONLY)
   const [removed, setRemoved] = useState<{ list: MyTheme[]; name: string } | null>(null)
   const [error, setError] = useState(false)
   const list = data ?? []
@@ -342,7 +342,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
 
 function SaveTheme({ appearance }: { appearance: Appearance }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes')
+  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes', GENERAL_ONLY)
   const [name, setName] = useState('')
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   const clean = name.replace(/\s+/g, ' ').trim()
@@ -553,7 +553,7 @@ function HomeOrder({ value, onChange }: { value: HomePiece[]; onChange: (v: Home
 
 function IconPicker({ style, onPick }: { style: AppStyle; onPick: (icon: AppStyle['icon']) => void }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getProfile(), [], 'profile')
+  const { data } = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const level = data?.level ?? 1
   return (
     <div role="radiogroup" aria-label="Ícone da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>

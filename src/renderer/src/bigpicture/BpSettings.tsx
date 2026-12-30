@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { TOAST_POSITIONS, type DevicesView, type ManualCheck, type NotificationSettings, type SettingsView } from '../../../shared/api'
 import { OVERLAY_WIDGETS, WIDGET_LABELS } from '../../../shared/overlayLayout'
 import { PAD_BUTTONS, PAD_BUTTON_LABELS, type PadCombo } from '../../../shared/padCombo'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { DEVICE_PROBLEMS, deviceName } from '../devices'
 import { fmtAgo } from '../format'
 import { POSITION_LABELS } from '../screens/Settings'
@@ -40,7 +40,7 @@ function updateText(c: ManualCheck): string {
 }
 
 export function useBpSettings(onOpenSettings: () => void, devices: { view: DevicesView | null; run: (job: () => Promise<DevicesView>) => void; open: () => void }): BpRow[] {
-  const { data, reload } = useData((a) => a.getSettings(), [], 'settings')
+  const { data, reload } = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const [s, setS] = useState<SettingsView | null>(data)
   const [notes, setNotes] = useState<Record<string, string>>({})
   // toques seguidos no comando partem sempre do último valor, e não do que ainda está a ser guardado

@@ -27,7 +27,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
   const key = store ? `loja:${store.appId}` : `jogo:${gameId}`
   const fetchPrices = (a: OuroxApi, refresh?: boolean): Promise<GamePricesView | null> =>
     store ? a.getStorePrices(store, refresh) : gameId !== undefined ? a.getGamePrices(gameId, refresh) : Promise.resolve(null)
-  const loaded = useData((a) => fetchPrices(a).then((v) => ({ v })), [key])
+  const loaded = useData((a) => fetchPrices(a).then((v) => ({ v })), [key], undefined, ['loja'])
   const [fresh, setFresh] = useState<GamePricesView | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)

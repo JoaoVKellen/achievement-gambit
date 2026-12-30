@@ -286,7 +286,8 @@ export function profileView(db: Db): ProfileView {
     )
     .get() as { achievements: number; legendary: number }
   const games = repo.listGames(db)
-  const seconds = games.reduce((n, g) => n + repo.playTime(db, g.id).seconds, 0)
+  const times = repo.playTimes(db)
+  const seconds = games.reduce((n, g) => n + (times.get(g.id)?.seconds ?? 0), 0)
   const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
   return {
     // o nome escolhido em Editar perfil vale em todo o lado (Início, Big Picture); vazio = o da Steam

@@ -5,7 +5,7 @@ import { Dropdown, Fold, Row, Rows, Switch, SwitchRow, rowButton } from '../comp
 import { DevicesSection } from './DeviceSettings'
 import { MobileSection } from './MobileSettings'
 import { Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { AppStyleSettings } from './AppStyleSettings'
 import { useAppStyle } from '../appStyle'
@@ -66,7 +66,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   initialTab?: SettingsTab
 }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getSettings(), [], 'settings')
+  const { data } = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
@@ -908,7 +908,7 @@ const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string
 
 /** Definições › Discord: conta e os interruptores; para o dono, também os códigos. */
 export function DiscordSection(): JSX.Element | null {
-  const { data } = useData((a) => a.getDiscord(), [])
+  const { data } = useData((a) => a.getDiscord(), [], undefined, ['discord'])
   const [s, setS] = useState<DiscordSettings | null>(null)
   useEffect(() => {
     if (data) setS(data.settings)
