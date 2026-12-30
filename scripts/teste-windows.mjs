@@ -176,6 +176,9 @@ check('Iniciar com o Windows continua ligado', after.openAtLogin === true)
 check('a vista da Biblioteca ficou', (await app.run(`localStorage.getItem('gambit-biblioteca-vista')`)) === 'disco')
 
 console.log('\n== Ecrãs')
+// a janela do GitHub é pequena: a esta largura os separadores das Definições estão todos à vista
+await app.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 850, deviceScaleFactor: 1, mobile: false })
+await sleep(800)
 const click = (sel, text) => app.run(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim().startsWith(${JSON.stringify(text)}) && x.offsetParent); e?.click(); return !!e })()`)
 const text = () => app.run('document.body.innerText')
 const photo = async (name) => {
@@ -185,7 +188,7 @@ const photo = async (name) => {
 // a novidade da versão ou o assistente podem estar por cima
 console.log('ao abrir:', (await text()).slice(0, 300).replace(/\n+/g, ' | '))
 await photo('abrir')
-for (const label of ['Fechar', 'Entendido', 'Continuar', 'Agora não', 'Saltar']) if (await click('button', label)) { console.log('carreguei em', label); await sleep(1200) }
+for (const label of ['Fixe', 'Fechar', 'Entendido', 'Continuar', 'Agora não', 'Saltar']) if (await click('button', label)) { console.log('carreguei em', label); await sleep(1200) }
 for (const [name, seen] of [['Início', /./], ['Biblioteca', /Biblioteca/], ['Conquistas', /Conquistas/], ['Perfil', /Mapa de atividade|Perfil/], ['Definições', /Notificações/]]) {
   const went = await click('nav button, nav a, aside button, aside a', name)
   await sleep(2500)

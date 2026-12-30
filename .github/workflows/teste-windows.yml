@@ -16,17 +16,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Gerar a versão 0.31.99 (não é publicada)
+      - name: Gerar o instalador (não é publicado)
         shell: bash
         run: |
-          npm version 0.31.99 --no-git-tag-version
           mkdir -p build/discord
           npx electron-vite build
           npx electron-builder --win nsis --x64 --publish never
           ls -l dist
           mkdir feed && cp dist/latest.yml dist/*.blockmap feed/
           # o nome que o latest.yml anuncia tem hífens
-          cp "dist/Ourox Setup 0.31.99.exe" feed/Ourox-Setup-0.31.99.exe
+          cp "dist/Ourox Setup 0.32.0.exe" feed/Ourox-Setup-0.32.0.exe
           cat feed/latest.yml
       - uses: actions/upload-artifact@v4
         with: { name: feed, path: feed, retention-days: 1, compression-level: 0 }
