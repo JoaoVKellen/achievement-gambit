@@ -1,0 +1,40 @@
+name: Testes
+
+# Corre em cada pedido de alteração, para os erros aparecerem antes de juntar ao main e não a meio de um lançamento.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# um envio novo no mesmo pedido cancela a corrida anterior
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tipos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verificação de tipos
+        run: npm run typecheck
+      - name: Compilar a app
+        run: npm run build
+
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Testes
+        run: npx vitest run

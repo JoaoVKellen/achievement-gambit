@@ -15,7 +15,7 @@ const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string>
 
 export function accountStatusText(a: AccountView): string {
   switch (a.status) {
-    case 'ligado': return `Ligado como ${a.userName ?? '…'}${a.gameCount !== null ? ` · ${a.gameCount} jogos` : ''}`
+    case 'ligado': return `Ligado como ${a.userName ?? '…'}${a.gameCount !== null ? ` · ${a.gameCount} ${a.gameCount === 1 ? 'jogo' : 'jogos'}` : ''}`
     case 'expirada': return 'Ligação expirada'
     case 'erro': return `Erro na última recolha${a.userName ? ` (${a.userName})` : ''}`
     default: return 'Não ligado'
