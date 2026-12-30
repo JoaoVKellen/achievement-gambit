@@ -22,7 +22,7 @@ export const PLATE_CSS = `
 @container (max-aspect-ratio: 9/1){.pl-f{-webkit-mask-image:none;mask-image:none}.pl-w{-webkit-mask-image:linear-gradient(90deg,transparent 26%,#0004 48%,#000 80%);mask-image:linear-gradient(90deg,transparent 26%,#0004 48%,#000 80%)}}
 @container (max-aspect-ratio: 5/2){.pl-f{width:320cqh;height:40cqh;right:50%;transform:translateX(50%)}.pl-w{-webkit-mask-image:linear-gradient(#000 12%,transparent 40%);mask-image:linear-gradient(#000 12%,transparent 40%)}}
 .pl-row{min-height:60px;box-sizing:border-box}
-@container (min-aspect-ratio: 5/2) and (max-aspect-ratio: 9/1){.pl-row .pl-w{-webkit-mask-image:linear-gradient(90deg,transparent 36%,#0005 56%,#000 84%);mask-image:linear-gradient(90deg,transparent 36%,#0005 56%,#000 84%)}}
+@container (min-aspect-ratio: 5/2) and (max-aspect-ratio: 13/1){.pl-row .pl-w{-webkit-mask-image:linear-gradient(90deg,transparent 36%,#0005 56%,#000 84%);mask-image:linear-gradient(90deg,transparent 36%,#0005 56%,#000 84%)}}
 .pl-row [data-friend-actions]{gap:8px!important}
 .pl-row [data-friend-actions] button{padding:0 9px!important;gap:0!important;border-color:rgba(255,255,255,.22)!important;background:rgba(10,14,26,.72)!important;color:#fff!important}
 .pl-row [data-friend-actions] button span{max-width:0;overflow:hidden;white-space:nowrap;transition:max-width .22s,margin .22s}
