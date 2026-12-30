@@ -107,6 +107,15 @@ describe('Biblioteca do tema Onda: a fila que desliza', () => {
     expect(chosen(container)).toBe('Abrir Jogo 3')
   })
 
+  it('sem armazenamento, abre na fila e não rebenta', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+    const { container } = show('onda')
+    expect(strip()).toBeTruthy()
+    fireEvent.click(screen.getByText('Grelha'))
+    expect(container.querySelector('.cs-quadros')).not.toBeNull()
+  })
+
   it('a grelha fica guardada', () => {
     const first = show('onda')
     fireEvent.click(within(screen.getByRole('group', { name: 'Mostrar os jogos em' })).getByText('Grelha'))

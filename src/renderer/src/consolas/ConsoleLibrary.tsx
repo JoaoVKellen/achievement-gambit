@@ -46,7 +46,9 @@ export function ConsoleLibrary({ kind, games, count, end, onOpen, onPlay }: Libr
 
 type Mode = 'fila' | 'grelha'
 const MODE_KEY = 'ourox-onda-biblioteca'
-const readMode = (): Mode => (typeof localStorage !== 'undefined' && localStorage.getItem(MODE_KEY) === 'grelha' ? 'grelha' : 'fila')
+function readMode(): Mode {
+  try { return localStorage.getItem(MODE_KEY) === 'grelha' ? 'grelha' : 'fila' } catch { return 'fila' }
+}
 function saveMode(m: Mode): void {
   try { localStorage.setItem(MODE_KEY, m) } catch { /* sem armazenamento: a escolha não fica guardada */ }
 }
