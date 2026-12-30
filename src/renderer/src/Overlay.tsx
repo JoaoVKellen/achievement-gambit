@@ -5,7 +5,7 @@ import '@fontsource/inter/700.css'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { OVERLAY_WIDGETS, WIDGET_LABELS, clampPct, defaultPosition, type OverlayLayout, type OverlayWidgetId } from '../../shared/overlayLayout'
 import { api } from './data'
-import { PANEL_CSS } from './consolas/cssOverlay'
+import { PANEL_CSS, tintVar } from './consolas/cssOverlay'
 import { SCENE_CSS, useSceneLook, type LitProps } from './sceneLook'
 import { fmtLongDate } from './format'
 import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, ON_DARK, useMedia } from './components/MusicIsland'
@@ -286,7 +286,7 @@ export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: {
   return (
     <div
       ref={root} data-testid="overlay" data-tema={view?.skin} data-fase={out ? 'fora' : 'dentro'} onClick={arranging ? undefined : close}
-      style={{ ...vars, position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}
+      style={{ ...vars, ...tintVar(view?.tint), position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}
     >
       <div className="ov-veil" aria-hidden="true" style={{ background: light ? 'transparent' : `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }} />
       <style>{WIDGET_CSS + SCENE_CSS + CSS + ISLAND_CSS + NEWS_CSS + PANEL_CSS + TRACKER_CSS}</style>

@@ -6,13 +6,13 @@ import { defineConfig, type Plugin } from 'vite'
 
 const root = join(__dirname, 'src/movel')
 
-/** Escreve o sw.js com a lista do que a app precisa para abrir sem rede. Das letras, só a latina; as outras guardam-se ao usar. */
+/** Escreve o sw.js com a lista do que a app precisa para abrir sem rede. Das letras, só a latina; as outras e os fundos guardam-se ao usar. */
 function serviceWorker(): Plugin {
   return {
     name: 'ourox-sw',
     apply: 'build',
     generateBundle(_, bundle) {
-      const built = Object.keys(bundle).filter((f) => !/\.woff2?$/.test(f) || /inter-latin-\d+-normal.*\.woff2$/.test(f)).filter((f) => f !== 'index.html')
+      const built = Object.keys(bundle).filter((f) => !/\.woff2?$/.test(f) || /inter-latin-\d+-normal.*\.woff2$/.test(f)).filter((f) => f !== 'index.html' && !f.endsWith('.webp'))
       const files = ['/', '/manifest.webmanifest', '/icone-192.png', ...built.map((f) => `/${f}`)].sort()
       const template = readFileSync(join(root, 'sw.js'), 'utf8')
       const index = bundle['index.html']

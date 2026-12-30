@@ -20,7 +20,7 @@ import { createSceneReader } from './overlay/scene'
 import { chatHotkey, createPinned } from './overlay/pinned'
 import { FRONT_CHECK_MS, createGameFront, loadForegroundPid } from './overlay/foreground'
 import { OVERLAY_LAYOUT_KEY, pinnedWanted } from '../shared/overlayLayout'
-import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readPadCombo, readFolders, registerIpc, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
+import { createHandlers, readAppearance, readCloseToTray, readOverlayHotkey, readOverlayLayout, readPadCombo, readFolders, registerIpc, upgradeSavedLook, NATIVE_IGNORED_KEY, type IpcDeps } from './ipc'
 import { findAksGame } from './store/allkeyshop'
 import { readShortcuts } from './platform/shortcuts'
 import { createNativeDetector } from './platform/native'
@@ -37,7 +37,7 @@ import type { ProgressStep } from './steam/progress'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
-import { activePalette, bootSkin, iconFile, styleOf, themeCode, toastLook } from '../shared/appStyle'
+import { activePalette, bootSkin, iconFile, skinTint, styleOf, themeCode, toastLook } from '../shared/appStyle'
 import { createToaster, toastStyleFor } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
@@ -377,8 +377,8 @@ function createWindow(): BrowserWindow {
     if (isAllowedExternal(url)) void shell.openExternal(url)
   })
   // o arranque do tema só aparece quando se abre o Ourox, nunca quando ele começa sozinho com o Windows
-  const boot = process.argv.includes(STARTUP_FLAG) && !mainWindow ? null : bootSkin(readAppearance(db))
-  const search = [GAME_MODE && 'deck=1', boot && `arranque=${boot}`].filter(Boolean).join('&')
+  const boot = process.argv.includes(STARTUP_FLAG) && !mainWindow ? null : bootSkin(look)
+  const search = [GAME_MODE && 'deck=1', boot && `arranque=${boot}&cor=${(skinTint(look) ?? '').slice(1)}`].filter(Boolean).join('&')
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?${search}`)
   else win.loadFile(join(__dirname, '../renderer/index.html'), { search })
   return win
@@ -902,6 +902,7 @@ if (!data) {
       if (data.problem) console.warn('Dados ainda com o nome antigo', data.problem)
       db = openDatabase(data.db)
       repo.closeOrphanSessions(db)
+      upgradeSavedLook(db)
       // antes de a app usar os ids dos jogos: repetidos de versões antigas, com cópia de segurança
       mergeDuplicateGames(db, { backupDir: join(app.getPath('userData'), 'copias'), nowMs: Date.now(), log: console.warn })
       protocol.handle(COVER_SCHEME, (req) => {
@@ -940,6 +941,7 @@ if (!data) {
           triggerCycle: runCycle,
           applyAppearance,
           mediaDir: join(app.getPath('userData'), 'perfil'),
+          photoDir: join(app.getPath('userData'), 'fundo'),
           soundDir: join(app.getPath('userData'), 'sons'),
           onChanged: (topic) => {
             devices?.noticeChanges()

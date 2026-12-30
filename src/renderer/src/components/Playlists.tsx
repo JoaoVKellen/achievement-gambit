@@ -52,7 +52,7 @@ export function PlaylistsToggle({ on, onToggle, colors }: { on: boolean; onToggl
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const songs = (n: number | null): string => (n === null ? '' : n === 1 ? '1 música' : `${n.toLocaleString('pt-PT')} músicas`)
 
-const PLAY_ERRORS: Record<Exclude<PlayResult, 'ok'>, string> = {
+export const PLAY_ERRORS: Record<Exclude<PlayResult, 'ok'>, string> = {
   'no-device': 'Não encontrámos o Spotify aberto. Abre-o e tenta outra vez.',
   premium: 'Pôr a tocar a partir do Ourox pede Spotify Premium.',
   reconnect: 'Liga outra vez o Spotify em Definições › Música e Discord.',

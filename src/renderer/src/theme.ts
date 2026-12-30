@@ -52,6 +52,8 @@ export interface Theme {
   ring: string
   /** grossura do contorno dos painéis, em px */
   line: number
+  /** segunda cor do tema */
+  duo: string
 }
 
 /** Tema escuro suave da proposta v2 (fundo #1A1C22, um só acento azul). */
@@ -68,7 +70,7 @@ const darkBase: Omit<Theme, 'solid' | 'flow' | 'wall' | 'glass' | 'glassStrong' 
   bronzeSoft: 'rgba(217,162,122,0.16)', bronzeText: '#E8B48E',
   platSoft: 'rgba(111,214,196,0.14)', platText: '#7FE0CF',
   warn: '#E8C26A', warnSoft: 'rgba(232,194,106,0.12)',
-  ring: '#8CA9FF', line: 1
+  ring: '#8CA9FF', line: 1, duo: '#8CA9FF'
 }
 
 /** Tema claro suave: cinza-azulado em vez de branco puro, para não cansar a vista. */
@@ -85,7 +87,7 @@ const lightBase: typeof darkBase = {
   bronzeSoft: 'rgba(180,110,60,0.14)', bronzeText: '#7E4418',
   platSoft: 'rgba(30,150,140,0.12)', platText: '#0E6560',
   warn: '#7A5710', warnSoft: 'rgba(200,150,40,0.14)',
-  ring: '#3D63D6', line: 1
+  ring: '#3D63D6', line: 1, duo: '#3D63D6'
 }
 
 /** #RRGGBB → rgba(r,g,b,a), para tingir o vidro com o tom escolhido */
@@ -181,7 +183,7 @@ function paletteTheme(p: Palette, solid: boolean, flow: boolean): Theme {
   const dark = p.mode === 'escuro'
   return {
     ...(dark ? darkBase : lightBase), solid, flow,
-    bg: p.bg, side: p.side, surface: p.surface, text: p.text, sub: p.sub, edge: p.edge, line: p.line, wall: p.wall ?? p.bg,
+    bg: p.bg, side: p.side, surface: p.surface, text: p.text, sub: p.sub, edge: p.edge, line: p.line, wall: p.wall ?? p.bg, duo: p.duo ?? p.accent?.bright ?? p.field,
     ...(p.accent && { accentText: p.accent.text, accentBtn: p.accent.btn, onAccent: inkOn(p.accent.btn), accentBright: p.accent.bright, accentSoft: rgba(p.accent.text, dark ? 0.16 : 0.12), ring: p.accent.text }),
     fill: rgba(p.text, 0.09), sep: rgba(p.text, dark ? 0.10 : 0.22),
     glass: solid ? p.surface : `linear-gradient(160deg, ${rgba(p.field, 0.72)} 0%, ${rgba(p.surface, 0.66)} 100%)`,

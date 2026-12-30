@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
-import { activeSkin, applyThemeCode, styleOf, type AppStyle, type SkinKey } from '../../shared/appStyle'
+import { activeSkin, applyThemeCode, isWallpaper, optsOf, styleOf, type AppStyle, type SkinKey } from '../../shared/appStyle'
 import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
 import { AppStyleContext, SkinContext, rootStyle } from './appStyle'
 import { AmbientLayer } from './components/AmbientLayer'
 import { Backdrop } from './components/Backdrop'
+import { Wallpaper, useWallpaper } from './components/Wallpaper'
 import { api } from './data'
+import { useWallInfo } from './photo'
 import { borderVars } from './skins'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent, type Theme } from './theme'
 
@@ -23,15 +25,28 @@ export interface Look {
   /** arte por trás; null = nenhuma */
   art: string | null
   blur: number
+  /** o jogo em destaque, mesmo com Cores: Da app */
+  game: string | null
   /** os ecrãs dizem qual é a arte do jogo em destaque */
   setArt: (url: string | null) => void
+}
+
+/** a meio caminho entre duas cores #RRGGBB */
+const nearer = (a: string, b: string): string => {
+  const n = (c: string): number[] | null => /^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null
+  const x = n(a), y = n(b)
+  return x && y ? '#' + x.map((v, i) => Math.round((v + y[i] * 1.6) / 2.6).toString(16).padStart(2, '0')).join('') : a
 }
 
 /** Uma aparência já resolvida: tema, cores do jogo e o que o perfil aberto muda (scene). */
 export function useLook(appearance: Appearance, scene: ProfileScene | null): Look {
   const [art, setArt] = useState<string | null>(null)
   const [palette, setPalette] = useState<AmbientPalette | null>(null)
-  const ambientOn = appearance.colors !== 'app'
+  const style = styleOf(appearance)
+  const wall = useWallpaper(style.backdrop)
+  const fromWall = appearance.colors === 'fundo' && wall !== null
+  const wallInfo = useWallInfo(fromWall ? wall : null)
+  const ambientOn = appearance.colors === 'jogo' || (appearance.colors === 'fundo' && !fromWall)
   useEffect(() => {
     if (!ambientOn || !art) return
     let live = true
@@ -39,40 +54,52 @@ export function useLook(appearance: Appearance, scene: ProfileScene | null): Loo
     void api().getArtPalette(art).then((p) => { if (live) setPalette(p) }).catch(() => undefined)
     return () => { live = false }
   }, [art, ambientOn])
-  const base = makeTheme(appearance, ambientOn ? palette : null)
+  const plain = makeTheme(appearance, fromWall ? wallInfo?.palette : ambientOn ? palette : null)
+  // por cima de uma fotografia, o texto secundário fica mais perto do principal
+  const base = wall ? { ...plain, sub: nearer(plain.sub, plain.text) } : plain
   return {
-    appearance, style: styleOf(appearance), skin: activeSkin(appearance),
+    appearance, style, skin: activeSkin(appearance),
     theme: scene?.accent ? withAccent(base, scene.accent) : base,
     art: scene && scene.art !== undefined ? scene.art : ambientOn ? art : null,
-    blur: scene?.blur ?? 64, setArt
+    blur: scene?.blur ?? 64, game: art, setArt
   }
 }
 
 /** Atributos e variáveis de uma raiz (.ag-root): é por eles que o CSS dos temas se guia. */
 export function rootProps({ appearance: a, style: s, skin, theme }: Look, screen: string, label: string): { className: string; style: CSSProperties } & Record<`data-${string}`, string | undefined> {
+  const [o1, o2, o3] = optsOf(s)
   return {
     className: 'ag-root', 'data-theme': theme.dark ? 'dark' : 'light', 'data-look': a.look, 'data-layout': a.layout, 'data-palette': s.palette,
-    'data-font': s.font, 'data-menu': s.menu, 'data-skin': skin ?? undefined, 'data-screen': screen, 'data-border': s.border,
+    'data-font': s.font, 'data-menu': s.menu, 'data-skin': skin ?? undefined, 'data-screen': screen, 'data-wall': isWallpaper(s.backdrop) || s.backdrop === 'foto' ? '' : undefined, 'data-border': s.border, 'data-o1': o1, 'data-o2': o2, 'data-o3': o3,
     style: {
-      ...rootStyle(s), ...borderVars(s.border), ...({ '--ag-edge': theme.edge, '--ag-bg': theme.bg, '--ag-text': theme.text, '--ag-sub': theme.sub, '--ag-surface': theme.surface, '--ag-field': theme.fill,
-        '--ag-acc': theme.accentText, '--ag-btn': theme.accentBtn, '--ag-on': theme.onAccent, '--ag-bright': theme.accentBright, '--ag-screen': JSON.stringify(label) } as CSSProperties),
+      ...rootStyle(s), ...borderVars(s.border), ...({ '--ag-edge': theme.edge, '--ag-bg': theme.bg, '--ag-side': theme.side, '--ag-text': theme.text, '--ag-sub': theme.sub, '--ag-surface': theme.surface, '--ag-field': theme.fill,
+        '--ag-acc': theme.accentText, '--ag-btn': theme.accentBtn, '--ag-on': theme.onAccent, '--ag-bright': theme.accentBright, '--ag-duo': theme.duo, '--ag-screen': JSON.stringify(label) } as CSSProperties),
       position: 'relative', isolation: 'isolate', background: theme.wall, color: theme.text
     }
   }
 }
 
+/** quanto a arte do jogo se vê por trás (opção "Cor do jogo" do tema Ourox) */
+const TINT: Record<string, { dark: number; light: number; top: number; foot: number }> = {
+  suave: { dark: 0.5, light: 0.3, top: 0.5, foot: 0.84 }, media: { dark: 0.8, light: 0.5, top: 0.34, foot: 0.7 }, forte: { dark: 1, light: 0.75, top: 0.14, foot: 0.42 }
+}
+
 /** A arte do jogo desfocada, com um véu do tom escolhido por cima, e o fundo vivo. */
 export function LookLayers({ look }: { look: Look }): JSX.Element {
   const { theme, art, blur, style, skin } = look
+  const wall = useWallpaper(style.backdrop)
+  if (wall) return <Wallpaper url={wall} dim={style.dim} soft={style.soft} />
+  // no tema Ourox escolhe-se quanto a cor do jogo enche a janela
+  const tint = TINT[style.palette === 'sempre' ? optsOf(style)[2] : 'media'] ?? TINT.media
   return (
     <>
       {art && (
         <>
-          <AmbientLayer art={art} blur={blur} opacity={theme.dark ? 0.8 : 0.5} />
-          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, 0.34)} 0%, ${veil(theme.bg, 0.7)} 100%)` }} />
+          <AmbientLayer art={art} blur={blur} opacity={theme.dark ? tint.dark : tint.light} />
+          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, tint.top)} 0%, ${veil(theme.bg, tint.foot)} 100%)` }} />
         </>
       )}
-      <Backdrop kind={style.backdrop} skin={skin} />
+      <Backdrop kind={style.backdrop} skin={skin} opts={optsOf(style)} art={look.game} />
     </>
   )
 }

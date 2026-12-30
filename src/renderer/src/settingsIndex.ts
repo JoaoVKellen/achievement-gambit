@@ -1,5 +1,5 @@
 import type { SettingsView } from '../../shared/api'
-import { activeSkin, isConsole } from '../../shared/appStyle'
+import { OPTIONS, activeSkin, isConsole, styleOf } from '../../shared/appStyle'
 import { foldName } from '../../shared/search'
 import { openFold } from './components/SettingRows'
 import { openLookPart, type LookPart } from './screens/AppStyleSettings'
@@ -45,7 +45,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'aparencia', part: 'temas', title: 'Trocar temas com amigos', words: 'código partilhar tema' },
   { tab: 'aparencia', part: 'medida', title: 'Cor', words: 'modo claro escuro destaque botões' },
   { tab: 'aparencia', part: 'medida', title: 'Bordas', words: 'moldura painéis' },
-  { tab: 'aparencia', part: 'medida', title: 'Fundo', words: 'imagem desenho janela' },
+  { tab: 'aparencia', part: 'medida', title: 'Opções do tema', words: 'neon bd cena cenário luzes trama destaque efeitos tinta cor', when: (d) => !!OPTIONS[styleOf(d.appearance).palette] },
+  { tab: 'aparencia', part: 'medida', title: 'Fundo', words: 'imagem desenho janela fotografia foto minha papel de parede wallpaper hd alta definição desfoque escurecer clarear' },
   { tab: 'aparencia', part: 'medida', title: 'Letra', words: 'fonte tipo texto' },
   { tab: 'aparencia', part: 'medida', title: 'Menu', words: 'barra lateral posição navegação' },
   { tab: 'aparencia', part: 'medida', title: 'Forma', words: 'cantos vidro sólido material disposição contínuo blocos' },

@@ -70,7 +70,7 @@ export function Library({
         <PageTitle>Biblioteca</PageTitle>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <button
-            type="button" onClick={() => void addGame()} disabled={adding} title="Junta um jogo sem loja escolhendo o executável"
+            type="button" className="ag-solto" onClick={() => void addGame()} disabled={adding} title="Junta um jogo sem loja escolhendo o executável"
             style={{ height: 36, padding: '0 16px', borderRadius: rad(999), border: 0, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: adding ? 'default' : 'pointer' }}
           >
             {adding ? 'A escolher…' : 'Adicionar jogo'}
@@ -98,10 +98,9 @@ export function Library({
               : 'Ainda não há jogos. Os instalados aparecem sozinhos; liga as tuas lojas em Definições › Lojas e contas para veres também os que não estão instalados, ou junta um com "Adicionar jogo".'}
           </Empty>
         </Panel>
-      ) : isConsole(skin) ? (<>
-        <ConsoleLibrary kind={skin} games={data.slice(0, count)} onOpen={onOpenGame} onPlay={(game) => void launch.start(game)} />
-        {end}
-      </>) : (<>
+      ) : isConsole(skin) ? (
+        <ConsoleLibrary kind={skin} games={data} count={count} end={end} onOpen={onOpenGame} onPlay={(game) => void launch.start(game)} />
+      ) : (<>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${view === 'banner' || view === 'logo' ? 240 : 190}px, 1fr))`, gap: 18 }}>
           {data.slice(0, count).map((g) => (
             <GameCard

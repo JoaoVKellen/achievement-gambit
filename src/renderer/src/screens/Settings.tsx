@@ -22,7 +22,8 @@ import { glass, rad } from '../glass'
 import { DiscordSection } from './DiscordSettings'
 import { NotificationsSection } from './NotificationSettings'
 import { EmulationSection } from './EmulationSettings'
-import type { BigPictureSettings, ControllerChoice, SwitchConfirm } from '../../../shared/api'
+import { BP_THEME_NAMES } from '../bigpicture/BpSettings'
+import type { BigPictureSettings, BpTheme, ControllerChoice, SwitchConfirm } from '../../../shared/api'
 import { DEFAULT_PAD_COMBO, PAD_BUTTONS, PAD_BUTTON_LABELS, padComboLabel, type PadButton, type PadCombo } from '../../../shared/padCombo'
 import { DEFAULT_OVERLAY_HOTKEY } from '../../../shared/hotkey'
 import { MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
@@ -381,6 +382,11 @@ const SWITCH_OPTIONS: { value: SwitchConfirm; label: string }[] = [
   { value: 'baixo', label: 'Botão de baixo (Xbox)' }
 ]
 
+const BP_THEME_OPTIONS: { value: BpTheme; label: string }[] = [
+  { value: 'ourox', label: BP_THEME_NAMES.ourox },
+  { value: 'bolso', label: BP_THEME_NAMES.bolso }
+]
+
 /** Big Picture (0.12.0): o que fazer ao ligar um comando, o botão de confirmar na Switch e abrir já. */
 export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings; onOpen?: () => void }): JSX.Element {
   const t = useTheme()
@@ -397,6 +403,9 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
         Ecrã inteiro para a TV, tudo pelo comando (Xbox, PlayStation ou Switch). No comando, View + Menu juntos abrem o Big Picture.
       </p>
       <Rows>
+        <Row title="Tema do Big Picture" help="O Bolso é um menu em cruz com uma cor por mês. A cor e os sons escolhem-se lá dentro.">
+          <Dropdown label="Tema do Big Picture" value={v.theme} onChange={(theme) => save({ theme })} options={BP_THEME_OPTIONS} width={220} />
+        </Row>
         <Row title="Ao ligar um comando" help="Se a app muda sozinha para o Big Picture.">
           <Dropdown label="Ao ligar um comando" value={v.onController} onChange={(onController) => save({ onController })} options={CONTROLLER_OPTIONS} width={220} />
         </Row>

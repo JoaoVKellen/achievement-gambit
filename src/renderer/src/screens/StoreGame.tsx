@@ -8,6 +8,7 @@ import { RarityPill } from '../components/RarityPill'
 import { Empty, Panel, Screen, Segmented } from '../components/ui'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { useAmbientArt } from '../ambient'
+import { Sharper } from '../components/Sharper'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
 
@@ -33,6 +34,7 @@ function Banner({ appId, imageUrl }: { appId: number; imageUrl?: string | null }
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         />
       )}
+      {stage === 0 && <Sharper key={appId} appId={appId} kind="hero" />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.3) 55%, rgba(0,0,0,0.05) 100%)' }} />
     </>
   )
@@ -159,7 +161,7 @@ export function StoreGame({
             {facts.map((f) => <span key={f} style={chip}>{f}</span>)}
           </div>
         )}
-        <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{name}</h1>
+        <h1 className="ag-onimg" style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{name}</h1>
         {details?.shortDescription && (
           <p style={{ position: 'relative', margin: 0, maxWidth: 720, color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {details.shortDescription}

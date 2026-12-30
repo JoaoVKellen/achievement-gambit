@@ -55,7 +55,7 @@ const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellip
 
 function StyledToast({ toast, look }: { toast: Exclude<ToastPayload, { kind: 'price' }>; look: ToastStyling }): JSX.Element {
   const { title, line, xp } = toastLines(toast)
-  if (isConsole(look.style)) return <><style>{TOAST_CSS}</style><ConsoleToast kind={look.style} toast={toast} title={title} line={line} /></>
+  if (isConsole(look.style)) return <><style>{TOAST_CSS}</style><ConsoleToast kind={look.style} tint={look.color} toast={toast} title={title} line={line} /></>
   if (look.style === 'epico') {
     return (
       <div className="ag-toast-epico" role="status" data-style="epico" style={{ position: 'absolute', inset: '14px 0', boxSizing: 'border-box', padding: '0 14%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', color: '#F3E9D2', fontFamily: 'Cinzel, Georgia, serif', background: 'linear-gradient(90deg, rgba(12,9,5,0), rgba(12,9,5,0.92) 18% 82%, rgba(12,9,5,0))' }}>

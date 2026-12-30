@@ -10,10 +10,6 @@ import '@fontsource/ibm-plex-mono/700.css'
 import '@fontsource/pixelify-sans/400.css'
 import '@fontsource/pixelify-sans/700.css'
 import '@fontsource/bangers/400.css'
-import '@fontsource/alegreya-sans/400.css'
-import '@fontsource/alegreya-sans/500.css'
-import '@fontsource/alegreya-sans/700.css'
-import '@fontsource/yeseva-one/400.css'
 import '@fontsource/special-elite/400.css'
 import '@fontsource/anton/400.css'
 import '@fontsource/arimo/400.css'
@@ -23,19 +19,10 @@ import '@fontsource/eb-garamond/600.css'
 import '@fontsource/eb-garamond/700.css'
 import '@fontsource/pirata-one/400.css'
 import '@fontsource/vt323/400.css'
-import '@fontsource/overpass/400.css'
-import '@fontsource/overpass/600.css'
-import '@fontsource/overpass/800.css'
 import '@fontsource/cinzel/600.css'
-import '@fontsource/new-rocker/400.css'
-import '@fontsource/grenze-gotisch/600.css'
-import '@fontsource/syncopate/700.css'
 import '@fontsource/unifrakturcook/700.css'
 import '@fontsource/cinzel-decorative/700.css'
 import '@fontsource/varela-round/400.css'
-import '@fontsource/exo-2/400.css'
-import '@fontsource/exo-2/600.css'
-import '@fontsource/exo-2/700.css'
 import '@fontsource/space-mono/400.css'
 import '@fontsource/space-mono/700.css'
 import '@fontsource/cormorant/500.css'
@@ -47,9 +34,6 @@ import '@fontsource/titillium-web/300.css'
 import '@fontsource/titillium-web/400.css'
 import '@fontsource/titillium-web/600.css'
 import '@fontsource/titillium-web/700.css'
-import '@fontsource/m-plus-rounded-1c/latin-500.css'
-import '@fontsource/m-plus-rounded-1c/latin-700.css'
-import '@fontsource/m-plus-rounded-1c/latin-800.css'
 import '@fontsource/figtree/400.css'
 import '@fontsource/figtree/600.css'
 import '@fontsource/figtree/700.css'
@@ -73,27 +57,21 @@ export const FONT_STACKS: Record<FontKey, { body: string; title: string }> = {
   maquina: { body: `"IBM Plex Mono", ui-monospace, monospace`, title: `"IBM Plex Mono", ui-monospace, monospace` },
   pixel: { body: INTER, title: `"Pixelify Sans", ${INTER}` },
   cartaz: { body: INTER, title: `Bangers, Impact, ${INTER}` },
-  faianca: { body: `"Alegreya Sans", ${INTER}`, title: `"Yeseva One", Georgia, serif` },
   recorte: { body: `"Special Elite", "Courier New", monospace`, title: `Anton, Impact, ${INTER}` },
   sistema: { body: 'Arimo, Arial, sans-serif', title: 'Arimo, Arial, sans-serif' },
   gotica: { body: '"EB Garamond", Georgia, serif', title: '"Pirata One", Georgia, serif' },
   video: { body: 'VT323, "IBM Plex Mono", monospace', title: 'VT323, "IBM Plex Mono", monospace' },
-  sinal: { body: 'Overpass, Arial, sans-serif', title: 'Overpass, Arial, sans-serif' },
   eclipse: { body: `Inter, ${INTER}`, title: `Cinzel, ${INTER}` },
-  cripta: { body: `"EB Garamond", ${INTER}`, title: `"New Rocker", ${INTER}` },
-  vitral: { body: `"EB Garamond", ${INTER}`, title: `"Grenze Gotisch", ${INTER}` },
-  horizonte: { body: `"Exo 2", ${INTER}`, title: `Syncopate, ${INTER}` },
   espectro: { body: `"Space Mono", ${INTER}`, title: `UnifrakturCook, ${INTER}` },
   tarot: { body: `Cormorant, ${INTER}`, title: `"Cinzel Decorative", ${INTER}` },
   novela: { body: `"IBM Plex Mono", ${INTER}`, title: `"Pixelify Sans", ${INTER}` },
   aero: { body: `"Varela Round", ${INTER}`, title: `"Varela Round", ${INTER}` },
   torres: { body: `Jura, ${INTER}`, title: `Jura, ${INTER}` },
   onda: { body: `"Titillium Web", ${INTER}`, title: `"Titillium Web", ${INTER}` },
-  canais: { body: `"M PLUS Rounded 1c", ${INTER}`, title: `"M PLUS Rounded 1c", ${INTER}` },
   encaixe: { body: `Figtree, ${INTER}`, title: `Figtree, ${INTER}` }
 }
 /** Letras de olho pequeno: crescem até a altura das minúsculas ficar perto da de sempre, para o texto pequeno se ler. */
-const X_HEIGHT: Partial<Record<FontKey, number>> = { faianca: 0.5, gotica: 0.47, video: 0.58, tarot: 0.47, cripta: 0.47, vitral: 0.47 }
+const X_HEIGHT: Partial<Record<FontKey, number>> = { gotica: 0.47, video: 0.58, tarot: 0.47 }
 const RADIUS: Record<CornersKey, { r: string; pill: string }> = {
   retos: { r: '0.15', pill: '3px' },
   suaves: { r: '1', pill: '999px' },

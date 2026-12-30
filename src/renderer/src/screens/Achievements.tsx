@@ -134,7 +134,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
         </div>
       </section>
 
-      {recent.length > 0 && skin !== 'canais' && (
+      {recent.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <SectionTitle>Desbloqueadas recentemente</SectionTitle>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
