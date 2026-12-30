@@ -9,6 +9,10 @@ afterPack: scripts/linux-x11.cjs
 files:
   - out/**
   - package.json
+  # a base de dados traz o código em C e os ficheiros de oito sistemas: só ficam o do Windows e o da Steam Deck
+  - '!node_modules/better-sqlite3/{deps,src,build}/**'
+  - '!node_modules/better-sqlite3/prebuilds/{darwin,linuxmusl}-*.node'
+  - '!node_modules/better-sqlite3/prebuilds/*-arm64.node'
 # biblioteca do Discord Social SDK, posta pelo workflow (não está no repositório)
 extraResources:
   - from: build/discord
@@ -21,6 +25,13 @@ extraResources:
   # o mesmo ícone noutros materiais (Definições › Aparência); feitos com scripts/icones.mjs
   - from: build/icones
     to: icones
+  # as letras e o React vão dentro da interface (feita pelo Vite) e não como pacotes: aqui vão as licenças deles
+  - from: node_modules/@fontsource
+    to: licencas/letras
+    filter:
+      - '*/LICENSE'
+  - from: node_modules/react/LICENSE
+    to: licencas/react.txt
 win:
   icon: build/icon.ico
   target:

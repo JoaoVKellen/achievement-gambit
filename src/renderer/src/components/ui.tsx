@@ -49,7 +49,7 @@ export function PageTitle({ children }: { children: ReactNode }): JSX.Element {
 }
 
 export function SectionTitle({ children }: { children: ReactNode }): JSX.Element {
-  return <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em' }}>{children}</h2>
+  return <h2 data-setting={typeof children === 'string' ? children : undefined} style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em' }}>{children}</h2>
 }
 
 export function Empty({ children }: { children: ReactNode }): JSX.Element {

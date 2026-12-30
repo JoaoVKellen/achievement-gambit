@@ -3,7 +3,7 @@ import type { CSSProperties, FormEvent } from 'react'
 import { GENRE_NAMES, type LifeMark, type MusicSearch, type ProfilePageView } from '../../../shared/api'
 import { MAX_SHELF, MAX_TOP_ITEM, MAX_TOP_TITLE, cleanSong, cleanTopFive, shelfOrder, type ProfileSong, type TopFive } from '../../../shared/profileCustom'
 import { recentMedals } from '../../../shared/profileLook'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { fmtNum } from '../format'
 import { rad } from '../glass'
 import { medalSrc } from '../look'
@@ -159,7 +159,7 @@ export function TopFiveList({ value, onChange }: { value: TopFive; onChange?: (v
 }
 
 function GameNames({ id }: { id: string }): JSX.Element {
-  const { data } = useData((a) => a.getLibrary({}), [])
+  const { data } = useData((a) => a.getLibrary({}), [], undefined, GENERAL_ONLY)
   return <datalist id={id}>{(data ?? []).map((g) => <option key={g.id} value={g.name} />)}</datalist>
 }
 

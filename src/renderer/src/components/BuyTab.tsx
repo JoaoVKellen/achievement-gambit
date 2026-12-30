@@ -12,7 +12,7 @@ const SOURCE_NAMES = { steam: 'Steam', allkeyshop: 'Allkeyshop', ggdeals: 'GG.de
 const VIA_LABEL = { allkeyshop: 'Ver na Allkeyshop', ggdeals: 'Ver no GG.deals' } as const
 const PROBLEM_TEXT = {
   limite: 'pediu para esperar um pouco',
-  chave: 'recusou a chave (troca-a em Definições › Preços e imagens)',
+  chave: 'recusou a chave (troca-a em Definições › Lojas e contas)',
   erro: 'não respondeu'
 } as const
 
@@ -27,7 +27,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
   const key = store ? `loja:${store.appId}` : `jogo:${gameId}`
   const fetchPrices = (a: OuroxApi, refresh?: boolean): Promise<GamePricesView | null> =>
     store ? a.getStorePrices(store, refresh) : gameId !== undefined ? a.getGamePrices(gameId, refresh) : Promise.resolve(null)
-  const loaded = useData((a) => fetchPrices(a).then((v) => ({ v })), [key])
+  const loaded = useData((a) => fetchPrices(a).then((v) => ({ v })), [key], undefined, ['loja'])
   const [fresh, setFresh] = useState<GamePricesView | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
@@ -206,7 +206,7 @@ export function BuyTab({ gameId, store, onOpenSettings }: { gameId?: number; sto
         {!v.keys.ggdeals && onOpenSettings && (
           <>
             {' '}Para uma segunda opinião, junta a chave gratuita do GG.deals em{' '}
-            <button type="button" onClick={onOpenSettings} style={{ padding: 0, border: 0, background: 'none', color: t.accentText, font: 'inherit', cursor: 'pointer' }}>Definições › Preços e imagens</button>.
+            <button type="button" onClick={onOpenSettings} style={{ padding: 0, border: 0, background: 'none', color: t.accentText, font: 'inherit', cursor: 'pointer' }}>Definições › Lojas e contas</button>.
           </>
         )}
       </p>

@@ -86,7 +86,7 @@ describe('separador Comprar', () => {
       )
     })
     const { unmount } = render(<BuyTab gameId={7} onOpenSettings={onOpenSettings} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Definições › Preços e imagens' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Definições › Lojas e contas' }))
     expect(onOpenSettings).toHaveBeenCalled()
     expect(screen.getByText(/Allkeyshop não respondeu e Steam pediu para esperar um pouco: mostro os últimos preços guardados/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'GG.deals' })).toBeNull()
@@ -128,7 +128,6 @@ describe('Definições › Imagens dos jogos', () => {
   it('guarda a chave da SteamGridDB e tira-a', async () => {
     const api = installFakeApi()
     const { unmount } = render(<ImageKeySection saved={false} />)
-    expect(screen.getByRole('heading', { name: 'Imagens dos jogos' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Preferências › API' }).getAttribute('href')).toBe('https://www.steamgriddb.com/profile/preferences/api')
     fireEvent.change(screen.getByLabelText('Chave da SteamGridDB'), { target: { value: 'a'.repeat(32) } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar a chave da SteamGridDB' }))

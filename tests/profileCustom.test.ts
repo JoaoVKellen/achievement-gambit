@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanOrder, parseProfileCustom, sectionLayout, shelfOrder
+  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanOrder, parseProfileCustom, sectionLayout, shelfOrder, type SectionKey
 } from '../src/shared/profileCustom'
 
 describe('perfil à medida', () => {
@@ -46,6 +46,15 @@ describe('perfil à medida', () => {
     ])
     expect(sectionLayout(['rara', 'lojas', 'destaque', 'numeros', 'vitrine', 'mapa', 'atividade', 'completos'], []).slice(0, 3))
       .toEqual([{ key: 'rara', span: 2 }, { key: 'lojas', span: 4 }, { key: 'destaque', span: 6 }])
+  })
+
+  it('o cartão de jogador é alto: as duas metades vizinhas empilham-se ao lado dele', () => {
+    const only = (...keys: SectionKey[]): ReturnType<typeof sectionLayout> => sectionLayout(keys, PROFILE_SECTIONS.map((s) => s.key).filter((k) => !keys.includes(k)))
+    expect(only('cartao', 'linha', 'cinco', 'mapa')).toEqual([{ key: 'cartao', span: 3, rows: 2 }, { key: 'linha', span: 3 }, { key: 'cinco', span: 3 }, { key: 'mapa', span: 6 }])
+    expect(only('linha', 'cartao', 'rara')).toEqual([{ key: 'linha', span: 3 }, { key: 'cartao', span: 3, rows: 2 }, { key: 'rara', span: 3 }])
+    // sem duas para empilhar, fica como qualquer metade
+    expect(only('cartao', 'linha', 'mapa')).toEqual([{ key: 'cartao', span: 3 }, { key: 'linha', span: 3 }, { key: 'mapa', span: 6 }])
+    expect(only('cartao', 'mapa')).toEqual([{ key: 'cartao', span: 6 }, { key: 'mapa', span: 6 }])
   })
 
   it('uma secção nova entra junto da vizinha da ordem original, não no fundo', () => {

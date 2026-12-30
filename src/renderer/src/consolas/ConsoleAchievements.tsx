@@ -3,6 +3,7 @@ import type { AchievementView, GameCard, ProfileView } from '../../../shared/api
 import type { ConsoleKey } from '../../../shared/appStyle'
 import { AchievementRow } from '../components/AchievementRow'
 import { IconTrophy } from '../components/Icons'
+import { useGrowing } from '../components/growing'
 import { ProgressBar } from '../components/ProgressBar'
 import { libraryKey, useData } from '../data'
 import { fmtAgo, fmtDay, fmtNum } from '../format'
@@ -129,7 +130,8 @@ function Wall({ shelves, list, onOpenGame }: Part): JSX.Element {
 function Aside({ shelves, onOpenGame }: Part): JSX.Element {
   const [sel, setSel] = useState<number | null>(null)
   const cur = shelves.find((s) => s.g.id === sel) ?? shelves[0]
-  const rows = [...cur.done, ...cur.list.filter((a) => a.unlockedAt === null)].slice(0, 100)
+  const rows = [...cur.done, ...cur.list.filter((a) => a.unlockedAt === null)]
+  const { count, end } = useGrowing(rows.length, 100, String(cur.g.id))
   return (
     <div className="cs-lado">
       <div className="ag-scroll" role="group" aria-label="Jogos com conquistas">
@@ -139,7 +141,7 @@ function Aside({ shelves, onOpenGame }: Part): JSX.Element {
       </div>
       <div>
         <header><div><h2>{cur.g.name}</h2><span className="cs-pct"><ProgressBar value={cur.done.length} max={cur.list.length} /><span>{Math.round((cur.done.length / cur.list.length) * 100)}%</span></span></div><button type="button" className="cs-det cs-foco" onClick={() => onOpenGame(cur.g.id)}>Ver o jogo</button></header>
-        <div className="cs-linhas ag-scroll">{rows.map((a, i) => <AchievementRow key={a.id} a={a} last={i === rows.length - 1} />)}</div>
+        <div className="cs-linhas ag-scroll">{rows.slice(0, count).map((a, i) => <AchievementRow key={a.id} a={a} last={i === rows.length - 1} />)}{end}</div>
       </div>
     </div>
   )

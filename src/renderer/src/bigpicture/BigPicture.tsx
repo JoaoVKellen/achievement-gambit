@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from 'react'
 import type { AchievementView, GameCard, OverlayView, PadKind } from '../../../shared/api'
 import { glyphsFor, moveInGrid, type PadGlyphs, type SwitchConfirm } from '../../../shared/gamepad'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { useDevices } from '../devices'
 import { fmtAgo, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
 import { Slider, canMove, useFade } from '../components/motion'
@@ -201,9 +201,9 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
   const g = glyphsFor(padKind ?? 'xbox', switchConfirm, deck)
   const launcher = useLauncherOptional()
 
-  const home = useData((a) => a.getHome(), [])
-  const library = useData((a) => a.getLibrary({}), [])
-  const page = useData((a) => a.getProfilePage(), [])
+  const home = useData((a) => a.getHome(), [], undefined, GENERAL_ONLY)
+  const library = useData((a) => a.getLibrary({}), [], undefined, GENERAL_ONLY)
+  const page = useData((a) => a.getProfilePage(), [], undefined, GENERAL_ONLY)
 
   const [tab, setTab] = useState(0)
   const [zone, setZone] = useState<Zone>('content')
@@ -819,7 +819,7 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
 }
 
 function GamePage({ id, btn, onBtn, onPress, pointer }: { id: number; btn: number; onBtn: (b: number) => void; onPress: (b: number) => void; pointer: boolean }): JSX.Element {
-  const game = useData((a) => a.getGame(id), [id])
+  const game = useData((a) => a.getGame(id), [id], undefined, GENERAL_ONLY)
   const gm = game.data
   if (!gm) return <Empty text={game.error ? 'Não foi possível abrir este jogo.' : 'A carregar…'} />
   const next = gm.official
@@ -899,7 +899,7 @@ function ControlCenter({ actions, idx, setIdx, media, session: s, deck, onClose 
     on: idx === at(id), onHover: () => setIdx(at(id)), onClick: () => { setIdx(at(id)); actions[at(id)].run() }
   })
   const leave = card('sair')
-  const discord = useData((a) => a.getDiscord(), [])
+  const discord = useData((a) => a.getDiscord(), [], undefined, ['discord'])
   const m = media.media
   const friends = (discord.data?.status === 'ligado' ? discord.data.friends : []).filter((f) => f.status !== 'offline').slice(0, 3)
   const elapsed = s?.running && s.sessionStartedAt ? fmtDuration(Date.now() / 1000 - s.sessionStartedAt) : null

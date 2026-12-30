@@ -8,7 +8,7 @@ import { ProgressBar } from './ProgressBar'
 /** Aviso fixo assim que há uma versão nova: mostra o download e, quando pronta, o botão para instalar. */
 export function UpdateBanner(): JSX.Element | null {
   const t = useTheme()
-  const st = useData((a) => a.getUpdateState(), [])
+  const st = useData((a) => a.getUpdateState(), [], undefined, ['atualizacao'])
   const [later, setLater] = useState(false)
   const [busy, setBusy] = useState(false)
   const u = st.data

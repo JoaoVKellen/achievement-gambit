@@ -31,4 +31,5 @@ Aprovada pelo João a 30 de dezembro. Torres, Onda, Canais e Encaixe mudam todos
 | Overlay e widgets | `consolas/cssOverlay.ts`, por `data-tema`. Com estes temas os painéis não seguem a luz do jogo |
 | Big Picture | o Início é o `ConsoleHome`; os outros separadores levam só a letra |
 | Telemóvel | `src/movel/fundo.ts`, o fundo parado |
+| Listas compridas | a Biblioteca passa aos temas só os jogos já à vista (`components/growing.tsx`), e o Encaixe faz o mesmo nas conquistas |
 | Fotos da galeria | `src/renderer/src/assets/temas/`, 720 × 450, com jogos inventados |

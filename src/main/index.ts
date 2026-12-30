@@ -53,6 +53,7 @@ import { takeNewTags } from './xp/tags'
 import { earnedTag } from '../shared/profileTags'
 import { detectSteamId } from './steam/account'
 import { createSteamApi } from './steam/api'
+import { createDataNotice } from './dataNotice'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
 import { openLoginWindow } from './accounts/loginWindow'
@@ -60,7 +61,7 @@ import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
-import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type MediaKind, type ToastPayload } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createExtrasServer } from './discord/extrasServer'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
@@ -231,7 +232,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     lookKey: () => profileLookKey(db, (kind) => mediaStamp(join(app.getPath('userData'), 'perfil'), kind)),
     readImage: profileImage,
     log: console.warn,
-    changed: () => notifyDataChanged(),
+    changed: () => notifyDataChanged('discord'),
     // mensagem nova: os fixos mostram-na por cima do jogo durante uns segundos
     onMessage: (friendId) => { pinned.send({ kind: 'message', friendId }); overlay.send({ kind: 'message', friendId }) }
   })
@@ -280,7 +281,7 @@ function startMobile(store: SecretStore): MobileService {
     },
     now: Date.now,
     log: console.warn,
-    changed: () => notifyDataChanged()
+    changed: () => notifyDataChanged('telemovel')
   })
   setInterval(() => void svc.tick().catch((e) => console.warn('Telemóvel: atualização falhou', e)), 60_000)
   return svc
@@ -382,23 +383,19 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-let changedTimer: ReturnType<typeof setTimeout> | null = null
-/**
- * Avisa as janelas de que os dados mudaram. Durante uma recolha chegavam dezenas de avisos seguidos
- * e cada um fazia cada ecrã voltar a ler tudo: agora juntam-se num só a cada 200 ms.
- */
-function notifyDataChanged(): void {
-  mobile?.changed()
-  if (changedTimer) return
-  changedTimer = setTimeout(() => {
-    changedTimer = null
-    discord?.touched()
-    for (const w of BrowserWindow.getAllWindows()) {
-      if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL)
-    }
-    deckOverlay?.dataChanged()
-    onPadComboChange?.()
-  }, 200)
+const sendDataNotice = createDataNotice((topics) => {
+  discord?.touched()
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL, topics)
+  }
+  deckOverlay?.dataChanged()
+  onPadComboChange?.()
+}, 200)
+/** Avisa as janelas de que os dados mudaram; com o assunto, os ecrãs que não o mostram não voltam a ler. */
+function notifyDataChanged(topic?: DataTopic): void {
+  // o resumo que segue para o telemóvel não leva amigos, preços nem atualizações
+  if (topic === undefined || topic === 'telemovel') mobile?.changed()
+  sendDataNotice(topic)
 }
 
 interface SteamResolution {
@@ -454,7 +451,7 @@ async function cycle(): Promise<void> {
     now: Date.now,
     steam: steam.access,
     noSteamStatus: steam.status,
-    onStep: notifyDataChanged,
+    onStep: () => notifyDataChanged(),
     accounts: {
       providers: Object.values(PROVIDERS),
       deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: storeFetch }
@@ -573,7 +570,7 @@ function flushNotifications(prime = false): void {
 async function refreshDiscoverNow(force: boolean): Promise<void> {
   const steam = await resolveSteam()
   const store = fileSecretStore(app.getPath('userData'))
-  notifyDataChanged()
+  notifyDataChanged('loja')
   try {
     const alerts = await refreshDiscover(
       {
@@ -592,7 +589,7 @@ async function refreshDiscoverNow(force: boolean): Promise<void> {
       toaster.show(alerts.map((a) => ({ kind: 'price' as const, title: a.title, price: a.price, currency: a.currency, shop: a.shop, target: a.target, imageUrl: a.imageUrl, dark })))
     }
   } finally {
-    notifyDataChanged()
+    notifyDataChanged('loja')
   }
 }
 
@@ -692,7 +689,7 @@ function startBackground(): void {
     },
     isInstalled: (gameId) => repo.isInstalled(db, gameId),
     playStatus: (gameId) => watcher.status(gameId),
-    onInstalled: notifyDataChanged
+    onInstalled: () => notifyDataChanged()
   })
   setInterval(() => {
     if (activities.hasActive()) void activities.tick()
@@ -932,9 +929,9 @@ if (!data) {
           applyAppearance,
           mediaDir: join(app.getPath('userData'), 'perfil'),
           soundDir: join(app.getPath('userData'), 'sons'),
-          onChanged: () => {
+          onChanged: (topic) => {
             devices?.noticeChanges()
-            notifyDataChanged()
+            notifyDataChanged(topic)
           },
           now: Date.now,
           http: storeFetch,
@@ -1086,7 +1083,7 @@ if (!data) {
       }
       // em Linux só o AppImage se sabe atualizar (troca o seu próprio ficheiro)
       const appImage = process.env['APPIMAGE']
-      if (!LINUX || appImage) void startUpdates(app.isPackaged, () => notifyDataChanged())
+      if (!LINUX || appImage) void startUpdates(app.isPackaged, () => notifyDataChanged('atualizacao'))
       if (LINUX && app.isPackaged) {
         ensureShortcut({ appImage, home: homedir(), icon: join(process.resourcesPath, 'tray.png') })
           .catch((e) => console.warn('Atalho do Ourox: não foi possível criar', e))

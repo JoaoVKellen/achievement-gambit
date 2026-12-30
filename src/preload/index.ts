@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, channelOf, type OuroxApi, type OverlayEvent } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, channelOf, type DataTopic, type OuroxApi, type OverlayEvent } from '../shared/api'
 
 const invokers = Object.fromEntries(
   INVOKE_METHODS.map((m) => [m, (...args: unknown[]) => ipcRenderer.invoke(channelOf(m), ...args)])
@@ -7,8 +7,8 @@ const invokers = Object.fromEntries(
 
 const api = {
   ...invokers,
-  onDataChanged(cb: () => void): () => void {
-    const listener = (): void => cb()
+  onDataChanged(cb: (topics: DataTopic[] | null) => void): () => void {
+    const listener = (_e: unknown, topics?: DataTopic[] | null): void => cb(topics ?? null)
     ipcRenderer.on(DATA_CHANGED_CHANNEL, listener)
     return () => {
       ipcRenderer.removeListener(DATA_CHANGED_CHANNEL, listener)

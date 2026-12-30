@@ -16,7 +16,7 @@ const IDLE_MS = 30_000
 /** Definições › Aparelhos: ligar o Ourox do telemóvel a este PC. */
 export function MobileSection(): JSX.Element | null {
   const t = useTheme()
-  const { data } = useData((a) => a.getMobile(), [])
+  const { data } = useData((a) => a.getMobile(), [], undefined, ['telemovel'])
   const [view, setView] = useState<MobileView | null>(null)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<string | null>(null)

@@ -8,19 +8,21 @@ import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
 import { CONSOLE_CSS } from './consolas/css'
+import { forgetGrown } from './components/growing'
 import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
 import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
-import { gameKey, libraryKey, prefetch, useData } from './data'
+import { GENERAL_ONLY, gameKey, libraryKey, prefetch, useData } from './data'
 import { changeScreen, visibleArt } from './transition'
 import { Achievements, type AchievementsTab } from './screens/Achievements'
 import { Game } from './screens/Game'
 import { Home } from './screens/Home'
 import { DEFAULT_LIBRARY_FILTERS, Library, libraryQuery, type LibraryFilters } from './screens/Library'
 import { Profile } from './screens/Profile'
-import { Settings, type SettingsTab } from './screens/Settings'
+import { Settings } from './screens/Settings'
+import { prepareSetting, revealSetting, settingEntry, type SettingsTab } from './settingsIndex'
 import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE } from './theme'
@@ -63,8 +65,8 @@ export function App(): JSX.Element {
   /** o arranque do tema, por cima de tudo enquanto a app lê os dados */
   const [boot, setBoot] = useState(() => bootOf(window.location.search))
 
-  const settings = useData((a) => a.getSettings(), [], 'settings')
-  const profile = useData((a) => a.getProfile(), [], 'profile')
+  const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
+  const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
 
   // o meu perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto); o de um amigo tem a sua própria área (FriendLook)
@@ -230,6 +232,7 @@ export function App(): JSX.Element {
   // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
   const [lojaKey, setLojaKey] = useState(0)
   const go = useCallback((s: ScreenName) => {
+    forgetGrown()
     if (s === 'achievements') achTabNow.current = 'todas'
     show(s, () => {
       if (s === 'achievements') setAchTab('todas')
@@ -248,20 +251,15 @@ export function App(): JSX.Element {
     achTabNow.current = 'backlog'
     show('achievements', () => { setAchTab('backlog'); setScreen('achievements') })
   }, [show])
-  // do separador Comprar para Definições › Preços
+  // do separador Comprar para a chave do GG.deals
   const openPriceSettings = useCallback(() => {
+    const key = settingEntry('Chave do GG.deals')
+    prepareSetting(key)
     show('settings', () => {
-      setSettingsTab('precos')
+      setSettingsTab(key.tab)
       setScreen('settings')
     })
-    // as Definições carregam os dados primeiro: espera pela secção até 1 segundo
-    let tries = 0
-    const find = (): void => {
-      const el = document.getElementById('precos')
-      if (el) el.scrollIntoView?.({ block: 'start' })
-      else if (++tries < 20) window.setTimeout(find, 50)
-    }
-    window.setTimeout(find, 50)
+    revealSetting(key)
   }, [show])
 
   // cada ecrã novo abre no topo; ao voltar de um jogo, no sítio onde estava (quando a lista já carregou);

@@ -1317,7 +1317,7 @@ export interface OuroxApi {
   /** o som a tocar: o escolhido nas definições, ou outro para o botão "Ouvir"; null = sem som */
   getNotificationSound(choice?: SoundChoice): Promise<NotificationSoundData | null>
   /** Devolve a função que cancela a subscrição. */
-  onDataChanged(cb: () => void): () => void
+  onDataChanged(cb: (topics: DataTopic[] | null) => void): () => void
   /** avisos às janelas do overlay (abrir a arrumar, escrever no chat, mensagem nova) */
   onOverlayEvent(cb: (e: OverlayEvent) => void): () => void
 }
@@ -1638,4 +1638,10 @@ export type InvokeMethod = (typeof INVOKE_METHODS)[number]
 
 export const channelOf = (m: InvokeMethod): string => `ourox:${m}`
 export const DATA_CHANGED_CHANNEL = 'ourox:data-changed'
+
+/**
+ * Assuntos que mudam a toda a hora sem mexer nos jogos, nas conquistas nem no perfil do jogador:
+ * amigos e mensagens, preços e promoções, telemóveis ligados e a atualização a descarregar.
+ */
+export type DataTopic = 'discord' | 'loja' | 'telemovel' | 'atualizacao'
 export const OVERLAY_EVENT_CHANNEL = 'ourox:overlay-event'

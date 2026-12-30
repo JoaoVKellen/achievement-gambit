@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
-  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, PALETTE_NAMES, TOAST_STYLES,
+  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, PALETTE_NAMES, SCENES,
   activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isScene, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
@@ -15,7 +15,7 @@ import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel
 import { Dropdown, Row, Rows, Switch, rowButton } from '../components/SettingRows'
 import { isLowMenu, isRightMenu, isTopMenu } from '../components/SkinMenu'
 import { Chips, SectionTitle, Segmented } from '../components/ui'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { pane, rad } from '../glass'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
 import { borderUrl } from '../skins'
@@ -29,13 +29,6 @@ const COLORS_OPTIONS: { value: ColorsChoice; label: string }[] = [{ value: 'jogo
 const LOOK_OPTIONS: { value: LookChoice; label: string }[] = [{ value: 'vidro', label: 'Vidro' }, { value: 'solido', label: 'Sólido' }]
 const LAYOUT_OPTIONS: { value: LayoutChoice; label: string }[] = [{ value: 'blocos', label: 'Blocos' }, { value: 'continuo', label: 'Contínuo' }]
 const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = [{ value: 'nome', label: 'Nome' }, { value: 'ambos', label: 'Ícone e nome' }, { value: 'icone', label: 'Só ícone' }]
-const TOAST_HELP: Record<AppStyle['toast'], string> = {
-  ilha: 'Na ilha quando está à vista; senão, num cartão no canto escolhido em Geral.',
-  epico: 'Atravessa o ecrã, como ao vencer um boss.',
-  cartucho: 'Uma caixa de diálogo de 16 bits.',
-  minimo: 'Uma lingueta na borda do ecrã, sem distrair.',
-  tema: 'Desenhado como o resto do tema. Só nos temas de consola; com os outros é igual à Ilha.'
-}
 
 /** O Início com cada tema, fotografado com jogos inventados (como se refazem: docs/especificacao-aparencia-temas-novos.md). */
 const SHOTS = import.meta.glob<string>('../assets/temas/*.webp', { eager: true, import: 'default' })
@@ -83,12 +76,14 @@ function isTweaked(a: Appearance, palette: PaletteKey): boolean {
     || (palette === 'sempre' && a.mode === 'claro')
 }
 
-type Part = 'temas' | 'medida' | 'inicio' | 'avisos'
-const PARTS: { value: Part; label: string }[] = [
-  { value: 'temas', label: 'Temas' }, { value: 'medida', label: 'À tua medida' }, { value: 'inicio', label: 'Início e Biblioteca' }, { value: 'avisos', label: 'Avisos e ícone' }
+export type LookPart = 'temas' | 'medida' | 'inicio'
+const PARTS: { value: LookPart; label: string }[] = [
+  { value: 'temas', label: 'Temas' }, { value: 'medida', label: 'À tua medida' }, { value: 'inicio', label: 'Início e Biblioteca' }
 ]
 /** a parte aberta, enquanto a app está aberta */
-let lastPart: Part = 'temas'
+let lastPart: LookPart = 'temas'
+/** a parte onde a Aparência abre a seguir */
+export const openLookPart = (p: LookPart): void => { lastPart = p }
 
 interface Props { appearance: Appearance; change: (a: Appearance) => void }
 const setter = ({ appearance, change }: Props) => (p: Partial<AppStyle>): void => change({ ...appearance, custom: { ...styleOf(appearance), ...p } })
@@ -104,10 +99,10 @@ const CSS = `
 .ap-amostra .bd *{animation:none!important}
 `
 
-/** Definições › Aparência, em quatro partes: escolher um tema, mexer nas peças dele, o Início e a Biblioteca, e os avisos. */
+/** Definições › Aparência, em três partes: escolher um tema, mexer nas peças dele, e o Início com a Biblioteca. */
 export function AppStyleSettings(props: Props): JSX.Element {
-  const [part, setPart] = useState<Part>(lastPart)
-  const go = (p: Part): void => { lastPart = p; setPart(p) }
+  const [part, setPart] = useState<LookPart>(lastPart)
+  const go = (p: LookPart): void => { lastPart = p; setPart(p) }
   return (
     <div className="ap-caixa" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <style>{CSS}</style>
@@ -115,7 +110,6 @@ export function AppStyleSettings(props: Props): JSX.Element {
       {part === 'temas' && <Themes {...props} onCustomize={() => go('medida')} />}
       {part === 'medida' && <Customize {...props} />}
       {part === 'inicio' && <HomeAndLibrary {...props} />}
-      {part === 'avisos' && <Alerts {...props} />}
     </div>
   )
 }
@@ -135,7 +129,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   return (
     <>
       <Stage appearance={appearance} current={current} peek={peek} onCustomize={onCustomize} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div data-setting="Tons" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px 28px' }}>
           <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} active={t.dark} onChange={(darkTone) => change({ ...base, darkTone, mode: 'escuro' })} />
           <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={inTheme ? '' : appearance.lightTone} active={!t.dark} onChange={(lightTone) => change({ ...base, lightTone, mode: 'claro' })} />
@@ -147,7 +141,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
         <Chips label="Tipo de tema" value={group} onChange={setGroup} options={GROUPS} />
         <span style={{ fontSize: 13, color: t.sub }}>Passa o rato para espreitar, carrega para usar.</span>
       </div>
-      <div role="radiogroup" aria-label="Tema completo" onMouseLeave={() => setPeek(null)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '18px 16px' }}>
+      <div role="radiogroup" aria-label="Tema completo" data-setting="Temas" onMouseLeave={() => setPeek(null)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '18px 16px' }}>
         {list.map((p) => {
           const on = p.key === current
           return (
@@ -201,7 +195,7 @@ function Stage({ appearance, current, peek, onCustomize }: { appearance: Appeara
 /** As misturas guardadas; sem nenhuma, não ocupa lugar. */
 function MyThemes({ appearance, change, onPeek }: Props & { onPeek: (m: MyTheme | null) => void }): JSX.Element | null {
   const t = useTheme()
-  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes')
+  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes', GENERAL_ONLY)
   const [removed, setRemoved] = useState<{ list: MyTheme[]; name: string } | null>(null)
   const [error, setError] = useState(false)
   const list = data ?? []
@@ -242,7 +236,7 @@ function MyThemes({ appearance, change, onPeek }: Props & { onPeek: (m: MyTheme 
 function Group({ title, help, children }: { title: string; help?: string; children: ReactNode }): JSX.Element {
   const t = useTheme()
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <section data-setting={title} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
         {help && <span style={{ fontSize: 13, lineHeight: 1.45, color: t.sub }}>{help}</span>}
@@ -335,6 +329,9 @@ function Customize({ appearance, change }: Props): JSX.Element {
             <Segmented label="Disposição" value={appearance.layout} onChange={(layout) => change({ ...appearance, layout })} options={LAYOUT_OPTIONS} />
           </div>
         </Group>
+        <Group title="Ícone da app" help="Na janela, na barra de tarefas e junto ao relógio. O atalho do ambiente de trabalho fica com o de ouro.">
+          <IconPicker style={s} onPick={(icon) => set({ icon })} />
+        </Group>
       </div>
       <aside className="ag-pane fino ap-lado" aria-label="Como fica" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 14, borderRadius: rad(20), ...pane(t), background: t.surface }}>
         <MiniApp appearance={appearance} />
@@ -350,7 +347,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
 
 function SaveTheme({ appearance }: { appearance: Appearance }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes')
+  const { data } = useData((a) => a.getMyThemes(), [], 'my-themes', GENERAL_ONLY)
   const [name, setName] = useState('')
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   const clean = name.replace(/\s+/g, ' ').trim()
@@ -378,7 +375,7 @@ function SaveTheme({ appearance }: { appearance: Appearance }): JSX.Element {
   )
 }
 
-// ---- Início e Biblioteca, Avisos e ícone ----
+// ---- Início e Biblioteca ----
 
 function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
   const t = useTheme()
@@ -423,21 +420,6 @@ function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
         </Row>
       </Rows>
     </>
-  )
-}
-
-function Alerts({ appearance, change }: Props): JSX.Element {
-  const t = useTheme()
-  const s = styleOf(appearance)
-  const set = setter({ appearance, change })
-  return (
-    <Rows>
-      <Row title="Aviso de conquista" help={TOAST_HELP[s.toast]}>
-        <button type="button" className="ag-btn" onClick={() => void api().testNotification().catch(() => undefined)} style={rowButton(t)}>Experimentar</button>
-        <Dropdown label="Aviso de conquista" value={s.toast} onChange={(toast) => set({ toast })} options={opts(TOAST_STYLES)} />
-      </Row>
-      <Row title="Ícone da app" help="Na janela, na barra de tarefas e junto ao relógio. O atalho do ambiente de trabalho fica com o de ouro." below={<IconPicker style={s} onPick={(icon) => set({ icon })} />} />
-    </Rows>
   )
 }
 
@@ -572,7 +554,7 @@ function HomeOrder({ value, onChange }: { value: HomePiece[]; onChange: (v: Home
 
 function IconPicker({ style, onPick }: { style: AppStyle; onPick: (icon: AppStyle['icon']) => void }): JSX.Element {
   const t = useTheme()
-  const { data } = useData((a) => a.getProfile(), [], 'profile')
+  const { data } = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const level = data?.level ?? 1
   return (
     <div role="radiogroup" aria-label="Ícone da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
