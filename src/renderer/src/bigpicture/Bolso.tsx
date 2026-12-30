@@ -10,6 +10,7 @@ import { withElsewhere } from '../elsewhere'
 import { fmtAgo, fmtHours } from '../format'
 import { actionLabel, launchChoices, mainPlatform, useLauncherOptional } from '../launch'
 import { LiveCanvas } from '../cenas/LiveCanvas'
+import { useNote } from '../components/GameNote'
 import { canMove } from '../components/motion'
 import { useMedia } from '../components/MusicIsland'
 import { PLAY_ERRORS, useMusicLibrary } from '../components/Playlists'
@@ -518,6 +519,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   const i = index(l)
   const cur = l[i]
   const shot = cur?.game ?? cur?.art ?? null
+  const note = useNote(cur?.game?.id ?? null)
   const [art, setArt] = useState<GameCard | null>(null)
   const shotKey = shot ? `${shot.id}:${heroArt(shot)}` : ''
   const shotRef = useRef(shot)
@@ -582,7 +584,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
                       : it.image
                         ? <span className="bo-p icone"><img src={it.image} alt="" /></span>
                         : <span className="bo-p"><Icon name={it.icon ?? 'all'} letter={it.letter} tint={it.tint} /></span>}
-                    <span className="bo-x bo-t" style={{ left, width: (view.w - X - left - 3) / 1.17 }}><b>{it.title}</b>{it.detail && <small>{it.detail}</small>}</span>
+                    <span className="bo-x bo-t" style={{ left, width: (view.w - X - left - 3) / 1.17 }}><b>{it.title}</b>{it.detail && <small>{it.detail}</small>}{d === 0 && note && <small data-testid="game-note">Onde ficaste · {note.text}</small>}</span>
                   </button>
                 )
               })}

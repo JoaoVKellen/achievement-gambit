@@ -94,6 +94,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         {tab === 'geral' && (
           <>
             <BackgroundSection value={data.closeToTray} atLogin={data.openAtLogin} />
+            <NoteSection value={data.askNote} />
             <UpdatesSection appVersion={data.appVersion} />
           </>
         )}
@@ -362,6 +363,27 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
         <Row title="Registo da app" help="Quando um jogo não abre ou não aparece, manda-nos o ficheiro registo.txt.">
           <button type="button" className="ag-btn" onClick={() => void api().showLogFile().catch(() => undefined)} style={rowButton(t)}>Mostrar o registo da app</button>
         </Row>
+      </Rows>
+    </section>
+  )
+}
+
+/** A nota "Onde fiquei" no resumo da sessão. */
+function NoteSection({ value }: { value: boolean }): JSX.Element {
+  const [on, setOn] = useState(value)
+  useEffect(() => setOn(value), [value])
+  const save = (next: boolean): void => {
+    setOn(next)
+    void api().setAskNote(next).catch(() => setOn(value))
+  }
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SectionTitle>Ao fechar um jogo</SectionTitle>
+      <Rows>
+        <SwitchRow
+          title="Perguntar onde fiquei ao fechar um jogo" checked={on} onChange={save}
+          help="Escreves uma frase no resumo da sessão e ela aparece quando voltares ao jogo. Só tu a vês. Desligar não apaga as notas."
+        />
       </Rows>
     </section>
   )

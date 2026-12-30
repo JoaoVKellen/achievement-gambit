@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ProfileView, SessionRecap as Recap } from '../../../shared/api'
 import { api, useData } from '../data'
 import { fmtDuration, fmtNum, fmtPct } from '../format'
 import { glass, rad } from '../glass'
 import { solidFor, useTheme } from '../theme'
+import { NoteField, NoteLine, useNote } from './GameNote'
 import { IconTrophy } from './Icons'
 import { PadHints } from '../bigpicture/padWindow'
 import { useGrow, useWindowVisible } from './motion'
@@ -33,12 +34,15 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
   const [artBad, setArtBad] = useState(false)
   const secs = useGrow(recap.seconds, { from: 0 })
   const xp = useGrow(recap.xp, { from: 0, ms: 1200 })
+  const ask = recap.askNote === true
+  const [writing, setWriting] = useState(false)
+  // a escrever, o resumo espera
   useEffect(() => {
-    if (!auto) return
+    if (!auto || writing) return
     const h = setTimeout(onClose, RECAP_AUTO_MS)
     return () => clearTimeout(h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auto])
+  }, [auto, writing])
   const art = recap.steamAppId !== null && !artBad ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${recap.steamAppId}/header.jpg` : recap.coverUrl
   const level = profile && profile.xpForNext > 0 ? profile : null
   const to = level ? Math.min(1, level.xpIntoLevel / level.xpForNext) : 0
@@ -47,7 +51,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
   return (
     <section
       aria-label="Resumo da sessão" data-testid="session-recap" data-janela={auto ? '' : undefined} className="ag-recap"
-      style={{ ...glass(t, true), position: 'fixed', right: 24, bottom: 24, zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: rad(20), overflow: 'hidden', color: t.text }}
+      style={{ ...glass(t, true), position: 'fixed', right: 24, ...(auto && writing ? { top: 24 } : { bottom: 24 }), zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: rad(20), overflow: 'hidden', color: t.text }}
     >
       <div style={{ position: 'relative', height: 132, background: solidFor(recap.gameId), color: '#FFFFFF' }}>
         {art && <img src={art} alt="" onError={() => setArtBad(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
@@ -56,7 +60,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Bom jogo! Jogaste</div>
           <div style={{ fontSize: 34, lineHeight: 1.1, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(secs)}</div>
         </div>
-        <button type="button" data-cancelar="" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>
+        {!(auto && writing) && <button type="button" data-cancelar="" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>}
       </div>
       <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
@@ -79,10 +83,51 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           </ul>
         )}
         {recap.xp > 0 && level && <LevelBar from={from} to={to} level={level.level} xp={Math.round(xp)} total={recap.xp} />}
+        {ask && (auto ? <PadNote gameId={recap.gameId} writing={writing} onWriting={setWriting} /> : <AskNote gameId={recap.gameId} />)}
         {/* abrir o jogo sai do Big Picture: lá o comando só fecha o resumo */}
-        {auto ? <PadHints confirm="Fechar" /> : <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>}
+        {auto ? <PadHints {...(!ask ? { confirm: 'Fechar' } : writing ? { back: 'Cancelar' } : { confirm: 'Escrever nota', back: 'Fechar' })} /> : <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>}
       </div>
     </section>
+  )
+}
+
+/** "Onde ficaste?": o campo está à vista mas só se escreve nele depois de lhe carregar. A nota antiga fica por baixo. */
+function AskNote({ gameId }: { gameId: number }): JSX.Element {
+  const t = useTheme()
+  const note = useNote(gameId)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState(false)
+  const remove = (): void => { setError(false); void api().setGameNote(gameId, '').then(() => setSaved(false), () => setError(true)) }
+  const link = { border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12, color: t.accentText, cursor: 'pointer', whiteSpace: 'nowrap' } as const
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {!(saved && note) && <><span style={{ fontSize: 14, fontWeight: 600 }}>Onde ficaste?</span><NoteField gameId={gameId} onSaved={() => setSaved(true)} /></>}
+      {note && (
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+          <NoteLine gameId={gameId} size={13} color={t.accentText} style={{ flex: 1 }} />
+          {saved && <button type="button" onClick={() => setSaved(false)} style={link}>Mudar</button>}
+          <button type="button" aria-label="Apagar nota" onClick={remove} style={link}>Apagar</button>
+        </div>
+      )}
+      {error && <span role="alert" style={{ fontSize: 12, color: t.warn }}>Não foi possível apagar.</span>}
+    </div>
+  )
+}
+
+/** No Big Picture: um botão; ao escrever, o cartão sobe para o teclado da Steam não o tapar. */
+function PadNote({ gameId, writing, onWriting }: { gameId: number; writing: boolean; onWriting: (on: boolean) => void }): JSX.Element {
+  const t = useTheme()
+  const note = useNote(gameId)
+  const button = useRef<HTMLButtonElement>(null)
+  // é o que o A faz; não é um campo, por isso nada do que se escreva vai lá parar
+  useEffect(() => { if (!writing) button.current?.focus({ preventScroll: true }) }, [writing])
+  const keyboard = (): void => { void api().openSteamKeyboard().catch(() => undefined) }
+  if (writing) return <NoteField gameId={gameId} start={note?.text ?? ''} focus onPress={keyboard} onSaved={() => onWriting(false)} onCancel={() => onWriting(false)} />
+  return (
+    <>
+      <NoteLine gameId={gameId} size={13} color={t.accentText} />
+      <button ref={button} type="button" className="ag-btn" onClick={() => { onWriting(true); keyboard() }} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{note ? 'Mudar nota' : 'Escrever nota'}</button>
+    </>
   )
 }
 

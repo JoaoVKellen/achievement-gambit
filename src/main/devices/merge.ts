@@ -1,6 +1,7 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type { Origin, Platform } from '../db/repo'
+import { mergeNote, sharedNotes, undoNotes, type SharedNote } from '../notes'
 import { normalizeName } from '../library/normalize'
 import { recomputeProgress } from '../steam/sync'
 import { levelFromXp } from '../xp/rules'
@@ -54,6 +55,8 @@ interface SharedGame {
   achievements: SharedAchievement[]
   /** a lista de conquistas não coube: só vão as desbloqueadas */
   partial?: true
+  /** a nota "Onde fiquei" */
+  note?: SharedNote
 }
 interface SharedChallenge {
   period: string; key: string; slot: number; kind: string; target: number
@@ -110,6 +113,7 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
   const minutes = new Map((db.prepare('SELECT platform, platform_game_id AS id, playtime_minutes AS m FROM game_platforms').all() as { platform: string; id: string; m: number | null }[])
     .map((r) => [`${r.platform}:${r.id}`, r.m]))
   const inAccount = new Set((db.prepare('SELECT DISTINCT game_id AS id FROM game_platforms WHERE in_account = 1').all() as { id: number }[]).map((r) => r.id))
+  const notes = sharedNotes(db)
   const games: SharedGame[] = []
   for (const g of repo.listGames(db)) {
     const played = sessions.get(g.id) ?? []
@@ -118,7 +122,8 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
     const official = list.some((a) => a.origin !== 'app' && a.at !== null)
     const sent = list.filter((a) => a.at !== null || (official && a.origin !== 'app'))
     const account = inAccount.has(g.id)
-    if (played.length === 0 && sent.length === 0 && !account) continue
+    const note = notes.get(g.id)
+    if (played.length === 0 && sent.length === 0 && !account && !note) continue
     const emu = g.platforms.find((p) => p.platform === 'emulacao')
     games.push({
       name: g.name,
@@ -127,6 +132,7 @@ export function exportData(db: Db, me: { name: string; kind: DeviceKind }): Devi
       native: g.platforms.some((p) => p.platform === 'native'),
       system: emu ? parseEmuLinkId(emu.platformGameId)?.system ?? null : null,
       ...(account && { account: true as const }),
+      ...(note && { note }),
       sessions: played.map((s) => [s.origin, s.id, s.s, s.e]),
       achievements: sent.map((a) => ({
         origin: a.origin, platform: a.platform, code: a.code, name: a.name, text: a.text, icon: https(a.icon), rarity: a.rarity, xp: a.xp, save: a.save, ...(a.fallback === 1 && { fallback: true as const }),
@@ -207,6 +213,7 @@ function mergeOne(db: Db, from: string, me: string, data: DeviceData, sum: Merge
       sum.seconds += e - s
     }
     mergeAchievements(db, gameId, g, from, sum)
+    if (g.note) mergeNote(db, gameId, g.note, from)
   }
   mergeChallenges(db, data.challenges, from)
   const mine = repo.getProfile(db)
@@ -313,6 +320,7 @@ export function undoImports(db: Db, nowSec: number): void {
   db.transaction(() => {
     const feed = lastFeed(db)
     db.prepare('DELETE FROM sessions WHERE device IS NOT NULL').run()
+    undoNotes(db)
     db.prepare('DELETE FROM unlocks WHERE device IS NOT NULL').run()
     // o que só o save do outro aparelho confirmou volta a estar por confirmar
     db.prepare("UPDATE achievements SET save_state = NULL WHERE fallback = 1 AND save_state = 'confirmed' AND id NOT IN (SELECT achievement_id FROM unlocks)").run()
@@ -324,6 +332,7 @@ export function undoImports(db: Db, nowSec: number): void {
     db.prepare(
       `DELETE FROM games WHERE device IS NOT NULL AND installed = 0
          AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.game_id = games.id)
+         AND NOT EXISTS (SELECT 1 FROM game_notes n WHERE n.game_id = games.id AND n.text != '')
          AND NOT EXISTS (SELECT 1 FROM game_platforms p WHERE p.game_id = games.id AND (p.in_account = 1 OR p.family = 1 OR p.install_dir IS NOT NULL))`
     ).run()
     for (const t of ['games', 'achievements']) db.prepare(`UPDATE ${t} SET device = NULL WHERE device IS NOT NULL`).run()

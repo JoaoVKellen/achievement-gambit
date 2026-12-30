@@ -645,6 +645,8 @@ export interface SettingsView {
   bigPicture: BigPictureSettings
   /** fechar a janela deixa a app em segundo plano, com o ícone junto ao relógio (0.16.2) */
   closeToTray: boolean
+  /** perguntar "Onde ficaste?" no resumo da sessão */
+  askNote: boolean
   /** iniciar com o Windows; null quando não dá (versão de desenvolvimento) */
   openAtLogin: boolean | null
 }
@@ -1295,6 +1297,11 @@ export interface OuroxApi {
   /** resumo do jogo que acabou de fechar, até ser fechado; null se não há */
   getSessionRecap(): Promise<SessionRecap | null>
   dismissSessionRecap(): Promise<void>
+  /** as notas "Onde fiquei": só do jogador, nunca vão no perfil */
+  getGameNotes(): Promise<GameNotes>
+  /** texto vazio apaga a nota */
+  setGameNote(gameId: number, text: string): Promise<void>
+  setAskNote(on: boolean): Promise<void>
   /** overlay: fecha-o e mostra a página do jogo na janela da app */
   openGameInApp(gameId: number): Promise<void>
   refresh(): Promise<void>
@@ -1406,6 +1413,11 @@ export interface ActivityView {
   bytesTotal: number | null
 }
 
+/** Nota "Onde fiquei"; at em segundos desde epoch */
+export interface GameNote { text: string; at: number }
+/** por id do jogo; só os que têm nota */
+export type GameNotes = Record<number, GameNote>
+
 /** Resumo da sessão que acabou de fechar */
 export interface SessionRecap {
   id: number
@@ -1418,6 +1430,8 @@ export interface SessionRecap {
   endedAt: number
   unlocks: number
   xp: number
+  /** perguntar onde se ficou (opção das Definições) */
+  askNote?: boolean
   /** as mais raras, no máximo 3 */
   top: { name: string; iconUrl: string | null; rarityPct: number | null }[]
 }
@@ -1650,6 +1664,9 @@ export const INVOKE_METHODS = [
   'dismissActivity',
   'getSessionRecap',
   'dismissSessionRecap',
+  'getGameNotes',
+  'setGameNote',
+  'setAskNote',
   'openGameInApp',
   'refresh',
   'getSettings',
@@ -1710,5 +1727,5 @@ export const DATA_CHANGED_CHANNEL = 'ourox:data-changed'
  * Assuntos que mudam a toda a hora sem mexer nos jogos, nas conquistas nem no perfil do jogador:
  * amigos e mensagens, preços e promoções, telemóveis ligados e a atualização a descarregar.
  */
-export type DataTopic = 'discord' | 'loja' | 'telemovel' | 'atualizacao'
+export type DataTopic = 'discord' | 'loja' | 'telemovel' | 'atualizacao' | 'notas'
 export const OVERLAY_EVENT_CHANNEL = 'ourox:overlay-event'

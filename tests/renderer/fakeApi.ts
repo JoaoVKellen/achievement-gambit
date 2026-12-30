@@ -106,6 +106,7 @@ export const settings: SettingsView = {
   steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
   bigPicture: { onController: 'perguntar', switchConfirm: 'direita', theme: 'ourox', tint: null, color: 0, sounds: true, bigText: false },
   closeToTray: true,
+  askNote: true,
   openAtLogin: false
 }
 
@@ -233,6 +234,9 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
     getActivities: vi.fn(async () => []),
     getSessionRecap: vi.fn(async () => null),
     dismissSessionRecap: vi.fn(async () => undefined),
+    getGameNotes: vi.fn(async () => ({})),
+    setGameNote: vi.fn(async () => undefined),
+    setAskNote: vi.fn(async () => undefined),
     openGameInApp: vi.fn(async () => undefined),
     dismissActivity: vi.fn(async () => undefined),
     refresh: vi.fn(async () => undefined),

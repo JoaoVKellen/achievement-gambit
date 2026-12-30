@@ -37,6 +37,7 @@ const WIDGETS = 'overlay-widgets'
 export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'geral', title: 'Fechar a janela deixa o Ourox em segundo plano', words: 'minimizar tabuleiro relógio sair' },
   { tab: 'geral', title: 'Iniciar o Ourox com o Windows', words: 'arranque ligar o pc automático', when: (d) => d.openAtLogin !== null },
+  { tab: 'geral', title: 'Perguntar onde fiquei ao fechar um jogo', words: 'nota frase resumo sessão lembrar' },
   { tab: 'geral', title: 'Registo da app', words: 'log erros problema ajuda' },
   { tab: 'geral', title: 'Procurar atualizações', words: 'versão nova atualizar update' },
 
