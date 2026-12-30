@@ -208,8 +208,8 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
 
       <div className="pf-wrap">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
-          {sectionLayout(c.order, c.hidden).map(({ key, span }) => (
-            <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}` }}>{section(key)}</div>
+          {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (
+            <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}` }}>{section(key)}</div>
           ))}
         </div>
       </div>

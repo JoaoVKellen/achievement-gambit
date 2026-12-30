@@ -384,15 +384,20 @@ export function accentPalette(accent: string): AmbientPalette | null {
 /**
  * Secções visíveis por ordem, com a largura numa grelha de 6 colunas: duas metades seguidas
  * ficam lado a lado (3 + 3, ou 4 + 2 quando uma é pequena); uma metade sozinha ocupa a linha.
+ * O cartão de jogador é alto: ocupa duas filas (rows), com as duas metades vizinhas empilhadas ao lado.
  */
-export function sectionLayout(order: SectionKey[], hidden: SectionKey[]): { key: SectionKey; span: number }[] {
+export function sectionLayout(order: SectionKey[], hidden: SectionKey[]): { key: SectionKey; span: number; rows?: 2 }[] {
   const size = (k: SectionKey): 'full' | 'half' | 'small' => PROFILE_SECTIONS.find((s) => s.key === k)?.size ?? 'full'
   const shown = cleanOrder(order).filter((k) => !hidden.includes(k))
-  const out: { key: SectionKey; span: number }[] = []
+  const out: { key: SectionKey; span: number; rows?: 2 }[] = []
   for (let i = 0; i < shown.length; i++) {
     const a = shown[i]
     const b = shown[i + 1]
-    if (size(a) !== 'full' && b !== undefined && size(b) !== 'full') {
+    const three = shown.slice(i, i + 3)
+    if ((a === 'cartao' || b === 'cartao') && three.length === 3 && three.every((k) => size(k) !== 'full')) {
+      out.push(...three.map((key) => (key === 'cartao' ? { key, span: 3, rows: 2 as const } : { key, span: 3 })))
+      i += 2
+    } else if (size(a) !== 'full' && b !== undefined && size(b) !== 'full') {
       const small = size(a) === 'small' ? 'a' : size(b) === 'small' ? 'b' : null
       out.push({ key: a, span: small === 'a' ? 2 : small === 'b' ? 4 : 3 }, { key: b, span: small === 'b' ? 2 : small === 'a' ? 4 : 3 })
       i++

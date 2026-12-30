@@ -92,6 +92,14 @@ describe('homeView', () => {
     expect(unlocks[0].unlockedAt).toBe(2011)
   })
 
+  it('traz jogos recentes que cheguem para o destaque e duas filas cheias', () => {
+    for (let i = 0; i < 12; i++) {
+      const id = repo.upsertGame(db, { name: `Jogo ${i}`, coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: true })
+      repo.endSession(db, repo.startSession(db, id, 7000 + i * 100), 7050 + i * 100)
+    }
+    expect(homeView(db).recentGames.map((g) => g.name)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3].map((i) => `Jogo ${i}`))
+  })
+
   it('neste dia: só anos anteriores, e um jogo completo conta como 100%', () => {
     const at = (y: number, d = 22): number => Math.floor(new Date(y, 11, d, 15).getTime() / 1000)
     repo.endSession(db, repo.startSession(db, hades, at(2024)), at(2024) + 60)

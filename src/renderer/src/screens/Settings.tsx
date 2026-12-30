@@ -74,7 +74,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   const bad = data.steamStatus !== 'ok' && data.steamFrom === null
   return (
     <Screen>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px', maxWidth: LOOK_WIDTH }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px', maxWidth: PANEL_WIDTH }}>
         <PageTitle>Definições</PageTitle>
         <form
           role="search" onSubmit={(e) => { e.preventDefault(); const first = findSettings(query, data)[0]; if (first) openSetting(first) }}

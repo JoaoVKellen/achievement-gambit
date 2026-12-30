@@ -274,8 +274,8 @@ function Sections({ custom }: { custom: ProfileCustom }): JSX.Element {
   const t = useTheme()
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12, marginTop: 14 }}>
-      {sectionLayout(custom.order, custom.hidden).map(({ key, span }) => (
-        <div key={key} style={{ gridColumn: `span ${span}`, padding: '14px 16px', borderRadius: rad(16), fontSize: 14, fontWeight: 600, ...pane(t) }}>{nameOf(PROFILE_SECTIONS, key)}</div>
+      {sectionLayout(custom.order, custom.hidden).map(({ key, span, rows }) => (
+        <div key={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}`, padding: '14px 16px', borderRadius: rad(16), fontSize: 14, fontWeight: 600, ...pane(t) }}>{nameOf(PROFILE_SECTIONS, key)}</div>
       ))}
     </div>
   )

@@ -34,7 +34,7 @@ function Piece({ title, children }: { title: string; children: JSX.Element[] }):
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <SectionTitle>{title}</SectionTitle>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>{children}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>{children}</div>
     </section>
   )
 }
