@@ -3,6 +3,8 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.31.0',
     items: [
+      'Oito temas novos: Eclipse, Cripta, Vitral, Horizonte, Espectro, Tarot, Novela 98 e Aero. Cada um tem menu, Início, letra e fundo próprios. Há também sete bordas novas, que servem em qualquer tema.',
+      'A Aparência está arrumada em quatro partes. Vês cada tema em grande antes de o escolher, e podes guardar as tuas misturas com um nome.',
       'O perfil de cada amigo abre com o tema que ele escolheu. O resto da app fica com o teu.',
       'O que mudas no teu perfil chega aos amigos em segundos, e o perfil de um amigo atualiza-se mesmo com ele aberto. Os dois precisam desta versão.',
       'O véu está aberto a todos: Editar perfil › Arte › Sombrio. Traz a moldura Gótica e as Rosas negras.'
