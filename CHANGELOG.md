@@ -2,6 +2,15 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.33.0
+
+- Os temas foram refeitos: Néon, BD, Fanzine, Terminal, Torres, Onda, Encaixe, Secretária antiga, Grimório, Novela 98 e Aero. O fundo de vários deles mexe, e para quando abres um jogo.
+- Dez temas têm agora opções próprias, como as cores do Néon, da BD, do Torres e da Onda, a trama da BD ou o cenário do Néon. Estão em Definições › Aparência › À tua medida.
+- Há sete fundos novos em alta definição, que servem em qualquer tema, e podes pôr uma fotografia tua. A fotografia fica só neste PC: os teus amigos não a veem.
+- "De sempre" e "Ourox" são agora um só tema, o Ourox, em que escolhes o tamanho do destaque, o contorno e a força da cor do jogo.
+- Saíram os temas Cripta, Vitral, Metro, Azulejo, Horizonte e Canais. Se usavas um deles, passas para o Ourox e o resto fica como tinhas.
+- As imagens dos temas de consola, da página do jogo e do Big Picture estão mais nítidas em ecrãs grandes.
+
 ## 0.32.0
 
 - Há quatro temas novos inspirados em consolas, que mudam a app inteira: Torres, Onda, Canais e Encaixe. Cada um tem o seu menu, Início, Biblioteca, Conquistas, avisos, overlay e uma entrada com o logótipo do Ourox. Estão em Definições › Aparência › Temas, no filtro Consolas.

@@ -25,15 +25,15 @@ describe('aparência', () => {
     expect(root.getAttribute('data-layout')).toBe('continuo')
   })
   it('os temas radicais trocam o menu, as bordas e a disposição, e continua a dar para navegar', async () => {
-    for (const k of ['azulejo', 'fanzine', 'secretaria', 'grimorio', 'cassete', 'metro'] as const) {
+    for (const k of ['fanzine', 'secretaria', 'grimorio', 'cassete', 'neon', 'terminal', 'bd', 'novela', 'aero'] as const) {
       installFakeApi({ getSettings: async () => ({ ...settings, appearance: applyTheme(DEFAULT_APPEARANCE, k) }) })
       const { unmount } = render(<App />)
       const root = await screen.findByTestId('app-root')
       await waitFor(() => expect(root.getAttribute('data-skin')).toBe(k))
-      expect(root.getAttribute('data-border')).toBe(k)
+      expect(root.getAttribute('data-border')).toBe(k === 'cassete' ? 'cassete' : 'nenhuma')
       expect(screen.queryByTestId('taskbar') !== null).toBe(k === 'secretaria')
       const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
-      expect(within(nav).getAllByRole('button')).toHaveLength(7)
+      for (const name of ['Início', 'Biblioteca', 'Conquistas', 'Loja', 'Amigos', 'Perfil', 'Definições']) expect(within(nav).getByRole('button', { name }), `${k}: ${name}`).toBeTruthy()
       fireEvent.click(within(nav).getByRole('button', { name: 'Biblioteca' }))
       await waitFor(() => expect(within(nav).getByRole('button', { name: 'Biblioteca' }).getAttribute('aria-current')).toBe('page'))
       fireEvent.click(screen.getByRole('button', { name: /Mudar para o tema/ }))
@@ -63,7 +63,7 @@ describe('aparência', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
     fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
     const dark = await screen.findByRole('radiogroup', { name: 'Tons do escuro' })
-    expect(dark.querySelectorAll('[role=radio]').length).toBe(5)
+    expect(dark.querySelectorAll('[role=radio]').length).toBe(6)
     expect(screen.getByRole('radio', { name: 'Tons do escuro: Grafite' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('radio', { name: 'Tons do escuro: Ardósia' }))
     expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'nevoa', platformLabels: 'nome' })
@@ -81,7 +81,7 @@ describe('aparência', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
     // o tom escolhido antes do tema continua guardado, mas não está em uso
     expect((await screen.findByRole('radio', { name: 'Tons do escuro: Ardósia' })).getAttribute('aria-checked')).toBe('false')
-    fireEvent.click(screen.getByRole('radio', { name: 'Tema De sempre' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tema Ourox' }))
     expect(screen.getByRole('radio', { name: 'Tons do escuro: Ardósia' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('radio', { name: 'Tema Néon' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Tons do escuro: Ameixa' }))

@@ -2,12 +2,10 @@ import { useMemo, useState } from 'react'
 import type { AchievementView, GameCard, ProfileView } from '../../../shared/api'
 import type { ConsoleKey } from '../../../shared/appStyle'
 import { AchievementRow } from '../components/AchievementRow'
-import { IconTrophy } from '../components/Icons'
 import { useGrowing } from '../components/growing'
 import { ProgressBar } from '../components/ProgressBar'
 import { libraryKey, useData } from '../data'
-import { fmtAgo, fmtDay, fmtNum } from '../format'
-import { rarityIconColors, useTheme } from '../theme'
+import { fmtDay, fmtNum } from '../format'
 import { Thumb } from './ConsoleHome'
 import { CUPS, GameObject, art, countCups, type Cup } from './art'
 
@@ -25,7 +23,7 @@ export function ConsoleAchievements({ kind, list, profile, onOpenGame }: {
   const games = useData((a) => a.getLibrary({}), [], libraryKey({}))
   const shelves = useMemo(() => shelvesOf(list, games.data ?? []), [list, games.data])
   if (shelves.length === 0) return null
-  const Part = { torres: Card, onda: Cups, canais: Wall, encaixe: Aside }[kind]
+  const Part = { torres: Card, onda: Cups, encaixe: Aside }[kind]
   return <section className={`cs-conq cs-conq-${kind}`} data-testid="conquistas-consola" data-kind={kind}><Part shelves={shelves} list={list} profile={profile} onOpenGame={onOpenGame} /></section>
 }
 
@@ -100,29 +98,6 @@ function Cups({ shelves, list, profile, onOpenGame }: Part): JSX.Element {
       </div>
       {shelves.length > 8 && <button type="button" className="cs-det cs-foco" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver os ${shelves.length} jogos`}</button>}
     </>
-  )
-}
-
-/** Um mural com um postal por conquista recente. */
-function Wall({ shelves, list, onOpenGame }: Part): JSX.Element {
-  const t = useTheme()
-  const byId = useMemo(() => new Map(shelves.map((s) => [s.g.id, s.g])), [shelves])
-  const recent = useMemo(() => list.filter((a) => a.unlockedAt !== null && byId.has(a.gameId)).sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0)).slice(0, 8), [list, byId])
-  if (recent.length === 0) return <p style={{ margin: 0 }}>O mural ainda está vazio. A primeira conquista chega como um postal.</p>
-  return (
-    <div className="cs-mural">
-      {recent.map((a) => {
-        const g = byId.get(a.gameId) as GameCard
-        const c = rarityIconColors(a.rarityTier, t)
-        return (
-          <button key={a.id} type="button" className="cs-foco" onClick={() => onOpenGame(g.id)}>
-            <Thumb g={g} />
-            {a.iconUrl ? <img src={a.iconUrl} alt="" /> : <i style={{ background: `linear-gradient(${c.bg},${c.bg}),#fff`, color: c.fg }}><IconTrophy size={22} /></i>}
-            <span><strong>{a.name}</strong><small>{g.name}, {fmtAgo(a.unlockedAt as number)}</small></span>
-          </button>
-        )
-      })}
-    </div>
   )
 }
 

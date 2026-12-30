@@ -17,7 +17,8 @@ export const DARK_TONES: readonly Tone[] = [
   { key: 'ardosia', name: 'Ardósia', bg: '#1B2029', side: '#161A22', surface: '#232A35', field: '#2B3340' },
   { key: 'carvao', name: 'Carvão', bg: '#1C1C1E', side: '#171718', surface: '#252527', field: '#2E2E31' },
   { key: 'ameixa', name: 'Ameixa', bg: '#1E1B24', side: '#19161E', surface: '#27232F', field: '#302B39' },
-  { key: 'floresta', name: 'Floresta', bg: '#19201E', side: '#151A19', surface: '#212A27', field: '#29332F' }
+  { key: 'floresta', name: 'Floresta', bg: '#19201E', side: '#151A19', surface: '#212A27', field: '#29332F' },
+  { key: 'dourado', name: 'Dourado', bg: '#191713', side: '#121110', surface: '#262320', field: '#312D28' }
 ]
 
 /** Claros abafados: nenhum passa de #DDE0E5, para não cansar a vista. */

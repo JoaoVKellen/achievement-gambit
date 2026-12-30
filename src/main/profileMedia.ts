@@ -8,14 +8,19 @@ export { sniffImage }
 
 export class MediaError extends Error {}
 
-function existing(dir: string, kind: MediaKind): string[] {
+function existing(dir: string, name: string): string[] {
   if (!existsSync(dir)) return []
-  return readdirSync(dir).filter((f) => IMAGE_EXTS.some((ext) => f === `${kind}.${ext}`))
+  return readdirSync(dir).filter((f) => IMAGE_EXTS.some((ext) => f === `${name}.${ext}`))
 }
 
 /** Guarda a imagem/GIF do banner, do avatar ou do fundo do perfil na pasta da app (substitui a anterior). null apaga. */
 export function saveMedia(dir: string, kind: MediaKind, base64: string | null): void {
   if (kind !== 'banner' && kind !== 'avatar' && kind !== 'fundo') throw new MediaError('Tipo inválido')
+  saveImage(dir, kind, base64)
+}
+
+/** Guarda uma imagem com um nome fixo (substitui a anterior, com qualquer extensão). null apaga. */
+export function saveImage(dir: string, name: string, base64: string | null): void {
   let bytes: Buffer | null = null
   let ext = ''
   if (base64 !== null) {
@@ -27,10 +32,10 @@ export function saveMedia(dir: string, kind: MediaKind, base64: string | null): 
     if (!type) throw new MediaError('Só PNG, JPG, WebP ou GIF')
     ext = type.ext
   }
-  for (const f of existing(dir, kind)) unlinkSync(join(dir, f))
+  for (const f of existing(dir, name)) unlinkSync(join(dir, f))
   if (bytes) {
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, `${kind}.${ext}`), bytes)
+    writeFileSync(join(dir, `${name}.${ext}`), bytes)
   }
 }
 
@@ -47,8 +52,9 @@ export function mediaStamp(dir: string, kind: MediaKind): string {
 }
 
 /** Os bytes da imagem guardada, tal como o jogador a carregou, ou null. */
-export function readMedia(dir: string, kind: MediaKind): Buffer | null {
-  const f = existing(dir, kind)[0]
+export const readMedia = (dir: string, kind: MediaKind): Buffer | null => readImage(dir, kind)
+export function readImage(dir: string, name: string): Buffer | null {
+  const f = existing(dir, name)[0]
   if (!f) return null
   try {
     return readFileSync(join(dir, f))
@@ -66,5 +72,13 @@ export function imageDataUrl(bytes: Uint8Array): string | null {
 /** data: URL da imagem guardada, ou null. */
 export function loadMedia(dir: string, kind: MediaKind): string | null {
   const bytes = readMedia(dir, kind)
+  return bytes ? imageDataUrl(bytes) : null
+}
+
+/** A fotografia que o jogador pôs por trás da janela. Fica fora da pasta do perfil: não segue para o servidor, nem para os amigos, nem para os outros aparelhos. */
+const PHOTO = 'fotografia'
+export const saveOwnPhoto = (dir: string, base64: string | null): void => saveImage(dir, PHOTO, base64)
+export function loadOwnPhoto(dir: string): string | null {
+  const bytes = readImage(dir, PHOTO)
   return bytes ? imageDataUrl(bytes) : null
 }

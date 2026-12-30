@@ -381,14 +381,14 @@ describe('ligar um comando no modo normal', () => {
 })
 
 describe('Big Picture com um tema de consola', () => {
-  const themed = (k: 'torres' | 'onda' | 'canais' | 'encaixe', press: PadEvent[]) => async (): Promise<void> => {
+  const themed = (k: 'torres' | 'onda' | 'encaixe', press: PadEvent[]) => async (): Promise<void> => {
     const { press: pad, api } = setupThemed(k)
     await screen.findByRole('region', { name: 'Últimos jogos' })
     for (const a of press) pad(a)
     pad('confirm')
     await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(2))
   }
-  const setupThemed = (k: 'torres' | 'onda' | 'canais' | 'encaixe'): { press: (a: PadEvent) => void; api: ReturnType<typeof installFakeApi> } => {
+  const setupThemed = (k: 'torres' | 'onda' | 'encaixe'): { press: (a: PadEvent) => void; api: ReturnType<typeof installFakeApi> } => {
     const api = installFakeApi({
       getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }),
       getLibrary: async () => recent
@@ -403,6 +403,5 @@ describe('Big Picture com um tema de consola', () => {
   }
   it('Torres: anda para o lado', themed('torres', ['right']))
   it('Onda: anda para baixo, na lista', themed('onda', ['down']))
-  it('Canais: anda para o lado, na grelha', themed('canais', ['right']))
   it('Encaixe: anda para o lado, na fila', themed('encaixe', ['right']))
 })

@@ -10,8 +10,9 @@ import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor, useTheme } from '../theme'
 import { useAppStyle, useSkin } from '../appStyle'
-import { isConsole } from '../../../shared/appStyle'
+import { isConsole, optsOf } from '../../../shared/appStyle'
 import { Backdrop as ThemeBackdrop } from '../components/Backdrop'
+import { Wallpaper, useWallpaper } from '../components/Wallpaper'
 import { ConsoleHome } from '../consolas/ConsoleHome'
 import { withElsewhere } from '../elsewhere'
 import type { PadEvent } from '../gamepad'
@@ -261,8 +262,9 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
   const themed = isConsole(skin) ? skin : null
   const theme = useTheme()
   const style = useAppStyle()
+  const wall = useWallpaper(style.backdrop)
   // cada um arruma os jogos à sua maneira: lista, grelha de quatro ou fila
-  const homeCols = themed === 'onda' ? 1 : themed === 'canais' ? 4 : Math.max(1, recent.length)
+  const homeCols = themed === 'onda' ? 1 : Math.max(1, recent.length)
   const cols = [homeCols, LIB_COLS, ACH_COLS, Math.max(1, showcase.length), 1]
   const cur = Math.min(idx[tab], Math.max(0, counts[tab] - 1))
 
@@ -466,7 +468,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
           <Backdrop src={bgSrc} id={bgGame?.id ?? null} appId={bgGame?.steamAppId ?? null} sharp={sharp} />
         </div>
         {themedHome && <div data-testid="bp-tema" style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate', background: theme.wall, color: theme.text }}>
-          <ThemeBackdrop kind={style.backdrop} skin={themed} />
+          {wall ? <Wallpaper url={wall} dim={style.dim} soft={style.soft} /> : <ThemeBackdrop kind={style.backdrop} skin={themed} opts={optsOf(style)} art={hero && heroArt(hero)} />}
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: BP_TOP, background: theme.dark ? 'linear-gradient(rgba(4,6,12,.75),transparent)' : '#3B4A55', borderBottom: theme.dark ? undefined : `4px solid ${theme.accentBright}` }} />
           <div className="bp-inicio" style={{ position: 'absolute', left: 48, right: 48, top: BP_TOP + 16, zoom: BP_ZOOM }}>
             <ConsoleHome kind={themed} games={recent} elsewhere={home.data?.elsewhere ?? null} cur={cur} onCur={(i) => { setZone('content'); setCur(0, i) }} onOpen={openGame} onPlay={(x) => { if (launcher) void launcher.start(x, x.installed ? 'play' : 'install', mainPlatform(x) ?? undefined) }} height={`${Math.round((h - BP_TOP - 16 - BP_FOOT) / BP_ZOOM)}px`} />

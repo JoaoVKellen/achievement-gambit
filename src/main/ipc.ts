@@ -56,7 +56,7 @@ import { isOpen } from '../shared/profileTags'
 import { earnedTags, markTagsSeen } from './xp/tags'
 import { secretKey, secretSet } from '../shared/cosmetics'
 import { checkProfileCustom, cleanSong, parseProfileCustom, secretSetsOf, type ProfileCustom } from '../shared/profileCustom'
-import { MediaError, loadMedia, saveMedia } from './profileMedia'
+import { MediaError, loadMedia, loadOwnPhoto, saveMedia, saveOwnPhoto } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
@@ -138,7 +138,7 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
-import { APP_ICONS, activeSkin, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, type AppStyle, type MyTheme } from '../shared/appStyle'
+import { APP_ICONS, activeSkin, skinTint, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, upgradeAppearance, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -178,6 +178,8 @@ export interface IpcDeps {
   applyAppearance(a: Appearance): void
   /** pasta onde ficam o banner e o avatar do jogador (imagens ou GIF) */
   mediaDir?: string
+  /** pasta da fotografia por trás da janela; nunca sai deste aparelho */
+  photoDir?: string
   /** pasta do som de notificação escolhido pelo jogador */
   soundDir?: string
   /** Avisa a interface de que os dados mudaram (tema, título, distintivos em destaque). */
@@ -276,7 +278,7 @@ export type Handlers = Omit<OuroxApi, 'onDataChanged' | 'onOverlayEvent'>
 const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
 const LAYOUTS = ['blocos', 'continuo'] as const
-const COLORS = ['jogo', 'app'] as const
+const COLORS = ['jogo', 'app', 'fundo'] as const
 const PLATFORM_LABELS = ['nome', 'ambos', 'icone'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native', 'emulacao']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
@@ -355,6 +357,24 @@ export function readAppearance(db: Db): Appearance {
     platformLabels: pick('appearance_platform_labels', PLATFORM_LABELS, 'nome'),
     ...readAppStyle(db)
   }
+}
+
+/** Quem usava um tema que saiu na 0.33 passa para o Ourox. Corre ao abrir a app; sem nada a mudar, não escreve. */
+export function upgradeSavedLook(db: Db): void {
+  let raw: unknown
+  try {
+    raw = JSON.parse(repo.getSyncState(db, 'appearance_custom') || 'null')
+  } catch {
+    return
+  }
+  const next = upgradeAppearance(readAppearance(db), raw)
+  if (!next) return
+  db.transaction(() => {
+    repo.setSyncState(db, 'appearance_colors', next.colors)
+    repo.setSyncState(db, 'appearance_look', next.look)
+    repo.setSyncState(db, 'appearance_dark_tone', next.darkTone)
+    repo.setSyncState(db, 'appearance_custom', JSON.stringify(next.custom))
+  })()
 }
 
 function parseStringArray(raw: string | null): string[] {
@@ -875,8 +895,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
-      const skin = activeSkin(readAppearance(db))
-      return { ...v, ...(isConsole(skin) ? { skin } : {}), hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
+      const look = readAppearance(db)
+      const skin = activeSkin(look)
+      return { ...v, ...(isConsole(skin) ? { skin, tint: skinTint(look) ?? undefined } : {}), hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
     },
     async setPadCombo(raw) {
       const combo = normalizePadCombo(raw)
@@ -1842,6 +1863,20 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (!Array.isArray(themes) || clean.length !== themes.length) throw new Error('Tema inválido')
       repo.setSyncState(db, MY_THEMES_KEY, clean.length > 0 ? JSON.stringify(clean) : '')
       deps.onChanged?.()
+    },
+
+    async getOwnPhoto() {
+      return deps.photoDir ? loadOwnPhoto(deps.photoDir) : null
+    },
+
+    async setOwnPhoto(file) {
+      if (!deps.photoDir) throw new Error('Sem pasta para imagens')
+      try {
+        saveOwnPhoto(deps.photoDir, file === null ? null : file?.base64)
+      } catch (e) {
+        if (e instanceof MediaError) throw new Error(e.message)
+        throw e
+      }
     },
 
     async setTitleEffect(effect) {

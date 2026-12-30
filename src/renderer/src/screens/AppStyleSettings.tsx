@@ -1,9 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
-  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, PALETTE_NAMES, SCENES,
-  activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isScene, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
+  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, DIMS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, OPTIONS, PALETTE_NAMES, SOFTS, WALLPAPERS,
+  activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isScene, isWallpaper, optsOf, skinTint, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { DARK_TONES, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
@@ -14,18 +14,20 @@ import { Boot } from '../consolas/Boot'
 import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel'
 import { Dropdown, Row, Rows, Switch, rowButton } from '../components/SettingRows'
 import { isLowMenu, isRightMenu, isTopMenu } from '../components/SkinMenu'
+import { useWallpaper, wallpaperMini } from '../components/Wallpaper'
 import { Chips, SectionTitle, Segmented } from '../components/ui'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { pane, rad } from '../glass'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
 import { borderUrl } from '../skins'
+import { readPhoto, savePhoto, usePhoto } from '../photo'
 import { useTheme } from '../theme'
 
 const opts = <K extends string>(list: readonly { key: K; name: string }[]): { value: K; label: string }[] => list.map((o) => ({ value: o.key, label: o.name }))
 const nameOf = <K extends string>(list: readonly { key: K; name: string }[], key: K): string => list.find((o) => o.key === key)?.name ?? ''
 
 const MODE_OPTIONS: { value: ModeChoice; label: string }[] = [{ value: 'escuro', label: 'Escuro' }, { value: 'claro', label: 'Claro' }]
-const COLORS_OPTIONS: { value: ColorsChoice; label: string }[] = [{ value: 'jogo', label: 'Do jogo' }, { value: 'app', label: 'Da app' }]
+const COLORS_OPTIONS: { value: ColorsChoice; label: string }[] = [{ value: 'jogo', label: 'Do jogo' }, { value: 'app', label: 'Da app' }, { value: 'fundo', label: 'Do fundo' }]
 const LOOK_OPTIONS: { value: LookChoice; label: string }[] = [{ value: 'vidro', label: 'Vidro' }, { value: 'solido', label: 'Sólido' }]
 const LAYOUT_OPTIONS: { value: LayoutChoice; label: string }[] = [{ value: 'blocos', label: 'Blocos' }, { value: 'continuo', label: 'Contínuo' }]
 const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = [{ value: 'nome', label: 'Nome' }, { value: 'ambos', label: 'Ícone e nome' }, { value: 'icone', label: 'Só ícone' }]
@@ -39,41 +41,34 @@ const GROUPS: { value: Group; label: string }[] = [
   { value: 'todos', label: 'Todos' }, { value: 'consolas', label: 'Consolas' }, { value: 'sombrios', label: 'Sombrios' }, { value: 'retro', label: 'Retro' }, { value: 'claros', label: 'Claros' }, { value: 'calmos', label: 'Só cor e fundo' }
 ]
 const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
-  sempre: { groups: ['calmos'], text: 'A app de origem, em vidro, com a cor do jogo em destaque.' },
-  ourox: { groups: ['calmos'], text: 'Preto quente e ouro, com dunas ao fundo.' },
-  neon: { groups: ['calmos', 'retro'], text: 'Roxo e rosa, com uma grelha até ao horizonte.' },
-  terminal: { groups: ['calmos', 'retro'], text: 'Verde sobre preto, como um ecrã de fósforo.' },
-  bd: { groups: ['claros', 'calmos'], text: 'Contornos grossos e sombra dura, como numa vinheta.' },
+  sempre: { groups: ['calmos'], text: 'A app de origem, em vidro, com a cor do jogo. Muda-se o destaque, o contorno, a cor e o tom.' },
+  neon: { groups: ['retro'], text: 'Tubos de néon por cima de um sol, de uma cidade, de chuva ou de um túnel.' },
+  terminal: { groups: ['retro'], text: 'Um ecrã de fósforo verde, com menu de gravador e varrimento.' },
+  bd: { groups: ['claros'], text: 'Vinhetas de contorno grosso, com raios, pontos e balões.' },
   cartucho: { groups: ['calmos', 'retro'], text: 'Píxeis e menu em baixo, como numa consola.' },
   abismo: { groups: ['calmos'], text: 'O azul do fundo do mar, com ondas.' },
-  azulejo: { groups: ['claros'], text: 'Painéis de azulejo azul e branco.' },
-  fanzine: { groups: ['claros'], text: 'Recortes, fita-cola e fotocópias.' },
-  secretaria: { groups: ['claros', 'retro'], text: 'Janelas cinzentas e barra de tarefas.' },
-  grimorio: { groups: ['claros'], text: 'Um livro aberto, com runas à volta.' },
+  fanzine: { groups: ['retro'], text: 'Faixas tortas, letras recortadas e tinta aos salpicos.' },
+  secretaria: { groups: ['claros', 'retro'], text: 'Janelas cinzentas, ícones e barra de tarefas.' },
+  grimorio: { groups: ['claros'], text: 'Um livro aberto à luz das brasas, com letras capitulares.' },
   cassete: { groups: ['retro'], text: 'O menu de um gravador de vídeo.' },
-  metro: { groups: ['claros'], text: 'Cada ecrã é uma paragem da linha.' },
   eclipse: { groups: ['sombrios'], text: 'Os jogos são sóis tapados e o menu segue as fases da lua.' },
-  cripta: { groups: ['sombrios'], text: 'Caveiras na moldura, lápides no menu e velas ao fundo.' },
-  vitral: { groups: ['sombrios'], text: 'Uma catedral à noite: cada jogo é uma janela em ogiva.' },
-  horizonte: { groups: ['sombrios'], text: 'Um buraco negro vermelho puxa os jogos para dentro.' },
   espectro: { groups: ['sombrios'], text: 'Fotocópia a preto e branco, com espinhos e ossos.' },
   tarot: { groups: ['sombrios'], text: 'Os jogos são cartas numeradas e o menu é a tua mão.' },
   novela: { groups: ['retro'], text: 'Um computador japonês dos anos 90, com caixa de diálogo.' },
   aero: { groups: ['claros', 'retro'], text: 'Vidro brilhante, bolhas e erva, como em 2007.' },
-  torres: { groups: ['consolas', 'retro'], text: 'Um anel de cristal no escuro, os jogos de lombada na estante e as conquistas no cartão de memória.' },
-  onda: { groups: ['consolas'], text: 'Uma fita de luz sobre azul, ícones de vidro em linha e taças de bronze a platina.' },
-  canais: { groups: ['consolas', 'claros'], text: 'Cada jogo é um canal, com o relógio em baixo e as conquistas num mural.' },
-  encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos entre dois lados de cor. Tem claro e escuro.' }
+  torres: { groups: ['consolas', 'retro'], text: 'Torres de vidro no escuro, um anel de luzes, os jogos de lombada na estante e as conquistas no cartão de memória.' },
+  onda: { groups: ['consolas'], text: 'Uma fita de luz a ondular, ícones de vidro em linha e taças de bronze a platina.' },
+  encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos, com a cor do jogo por trás. Tem claro e escuro.' }
 }
-/** os mais recentes primeiro */
-const age = (k: PaletteKey): number => (isConsole(k) ? 0 : isScene(k) ? 1 : 2)
+/** o de origem primeiro, depois os que mudam mais ecrãs */
+const age = (k: PaletteKey): number => (k === 'sempre' ? 0 : isConsole(k) ? 1 : ['cartucho', 'abismo'].includes(k) ? 3 : 2)
 const GALLERY = [...PALETTE_NAMES].sort((a, b) => age(a.key) - age(b.key))
 
 /** O tema já não é o de origem: a fotografia dele não chega para mostrar o que está em uso. */
 function isTweaked(a: Appearance, palette: PaletteKey): boolean {
   const pure = applyTheme(a, palette)
   return JSON.stringify(styleOf(pure)) !== JSON.stringify(styleOf(a)) || pure.look !== a.look || pure.layout !== a.layout || pure.colors !== a.colors || pure.mode !== a.mode
-    || (palette === 'sempre' && a.mode === 'claro')
+    || String(styleOf(a).opts) !== String(optsOf({ palette, opts: [] })) || (palette === 'sempre' && a.mode === 'claro')
 }
 
 export type LookPart = 'temas' | 'medida' | 'inicio'
@@ -86,7 +81,14 @@ let lastPart: LookPart = 'temas'
 export const openLookPart = (p: LookPart): void => { lastPart = p }
 
 interface Props { appearance: Appearance; change: (a: Appearance) => void }
-const setter = ({ appearance, change }: Props) => (p: Partial<AppStyle>): void => change({ ...appearance, custom: { ...styleOf(appearance), ...p } })
+/** de onde vem a cor quando não é do fundo */
+const ownColors = (k: PaletteKey): Appearance['colors'] => (k === 'sempre' ? 'jogo' : 'app')
+const isImage = (k: AppStyle['backdrop']): boolean => isWallpaper(k) || k === 'foto'
+const setter = ({ appearance, change }: Props) => (p: Partial<AppStyle>): void => {
+  const custom = { ...styleOf(appearance), ...p }
+  // sem uma imagem no fundo não há de onde tirar as cores
+  change({ ...appearance, custom, ...(appearance.colors === 'fundo' && !isImage(custom.backdrop) && { colors: ownColors(custom.palette) }) })
+}
 
 const CSS = `
 .ap-palco{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
@@ -153,7 +155,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
               <img src={shotOf(p.key)} alt="" loading="lazy" decoding="async" className="ag-lift" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', background: t.fill, borderRadius: rad(12), outline: on ? `3px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 3 : 0 }} />
               <span style={{ alignSelf: 'stretch', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span>
-                {on ? <span style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Em uso</span> : isConsole(p.key) && <span style={{ fontSize: 12, color: t.sub }}>Novo</span>}
+                {on && <span style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Em uso</span>}
               </span>
             </button>
           )
@@ -165,6 +167,8 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   )
 }
 
+const backdropName = (k: AppStyle['backdrop']): string => (k === 'foto' ? 'A tua fotografia' : nameOf([...BACKDROPS, ...WALLPAPERS], k))
+
 /** O tema em grande: o que está em uso, ou aquele onde o rato está. */
 function Stage({ appearance, current, peek, onCustomize }: { appearance: Appearance; current: PaletteKey; peek: PaletteKey | MyTheme | null; onCustomize: () => void }): JSX.Element {
   const t = useTheme()
@@ -172,9 +176,9 @@ function Stage({ appearance, current, peek, onCustomize }: { appearance: Appeara
   const key = peek !== null && typeof peek !== 'object' ? peek : current
   const inUse = !mine && key === current
   const tweaked = inUse && isTweaked(appearance, current)
-  const shown = mine ? applyThemeCode(appearance, mine.code) ?? appearance : inUse ? appearance : applyTheme(appearance, key)
+  const shown = mine ? applyThemeCode(appearance, mine.code, true) ?? appearance : inUse ? appearance : applyTheme(appearance, key)
   const parts = styleOf(shown)
-  const facts = [['Bordas', nameOf(BORDERS, parts.border)], ['Fundo', nameOf(BACKDROPS, parts.backdrop)], ['Letra', nameOf(FONTS, parts.font)], ['Menu', nameOf(MENUS, parts.menu)]]
+  const facts = [['Bordas', nameOf(BORDERS, parts.border)], ['Fundo', backdropName(parts.backdrop)], ['Letra', nameOf(FONTS, parts.font)], ['Menu', nameOf(MENUS, parts.menu)]]
   const name = mine?.name ?? nameOf(PALETTE_NAMES, key)
   return (
     <section className="ag-pane fino ap-palco" aria-label="O tema em grande" style={{ padding: 16, borderRadius: rad(20), ...pane(t), background: t.surface }}>
@@ -200,7 +204,7 @@ function MyThemes({ appearance, change, onPeek }: Props & { onPeek: (m: MyTheme 
   const [error, setError] = useState(false)
   const list = data ?? []
   if (list.length === 0 && !removed) return null
-  const now = themeCode(appearance)
+  const now = themeCode(appearance, true)
   const save = (next: MyTheme[], after: typeof removed): void => {
     api().setMyThemes(next).then(() => { setRemoved(after); setError(false) }, () => setError(true))
   }
@@ -210,7 +214,7 @@ function MyThemes({ appearance, change, onPeek }: Props & { onPeek: (m: MyTheme 
       {list.length > 0 && (
         <div role="group" aria-label="Os meus temas" onMouseLeave={() => onPeek(null)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 14 }}>
           {list.map((m) => {
-            const look = applyThemeCode(appearance, m.code) ?? appearance
+            const look = applyThemeCode(appearance, m.code, true) ?? appearance
             return (
               <div key={m.name} onMouseEnter={() => onPeek(m)} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <ThemeTile name={m.name} on={m.code === now} appearance={look} onPick={() => change(look)} />
@@ -270,6 +274,58 @@ function BorderSample({ url }: { url: string | null }): JSX.Element {
   return <span style={{ boxSizing: 'border-box', width: '100%', height: 72, ...frame }} />
 }
 
+/** fundos que só fazem sentido dentro do tema deles */
+const THEME_ONLY: AppStyle['backdrop'][] = ['livro', 'fita', 'encaixe', 'colagem']
+
+/** Uma fotografia do jogador como fundo, e como ela (ou um fundo HD) se ajusta. */
+function PhotoPicker({ appearance, change }: Props): JSX.Element {
+  const t = useTheme()
+  const s = styleOf(appearance)
+  const set = setter({ appearance, change })
+  const photo = usePhoto(true)
+  const wall = useWallpaper(s.backdrop)
+  const file = useRef<HTMLInputElement>(null)
+  const [bad, setBad] = useState(false)
+  const now = useRef(set)
+  now.current = set
+  const pick = (f: File | undefined): void => {
+    if (!f) return
+    readPhoto(f).then(savePhoto).then(() => { setBad(false); now.current({ backdrop: 'foto' }) }, () => setBad(true))
+  }
+  const remove = (): void => {
+    if (s.backdrop === 'foto') set({ backdrop: styleOf(applyTheme(appearance, s.palette)).backdrop })
+    void savePhoto(null).catch(() => setBad(true))
+  }
+  const on = s.backdrop === 'foto' && photo !== null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]) }} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, padding: 12, borderRadius: rad(14), background: t.surface, outline: on ? `2px solid ${t.ring}` : `1px dashed ${t.edge}` }}>
+        <span aria-hidden="true" style={{ flex: '0 0 128px', height: 72, borderRadius: rad(10), background: photo ? `center/cover url("${photo.url}")` : t.fill, display: 'grid', placeItems: 'center', color: t.sub }}>
+          {!photo && <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4" /></svg>}
+        </span>
+        <div style={{ flex: '1 1 190px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>A tua fotografia</span>
+          <span style={{ fontSize: 13, lineHeight: 1.45, color: bad ? t.warn : t.sub }}>{bad ? 'Não deu para abrir essa imagem. Experimenta uma JPG, PNG ou WebP.' : 'Escolhe uma imagem do teu PC ou larga-a aqui. Fica só no teu PC.'}</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          {photo && !on && <button type="button" className="ag-btn" onClick={() => set({ backdrop: 'foto' })} style={rowButton(t)}>Usar</button>}
+          <button type="button" className="ag-btn" onClick={() => file.current?.click()} style={rowButton(t, photo ? undefined : 'principal')}>{photo ? 'Trocar' : 'Escolher fotografia'}</button>
+          {photo && <button type="button" className="ag-btn" onClick={remove} style={rowButton(t)}>Tirar</button>}
+        </div>
+        <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
+      </div>
+      {wall && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px' }}>
+          <Labeled name={t.dark ? 'Escurecer' : 'Clarear'}><Segmented label="Véu do fundo" value={s.dim} onChange={(dim) => set({ dim })} options={opts(DIMS)} /></Labeled>
+          <Labeled name="Desfoque"><Segmented label="Desfoque do fundo" value={s.soft} onChange={(soft) => set({ soft })} options={opts(SOFTS)} /></Labeled>
+          <Labeled name="Cor da app"><Switch label="Usar as cores do fundo na app" checked={appearance.colors === 'fundo'} onChange={() => change({ ...appearance, colors: appearance.colors === 'fundo' ? ownColors(s.palette) : 'fundo' })} /><span style={{ fontSize: 13, color: t.sub }}>Tirar do fundo</span></Labeled>
+        </div>
+      )}
+    </div>
+  )
+}
+const Labeled = ({ name, children }: { name: string; children: ReactNode }): JSX.Element => <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 13, fontWeight: 600 }}>{name}</span>{children}</span>
+
 /** Onde fica o menu: a barra cheia é o menu, o resto é a página. */
 function MenuSample({ menu }: { menu: MenuKey }): JSX.Element {
   const t = useTheme()
@@ -288,10 +344,22 @@ function Customize({ appearance, change }: Props): JSX.Element {
   return (
     <div className="ap-medida">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 30, minWidth: 0 }}>
-        <Group title="Cor" help={appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : 'A cor dos botões e dos destaques. O modo também se muda na lua/sol da barra de cima.'}>
+        {OPTIONS[s.palette] && activePalette(appearance) !== null || s.palette === 'sempre' ? (
+          <Group title="Opções do tema" help={`Só do tema ${nameOf(PALETTE_NAMES, s.palette)}. Se mudares de tema, voltam ao de origem.`}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {OPTIONS[s.palette]!.map((o, i) => (
+                <div key={o.name} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{o.name}</span>
+                  <Chips label={o.name} value={optsOf(s)[i]} onChange={(v) => set({ opts: optsOf(s).map((x, j) => (j === i ? v : x)) })} options={opts(o.options)} />
+                </div>
+              ))}
+            </div>
+          </Group>
+        ) : null}
+        <Group title="Cor" help={appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : appearance.colors === 'fundo' ? 'A cor vem do fundo em alta definição ou da tua fotografia.' : 'A cor dos botões e dos destaques. O modo também se muda na lua/sol da barra de cima.'}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <Segmented label="Modo" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
-            <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS} />
+            <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS.filter((o) => o.value !== 'fundo' || isImage(s.backdrop))} />
           </div>
           <div role="radiogroup" aria-label="Cor da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, padding: '4px 5px' }}>
             {ACCENT_NAMES.map((a) => {
@@ -311,8 +379,12 @@ function Customize({ appearance, change }: Props): JSX.Element {
         <Group title="Bordas" help="Uma moldura à volta dos painéis, dos cartões e das janelas. Serve em qualquer tema.">
           <Samples label="Bordas" list={BORDERS} value={s.border} onPick={(border) => set({ border })} draw={(k) => <BorderSample url={borderUrl(k)} />} />
         </Group>
-        <Group title="Fundo" help="O desenho por trás de toda a janela.">
-          <Samples label="Fundo" list={BACKDROPS} value={s.backdrop} onPick={(backdrop) => set({ backdrop })} draw={(k) => isScene(k) ? <img src={sceneUrl(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
+        <Group title="Fundo" help="Por trás de toda a janela. Serve em qualquer tema.">
+          <PhotoPicker {...{ appearance, change }} />
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Em alta definição</span>
+          <Samples label="Fundo em alta definição" list={WALLPAPERS} value={s.backdrop as 'montanha'} onPick={(backdrop) => set({ backdrop })} draw={(k) => <img src={wallpaperMini(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />} />
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Desenhados</span>
+          <Samples label="Fundo" list={BACKDROPS.filter((o) => o.key === s.backdrop || !THEME_ONLY.includes(o.key))} value={s.backdrop} onPick={(backdrop) => set({ backdrop })} draw={(k) => isScene(k) ? <img src={sceneUrl(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
             <span style={{ flex: 'none', position: 'relative', isolation: 'isolate', width: 480, height: 288, transform: 'scale(.34)', overflow: 'hidden', background: t.bg }}><Backdrop kind={k} /></span>
           )} />
         </Group>
@@ -338,7 +410,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
         <span style={{ fontSize: 13, lineHeight: 1.5, color: t.sub }}>É o teu Início, com os teus jogos. O que escolheres aparece logo aqui e em toda a app.</span>
         <SaveTheme appearance={appearance} />
         {activePalette(appearance) && isTweaked(appearance, s.palette) && (
-          <button type="button" className="ag-btn" onClick={() => change(applyTheme(appearance, s.palette))} style={{ ...rowButton(t), alignSelf: 'flex-start' }}>Repor o tema {nameOf(PALETTE_NAMES, s.palette)}</button>
+          <button type="button" className="ag-btn" onClick={() => change(applyTheme({ ...appearance, custom: { ...s, opts: [] } }, s.palette))} style={{ ...rowButton(t), alignSelf: 'flex-start' }}>Repor o tema {nameOf(PALETTE_NAMES, s.palette)}</button>
         )}
       </aside>
     </div>
@@ -353,7 +425,7 @@ function SaveTheme({ appearance }: { appearance: Appearance }): JSX.Element {
   const clean = name.replace(/\s+/g, ' ').trim()
   const save = (): void => {
     if (!clean || !data) return
-    const next = [{ name: clean, code: themeCode(appearance) }, ...data.filter((m) => m.name !== clean)]
+    const next = [{ name: clean, code: themeCode(appearance, true) }, ...data.filter((m) => m.name !== clean)]
     if (next.length > MY_THEMES_MAX) { setNote({ ok: false, text: `Já tens ${MY_THEMES_MAX} temas guardados. Apaga um em Temas para guardar este.` }); return }
     api().setMyThemes(next).then(
       () => { setName(''); setNote({ ok: true, text: `${clean} guardado. Está em Temas, em "Os meus temas".` }) },
@@ -389,7 +461,7 @@ function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
     <>
       <SectionTitle>O teu Início, por peças</SectionTitle>
       <Rows><HomeOrder value={s.home} onChange={(home) => set({ home })} /></Rows>
-      {boot && isConsole(skin) && createPortal(<Boot kind={skin} name={null} onDone={() => setBoot(false)} />, document.body)}
+      {boot && isConsole(skin) && createPortal(<Boot kind={skin} name={null} tint={skinTint(appearance)} onDone={() => setBoot(false)} />, document.body)}
       {isConsole(skin) && (
         <Rows>
           <Row title="Arranque do tema" help="Uma entrada curta com o logótipo quando abres a janela. Um clique ou um botão do comando salta-a.">

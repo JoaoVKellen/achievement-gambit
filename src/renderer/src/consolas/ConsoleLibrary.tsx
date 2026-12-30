@@ -20,7 +20,7 @@ export function ConsoleLibrary({ kind, games, onOpen, onPlay }: LibraryProps): J
   const p: Shelf = { games, onOpen, onPlay, g, pick: (id) => (id === g.id ? onOpen(id) : setSel(id)) }
   return (
     <div className={`cs-bib cs-bib-${kind}`} data-testid="biblioteca-consola" data-kind={kind}>
-      {kind === 'torres' ? <Shelves {...p} /> : kind === 'onda' ? <Strip {...p} /> : kind === 'canais' ? <Cards {...p} /> : <Squares {...p} />}
+      {kind === 'torres' ? <Shelves {...p} /> : kind === 'onda' ? <Strip {...p} /> : <Squares {...p} />}
     </div>
   )
 }
@@ -101,22 +101,6 @@ function Strip(p: Shelf): JSX.Element {
         </div>
       )}
     </>
-  )
-}
-
-/** Capas em cartões brancos. */
-function Cards({ games, onOpen, onPlay }: Shelf): JSX.Element {
-  return (
-    <div className="cs-cartoes">
-      {games.map((x) => (
-        <article key={x.id}>
-          <button type="button" className="cs-foco" aria-label={`Abrir ${x.name}`} data-out={x.installed ? undefined : ''} onClick={() => onOpen(x.id)}><Cover g={x} sharp style={{ aspectRatio: '1 / 1.12' }} /></button>
-          <strong title={x.name}>{x.name}</strong>
-          <small>{[fmtHours(x.hoursPlayed), gamePct(x) !== null ? `${gamePct(x)}%` : null].filter(Boolean).join(', ')}</small>
-          <PlayButton size="sm" wide label={actionLabel(x)} onClick={() => onPlay(x)} />
-        </article>
-      ))}
-    </div>
   )
 }
 

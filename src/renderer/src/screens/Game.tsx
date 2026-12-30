@@ -138,7 +138,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
           {game.platforms.map((p) => <span key={p} className="ag-etiqueta" style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
           <span className="ag-etiqueta" style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
-        <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
+        <h1 className="ag-onimg" style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
         {details?.shortDescription && (
           <p style={{ position: 'relative', margin: 0, maxWidth: 720, color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {details.shortDescription}

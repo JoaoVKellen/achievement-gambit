@@ -33,7 +33,7 @@ import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
 import { stagePad } from './components/LaunchStage'
-import { Boot, bootOf, bootPad } from './consolas/Boot'
+import { Boot, bootOf, bootPad, bootTint } from './consolas/Boot'
 import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
 import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
@@ -339,7 +339,7 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
-        {boot && <Boot kind={boot} name={profile.data?.name ?? null} onDone={() => setBoot(null)} />}
+        {boot && <Boot kind={boot} name={profile.data?.name ?? null} tint={bootTint(window.location.search)} onDone={() => setBoot(null)} />}
       </div>
       </PlatformLabelContext.Provider>
     </LookProvider>

@@ -161,7 +161,7 @@ export function StoreGame({
             {facts.map((f) => <span key={f} style={chip}>{f}</span>)}
           </div>
         )}
-        <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{name}</h1>
+        <h1 className="ag-onimg" style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{name}</h1>
         {details?.shortDescription && (
           <p style={{ position: 'relative', margin: 0, maxWidth: 720, color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {details.shortDescription}

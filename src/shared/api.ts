@@ -29,7 +29,7 @@ export type LayoutChoice = 'blocos' | 'continuo'
 /** Tema: escuro suave ou claro suave (botão lua/sol na barra de título). */
 export type ModeChoice = 'escuro' | 'claro'
 /** Cores: tiradas da arte do jogo em destaque (por defeito) ou as cores fixas da app. */
-export type ColorsChoice = 'jogo' | 'app'
+export type ColorsChoice = 'jogo' | 'app' | 'fundo'
 /** Botões e etiquetas das lojas: só o nome, o ícone e o nome, ou só o ícone. */
 export type PlatformLabelChoice = 'nome' | 'ambos' | 'icone'
 export const PLATFORM_LABEL_CHOICES: readonly PlatformLabelChoice[] = ['nome', 'ambos', 'icone']
@@ -378,6 +378,8 @@ export interface OverlayView {
   padCombo?: string
   /** tema de consola ativo: os painéis do overlay ficam com a forma dele */
   skin?: ConsoleKey
+  /** a cor viva desse tema (#RRGGBB), conforme a opção "Cor" */
+  tint?: string
 }
 
 /**
@@ -1253,6 +1255,9 @@ export interface OuroxApi {
   /** as misturas guardadas com nome (Definições › Aparência › Temas) */
   getMyThemes(): Promise<MyTheme[]>
   setMyThemes(themes: MyTheme[]): Promise<void>
+  /** a fotografia por trás da janela (data: URL); só existe neste aparelho */
+  getOwnPhoto(): Promise<string | null>
+  setOwnPhoto(file: { base64: string } | null): Promise<void>
   /** acento tirado da arte de um jogo (https), ou null se a imagem for cinzenta ou não abrir */
   getArtPalette(url: string): Promise<AmbientPalette | null>
   setFeaturedBadges(ids: string[]): Promise<void>
@@ -1595,6 +1600,8 @@ export const INVOKE_METHODS = [
   'setAppearance',
   'getMyThemes',
   'setMyThemes',
+  'getOwnPhoto',
+  'setOwnPhoto',
   'setFeaturedBadges',
   'setTitle',
   'setTitleEffect',

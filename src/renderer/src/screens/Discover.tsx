@@ -139,7 +139,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', opacity: 0.85 }}>
             PROMOÇÃO EM DESTAQUE{f.inWishlist ? ' · NA TUA LISTA DE DESEJOS' : ''}
           </span>
-          <h2 style={{ margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
+          <h2 className="ag-onimg" style={{ margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
           <span style={{ fontSize: 14, opacity: 0.85 }}>
             {p.atHistoryLow ? 'O preço mais baixo de sempre na Steam.' : `-${p.cut}% na Steam.`}
             {elsewhere ? (best.kind === 'keys' ? ' Nas lojas de keys está ainda mais barato.' : ` Na ${best.shop} está ainda mais barato.`) : ''}
@@ -158,7 +158,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
           <div style={{ display: 'flex', gap: 6 }}>
-            <span style={{ padding: '3px 10px', borderRadius: rad(999), background: t.green, color: '#0B1A10', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
+            <span style={{ padding: '3px 10px', borderRadius: rad(999), background: t.green, color: t.dark ? '#0B1A10' : '#FFFFFF', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
             {p.atHistoryLow && !elsewhere && <span style={{ padding: '3px 10px', borderRadius: rad(999), background: 'rgba(255,255,255,0.16)', fontSize: 12, fontWeight: 700 }}>▼ Mínimo histórico</span>}
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
