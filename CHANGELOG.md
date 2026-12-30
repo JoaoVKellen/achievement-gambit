@@ -2,6 +2,12 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.34.1
+
+- Ao fechar um jogo, o resumo da sessão pergunta-te onde ficaste. Escreves uma frase e ela aparece quando voltas: no Início, na página do jogo, no Big Picture e enquanto o jogo abre.
+- Podes escrever, mudar ou apagar a nota na página do jogo. Ela passa entre o teu PC e a tua Steam Deck, se os tiveres ligados, e os teus amigos não a veem.
+- Se não quiseres a pergunta, desliga-a nas Definições, em "Perguntar onde fiquei ao fechar um jogo". As notas que já escreveste ficam guardadas.
+
 ## 0.34.0
 
 - O Big Picture tem três temas novos: Cristal, com cartões altos de vidro, Cinema, com a arte do jogo a encher o ecrã, e Convés, com o jogo escolhido maior e quatro números por baixo. Escolhem-se em Definições › Big Picture, com a cor de que gostares.
