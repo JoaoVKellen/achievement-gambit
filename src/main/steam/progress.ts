@@ -11,8 +11,8 @@ import type { SteamApi } from './api'
  * Os ficheiros são do cliente da Steam e só se leem.
  */
 
-type Kv = { [key: string]: Kv | string | number }
-const isMap = (v: unknown): v is Kv => typeof v === 'object' && v !== null
+export type Kv = { [key: string]: Kv | string | number }
+export const isMap = (v: unknown): v is Kv => typeof v === 'object' && v !== null
 
 /** KeyValues binário da Valve. Um ficheiro cortado ou estranho lança. */
 export function parseKeyValues(buf: Buffer): Kv {
@@ -94,6 +94,18 @@ export function readLocalStats(buf: Buffer, stats: BarSchema['stats']): Map<stri
 
 const STEAM_ID_BASE = 76561197960265728n
 
+/** Um ficheiro de estatísticas que a Steam guarda no PC; null se não existir. */
+async function statsFile(fs: FileSystem, path: string, name: string): Promise<Buffer | null> {
+  const file = (path.startsWith('/') ? posix : win32).join(path, 'appcache', 'stats', name)
+  if (!fs.readBinary || !(await fs.exists(file))) return null
+  return Buffer.from(await fs.readBinary(file), 'latin1')
+}
+/** O que cada estatística e conquista do jogo é. */
+export const schemaFile = (fs: FileSystem, path: string, appId: number): Promise<Buffer | null> => statsFile(fs, path, `UserGameStatsSchema_${appId}.bin`)
+/** O que este jogador já fez no jogo. */
+export const playerFile = (fs: FileSystem, path: string, steamId: string, appId: number): Promise<Buffer | null> =>
+  statsFile(fs, path, `UserGameStats_${BigInt(steamId) - STEAM_ID_BASE}_${appId}.bin`)
+
 export interface ProgressDeps {
   db: Db
   fs: FileSystem
@@ -115,13 +127,8 @@ const round = (n: number): number => Math.round(n * 10) / 10
 
 /** Lê e guarda o progresso de um jogo da Steam; devolve as seguidas que avançaram. Nunca lança. */
 export async function syncSteamProgress(d: ProgressDeps, gameId: number, appId: number): Promise<ProgressStep[]> {
-  const read = async (name: string): Promise<Buffer | null> => {
-    const file = (d.path.startsWith('/') ? posix : win32).join(d.path, 'appcache', 'stats', name)
-    if (!d.fs.readBinary || !(await d.fs.exists(file))) return null
-    return Buffer.from(await d.fs.readBinary(file), 'latin1')
-  }
   try {
-    const raw = await read(`UserGameStatsSchema_${appId}.bin`)
+    const raw = await schemaFile(d.fs, d.path, appId)
     if (!raw) return []
     const schema = readBars(raw, appId)
     if (schema.bars.length === 0) {
@@ -131,7 +138,7 @@ export async function syncSteamProgress(d: ProgressDeps, gameId: number, appId: 
     const fresh = (await d.api?.userStats?.(d.steamId, appId).catch(() => null)) ?? null
     let local = new Map<string, number>()
     try {
-      const mine = await read(`UserGameStats_${BigInt(d.steamId) - STEAM_ID_BASE}_${appId}.bin`)
+      const mine = await playerFile(d.fs, d.path, d.steamId, appId)
       if (mine) local = readLocalStats(mine, schema.stats)
     } catch (e) {
       d.log(`Steam: valores do jogo ${appId} no PC ilegíveis: ${String(e)}`)

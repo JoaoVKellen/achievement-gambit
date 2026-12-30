@@ -15,6 +15,8 @@ class FakeObserver {
   disconnect(): void { reach = null }
 }
 const toTheEnd = (): void => act(() => reach?.())
+/** a lista chegou por um pedido: o fim só se começa a vigiar um instante depois de ela se ver */
+const watched = (): Promise<void> => waitFor(() => expect(reach).not.toBeNull())
 
 function List({ total, filter = 'a', memory }: { total: number; filter?: string; memory?: string }): JSX.Element {
   const { count, end } = useGrowing(total, 10, filter, memory)
@@ -68,6 +70,7 @@ describe('listas que crescem ao descer', () => {
     installFakeApi({ getLibrary: vi.fn(async () => many) })
     render(<Library onOpenGame={() => undefined} />, { wrapper: LaunchProvider })
     await waitFor(() => expect(screen.queryAllByRole('article')).toHaveLength(60))
+    await watched()
     toTheEnd()
     toTheEnd()
     expect(screen.queryAllByRole('article')).toHaveLength(130)
@@ -79,6 +82,7 @@ describe('listas que crescem ao descer', () => {
     render(<Achievements />)
     expect(await screen.findByText('450 conquistas')).toBeTruthy()
     expect(screen.queryByText('Feito 450')).toBeNull()
+    await watched()
     for (let i = 0; i < 5; i++) toTheEnd()
     expect(screen.getByText('Feito 450')).toBeTruthy()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Feito 449' } })

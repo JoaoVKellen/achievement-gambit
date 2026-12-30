@@ -6,7 +6,8 @@ import { refreshLibrary } from './library/refresh'
 import type { Detector, FileSystem, RegistryReader } from './platform/types'
 import type { SteamApi } from './steam/api'
 import { recomputeProgress, syncSteam } from './steam/sync'
-import { syncAccount, type AccountDeps } from './accounts/sync'
+import { syncLocalUnlocks } from './steam/localUnlocks'
+import { syncAccount, syncAccountGame, type AccountDeps } from './accounts/sync'
 import type { AccountProvider, Fetch } from './accounts/types'
 import { runFallback } from './achievements/fallback'
 import { findCovers } from './library/covers'
@@ -180,9 +181,19 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
   return { errors }
 }
 
-/** Ao fechar um jogo: recolhe o appid Steam dele (se tiver), relê o save dele (se houver regras) e recalcula. */
+export interface GameSyncDeps extends Pick<CycleDeps, 'db' | 'now' | 'steam'>, Partial<Pick<CycleDeps, 'fs' | 'log' | 'saves' | 'retro' | 'accounts'>> {
+  /** a Steam deste aparelho: serve também sem chave, com o que ela guarda no disco */
+  steamLocal?: { path: string; steamId: string; rarity(appId: number): Promise<Record<string, number>> } | null
+  /** o jogo ainda está aberto */
+  live?: boolean
+}
+
+/**
+ * Durante um jogo e ao fechá-lo: lê as conquistas dele na Steam e nas contas das lojas onde está,
+ * relê o save (se houver regras) e recalcula.
+ */
 export async function syncAfterClose(
-  deps: Pick<CycleDeps, 'db' | 'now' | 'steam'> & Partial<Pick<CycleDeps, 'fs' | 'log' | 'saves' | 'retro'>>,
+  deps: GameSyncDeps,
   gameId: number
 ): Promise<ProgressStep[]> {
   const nowSec = Math.floor(deps.now() / 1000)
@@ -190,7 +201,18 @@ export async function syncAfterClose(
   if (deps.steam && appId !== null) {
     await syncSteam(deps.db, deps.steam.api, deps.steam.steamId, { appIds: [appId], now: nowSec })
   }
+  if (deps.steamLocal && deps.fs && appId !== null) {
+    await syncLocalUnlocks({ ...deps.steamLocal, db: deps.db, fs: deps.fs, now: nowSec, log: deps.log ?? (() => undefined) }, gameId, appId)
+  }
   const steps = deps.steam && deps.fs && appId !== null ? await steamProgress({ db: deps.db, fs: deps.fs, log: deps.log ?? (() => undefined) }, deps.steam, nowSec, gameId, appId) : []
+  if (deps.accounts) {
+    const accountDeps = { ...deps.accounts.deps, db: deps.db, log: deps.log ?? (() => undefined), nowSec: () => Math.floor(deps.now() / 1000) }
+    const links = deps.db.prepare('SELECT platform, platform_game_id AS id FROM game_platforms WHERE game_id = ?').all(gameId) as { platform: string; id: string }[]
+    for (const l of links) {
+      const provider = deps.accounts.providers.find((p) => p.platform === l.platform)
+      if (provider) await syncAccountGame(provider, accountDeps, l.id, deps.live)
+    }
+  }
   // jogo de emulação com conquistas do RetroAchievements: relê as dele
   if (deps.retro) {
     const creds = deps.retro.creds()
