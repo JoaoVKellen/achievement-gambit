@@ -18,7 +18,7 @@ describe('o que vai no instalador', () => {
 
   it('as licenças das letras e do React continuam a ir com a app', () => {
     const builder = readFileSync(join(root, 'electron-builder.yml'), 'utf8')
-    expect(builder).toMatch(/from: node_modules\/@fontsource\n\s+to: licencas\/letras/)
+    expect(builder).toMatch(/from: node_modules\/@fontsource\r?\n\s+to: licencas\/letras/)
     expect(builder).toMatch(/from: node_modules\/react\/LICENSE/)
   })
 })
