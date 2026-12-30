@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { rad } from '../glass'
 import type { AchievementView } from '../../../shared/api'
 import { fmtDay, fmtNum } from '../format'
@@ -8,7 +9,7 @@ import { ProgressBar } from './ProgressBar'
 import { RarityPill } from './RarityPill'
 
 /** Linha da página do jogo (círculo de estado, nome, estado ou progresso, raridade, XP). */
-export function AchievementRow({ a, last, showGame = false }: { a: AchievementView; last?: boolean; showGame?: boolean }): JSX.Element {
+export const AchievementRow = memo(function AchievementRow({ a, last, showGame = false }: { a: AchievementView; last?: boolean; showGame?: boolean }): JSX.Element {
   const t = useTheme()
   const done = a.unlockedAt !== null
   const inProgress = !done && a.progress !== null && a.progress.total > 0 && a.progress.current > 0
@@ -71,7 +72,7 @@ export function AchievementRow({ a, last, showGame = false }: { a: AchievementVi
       <span style={{ width: 56, textAlign: 'right', fontSize: 13, fontWeight: 600, color: done ? t.accentText : t.sub }}>+{fmtNum(a.xp)} XP</span>
     </div>
   )
-}
+})
 
 /** Linha compacta do Início (ícone de troféu com a cor da raridade). */
 export function RecentRow({ a, last }: { a: AchievementView; last?: boolean }): JSX.Element {

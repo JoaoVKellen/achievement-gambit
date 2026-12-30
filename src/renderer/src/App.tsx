@@ -7,6 +7,7 @@ import type { Appearance } from '../../shared/api'
 import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
+import { forgetGrown } from './components/growing'
 import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isTopMenu } from './components/SkinMenu'
 import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
@@ -225,6 +226,7 @@ export function App(): JSX.Element {
   // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
   const [lojaKey, setLojaKey] = useState(0)
   const go = useCallback((s: ScreenName) => {
+    forgetGrown()
     if (s === 'achievements') achTabNow.current = 'todas'
     show(s, () => {
       if (s === 'achievements') setAchTab('todas')

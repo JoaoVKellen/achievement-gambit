@@ -2,6 +2,7 @@ import { rad } from '../glass'
 import { useEffect, useState } from 'react'
 import type { OuroxApi, Platform } from '../../../shared/api'
 import { GameCard } from '../components/GameCard'
+import { useGrowing } from '../components/growing'
 import { RefreshButton } from '../components/RefreshButton'
 import { usePlatformNode } from '../components/PlatformLabel'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
@@ -57,6 +58,7 @@ export function Library({
   // só as plataformas com jogos na biblioteca (a escolhida fica sempre, para se poder voltar a Todas)
   const all = useData((a) => a.getLibrary({}), [], libraryKey({}), GENERAL_ONLY)
   const [view] = useState(readLibraryView)
+  const { count, end } = useGrowing(data?.length ?? 0, 60, `${platform} ${state} ${search}`, 'biblioteca')
   const shown = all.data ? PLATFORMS.filter((p) => p === platform || all.data?.some((g) => g.platforms.includes(p))) : PLATFORMS
   return (
     <Screen>
@@ -92,16 +94,17 @@ export function Library({
               : 'Ainda não há jogos. Os instalados aparecem sozinhos; liga as tuas lojas em Definições › Lojas e contas para veres também os que não estão instalados, ou junta um com "Adicionar jogo".'}
           </Empty>
         </Panel>
-      ) : (
+      ) : (<>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${view === 'banner' || view === 'logo' ? 240 : 190}px, 1fr))`, gap: 18 }}>
-          {data.map((g) => (
+          {data.slice(0, count).map((g) => (
             <GameCard
               key={g.id} game={g} onOpen={onOpenGame} view={view} focusPlatform={platform === 'todas' ? undefined : platform}
               onPlay={(game) => void launch.start(game)}
             />
           ))}
         </div>
-      )}
+        {end}
+      </>)}
     </Screen>
   )
 }
