@@ -92,6 +92,14 @@ describe('homeView', () => {
     expect(unlocks[0].unlockedAt).toBe(2011)
   })
 
+  it('traz jogos recentes que cheguem para o destaque e duas filas cheias', () => {
+    for (let i = 0; i < 12; i++) {
+      const id = repo.upsertGame(db, { name: `Jogo ${i}`, coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: true })
+      repo.endSession(db, repo.startSession(db, id, 7000 + i * 100), 7050 + i * 100)
+    }
+    expect(homeView(db).recentGames.map((g) => g.name)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3].map((i) => `Jogo ${i}`))
+  })
+
   it('neste dia: só anos anteriores, e um jogo completo conta como 100%', () => {
     const at = (y: number, d = 22): number => Math.floor(new Date(y, 11, d, 15).getTime() / 1000)
     repo.endSession(db, repo.startSession(db, hades, at(2024)), at(2024) + 60)
@@ -159,6 +167,19 @@ describe('profileView', () => {
     expect(p.availableTitles).toEqual(['Completista'])
     // conta só as conquistas oficiais, como o ecrã Conquistas (a primeira-sessao da app fica de fora)
     expect(p.stats).toEqual({ games: 2, hoursPlayed: 2, achievements: 1, legendary: 1 })
+  })
+
+  it('soma as horas sem uma leitura por jogo (o Perfil e o Início não abrandam com a biblioteca)', () => {
+    const reads = (): number => {
+      const prepare = db.prepare.bind(db)
+      let n = 0
+      db.prepare = ((sql: string) => { n++; return prepare(sql) }) as typeof db.prepare
+      try { profileView(db) } finally { db.prepare = prepare as typeof db.prepare }
+      return n
+    }
+    const few = reads()
+    for (let i = 0; i < 40; i++) repo.upsertGame(db, { name: `Jogo ${i}`, coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: false })
+    expect(reads()).toBe(few)
   })
 
   it('perfil vazio não falha', () => {

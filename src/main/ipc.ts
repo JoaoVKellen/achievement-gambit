@@ -103,6 +103,7 @@ import {
   type DevicesView,
   type MobileView,
   type ConnectSteamFamilyResult,
+  type DataTopic,
   CONTROLLER_CHOICES
 } from '../shared/api'
 
@@ -180,7 +181,8 @@ export interface IpcDeps {
   /** pasta do som de notificação escolhido pelo jogador */
   soundDir?: string
   /** Avisa a interface de que os dados mudaram (tema, título, distintivos em destaque). */
-  onChanged?(): void
+  /** topic: o assunto, quando a mudança não mexe nos jogos, nas conquistas nem no perfil */
+  onChanged?(topic?: DataTopic): void
   /** milissegundos */
   now(): number
   /** pedidos às lojas (fetch) */
@@ -722,7 +724,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
   let giveaways: GiveawayService | null = null
   const exploreService = (): ExploreService | null => {
     if (!deps.http) return null
-    explore ??= new ExploreService({ db, http: deps.http, now: deps.now, keys: priceKeys, changed: () => deps.onChanged?.(), log: console.warn })
+    explore ??= new ExploreService({ db, http: deps.http, now: deps.now, keys: priceKeys, changed: () => deps.onChanged?.('loja'), log: console.warn })
     return explore
   }
   const knownAppId = (id: number): boolean =>

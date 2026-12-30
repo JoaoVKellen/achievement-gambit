@@ -286,7 +286,8 @@ export function profileView(db: Db): ProfileView {
     )
     .get() as { achievements: number; legendary: number }
   const games = repo.listGames(db)
-  const seconds = games.reduce((n, g) => n + repo.playTime(db, g.id).seconds, 0)
+  const times = repo.playTimes(db)
+  const seconds = games.reduce((n, g) => n + (times.get(g.id)?.seconds ?? 0), 0)
   const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
   return {
     // o nome escolhido em Editar perfil vale em todo o lado (Início, Big Picture); vazio = o da Steam
@@ -379,12 +380,15 @@ function lastElsewhere(db: Db, now: number, games: GameCard[], others: ReadonlyM
   return game && (game.lastPlayedAt ?? 0) <= s.at ? { game, device: others.get(s.device) as string } : null
 }
 
+/** o do destaque e mais oito: duas filas de quatro em Continuar a jogar */
+const HOME_RECENT = 9
+
 export function homeView(db: Db, now = Math.floor(Date.now() / 1000), others: ReadonlyMap<string, string> = new Map()): HomeView {
   const games = cards(db)
   const recentGames = games
     .filter((g) => g.lastPlayedAt !== null)
     .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
-    .slice(0, 6)
+    .slice(0, HOME_RECENT)
   const ratio = (b: BadgeView): number => (b.progress.next ? b.progress.current / b.progress.next : 1)
   const badgesInProgress = currentBadges(db)
     .filter((b) => b.tier < 4)
@@ -394,7 +398,7 @@ export function homeView(db: Db, now = Math.floor(Date.now() / 1000), others: Re
     recentGames,
     recentUnlocks: achievements(db, 'WHERE u.unlocked_at IS NOT NULL', [], 'ORDER BY u.unlocked_at DESC, a.id DESC LIMIT 10'),
     badgesInProgress,
-    closest: closestUnlocks(db, recentGames.map((g) => g.id)),
+    closest: closestUnlocks(db, recentGames.slice(0, 6).map((g) => g.id)),
     onThisDay: onThisDay(db, now, games),
     elsewhere: lastElsewhere(db, now, games, others),
     profile: profileView(db)

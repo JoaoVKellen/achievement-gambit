@@ -6,25 +6,30 @@ import { LaunchProvider } from '../../src/renderer/src/launch'
 import { installFakeApi, game } from './fakeApi'
 
 describe('Game', () => {
-  it('mostra as duas secções e o segmentado filtra as linhas', async () => {
+  it('as conquistas Ourox vêm primeiro e ficam inteiras; o filtro é o das oficiais', async () => {
     installFakeApi()
     render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
-    expect(await screen.findByText('Conquistas oficiais', { selector: 'h2' })).toBeTruthy()
-    expect(screen.getByText('Conquistas Ourox', { selector: 'h2' })).toBeTruthy()
-    expect(screen.getByText('Fim da saga')).toBeTruthy()
-    expect(screen.getByText('Lenda nórdica')).toBeTruthy()
+    await screen.findByText('Conquistas oficiais', { selector: 'h2' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Conquistas Ourox', 'Conquistas oficiais'])
+    const names = (): string[] => ['Primeira sessão', 'Fim da saga', 'Lenda nórdica'].filter((n) => screen.queryByText(n))
+    const choose = (label: string): void => {
+      fireEvent.click(screen.getByRole('combobox', { name: 'Filtrar conquistas oficiais' }))
+      fireEvent.click(screen.getByRole('option', { name: label }))
+    }
+    expect(names()).toEqual(['Primeira sessão', 'Fim da saga', 'Lenda nórdica'])
+    choose('Desbloqueadas')
+    expect(names()).toEqual(['Primeira sessão', 'Fim da saga'])
+    choose('Por fazer')
+    expect(names()).toEqual(['Primeira sessão', 'Lenda nórdica'])
+    choose('Todas')
+    expect(names()).toEqual(['Primeira sessão', 'Fim da saga', 'Lenda nórdica'])
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Desbloqueadas' }))
-    expect(screen.getByText('Fim da saga')).toBeTruthy()
-    expect(screen.queryByText('Lenda nórdica')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Por fazer' }))
-    expect(screen.queryByText('Fim da saga')).toBeNull()
-    expect(screen.getByText('Lenda nórdica')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
-    expect(screen.getByText('Fim da saga')).toBeTruthy()
-    expect(screen.getByText('Lenda nórdica')).toBeTruthy()
+  it('sem conquistas oficiais diz-se, e não há filtro', async () => {
+    installFakeApi({ getGame: vi.fn(async () => ({ ...game, official: [] })) })
+    render(<Game id={1} onBack={() => undefined} />, { wrapper: LaunchProvider })
+    expect(await screen.findByText('Este jogo não tem conquistas oficiais.')).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Filtrar conquistas oficiais' })).toBeNull()
   })
 
   it('mostra uma mensagem em português quando jogar falha', async () => {

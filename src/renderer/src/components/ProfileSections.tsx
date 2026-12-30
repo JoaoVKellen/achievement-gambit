@@ -4,7 +4,7 @@ import type {
   AchievementView, GameCard, ProfilePageView, RecentActivity, ShowcaseEntry, ShowcaseRef
 } from '../../../shared/api'
 import { MAX_SHOWCASE } from '../../../shared/api'
-import { api, useData } from '../data'
+import { GENERAL_ONLY, api, useData } from '../data'
 import { fmtAgo, fmtDay, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
 import { pane, rad } from '../glass'
 import { actionLabel, useLauncherOptional } from '../launch'
@@ -178,7 +178,7 @@ export function Featured({ page, editing, onOpenGame }: {
 }
 
 function FavoritePicker({ current }: { current: number | null }): JSX.Element {
-  const { data } = useData((a) => a.getLibrary({}), [])
+  const { data } = useData((a) => a.getLibrary({}), [], undefined, GENERAL_ONLY)
   const [error, setError] = useState(false)
   const games = useMemo(() => [...(data ?? [])].sort((a, b) => b.hoursPlayed - a.hoursPlayed || a.name.localeCompare(b.name)), [data])
   const choose = (v: string): void => {
@@ -364,8 +364,8 @@ function ShowcasePicker({ onPick, onClose }: { onPick: (r: ShowcaseRef) => void;
   const t = useTheme()
   const [tab, setTab] = useState<'jogos' | 'conquistas'>('jogos')
   const [q, setQ] = useState('')
-  const games = useData((a) => a.getLibrary({}), [])
-  const achs = useData((a) => a.getAllAchievements({ unlockedOnly: true }), [])
+  const games = useData((a) => a.getLibrary({}), [], undefined, GENERAL_ONLY)
+  const achs = useData((a) => a.getAllAchievements({ unlockedOnly: true }), [], undefined, GENERAL_ONLY)
   const needle = q.trim().toLocaleLowerCase('pt-PT')
   const match = (s: string): boolean => needle === '' || s.toLocaleLowerCase('pt-PT').includes(needle)
   const gameList = [...(games.data ?? [])].filter((g) => match(g.name))

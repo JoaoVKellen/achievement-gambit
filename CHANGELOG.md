@@ -2,6 +2,15 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.32.0
+
+- As Definições estão mais arrumadas. Tudo o que te avisa está no separador Notificações, e as chaves da Steam, do GG.deals e da SteamGridDB estão juntas em Lojas e contas. Em cima há uma caixa para procurares uma opção pelo nome.
+- A página do jogo mostra as conquistas oficiais em duas colunas, com as Conquistas Ourox em cima.
+- O Início já não repete o jogo em destaque, e no Perfil deixou de haver um espaço vazio ao lado do cartão de jogador.
+- As Conquistas mostram a lista inteira. Antes paravam nas 300, sem avisar.
+- A Biblioteca abre mais depressa quando tens muitos jogos, e uma mudança no Discord já não faz a app ler tudo outra vez. O instalador também ficou mais pequeno.
+- Nas janelas que abrem por cima da app, como esta, já não se vê o texto que está por trás.
+
 ## 0.31.0
 
 - Oito temas novos: Eclipse, Cripta, Vitral, Horizonte, Espectro, Tarot, Novela 98 e Aero. Cada um tem menu, Início, letra e fundo próprios. Há também sete bordas novas, que servem em qualquer tema.

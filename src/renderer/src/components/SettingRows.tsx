@@ -18,10 +18,14 @@ export function Rows({ children, style }: { children: ReactNode; style?: CSSProp
 }
 
 /** Uma definição: nome e explicação à esquerda, controlo à direita; below fica por baixo, a toda a largura. */
-export function Row({ title, help, children, below, dim = false }: { title: ReactNode; help?: ReactNode; children?: ReactNode; below?: ReactNode; dim?: boolean }): JSX.Element {
+export function Row({ title, name, help, children, below, dim = false }: {
+  title: ReactNode; help?: ReactNode; children?: ReactNode; below?: ReactNode; dim?: boolean
+  /** o nome na pesquisa das Definições, quando o título muda com o que está escolhido */
+  name?: string
+}): JSX.Element {
   const t = useTheme()
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 24px', padding: '14px 18px', opacity: dim ? 0.5 : 1 }}>
+    <div data-setting={name ?? (typeof title === 'string' ? title : undefined)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 24px', padding: '14px 18px', opacity: dim ? 0.5 : 1 }}>
       <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{title}</span>
         {help && <span style={{ fontSize: 13, lineHeight: 1.45, color: t.sub, maxWidth: 560 }}>{help}</span>}
@@ -48,7 +52,7 @@ export function SwitchRow({ title, help, checked, onChange }: { title: string; h
   const t = useTheme()
   const id = useId()
   return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '14px 18px', cursor: 'pointer' }}>
+    <label data-setting={title} style={{ display: 'flex', alignItems: 'center', gap: 24, padding: '14px 18px', cursor: 'pointer' }}>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{title}</span>
         {help && <span id={id} style={{ fontSize: 13, lineHeight: 1.45, color: t.sub, maxWidth: 560 }}>{help}</span>}
@@ -66,6 +70,8 @@ export const Chevron = ({ open }: { open: boolean }): JSX.Element => (
 
 /** o que ficou aberto ou fechado, enquanto a app está aberta */
 const foldMemory = new Map<string, boolean>()
+/** deixa um grupo aberto para quando aparecer */
+export const openFold = (id: string): void => { foldMemory.set(id, true) }
 
 /** Grupo que abre e fecha; fechado, o resumo diz o que está escolhido lá dentro. */
 export function Fold({ id, title, summary, initialOpen = false, children }: { id: string; title: string; summary?: ReactNode; initialOpen?: boolean; children: ReactNode }): JSX.Element {
@@ -73,7 +79,7 @@ export function Fold({ id, title, summary, initialOpen = false, children }: { id
   const [open, setOpen] = useState(foldMemory.get(id) ?? initialOpen)
   const toggle = (): void => { foldMemory.set(id, !open); setOpen(!open) }
   return (
-    <section id={id}>
+    <section id={id} data-setting={title}>
       <Rows>
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
           <button

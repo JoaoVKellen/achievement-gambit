@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { accountStatusText } from '../../src/renderer/src/screens/Accounts'
 import { Settings } from '../../src/renderer/src/screens/Settings'
 import { Achievements } from '../../src/renderer/src/screens/Achievements'
 import { ach, installFakeApi, settings } from './fakeApi'
@@ -71,6 +72,14 @@ describe('Conquistas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'PlayStation' }))
     expect(screen.queryAllByText('Fim da saga').length).toBeLessThan(2)
     expect(screen.getAllByText('Platina').length).toBeGreaterThan(0)
+  })
+})
+
+describe('estado de uma conta', () => {
+  it('um só jogo diz-se no singular', () => {
+    const a = { id: 'ea' as const, status: 'ligado' as const, userName: 'João' }
+    expect(accountStatusText({ ...a, gameCount: 1 })).toBe('Ligado como João · 1 jogo')
+    expect(accountStatusText({ ...a, gameCount: 2 })).toBe('Ligado como João · 2 jogos')
   })
 })
 

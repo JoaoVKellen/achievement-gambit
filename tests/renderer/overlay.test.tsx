@@ -291,7 +291,7 @@ describe('quick overlay: chat do Discord', () => {
   it('mostra a conversa toda; a ler as antigas, uma mensagem nova não puxa para baixo', async () => {
     const msgs = Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, mine: i % 2 === 0, text: `linha ${i}.`, at: i }))
     let changed = (): void => undefined
-    installFakeApi({ getDiscordChat: async () => [...msgs], onDataChanged: (cb) => { const prev = changed; changed = () => { prev(); cb() }; return () => undefined } })
+    installFakeApi({ getDiscordChat: async () => [...msgs], onDataChanged: (cb) => { const prev = changed; changed = () => { prev(); cb(null) }; return () => undefined } })
     render(<OverlayView />)
     expect(await screen.findByText('linha 0.')).toBeTruthy()
     expect(screen.getByText('linha 39.')).toBeTruthy()
@@ -504,9 +504,14 @@ describe('Definições › Overlay', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Só aparecem quando há novidades/ }))
     await waitFor(() => expect(saved.length).toBe(3))
     expect(saved[2].onlyNews).toBe(true)
-    fireEvent.click(screen.getByRole('checkbox', { name: /Mostrar mensagens novas por cima do jogo/ }))
+    // as mensagens novas ligam-se em Notificações, e a mudança junta-se às que já estavam feitas
+    fireEvent.click(screen.getByRole('tab', { name: 'Notificações' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Mostrar mensagens novas por cima do jogo/ }))
     await waitFor(() => expect(saved.length).toBe(4))
     expect(saved[3].chatToasts).toBe(false)
+    expect(saved[3].widgets.amigos.overlay).toBe(true)
+    fireEvent.click(screen.getByRole('tab', { name: 'No jogo' }))
+    expect((screen.getByRole('checkbox', { name: 'Amigos online no overlay' }) as HTMLInputElement).checked).toBe(true)
     const range = screen.getByRole('slider', { name: 'Opacidade dos widgets fixos' })
     fireEvent.change(range, { target: { value: '45' } })
     fireEvent.pointerUp(range)
@@ -537,7 +542,7 @@ describe('Definições › Overlay', () => {
   it('muda o atalho do chat', async () => {
     const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const api = installFakeApi()
-    render(<Settings initialTab="jogo" />)
+    render(<Settings initialTab="musica" />)
     expect((await screen.findByTestId('chat-hotkey')).textContent).toBe('Ctrl+Shift+Enter')
     const btn = screen.getByRole('button', { name: 'Mudar atalho do chat' })
     fireEvent.click(btn)

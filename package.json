@@ -1,6 +1,6 @@
 {
   "name": "ourox",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Ourox",
   "main": "./out/main/index.js",
   "private": true,
@@ -14,25 +14,6 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@testing-library/react": "^16.3.3",
-    "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^26.6.12",
-    "@types/react": "^18.3.33",
-    "@types/react-dom": "^18.3.7",
-    "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
-    "hls.js": "^1.7.5",
-    "jsdom": "^31.3.0",
-    "jsqr": "^1.4.0",
-    "qrcode-generator": "^2.0.4",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "@discordkit/native": "^0.4.0",
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/arimo": "^5.3.1",
@@ -59,11 +40,30 @@
     "@fontsource/varela-round": "^6.0.1",
     "@fontsource/vt323": "^5.3.1",
     "@fontsource/yeseva-one": "^5.3.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "hls.js": "^1.7.5",
+    "jsdom": "^31.3.0",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@discordkit/native": "^0.4.0",
     "@node-steam/vdf": "^2.2.0",
     "better-sqlite3": "^13.2.0",
     "electron-updater": "^6.8.11",
-    "koffi": "^3.5.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "koffi": "^3.5.1"
   }
 }

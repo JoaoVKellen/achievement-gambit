@@ -3,12 +3,13 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import type { AchievementView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
 import { Backlog } from '../components/Backlog'
+import { useGrowing } from '../components/growing'
 import { IconTrophy } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
 import { PlatformLabel, usePlatformNode } from '../components/PlatformLabel'
 import { RarityPill } from '../components/RarityPill'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, SectionTitle, Segmented, StatTile } from '../components/ui'
-import { useData } from '../data'
+import { GENERAL_ONLY, useData } from '../data'
 import { fmtDay, fmtNum } from '../format'
 import { glass, pane, rad } from '../glass'
 import { PLATFORM_SHORT, RARITY, rarityIconColors, useTheme } from '../theme'
@@ -32,8 +33,8 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
   const [status, setStatus] = useState<Status>('todas')
   const [store, setStore] = useState<Store>('todas')
   const [search, setSearch] = useState('')
-  const all = useData((a) => a.getAllAchievements({}), [], 'achievements')
-  const profile = useData((a) => a.getProfile(), [], 'profile')
+  const all = useData((a) => a.getAllAchievements({}), [], 'achievements', GENERAL_ONLY)
+  const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const list = useMemo(() => all.data ?? [], [all.data])
 
   // contas sobre a lista inteira (dezenas de milhares de conquistas): só quando a lista muda
@@ -74,10 +75,10 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
             (store === 'todas' || (store === 'app' ? a.origin === 'app' : a.origin !== 'app' && a.platform === store)) &&
             (!q || matchesSearch(q, a.name, a.gameName))
         )
-        .sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0))
-        .slice(0, 300),
+        .sort((a, b) => (b.unlockedAt ?? 0) - (a.unlockedAt ?? 0)),
     [list, status, store, q]
   )
+  const { count, end } = useGrowing(rows.length, 100, `${status} ${store} ${q}`)
 
   const p = profile.data
   const pct = p && p.xpForNext > 0 ? p.xpIntoLevel / p.xpForNext : 0
@@ -138,7 +139,10 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <section style={{ flex: '2 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <SectionTitle>Todas as conquistas</SectionTitle>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '4px 12px' }}>
+            <SectionTitle>Todas as conquistas</SectionTitle>
+            {all.data && <span role="status" style={{ fontSize: 13, color: t.sub }}>{fmtNum(rows.length)} {rows.length === 1 ? 'conquista' : 'conquistas'}</span>}
+          </div>
           <Segmented
             label="Filtrar por estado" value={status} onChange={setStatus}
             options={[{ value: 'todas', label: 'Todas' }, { value: 'desbloqueadas', label: 'Desbloqueadas' }, { value: 'por-fazer', label: 'Por fazer' }, { value: 'por-confirmar', label: 'Por confirmar' }]}
@@ -154,8 +158,9 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
           />
           <Panel>
             {!all.data ? null : rows.length === 0 ? <Empty>Nenhuma conquista com estes filtros.</Empty>
-              : rows.map((a, i) => <AchievementRow key={a.id} a={a} showGame last={i === rows.length - 1} />)}
+              : rows.slice(0, count).map((a, i) => <AchievementRow key={a.id} a={a} showGame last={i === rows.length - 1} />)}
           </Panel>
+          {end}
         </section>
 
         <aside style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>

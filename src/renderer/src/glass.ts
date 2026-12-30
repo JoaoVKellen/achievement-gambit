@@ -42,6 +42,9 @@ export const GLASS_CSS = `
 @media (prefers-reduced-motion: reduce){.ag-full-brilho::after{animation:none}}
 .ag-rows>*+*{border-top:1px solid var(--ag-sep)}
 .ag-chevron{transition:transform .2s ease}
+[data-setting]:focus{outline:none}
+.ag-found{animation:agFound 2.2s ease;border-radius:calc(8px * var(--ag-r,1))}
+@keyframes agFound{0%,65%{box-shadow:inset 0 0 0 2px var(--ag-found,currentColor)}100%{box-shadow:inset 0 0 0 2px transparent}}
 .ag-fold:hover,.ag-drop:hover:not(:disabled){box-shadow:inset 0 0 0 999px rgba(127,127,150,.08)}
 .ag-fold:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
 .ag-switch{appearance:none;flex:none;position:relative;width:42px;height:24px;margin:0;box-sizing:border-box;border:1px solid var(--sw-edge);border-radius:var(--ag-pill,999px);background:var(--sw-off);cursor:pointer;transition:background-color .2s ease,border-color .2s ease}
@@ -110,7 +113,7 @@ export const GLASS_CSS = `
 @keyframes agSpin{to{transform:rotate(360deg)}}
 .ag-island-news{transform-origin:50% 0;animation:agIslandNews .5s cubic-bezier(.3,1.25,.5,1) both}
 @keyframes agIslandNews{from{opacity:.4;width:162px;height:26px;border-radius:13px}}
-.ag-scrim{animation:agFade .2s ease both}
+.ag-scrim{animation:agFade .2s ease backwards}
 .ag-grow{transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .ag-lift:hover .ag-box,.ag-lift:focus-within .ag-box{transform:rotateY(-8deg)!important}
 .ag-fx{display:inline-block}
