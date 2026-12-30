@@ -51,7 +51,9 @@ export interface Appearance {
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
 /** fundo: imagem ou GIF por trás da página do perfil */
-export type MediaKind = 'banner' | 'avatar' | 'fundo'
+export type PageMediaKind = 'banner' | 'avatar' | 'fundo'
+/** placa: a imagem própria da linha na lista de amigos; faixa: o banner do perfil cortado para essa linha */
+export type MediaKind = PageMediaKind | 'placa' | 'faixa'
 export type SteamStatus = 'ok' | 'offline' | 'perfil-privado' | 'chave' | 'erro' | 'sem-chave' | 'sem-conta'
 
 export interface AchievementView {
@@ -290,6 +292,10 @@ export interface ProfileView {
   custom: ProfileCustom
   /** imagem ou GIF do fundo da página do perfil */
   backgroundUrl: string | null
+  /** imagem ou GIF próprio para a linha na lista de amigos (960 × 120 px) */
+  plateUrl: string | null
+  /** já há uma faixa do banner cortada para a lista de amigos */
+  hasStrip: boolean
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
@@ -1277,6 +1283,8 @@ export interface OuroxApi {
   getFriendProfile(friendId: string): Promise<FriendProfile | null>
   /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Ourox ou não partilhar. Falha se o servidor não responder */
   getFriendPage(friendId: string): Promise<FriendPage | null>
+  /** a imagem que um amigo usa na linha dele (data: URL); null se não usar nenhuma ou ainda não tiver chegado */
+  getFriendPlate(friendId: string): Promise<string | null>
   setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
   setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
@@ -1628,6 +1636,7 @@ export const INVOKE_METHODS = [
   'sendDiscordMessage',
   'getFriendProfile',
   'getFriendPage',
+  'getFriendPlate',
   'refreshFriends',
   'setDiscordSettings',
   'setChosenPlatform',

@@ -56,7 +56,7 @@ import { isOpen } from '../shared/profileTags'
 import { earnedTags, markTagsSeen } from './xp/tags'
 import { secretKey, secretSet } from '../shared/cosmetics'
 import { checkProfileCustom, cleanSong, parseProfileCustom, secretSetsOf, type ProfileCustom } from '../shared/profileCustom'
-import { MediaError, loadMedia, loadOwnPhoto, saveMedia, saveOwnPhoto } from './profileMedia'
+import { MediaError, loadMedia, loadOwnPhoto, mediaStamp, saveMedia, saveOwnPhoto } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
@@ -513,6 +513,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
       steamName: repo.getProfile(db).name,
       custom,
       backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
+      plateUrl: dir ? loadMedia(dir, 'placa') : null,
+      hasStrip: !!dir && mediaStamp(dir, 'faixa') !== '',
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
       title: p.title && !p.titleCustom && !titlesNow().includes(p.title) ? null : p.title,
       availableTitles: [...new Set(titlesNow())],
@@ -1341,6 +1343,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getFriendPage(friendId) {
       return deps.discord && typeof friendId === 'string' ? deps.discord.friendPage(friendId) : null
     },
+    async getFriendPlate(friendId) {
+      return deps.discord && typeof friendId === 'string' ? deps.discord.friendPlate(friendId) : null
+    },
     async setDiscordSettings(settings) {
       if (!settings || typeof settings !== 'object') throw new Error('Definições inválidas')
       if (!deps.discord) return NO_DISCORD.settings
@@ -1938,6 +1943,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
         const custom = profileCustomOf(db)
         const background = file !== null ? 'imagem' : custom.background === 'imagem' ? 'jogo' : custom.background
         repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, background }))
+      }
+      if (kind === 'placa') {
+        const custom = profileCustomOf(db)
+        const plate = file !== null ? 'minha' : custom.plate === 'minha' ? 'nenhuma' : custom.plate
+        repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, plate }))
       }
       deps.onChanged?.()
     },

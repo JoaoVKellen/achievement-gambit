@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { friendKey, handle, type Env, type Kv } from '../../server/worker'
 import { ProfileStore } from '../../server/profiles'
+import { MAX_PLATE_BYTES } from '../../src/shared/profileLook'
 import { memObjects } from './memObject'
 
 const JOAO = '111111111111', PRIMO = '222222222222', OUTRO = '333333333333'
@@ -87,6 +88,25 @@ describe('perfis sem a espera do KV', () => {
     expect((await call('PUT', `/v1/imagem?tipo=banner&v=${V2}`, joao, gif(2))).status).toBe(200)
     expect(await read()).toEqual(gif(2))
     expect([...kv.data.keys()].filter((k) => k.startsWith('imagem'))).toEqual([`imagem:${JOAO}:banner:${V2}`])
+  })
+
+  it('a imagem da lista de amigos chega com o perfil curto, tem um limite menor e sai quando deixa de se usar', async () => {
+    const look = { plate: 'minha', scene: 'nenhum', shape: 'circulo', tint: 'original', plateImage: V1 }
+    await call('PUT', '/v1/perfil', joao, { level: 1, look, amigos: [await friendKey(JOAO, PRIMO)] })
+    expect((await list(primo))[JOAO]).toMatchObject({ look })
+    const grande = new Uint8Array(MAX_PLATE_BYTES + 1)
+    grande.set(gif(1))
+    expect((await call('PUT', `/v1/imagem?tipo=placa&v=${V1}`, joao, grande)).status).toBe(413)
+    expect((await call('PUT', `/v1/imagem?tipo=placa&v=${V1}`, joao, gif(1))).status).toBe(200)
+    const read = (token: string): Promise<Response> => call('GET', `/v1/imagem?id=${JOAO}&tipo=placa`, token)
+    expect(new Uint8Array(await (await read(primo)).arrayBuffer())).toEqual(gif(1))
+    expect((await read(outro)).status).toBe(404)
+    const pagina = (images: object): Promise<Response> => call('PUT', '/v1/pagina', joao, { page: { bio: '' }, images })
+    await pagina({ placa: V1 })
+    expect((await read(primo)).status).toBe(200)
+    now += 6_000
+    await pagina({})
+    expect((await read(primo)).status).toBe(404)
   })
 
   it('o que já estava no KV passa na primeira vez, incluindo as imagens com o nome antigo', async () => {

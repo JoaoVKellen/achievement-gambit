@@ -3,7 +3,8 @@
  * do banner, nome a mostrar e ordem das secções. Guardado no PC (sync_state profile_custom).
  */
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
-import { EMBLEMS, type LookItem } from './profileLook'
+import { isImageVersion } from './imageType'
+import { BANNER_PRESETS, EMBLEMS, type LookItem } from './profileLook'
 import { isOpen, needText } from './profileTags'
 import {
   CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretSet,
@@ -309,11 +310,26 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
 }
 
 /** O que se vê de uma pessoa na lista de amigos; segue com o perfil curto. */
-export type ShortLook = Pick<ProfileCustom, 'plate' | 'scene' | 'shape' | 'tint'>
+export interface ShortLook extends Pick<ProfileCustom, 'plate' | 'scene' | 'shape' | 'tint'> {
+  /** versão da imagem da linha (a que a pessoa pôs, ou a faixa do banner do perfil) */
+  plateImage?: string
+  /** "O teu banner" com um banner pré-definido: qual */
+  banner?: string
+}
 export const shortLook = ({ plate, scene, shape, tint }: ShortLook): ShortLook => ({ plate, scene, shape, tint })
+/** A imagem que a linha de alguém usa na lista de amigos; null se for desenhada pela app. */
+export const plateImageOf = ({ plate, scene }: Pick<ShortLook, 'plate' | 'scene'>): 'placa' | 'faixa' | null =>
+  plate === 'minha' ? 'placa' : plate === 'cena' && scene === NO_SCENE ? 'faixa' : null
 /** O que veio de outra pessoa; null se a versão dela ainda não o mandava. */
-export const cleanLook = (v: unknown): ShortLook | null =>
-  v && typeof v === 'object' && !Array.isArray(v) ? shortLook(parseProfileCustom(JSON.stringify(v))) : null
+export function cleanLook(v: unknown): ShortLook | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const { plateImage, banner } = v as Record<string, unknown>
+  return {
+    ...shortLook(parseProfileCustom(JSON.stringify(v))),
+    ...(isImageVersion(plateImage) ? { plateImage } : {}),
+    ...(BANNER_PRESETS.some((b) => b.key === banner) ? { banner: banner as string } : {})
+  }
+}
 
 /** Os conjuntos com código que esta personalização usa. */
 export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'cardFx'>): string[] =>

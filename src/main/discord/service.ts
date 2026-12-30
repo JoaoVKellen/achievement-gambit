@@ -9,7 +9,8 @@ import type { ExtrasServer } from './extrasServer'
 import { cleanSecretSet } from '../../shared/cosmetics'
 import { REACTION_KINDS } from '../../shared/reactions'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
-import { PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
+import { PAGE_IMAGES, PAGE_MEDIA, type FriendPage } from '../../shared/friendPage'
+import { plateImageOf } from '../../shared/profileCustom'
 import { imageDataUrl } from '../profileMedia'
 
 export const SETTINGS_KEY = 'discord_settings'
@@ -375,7 +376,7 @@ export class DiscordService {
     const server = this.deps.server
     const out = { ...page }
     const missing: NonNullable<FriendPage['images']> = {}
-    await Promise.all(PAGE_IMAGES.map(async (kind) => {
+    await Promise.all(PAGE_MEDIA.map(async (kind) => {
       const version = page.images?.[kind]
       if (!version || !server) return
       const key = `${id}:${kind}:${version}`
@@ -575,6 +576,16 @@ export class DiscordService {
     }
     if (!page?.images || !token) return page
     return this.withImages(token, id, page)
+  }
+
+  /** a imagem da linha de um amigo na lista (data: URL); null se não usar nenhuma ou ainda não tiver chegado ao servidor */
+  async friendPlate(id: string): Promise<string | null> {
+    const look = this.isFriend(id) ? this.friendProfiles.get(id)?.look : null
+    const kind = look ? plateImageOf(look) : null
+    const token = this.deps.social.accessToken()
+    if (!look?.plateImage || !kind || !token || !this.deps.server) return null
+    const bytes = await this.deps.server.getImage(token, id, kind, look.plateImage)
+    return bytes ? imageDataUrl(bytes) : null
   }
 
   async friendProfile(id: string): Promise<FriendProfile | null> {

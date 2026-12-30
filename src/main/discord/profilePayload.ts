@@ -3,13 +3,27 @@ import { profileView } from '../views'
 import { profilePageView } from '../profilePage'
 import type { ProfilePayload } from './profileServer'
 import * as repo from '../db/repo'
-import type { AchievementView, GameCard, MediaKind } from '../../shared/api'
+import type { AchievementView, GameCard, MediaKind, PageMediaKind } from '../../shared/api'
 import { FRIEND_PAGE_LIMITS, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
-import { parseProfileCustom, shelfOrder, shortLook } from '../../shared/profileCustom'
+import { parseProfileCustom, plateImageOf, shelfOrder, shortLook, type ProfileCustom, type ShortLook } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
 
+/** a imagem da linha na lista de amigos; a faixa só conta com um ficheiro no banner */
+const plateImage = (custom: ProfileCustom, banner: string | null): 'placa' | 'faixa' | null => {
+  const kind = plateImageOf(custom)
+  return kind === 'faixa' && banner !== 'file' ? null : kind
+}
+function lookOf(db: Db, version: ProfileImageVersion): ShortLook {
+  const custom = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+  const banner = repo.getSyncState(db, 'profile_banner')
+  const kind = plateImage(custom, banner)
+  const v = kind && version(kind)
+  return { ...shortLook(custom), ...(v ? { plateImage: v } : {}), ...(plateImageOf(custom) === 'faixa' && banner !== 'file' ? { banner: presetOf(banner) } : {}) }
+}
+const presetOf = (banner: string | null): string => BANNER_PRESETS.find((b) => b.key === banner)?.key ?? BANNER_PRESETS[0].key
+
 /** O perfil Ourox que se partilha com os amigos: só números e escolhas do perfil, nada de chaves nem contas. */
-export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
+export function buildProfilePayload(db: Db, nowMs: number, version: ProfileImageVersion = () => null): ProfilePayload {
   const p = profileView(db)
   const page = profilePageView(db, { now: Math.floor(nowMs / 1000), running: null })
   const fav = page.favorite
@@ -31,7 +45,7 @@ export function buildProfilePayload(db: Db, nowMs: number): ProfilePayload {
       .slice(0, 6)
       .map((a) => ({ name: a.name, gameName: a.gameName, iconUrl: a.iconUrl && /^https:\/\//.test(a.iconUrl) ? a.iconUrl : null, rarityPct: a.rarityPct })),
     playing: null,
-    look: shortLook(parseProfileCustom(repo.getSyncState(db, 'profile_custom')))
+    look: lookOf(db, version)
   }
 }
 
@@ -46,7 +60,7 @@ export function profileLookKey(db: Db, stamp: (kind: MediaKind) => string): stri
 }
 
 /** As imagens do perfil, já reduzidas para partilhar (data: URL), ou null. */
-export type ProfileThumbs = (kind: MediaKind) => string | null
+export type ProfileThumbs = (kind: PageMediaKind) => string | null
 /** A versão da imagem carregada pelo jogador (sha256 dos bytes, 32 caracteres), ou null se não houver. */
 export type ProfileImageVersion = (kind: MediaKind) => string | null
 
@@ -75,6 +89,8 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   if (preset === 'file' && !bannerFile) apart('banner')
   if (!avatarFile) apart('avatar')
   if (custom.background === 'imagem' && !backgroundFile) apart('fundo')
+  const plate = plateImage(custom, preset)
+  if (plate) apart(plate)
   const L = FRIEND_PAGE_LIMITS
   // secções escondidas no editor não saem do PC (nem os dados delas)
   const hidden = new Set(custom.hidden)
@@ -86,7 +102,7 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
     titleEffect: p.titleEffect ?? null,
     xpIntoLevel: p.xpIntoLevel,
     xpForNext: p.xpForNext,
-    banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: BANNER_PRESETS.some((b) => b.key === preset) ? (preset as string) : BANNER_PRESETS[0].key },
+    banner: bannerFile ? { kind: 'file', url: bannerFile } : { kind: 'preset', key: presetOf(preset) },
     backgroundUrl: backgroundFile,
     custom,
     ...(theme ? { theme } : {}),

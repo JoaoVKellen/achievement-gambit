@@ -23,14 +23,13 @@
  *
  * O Ourox no telemóvel (/v1/movel/…) está em mobile.ts; a app dele (src/movel) sai em / como ficheiros estáticos.
  */
-import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, PAGE_IMAGES } from '../src/shared/friendPage'
+import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, maxImageBytes, PAGE_IMAGES } from '../src/shared/friendPage'
 import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
 import { routeDevices } from './devices'
 import { routeExtras } from './extras'
 import { profileStorage, type ProfileStorage } from './profiles'
 import { cleanLook, type ShortLook } from '../src/shared/profileCustom'
 import { sniffImage } from '../src/shared/imageType'
-import { MAX_MEDIA_BYTES } from '../src/shared/profileLook'
 import { cleanAck, cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
 
 /** O pedaço do KV da Cloudflare que o servidor usa. */
@@ -364,11 +363,11 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     if (req.method === 'PUT') {
       const v = url.searchParams.get('v')
       if (!isImageVersion(v)) return json(400, { erro: 'versao' })
-      if (Number(req.headers.get('content-length') ?? 0) > MAX_MEDIA_BYTES) return json(413, { erro: 'grande-demais' })
+      if (Number(req.headers.get('content-length') ?? 0) > maxImageBytes(kind)) return json(413, { erro: 'grande-demais' })
       const prev = await storedImage(store, user.id, kind)
       if (prev && deps.now() - prev.at < MIN_WRITE_GAP_MS) return json(429, { erro: 'cedo-demais' })
       const bytes = await req.arrayBuffer()
-      if (bytes.byteLength > MAX_MEDIA_BYTES) return json(413, { erro: 'grande-demais' })
+      if (bytes.byteLength > maxImageBytes(kind)) return json(413, { erro: 'grande-demais' })
       if (!sniffImage(new Uint8Array(bytes))) return json(400, { erro: 'imagem' })
       const next: StoredImage = { v, at: deps.now(), own: true }
       await env.PERFIS.put(keyOf(user.id, kind, next), bytes)

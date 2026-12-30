@@ -17,8 +17,9 @@ import { artOf } from '../components/ProfileSections'
 import { api } from '../data'
 import type { PadEvent } from '../gamepad'
 import { pane, rad } from '../glass'
-import { emblemName, tagName } from '../look'
-import { Banner, bannerImage } from '../screens/Profile'
+import { bannerImage, emblemName, tagName } from '../look'
+import { useBannerStrip } from '../placas/faixa'
+import { Banner } from '../screens/Profile'
 import { ThemeContext, useTheme, withAccent } from '../theme'
 import { BpRows, cycle, onOff, type BpRow } from './BpSettings'
 
@@ -74,6 +75,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
 }): JSX.Element {
   const base = useTheme()
   const [d, setD] = useState<Draft>(() => draftOf(profile, page))
+  useBannerStrip(profile, d.custom)
   const [error, setError] = useState<string | null>(null)
   const [cur, setCur] = useState(0)
   // o que o jogador escreveu ou escolheu no modo normal continua na lista depois de se passar por cima
@@ -179,7 +181,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     ...(c.scene === NO_SCENE ? [] : [row('sceneMoves', 'Banner a mexer', onOff(c.sceneMoves), () => custom((v) => ({ sceneMoves: !v.sceneMoves })))]),
     row('tint', 'Cor da arte', nameOf(TINTS, c.tint), stepTint),
     pick('outline', 'Moldura do perfil', [...OUTLINES, ...secretChoices((x) => (x.set.frame ? x.set.name : null))]),
-    pick('plate', 'Na lista de amigos', PLATES),
+    pick('plate', 'Na lista de amigos', PLATES.filter((x) => x.key !== 'minha' || profile.plateUrl !== null)),
 
     d.banner.kind === 'preset'
       ? row('banner', 'Banner', nameOf(BANNER_PRESETS, d.banner.key), (dir) => {

@@ -10,7 +10,7 @@ export const profile: ProfileView = {
   name: 'João', avatarUrl: null, title: 'Completista', level: 12, xpTotal: 6000, xpIntoLevel: 840, xpForNext: 1200,
   featuredBadges: [], badges: [], availableTitles: ['Completista'], emblem: 'coroa', tags: ['ouro-coroa'], earnedTags: [], tagProgress: {}, newTags: [],
   titleCustom: false, titleEffect: 'liso', banner: { kind: 'preset', key: 'montanhas' }, customAvatarUrl: null,
-  steamName: 'João', custom: DEFAULT_PROFILE_CUSTOM, backgroundUrl: null,
+  steamName: 'João', custom: DEFAULT_PROFILE_CUSTOM, backgroundUrl: null, plateUrl: null, hasStrip: false,
   stats: { games: 3, hoursPlayed: 120, achievements: 10, legendary: 1 }
 }
 
@@ -227,6 +227,7 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
     sendDiscordMessage: vi.fn(async () => ({ ok: true as const })),
     getFriendProfile: vi.fn(async () => null),
     getFriendPage: vi.fn(async () => null),
+    getFriendPlate: vi.fn(async () => null),
     refreshFriends: vi.fn(async () => undefined),
     setDiscordSettings: vi.fn(async (p) => ({ ...discordView.settings, ...p })),
     setChosenPlatform: vi.fn(async () => undefined),

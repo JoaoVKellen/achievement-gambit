@@ -60,13 +60,34 @@ export const OUTLINES: Choice[] = [
   { key: 'gotica', name: 'Gótica' }
 ]
 
-export type PlateKey = 'nenhuma' | 'cena' | 'riscas' | 'ouro'
+/** Banners da lista de amigos que se mexem, com a cor de cada um (desenhados em renderer/src/placas). */
+export const LIVE_PLATES = [
+  { key: 'tempestade', name: 'Tempestade', color: '#8F6CFF' },
+  { key: 'vorago', name: 'Vorago', color: '#35C2C0' },
+  { key: 'singularidade', name: 'Singularidade', color: '#FF8A4C' },
+  { key: 'totalidade', name: 'Totalidade', color: '#FF9A6A' },
+  { key: 'selo', name: 'Invocação', color: '#F0B94A' },
+  { key: 'geada', name: 'Geada', color: '#8FD6F5' },
+  { key: 'aurora', name: 'Aurora', color: '#4FE39A' },
+  { key: 'brasas', name: 'Brasas', color: '#FF7A2E' },
+  { key: 'cidade', name: 'Cidade à chuva', color: '#FF5FC0' },
+  { key: 'mare', name: 'Maré de lua', color: '#9FC3F5' },
+  { key: 'petalas', name: 'Cerejeira', color: '#FF9DB8' },
+  { key: 'pista', name: 'Pista', color: '#FF5FAE' },
+  { key: 'ouro', name: 'Ouro líquido', color: '#FFCF63' },
+  { key: 'riscas', name: 'Riscas', color: '#9AA4C8' }
+] as const
+export type LivePlateKey = (typeof LIVE_PLATES)[number]['key']
+export type PlateKey = 'nenhuma' | 'cena' | 'minha' | LivePlateKey
+/** medida certa da imagem própria na lista de amigos, em píxeis */
+export const PLATE_SIZE = { width: 960, height: 120 } as const
 export const PLATES: Choice<PlateKey>[] = [
   { key: 'nenhuma', name: 'Nenhuma' },
   { key: 'cena', name: 'O teu banner' },
-  { key: 'riscas', name: 'Riscas' },
-  { key: 'ouro', name: 'Ouro' }
+  { key: 'minha', name: `A tua imagem ou GIF (${PLATE_SIZE.width} × ${PLATE_SIZE.height} px)` },
+  ...LIVE_PLATES.map(({ key, name }) => ({ key, name }))
 ]
+export const livePlate = (k: PlateKey): (typeof LIVE_PLATES)[number] | null => LIVE_PLATES.find((p) => p.key === k) ?? null
 
 export type TintKey = 'original' | 'vermelho' | 'roxo' | 'azul' | 'verde' | 'ouro' | 'osso'
 export const TINTS: (Choice<TintKey> & { filter: string | null; colors: ArtColors | null })[] = [

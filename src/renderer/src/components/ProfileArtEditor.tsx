@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CodeError, SecretListItem } from '../../../shared/api'
 import {
-  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, PLATES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
+  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
   openingOf, sceneOf, secretKey, secretSet, tintOf, type ArtColors, type SceneGroup, type SetLook, type TintKey
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
@@ -10,10 +10,11 @@ import { forgetSecrets, fxSrc, outlineSrc, overSrc, sceneSrc, useSecret } from '
 import { api } from '../data'
 import { rad } from '../glass'
 import { Avatar } from '../look'
+import { PlateBlock } from '../placas/PlateBlock'
 import { playOpening } from '../openings'
 import { useTheme } from '../theme'
 import { IconLock } from './Icons'
-import { COSMETICS_CSS, NameText, Plate, colorVars, useArtColors, useBannerArt } from './Cosmetics'
+import { COSMETICS_CSS, NameText, colorVars, useArtColors, useBannerArt } from './Cosmetics'
 import { ProfileCard } from './ProfileCard'
 import { Block, Choices, selected, type EditorProps } from './ProfileEditor'
 import { EntranceFx, NAME_STYLE } from './ProfileHead'
@@ -105,7 +106,7 @@ function CodeField({ onOpen }: { onOpen: () => void }): JSX.Element {
 
 /* ───────────── Arte: conjuntos, cor, foto, nome, moldura e placa ───────────── */
 
-export function ArtTab({ data, custom, onCustom }: EditorProps): JSX.Element {
+export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorProps): JSX.Element {
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const [group, setGroup] = useState<SceneGroup>(sceneOf(custom.scene)?.groups[0] ?? 'sombrio')
@@ -197,22 +198,7 @@ export function ArtTab({ data, custom, onCustom }: EditorProps): JSX.Element {
         </div>
       </Block>
 
-      <Block title="Na lista de amigos" hint="O fundo da tua linha na lista de Amigos deles.">
-        <div role="radiogroup" aria-label="Fundo na lista de amigos" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {PLATES.map((x) => {
-            const off = x.key === 'cena' && custom.scene === NO_SCENE
-            return (
-              <button key={x.key} type="button" role="radio" aria-checked={custom.plate === x.key} aria-label={x.name} disabled={off} onClick={() => set({ plate: x.key })}
-                style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, height: 46, padding: '0 10px', overflow: 'hidden', borderRadius: rad(12), ...selected(t, custom.plate === x.key), color: t.text, font: 'inherit', cursor: off ? 'not-allowed' : 'pointer', opacity: off ? 0.55 : 1 }}>
-                <Plate look={{ plate: x.key, scene: custom.scene, tint: custom.tint }} owner={null} />
-                <span style={{ position: 'relative', display: 'flex' }}><Avatar url={avatar} name={name} emblem={null} size={28} shape={custom.shape} /></span>
-                <span style={{ position: 'relative', fontSize: 13, fontWeight: 600 }}>{x.name}</span>
-                {off && <span style={{ position: 'relative', marginLeft: 'auto', fontSize: 11, color: t.sub }}>Escolhe um conjunto</span>}
-              </button>
-            )
-          })}
-        </div>
-      </Block>
+      <PlateBlock data={data} custom={custom} onCustom={onCustom} upload={upload} removeMedia={removeMedia} />
     </>
   )
 }

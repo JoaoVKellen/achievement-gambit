@@ -408,6 +408,28 @@ describe('Discord: jogo aberto no perfil', () => {
       expect((await svc.friendPage('222222222222'))?.banner.kind).toBe('file')
     })
 
+    it('banner da lista de amigos: a imagem pede-se pela versão do perfil curto e não atrasa a página', async () => {
+      const gif = new Uint8Array(2000)
+      gif.set(new TextEncoder().encode('GIF89a'))
+      const v = imageVersion(gif)
+      const asked: string[] = []
+      server.getImage = async (_t, id, kind, version) => { asked.push(`${id}:${kind}:${version}`); return gif }
+      const base = { scene: 'nenhum', shape: 'circulo', tint: 'original' } as const
+      server.stored['222222222222'] = profile({ look: { ...base, plate: 'minha', plateImage: v } })
+      server.stored['333333333333'] = profile({ look: { ...base, plate: 'cena', plateImage: v } })
+      server.stored['444444444444'] = profile({ look: { ...base, plate: 'aurora' } })
+      server.storedPages['222222222222'] = { ...page('do Diogo'), images: { placa: v } }
+      await paged.connect()
+      expect(await paged.friendPlate('222222222222')).toMatch(/^data:image\/gif;base64,/)
+      expect(await paged.friendPlate('333333333333')).toMatch(/^data:image\/gif;base64,/)
+      expect(await paged.friendPlate('444444444444')).toBeNull()
+      expect(await paged.friendPlate('999999999999')).toBeNull()
+      expect(asked).toEqual([`222222222222:placa:${v}`, `333333333333:faixa:${v}`])
+      // a página do perfil não usa essa imagem: nem a pede nem fica à espera dela
+      expect((await paged.friendPage('222222222222'))?.images).toBeUndefined()
+      expect(asked).toHaveLength(2)
+    })
+
     it('a página de um amigo pede-se uma vez em 5 min; quem não é amigo não', async () => {
       server.storedPages['222222222222'] = page('do Diogo')
       await paged.connect()
