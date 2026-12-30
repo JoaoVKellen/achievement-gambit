@@ -1,4 +1,4 @@
-import type { ToastStyle } from '../../shared/appStyle'
+import { isConsole, type ToastShape } from '../../shared/appStyle'
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { rarityTier } from '../xp/rules'
@@ -127,10 +127,12 @@ export function toastBounds(position: ToastPosition, work: Rect, size: { width: 
 }
 
 const STYLE_SIZE = { ilha: { width: 400, height: 96 }, cartucho: { width: 440, height: 124 }, minimo: { width: 320, height: 64 } }
+/** os quatro temas de consola usam a mesma janela */
+const CONSOLE_SIZE = { width: 460, height: 128 }
 /** Janela de cada estilo de aviso: o Épico atravessa o ecrã, o Mínimo fica colado à borda, os outros no canto escolhido. */
-export function styledBounds(style: ToastStyle, position: ToastPosition, work: Rect): Rect {
+export function styledBounds(style: ToastShape, position: ToastPosition, work: Rect): Rect {
   if (style === 'epico') return { x: work.x, y: work.y + Math.round(work.height * 0.28), width: work.width, height: 170 }
-  const b = toastBounds(position, work, STYLE_SIZE[style])
+  const b = toastBounds(position, work, isConsole(style) ? CONSOLE_SIZE : STYLE_SIZE[style])
   if (style !== 'minimo') return b
   if (position.endsWith('esquerdo')) return { ...b, x: work.x }
   if (position.endsWith('direito')) return { ...b, x: work.x + work.width - b.width }

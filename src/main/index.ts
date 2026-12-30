@@ -375,7 +375,7 @@ function createWindow(): BrowserWindow {
     if (isAllowedExternal(url)) void shell.openExternal(url)
   })
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  else win.loadFile(join(__dirname, '../renderer/index.html'), GAME_MODE ? { search: 'deck=1' } : undefined)
+  else win.loadFile(join(__dirname, '../renderer/index.html'), GAME_MODE ? { search: 'deck=1' } : process.argv.includes(STARTUP_FLAG) && !mainWindow ? { search: 'semarranque=1' } : undefined)
   return win
 }
 
@@ -532,7 +532,7 @@ const toaster: ReturnType<typeof createToaster> = deckOverlay
 function showUnlocks(items: ToastPayload[]): void {
   const l = readOverlayLayout(db)
   // com um estilo próprio, o aviso é sempre o pop-up desse estilo
-  if (styleOf(readAppearance(db)).toast !== 'ilha') toaster.show(items)
+  if (toastLook(readAppearance(db)).style !== 'ilha') toaster.show(items)
   else if (l.island && overlay.isOpen() && l.widgets.musica.overlay) overlay.send({ kind: 'news', items })
   else if (l.island && !overlay.isOpen() && pinned.isVisible()) pinned.send({ kind: 'news', items })
   // a app está mesmo à frente do jogador: conta-as na ilha dela, sem pop-up por cima (o Big Picture não tem ilha)

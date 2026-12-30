@@ -107,6 +107,8 @@ export interface GameCard {
   emulation?: GameEmulation | null
   /** arte das vistas da Biblioteca para jogos sem Steam: capa ao alto e logótipo (SteamGridDB) */
   art?: { tall?: string; logo?: string }
+  /** género principal na loja da Steam; sem ele ainda não se sabe (ou o jogo não está na Steam) */
+  genre?: GenreKey
 }
 
 export interface GameEmulation {

@@ -51,7 +51,7 @@ export type ProfileThumbs = (kind: MediaKind) => string | null
 export type ProfileImageVersion = (kind: MediaKind) => string | null
 
 const httpsOnly = (u: string | null | undefined): string | null => (u && /^https:\/\//.test(u) ? u : null)
-const shareGame = (g: GameCard): GameCard => ({ ...g, coverUrl: httpsOnly(g.coverUrl), installedPlatforms: [], installed: false, chosenPlatform: null, emulation: null })
+const shareGame = ({ genre: _, ...g }: GameCard): GameCard => ({ ...g, coverUrl: httpsOnly(g.coverUrl), installedPlatforms: [], installed: false, chosenPlatform: null, emulation: null })
 const shareAch = (a: AchievementView): AchievementView => ({ ...a, iconUrl: httpsOnly(a.iconUrl) })
 
 /**

@@ -1,6 +1,7 @@
 import { unlockDates } from './xp/dates'
 import { readExtraArt } from './library/extraArt'
 import { matchesSearch } from '../shared/search'
+import { mainGenre } from './genres'
 import { emulationLabel, emulationLinks } from './emulation/config'
 import type { SystemId } from '../shared/emulation'
 import type { Db } from './db/database'
@@ -209,16 +210,19 @@ export function cards(db: Db): GameCard[] {
     return l
   }
   const art = readExtraArt(db)
+  const genreOf = mainGenre(db)
   return repo.listGames(db).map((g) => {
     const c = counts.get(g.id)
     const e = emu.get(g.id)?.[0]
     const a = art.get(g.id)
+    const steamAppId = steamAppIds.get(g.id) ?? null
+    const genre = genreOf(steamAppId)
     const time = times.get(g.id) ?? { seconds: 0, source: 'app' as const }
     return {
       id: g.id,
       name: g.name,
       coverUrl: g.coverUrl,
-      steamAppId: steamAppIds.get(g.id) ?? null,
+      steamAppId,
       platforms: g.platforms.map((p) => p.platform),
       preferredPlatform: g.preferredPlatform,
       chosenPlatform: g.chosenPlatform,
@@ -235,7 +239,8 @@ export function cards(db: Db): GameCard[] {
       achievementsUnlocked: c?.unlocked ?? 0,
       achievementsTotal: c?.total ?? 0,
       ...(e ? { emulation: { system: e.system, path: e.path, ...labelOf(e.system) } } : {}),
-      ...(a ? { art: a } : {})
+      ...(a ? { art: a } : {}),
+      ...(genre ? { genre } : {})
     }
   })
 }

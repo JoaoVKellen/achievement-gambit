@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { NewsItem } from '../../../shared/api'
 import { RecentRow } from '../components/AchievementRow'
 import { GameCard } from '../components/GameCard'
@@ -6,15 +6,18 @@ import { Hero, NewsCard, heroSlides } from '../components/Hero'
 import { Challenges } from '../components/Challenges'
 import { Empty, Panel, Screen, SectionTitle } from '../components/ui'
 import { ClosestPiece, DayPiece, FriendsPiece, SoonPiece } from '../components/HomePieces'
-import type { HomePiece } from '../../../shared/appStyle'
-import { useAppStyle } from '../appStyle'
+import { isConsole, type HomePiece } from '../../../shared/appStyle'
+import { useAppStyle, useSkin } from '../appStyle'
+import { ConsoleHome, homeHeight } from '../consolas/ConsoleHome'
+import type { ScreenName } from '../components/Sidebar'
 import { api, useData } from '../data'
+import { withElsewhere } from '../elsewhere'
 import { useLauncher } from '../launch'
 import { useTheme } from '../theme'
 
 export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   onOpenGame: (id: number) => void
-  onNavigate: (s: 'library' | 'friends' | 'discover') => void
+  onNavigate: (s: ScreenName) => void
   /** Amigos, já no perfil deste amigo */
   onOpenFriend?: (id: string) => void
   /** Conquistas › Backlog (desafio "Acaba um jogo do backlog") */
@@ -24,7 +27,10 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   const { data } = useData((a) => a.getHome(), [], 'home')
   const news = useData((a) => a.getNews(), [], 'news')
   const challenges = useData((a) => a.getChallenges(), [], 'challenges')
-  const { home } = useAppStyle()
+  const { home, menu } = useAppStyle()
+  const skin = useSkin()
+  const [cur, setCur] = useState(0)
+  const profile = useData((a) => (skin === 'encaixe' ? a.getProfile() : Promise.resolve(null)), [skin === 'encaixe'])
   // só se lê o que as peças à vista pedem
   const discord = useData((a) => (home.includes('amigos') ? a.getDiscord() : Promise.resolve(null)), [home.includes('amigos')])
   const discover = useData((a) => (home.includes('breve') ? a.getDiscover() : Promise.resolve(null)), [home.includes('breve')])
@@ -32,6 +38,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []
   const openNews = (n: NewsItem): void => { void api().openNews(n.steamAppId, n.id).catch(() => undefined) }
+  const stage = isConsole(skin) ? withElsewhere(data.recentGames, data.elsewhere, 6) : []
   const slides = heroSlides(data.recentGames, items, data.elsewhere)
   const pieces: Record<HomePiece, ReactNode> = {
     desafios: <Challenges data={challenges.data} onOpenBacklog={onOpenBacklog} />,
@@ -79,7 +86,12 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   }
   return (
     <Screen gap={28} top={24} home>
-      {slides.length > 0 ? (
+      {isConsole(skin) && stage.length > 0 ? (
+        <ConsoleHome
+          kind={skin} games={stage} elsewhere={data.elsewhere} cur={cur} onCur={setCur} height={homeHeight(menu)} profile={profile.data}
+          onOpen={onOpenGame} onPlay={(g) => void launch.start(g)} onNavigate={onNavigate}
+        />
+      ) : slides.length > 0 ? (
         <Hero slides={slides} onPlay={(g) => void launch.start(g)} onOpenGame={onOpenGame} onOpenNews={openNews} />
       ) : (
         <Panel style={{ padding: '28px 28px' }}>
@@ -88,7 +100,8 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
         </Panel>
       )}
 
-      {home.map((k) => <div key={k} className="ag-piece" data-piece={k}>{pieces[k]}</div>)}
+      {/* os temas de consola já mostram os últimos jogos em cima */}
+      {home.filter((k) => k !== 'continuar' || stage.length === 0).map((k) => <div key={k} className="ag-piece" data-piece={k}>{pieces[k]}</div>)}
     </Screen>
   )
 }

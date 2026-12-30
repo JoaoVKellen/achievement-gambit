@@ -7,7 +7,8 @@ import type { Appearance } from '../../shared/api'
 import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
-import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isTopMenu } from './components/SkinMenu'
+import { CONSOLE_CSS } from './consolas/css'
+import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
 import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
@@ -291,7 +292,7 @@ export function App(): JSX.Element {
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div {...root} data-testid="app-root" style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
-        <style>{SKIN_CSS}</style>
+        <style>{SKIN_CSS}{CONSOLE_CSS}</style>
         <LookLayers look={look} />
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
@@ -304,7 +305,7 @@ export function App(): JSX.Element {
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         {skinMenu && isTopMenu(skinMenu) && <SkinMenu kind={skinMenu} active={screen} onNavigate={go} />}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: style.menu === 'recortes' ? 'row-reverse' : 'row' }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: isRightMenu(style.menu) ? 'row-reverse' : 'row' }}>
           {style.menu !== 'baixo' && !isTopMenu(style.menu) && !isLowMenu(style.menu) && (
             <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${rail ? 76 : SKIN_MENU_WIDTH[style.menu] ?? 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
               {skinMenu && !rail ? <SkinMenu kind={skinMenu} active={screen} onNavigate={go} /> : <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={rail} />}
