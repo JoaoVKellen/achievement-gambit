@@ -54,6 +54,16 @@ export function Cover({ g, style, sharp }: { g: GameCard; style?: CSSProperties;
   )
 }
 
+/** Miniatura larga para listas; sem imagem, a inicial do jogo sobre a cor dele. */
+export function WideThumb({ g, style }: { g: GameCard; style?: CSSProperties }): JSX.Element {
+  const [src, fail] = useFirstWorking([wideArt(g), tallArt(g)])
+  return (
+    <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', overflow: 'hidden', background: solidFor(g.id), color: '#fff', fontWeight: 800, ...style }}>
+      {src ? <img src={src} alt="" onError={fail} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span data-testid="thumb-initial">{g.name.trim().charAt(0).toUpperCase()}</span>}
+    </span>
+  )
+}
+
 function CoverView({ g }: { g: GameCard }): JSX.Element {
   return <Cover g={g} sharp />
 }

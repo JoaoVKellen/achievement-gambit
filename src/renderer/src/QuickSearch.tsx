@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { GameCard } from '../../shared/api'
 import { quickResults } from '../../shared/quickSearch'
 import { rootStyle } from './appStyle'
-import { Cover } from './components/GameArt'
+import { WideThumb } from './components/GameArt'
 import { GENERAL_ONLY, api, useData } from './data'
 import { rad } from './glass'
 import { actionLabel } from './launch'
@@ -63,7 +63,7 @@ export function QuickSearchView(): JSX.Element {
                   key={g.id} id={`rapida-${g.id}`} role="option" aria-selected={on} aria-label={`${g.name}, ${action}`} onMouseMove={() => { if (!on) setAt(i) }} onClick={(e) => open(g, e.ctrlKey)}
                   style={{ display: 'flex', alignItems: 'center', gap: 14, height: 56, padding: '0 12px', borderRadius: rad(12), background: on ? t.accentSoft : 'transparent', cursor: 'pointer' }}
                 >
-                  <Cover g={g} style={{ flex: 'none', width: 82, height: 38, borderRadius: rad(6), objectFit: 'cover' }} />
+                  <WideThumb g={g} style={{ flex: 'none', width: 82, height: 38, borderRadius: rad(6) }} />
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 15, fontWeight: 600 }}>{g.name}</span>
                   <span style={{ flex: 'none', fontSize: 13, color: on ? t.accentText : t.sub }}>{action}</span>
                 </div>

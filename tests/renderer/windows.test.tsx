@@ -50,7 +50,7 @@ describe('Definições › Windows', () => {
   it('avisa quando outra app já usa as teclas da procura rápida', async () => {
     installFakeApi({ getSettings: vi.fn(async () => ({ ...WIN, quickTaken: true })) })
     render(<Settings initialTab="windows" />)
-    expect(await screen.findByText(/Outra app já usa Ctrl\+Shift\+Space/)).toBeTruthy()
+    expect(await screen.findByText(/Outra app já usa Ctrl\+Shift\+Espaço/)).toBeTruthy()
   })
   it('com um tema completo diz que o aspeto está em pausa', async () => {
     installFakeApi({ getSettings: vi.fn(async () => ({ ...WIN, windows: { ...DEFAULT_WINDOWS, theme: true }, appearance: applyTheme(settings.appearance, 'neon') })) })
@@ -115,6 +115,13 @@ describe('procura rápida', () => {
     fireEvent.change(box, { target: { value: 'had' } })
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true })
     expect(api.quickOpen).toHaveBeenLastCalledWith(1, 'pagina')
+  })
+  it('um jogo sem imagem mostra a inicial, e não o nome cortado', async () => {
+    const sem = card({ id: 9, name: 'Jogo de Teste', installed: true, lastPlayedAt: 1, steamAppId: null, coverUrl: null })
+    installFakeApi({ getLibrary: vi.fn(async () => [sem]) })
+    render(<QuickSearchView />)
+    await screen.findByRole('option', { name: /Jogo de Teste/ })
+    expect(screen.getByTestId('thumb-initial').textContent).toBe('J')
   })
   it('sem resultados diz, e Enter não faz nada', async () => {
     const { api, box } = await open()

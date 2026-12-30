@@ -33,7 +33,7 @@ export function normalizeHotkey(raw: unknown): string | null {
 
 /** "CommandOrControl+Shift+G" → "Ctrl+Shift+G" */
 export function hotkeyLabel(accel: string): string {
-  return accel.split('+').map((p) => (p === 'CommandOrControl' ? 'Ctrl' : p === 'Up' ? '↑' : p === 'Down' ? '↓' : p === 'Left' ? '←' : p === 'Right' ? '→' : p.startsWith('num') ? `Num ${p.slice(3)}` : p)).join('+')
+  return accel.split('+').map((p) => (p === 'CommandOrControl' ? 'Ctrl' : p === 'Space' ? 'Espaço' : p === 'Up' ? '↑' : p === 'Down' ? '↓' : p === 'Left' ? '←' : p === 'Right' ? '→' : p.startsWith('num') ? `Num ${p.slice(3)}` : p)).join('+')
 }
 
 export interface KeyLike { key: string; code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey?: boolean }
