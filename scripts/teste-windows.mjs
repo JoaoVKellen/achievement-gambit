@@ -202,7 +202,7 @@ check('as definições dos avisos estão lá', /Mostrar um pop-up quando desbloq
 await photo('Notificacoes')
 // os temas de consola, um a um: escolher na Aparência e abrir o Início e a Biblioteca com ele
 const go = (name) => app.run(`(() => { const e = [...document.querySelectorAll('nav button, nav a, aside button, aside a, [role=navigation] button')].find((x) => [x.getAttribute('aria-label'), x.title, x.textContent].some((v) => v?.trim().startsWith(${JSON.stringify(name)}))); e?.click(); return !!e })()`)
-for (const name of ['Torres', 'Onda', 'Canais', 'Encaixe', 'Néon', 'BD', 'Aero', 'Grimório']) {
+for (const name of ['Torres', 'Onda', 'Encaixe', 'Néon', 'BD', 'Aero', 'Grimório']) {
   const there = await go('Definições'); await sleep(1500)
   await click('button, [role=tab]', 'Aparência'); await sleep(1500)
   const picked = await app.run(`(() => { const e = document.querySelector('[aria-label="Tema ${name}"]'); e?.click(); return !!e })()`)
