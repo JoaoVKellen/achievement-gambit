@@ -3,14 +3,14 @@ import { createPortal } from 'react-dom'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
   ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, DIMS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, OPTIONS, PALETTE_NAMES, SOFTS, WALLPAPERS,
-  activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isPalco, isScene, isWallpaper, optsOf, skinTint, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
+  activePalette, applyTheme, applyThemeCode, bootLook, isConsole, isPalco, isScene, isWallpaper, optsOf, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { DARK_TONES, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
 import { FONT_STACKS, appIconUrl } from '../appStyle'
 import { Backdrop, sceneUrl } from '../components/Backdrop'
 import { MiniApp } from '../components/MiniApp'
-import { Boot } from '../consolas/Boot'
+import { Boot } from '../arranque/Boot'
 import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel'
 import { Dropdown, Row, Rows, Switch, rowButton } from '../components/SettingRows'
 import { isLowMenu, isRightMenu, isTopMenu } from '../components/SkinMenu'
@@ -489,21 +489,18 @@ function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
   const set = setter({ appearance, change })
   const labels = appearance.platformLabels ?? 'nome'
   const [libView, setLibView] = useState(readLibraryView)
-  const skin = activeSkin(appearance)
   const [boot, setBoot] = useState(false)
   return (
     <>
       <SectionTitle>O teu Início, por peças</SectionTitle>
       <Rows><HomeOrder value={s.home} onChange={(home) => set({ home })} /></Rows>
-      {boot && isConsole(skin) && createPortal(<Boot kind={skin} name={null} tint={skinTint(appearance)} onDone={() => setBoot(false)} />, document.body)}
-      {isConsole(skin) && (
-        <Rows>
-          <Row title="Arranque do tema" help="Uma entrada curta com o logótipo quando abres a janela. Um clique ou um botão do comando salta-a.">
-            <button type="button" onClick={() => setBoot(true)} style={rowButton(t)}>Ver</button>
-            <Switch label="Arranque do tema" checked={s.boot} onChange={() => set({ boot: !s.boot })} />
-          </Row>
-        </Rows>
-      )}
+      {boot && createPortal(<Boot look={bootLook(appearance)} name={null} onDone={() => setBoot(false)} />, document.body)}
+      <Rows>
+        <Row title="Arranque do tema" help="Uma entrada curta com o logótipo quando abres a janela, diferente em cada tema. Um clique ou um botão do comando salta-a.">
+          <button type="button" onClick={() => setBoot(true)} style={rowButton(t)}>Ver</button>
+          <Switch label="Arranque do tema" checked={s.boot} onChange={() => set({ boot: !s.boot })} />
+        </Row>
+      </Rows>
       <SectionTitle>Biblioteca</SectionTitle>
       <Rows>
         <Row title="Jogos na Biblioteca" help="A imagem de cada jogo. Em Disco, as consolas de cartucho aparecem como cartucho.">

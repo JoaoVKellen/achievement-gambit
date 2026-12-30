@@ -7,11 +7,14 @@ export type Draw = (c: CanvasRenderingContext2D, w: number, h: number, t: number
 /** um ecrã a 150% ou a 200% não precisa de mais píxeis do que isto para uma cena em movimento */
 const MAX_DPR = 1.5
 
+/** O segundo da cena em que as novas começam. O arranque de um tema deixa aqui o dele, para o fundo da app continuar o mesmo movimento. */
+export const sceneClock = { current: 6 }
+
 /**
  * Uma cena desenhada em direto. Pára com um jogo aberto, com a janela escondida ou com "reduzir movimento"
  * (fica o último fotograma), e não passa de `fps` desenhos por segundo.
  */
-export function LiveCanvas({ draw, fps = 30, start = 6, className, style }: { draw: Draw; fps?: number; start?: number; className?: string; style?: CSSProperties }): JSX.Element {
+export function LiveCanvas({ draw, fps = 30, start = sceneClock.current, className, style }: { draw: Draw; fps?: number; start?: number; className?: string; style?: CSSProperties }): JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   const moves = useMotion()
   // o relógio da cena continua onde ficou: ao voltar de um jogo não há saltos

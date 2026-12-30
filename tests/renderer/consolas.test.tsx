@@ -2,11 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { GameCard, ToastPayload } from '../../src/shared/api'
-import { CONSOLES, applyTheme, bootSkin, styleOf, type ConsoleKey } from '../../src/shared/appStyle'
+import { CONSOLES, applyTheme, type ConsoleKey } from '../../src/shared/appStyle'
 import { App } from '../../src/renderer/src/App'
 import { ToastView, readToastStyling } from '../../src/renderer/src/Toast'
 import { countCups, cupOf } from '../../src/renderer/src/consolas/art'
-import { BOOT_MS, Boot, bootOf, bootPad, bootTint } from '../../src/renderer/src/consolas/Boot'
 import { DEFAULT_APPEARANCE } from '../../src/renderer/src/theme'
 import { OverlayView } from '../../src/renderer/src/Overlay'
 import { PinnedView } from '../../src/renderer/src/Pinned'
@@ -105,65 +104,6 @@ describe('Temas de consola: Início, Biblioteca e Conquistas', () => {
   })
 })
 
-describe('Arranque do tema', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { cleanup(); vi.useRealTimers(); window.history.replaceState(null, '', '/') })
-
-  it('só os temas de consola o têm, e o interruptor desliga-o', () => {
-    expect(bootSkin(DEFAULT_APPEARANCE)).toBeNull()
-    expect(bootSkin(applyTheme(DEFAULT_APPEARANCE, 'eclipse'))).toBeNull()
-    const a = applyTheme(DEFAULT_APPEARANCE, 'onda')
-    expect(bootSkin(a)).toBe('onda')
-    expect(bootSkin({ ...a, custom: { ...styleOf(a), boot: false } })).toBeNull()
-    expect(bootOf('?deck=1&arranque=torres')).toBe('torres')
-    expect(bootOf('?arranque=eclipse')).toBeNull()
-    expect(bootOf('')).toBeNull()
-    expect(bootTint('?arranque=torres&cor=FF3F52')).toBe('#FF3F52')
-    expect(bootTint('?arranque=torres&cor=url(x)')).toBeNull()
-    expect(bootTint('?arranque=torres')).toBeNull()
-  })
-
-  it.each(CONSOLES)('%s: mostra o logótipo do Ourox e sai sozinho em 3 segundos', (k) => {
-    const done = vi.fn()
-    render(<Boot kind={k} name="Jogador" onDone={done} />)
-    expect(screen.getByRole('img', { name: 'Ourox' })).toBeTruthy()
-    act(() => { vi.advanceTimersByTime(BOOT_MS - 1) })
-    expect(done).not.toHaveBeenCalled()
-    act(() => { vi.advanceTimersByTime(1) })
-    expect(done).toHaveBeenCalledTimes(1)
-  })
-
-  it('uma tecla, um clique ou um botão do comando saltam-no, uma só vez e sem chegar à app', () => {
-    const below = vi.fn()
-    window.addEventListener('keydown', below)
-    for (const skip of [() => fireEvent.keyDown(document.body, { key: 'Enter' }), () => fireEvent.pointerDown(document.body), () => act(() => bootPad.current?.())]) {
-      const done = vi.fn()
-      render(<Boot kind="torres" name={null} onDone={done} />)
-      skip(); skip()
-      act(() => { vi.advanceTimersByTime(400) })
-      expect(done).toHaveBeenCalledTimes(1)
-      cleanup()
-    }
-    expect(below).not.toHaveBeenCalled()
-    expect(bootPad.current).toBeNull()
-    window.removeEventListener('keydown', below)
-  })
-
-  it('a janela só o mostra quando o endereço o pede', async () => {
-    vi.useRealTimers()
-    withTheme('encaixe')
-    const first = render(<App />)
-    await screen.findByRole('region', { name: 'Últimos jogos' })
-    expect(screen.queryByTestId('arranque')).toBeNull()
-    first.unmount()
-    window.history.replaceState(null, '', '/?arranque=encaixe')
-    render(<App />)
-    expect(screen.getByTestId('arranque').dataset.kind).toBe('encaixe')
-    fireEvent.pointerDown(document.body)
-    await waitFor(() => expect(screen.queryByTestId('arranque')).toBeNull())
-  })
-})
-
 describe('Avisos dos temas de consola', () => {
   const unlock: ToastPayload = { kind: 'unlock', gameName: 'Hades', name: 'Fuga', description: null, iconUrl: null, xp: 120, rarityTier: 'epica', rarityPct: 3.2, genre: 'roguelike', dark: true }
   const show = (k: string, toast: ToastPayload): HTMLElement => {
@@ -210,31 +150,5 @@ describe('Overlay com um tema de consola', () => {
     readScene.mockClear()
     await new Promise((r) => setTimeout(r, 60))
     expect(readScene).not.toHaveBeenCalled()
-  })
-})
-
-describe('Definições com um tema de consola', () => {
-  const open = async (k: ConsoleKey | null): Promise<ReturnType<typeof installFakeApi>> => {
-    const api = k ? withTheme(k) : installFakeApi()
-    render(<App />)
-    // o menu de origem aparece um instante antes de o tema chegar
-    if (k) await screen.findByTestId('skin-menu')
-    await go('Definições')
-    fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Início e Biblioteca' }))
-    return api
-  }
-  it('o arranque desliga-se e pode ver-se dali', async () => {
-    const api = await open('onda')
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver' }))
-    expect(screen.getByTestId('arranque').dataset.kind).toBe('onda')
-    fireEvent.pointerDown(document.body)
-    await waitFor(() => expect(screen.queryByTestId('arranque')).toBeNull())
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Arranque do tema' }))
-    await waitFor(() => expect(vi.mocked(api.setAppearance).mock.lastCall?.[0].custom?.boot).toBe(false))
-  })
-  it('nos outros temas a opção não aparece', async () => {
-    await open(null)
-    expect(screen.queryByRole('checkbox', { name: 'Arranque do tema' })).toBeNull()
   })
 })

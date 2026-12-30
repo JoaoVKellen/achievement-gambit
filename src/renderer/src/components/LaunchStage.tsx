@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ActivityView } from '../../../shared/api'
-import { solidFor } from '../theme'
+import { solidFor, useTheme } from '../theme'
 import { clipFrom, type OriginRect } from '../origin'
 import type { PadEvent } from '../gamepad'
 import { calm } from './motion'
 import { isConsole } from '../../../shared/appStyle'
-import { art as themeArt } from '../consolas/art'
+import { LiveCanvas } from '../cenas/LiveCanvas'
+import { rgb } from '../cenas/cor'
+import { towers } from '../cenas/torres'
 import { STAGE_CSS } from '../consolas/cssPartida'
 import { useSkin } from '../appStyle'
 import { NoteLine } from './GameNote'
@@ -35,6 +37,9 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
   // nos temas de consola o jogo abre à maneira de cada um; na Onda é a imagem a crescer, como sempre
   const skin = useSkin()
   const kind = isConsole(skin) && skin !== 'onda' ? skin : null
+  // a cidade do fundo, a passar mais depressa enquanto o jogo não abre
+  const { duo } = useTheme()
+  const city = useMemo(() => towers(3, 1, rgb(duo)), [duo])
 
   useLayoutEffect(() => {
     if (!origin || calm() || kind) return
@@ -75,7 +80,7 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
       style={{ position: 'fixed', inset: 0, zIndex: 90, overflow: 'hidden', background: solidFor(gameId), color: '#FFFFFF', cursor: 'default' }}
     >
       {kind && <style>{STAGE_CSS}</style>}
-      {kind === 'torres' && <div className="st-cidade" aria-hidden="true" style={{ backgroundImage: `url("${themeArt('fd-torres')}")` }}><i /></div>}
+      {kind === 'torres' && <div className="st-cidade" aria-hidden="true"><LiveCanvas draw={city} /></div>}
       {art && kind === 'encaixe' && <img src={art} alt="" className="st-desfocado" />}
       {art && <img key={art} src={art} alt="" onError={() => setBad((n) => n + 1)} className={kind ? 'st-arte' : 'ag-stage-art'} style={kind ? undefined : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       {!kind && bad === 0 && <Sharper key={gameId} appId={steamAppId} kind="hero" className="ag-stage-art" />}

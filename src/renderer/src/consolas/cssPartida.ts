@@ -2,9 +2,7 @@
 export const STAGE_CSS = `
 .ag-stage[class*=st-]{font-family:var(--ag-body)}
 .ag-stage.st-torres{background:#02040C!important}
-.st-cidade>i{position:absolute;inset:0;background:var(--ag-duo);mix-blend-mode:color}
-[data-o1=azul] .st-cidade>i{display:none}
-.st-cidade{isolation:isolate;position:absolute;inset:0;background:center bottom/cover no-repeat;opacity:.55;-webkit-mask:linear-gradient(#000 45%,rgba(0,0,0,.18) 80%);mask:linear-gradient(#000 45%,rgba(0,0,0,.18) 80%)}
+.st-cidade{position:absolute;inset:0;opacity:.7;-webkit-mask:linear-gradient(#000 45%,rgba(0,0,0,.18) 80%);mask:linear-gradient(#000 45%,rgba(0,0,0,.18) 80%)}
 .st-torres .st-arte{position:absolute;left:50%;top:38%;width:min(46vh,34vw);height:min(46vh,34vw);margin:calc(min(46vh,34vw)/-2);border-radius:50%;object-fit:cover;box-sizing:border-box;border:4px solid var(--ag-bright);-webkit-mask:radial-gradient(circle,transparent 11%,#000 11.6%);mask:radial-gradient(circle,transparent 11%,#000 11.6%);filter:drop-shadow(0 0 26px var(--ag-duo));animation:stEntra .9s cubic-bezier(.3,1.25,.5,1) both,stRoda 2.6s linear .75s infinite}
 @keyframes stEntra{from{opacity:0;translate:0 -90vh}}
 @keyframes stRoda{to{transform:rotate(360deg)}}
