@@ -9,6 +9,7 @@ import { StoreGame, type StoreGameOpen, type StoreTab } from './StoreGame'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum, fmtPrice } from '../format'
 import { glass, pane, rad } from '../glass'
+import { Sharper } from '../components/Sharper'
 import { useTheme } from '../theme'
 
 type PromoFilter = 'todas' | 'nao-tens' | 'minimo' | 'ate15'
@@ -131,6 +132,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         />
       )}
+      {!heroFailed && <Sharper key={p.appId} appId={p.appId} kind="hero" />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(8,10,16,0.88) 0%, rgba(8,10,16,0.55) 55%, rgba(8,10,16,0.15) 100%)' }} />
       <div style={{ position: 'relative', flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, padding: '26px 28px', color: '#FFFFFF' }}>
         <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

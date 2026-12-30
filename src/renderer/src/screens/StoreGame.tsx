@@ -8,6 +8,7 @@ import { RarityPill } from '../components/RarityPill'
 import { Empty, Panel, Screen, Segmented } from '../components/ui'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { useAmbientArt } from '../ambient'
+import { Sharper } from '../components/Sharper'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
 
@@ -33,6 +34,7 @@ function Banner({ appId, imageUrl }: { appId: number; imageUrl?: string | null }
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         />
       )}
+      {stage === 0 && <Sharper key={appId} appId={appId} kind="hero" />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.3) 55%, rgba(0,0,0,0.05) 100%)' }} />
     </>
   )

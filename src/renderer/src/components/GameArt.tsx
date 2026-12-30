@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { GameCard } from '../../../shared/api'
 import { CARTRIDGE_SYSTEMS, type LibraryViewKind } from '../../../shared/libraryView'
 import { solidFor } from '../theme'
+import { Sharper } from './Sharper'
 
 const STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
@@ -35,8 +36,8 @@ function useFirstWorking(urls: (string | null)[]): [string | null, () => void] {
   return [list[i] ?? null, () => setI((n) => n + 1)]
 }
 
-/** Capa vertical (2:3). Sem imagem ao alto usa a larga recortada, e sem nenhuma o nome sobre a cor do jogo. */
-export function Cover({ g, style }: { g: GameCard; style?: CSSProperties }): JSX.Element {
+/** Capa vertical (2:3). Sem imagem ao alto usa a larga recortada, e sem nenhuma o nome sobre a cor do jogo. sharp: onde pode aparecer grande. */
+export function Cover({ g, style, sharp }: { g: GameCard; style?: CSSProperties; sharp?: boolean }): JSX.Element {
   const [src, fail] = useFirstWorking([tallArt(g), wideArt(g)])
   return (
     <div style={{ position: 'relative', aspectRatio: '2 / 3', overflow: 'hidden', background: solidFor(g.id), ...style }}>
@@ -47,12 +48,13 @@ export function Cover({ g, style }: { g: GameCard; style?: CSSProperties }): JSX
           {g.name}
         </span>
       )}
+      {sharp && src && <Sharper key={g.id} appId={g.steamAppId} kind="tall" />}
     </div>
   )
 }
 
 function CoverView({ g }: { g: GameCard }): JSX.Element {
-  return <Cover g={g} />
+  return <Cover g={g} sharp />
 }
 
 /** Caixa com lombada e perspetiva; endireita-se um pouco ao passar o cursor (.ag-lift:hover). */
@@ -63,7 +65,7 @@ function BoxView({ g }: { g: GameCard }): JSX.Element {
         <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 26, transformOrigin: 'left center', transform: 'rotateY(90deg)', background: `linear-gradient(to right, rgba(0,0,0,0.35), rgba(0,0,0,0.1)), ${solidFor(g.id)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           <span style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: '#fff', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxHeight: '92%' }}>{g.name}</span>
         </div>
-        <Cover g={g} style={{ borderRadius: rad(4), boxShadow: '12px 16px 26px rgba(0,0,0,0.45)' }} />
+        <Cover g={g} sharp style={{ borderRadius: rad(4), boxShadow: '12px 16px 26px rgba(0,0,0,0.45)' }} />
         <span aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(105deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 35%)', pointerEvents: 'none' }} />
       </div>
     </div>

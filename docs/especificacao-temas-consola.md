@@ -13,6 +13,8 @@ Aprovada pelo João a 30 de dezembro. Torres, Onda, Canais e Encaixe mudam todos
 - Aviso de conquista "Do tema": é o que os quatro temas trazem; nos outros temas é igual a "Ilha".
 - Os fundos param com um jogo aberto ou a janela escondida. Com movimento reduzido ficam parados, com o mesmo aspeto.
 - Imagens novas: menos de 3 MB no total.
+- Definição: os fundos têm 2560 × 1440 e os objetos do Torres cerca de 600 px, para não esticarem num ecrã grande. Uma imagem nova tem de ter pelo menos o tamanho em que aparece a 1080p.
+- Capas e banners da Steam: por cima da imagem normal, `Sharper` pede a versão grande (`_2x`, ou `capsule_616x353`) só quando a normal ficaria esticada mais de 15%. Nem todos os jogos a têm: nesse caso fica a normal.
 
 ## Mapa
 
@@ -20,6 +22,7 @@ Aprovada pelo João a 30 de dezembro. Torres, Onda, Canais e Encaixe mudam todos
 |---|---|
 | Chaves, paletas, código do tema, aviso "Do tema" | `src/shared/appStyle.ts` |
 | Imagens | `src/renderer/src/assets/consolas/`, lidas em `consolas/art.tsx` |
+| Versão grande das imagens da Steam | `components/Sharper.tsx`, usada também na Biblioteca em capas, na página do jogo, na Loja, no Big Picture e ao abrir um jogo |
 | Menus (Anel, Cruzada, Canais, Doca) | `consolas/ConsoleMenu.tsx` |
 | Início, também o do Big Picture | `consolas/ConsoleHome.tsx` |
 | Biblioteca e Conquistas | `consolas/ConsoleLibrary.tsx`, `consolas/ConsoleAchievements.tsx` |

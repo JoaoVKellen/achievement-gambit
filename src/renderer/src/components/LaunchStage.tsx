@@ -8,6 +8,7 @@ import { isConsole } from '../../../shared/appStyle'
 import { art as themeArt } from '../consolas/art'
 import { STAGE_CSS } from '../consolas/cssPartida'
 import { useSkin } from '../appStyle'
+import { Sharper } from './Sharper'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
 
@@ -76,6 +77,7 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
       {kind === 'torres' && <div className="st-cidade" aria-hidden="true" style={{ backgroundImage: `url("${themeArt('fd-torres')}")` }} />}
       {art && kind === 'encaixe' && <img src={art} alt="" className="st-desfocado" />}
       {art && <img key={art} src={art} alt="" onError={() => setBad((n) => n + 1)} className={kind ? 'st-arte' : 'ag-stage-art'} style={kind ? undefined : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      {(!kind || kind === 'canais') && bad === 0 && <Sharper key={gameId} appId={steamAppId} kind="hero" className={kind ? 'st-arte' : 'ag-stage-art'} style={kind ? { width: undefined, height: undefined } : undefined} />}
       {(!kind || kind === 'canais') && <div aria-hidden="true" className="st-veu" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0.15) 100%)' }} />}
       <div className="ag-stage-text" style={{ position: 'absolute', left: 'clamp(28px,5vw,96px)', right: 'clamp(28px,5vw,96px)', bottom: 'clamp(32px,8vh,96px)', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span role="status" style={{ fontSize: 16, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{title}</span>

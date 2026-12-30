@@ -61,7 +61,7 @@ function Shelves(p: Shelf): JSX.Element {
           <div key={row[0].id}>
             {row.map((x) => (
               <button key={x.id} type="button" title={x.name} aria-label={label(p, x)} aria-pressed={x.id === p.g.id} data-out={x.installed ? undefined : ''} onClick={() => p.pick(x.id)}>
-                {x.id === p.g.id ? <Cover g={x} style={{ height: '100%', aspectRatio: 'auto' }} /> : <><i style={{ background: solidFor(x.id) }} /><span>{x.name}</span></>}
+                {x.id === p.g.id ? <Cover g={x} sharp style={{ height: '100%', aspectRatio: 'auto' }} /> : <><i style={{ background: solidFor(x.id) }} /><span>{x.name}</span></>}
               </button>
             ))}
           </div>
@@ -83,7 +83,7 @@ function Strip(p: Shelf): JSX.Element {
     <>
       <div className="cs-tira">
         {games.slice(0, STRIP).map((x) => (
-          <button key={x.id} type="button" className="cs-foco" title={x.name} aria-label={label(p, x)} aria-pressed={x.id === g.id} data-out={x.installed ? undefined : ''} onClick={() => p.pick(x.id)}><Cover g={x} style={{ height: '100%', aspectRatio: 'auto' }} /></button>
+          <button key={x.id} type="button" className="cs-foco" title={x.name} aria-label={label(p, x)} aria-pressed={x.id === g.id} data-out={x.installed ? undefined : ''} onClick={() => p.pick(x.id)}><Cover g={x} sharp style={{ height: '100%', aspectRatio: 'auto' }} /></button>
         ))}
       </div>
       <div className="cs-resumo">
@@ -97,7 +97,7 @@ function Strip(p: Shelf): JSX.Element {
       </div>
       {rest.length > 0 && (
         <div className="cs-quadros" style={{ marginTop: 18 }}>
-          {rest.map((x) => <button key={x.id} type="button" className="cs-foco" aria-label={`Abrir ${x.name}`} data-out={x.installed ? undefined : ''} onClick={() => onOpen(x.id)}><Cover g={x} style={{ aspectRatio: '1' }} /><span>{x.name}</span></button>)}
+          {rest.map((x) => <button key={x.id} type="button" className="cs-foco" aria-label={`Abrir ${x.name}`} data-out={x.installed ? undefined : ''} onClick={() => onOpen(x.id)}><Cover g={x} sharp style={{ aspectRatio: '1' }} /><span>{x.name}</span></button>)}
         </div>
       )}
     </>
@@ -110,7 +110,7 @@ function Cards({ games, onOpen, onPlay }: Shelf): JSX.Element {
     <div className="cs-cartoes">
       {games.map((x) => (
         <article key={x.id}>
-          <button type="button" className="cs-foco" aria-label={`Abrir ${x.name}`} data-out={x.installed ? undefined : ''} onClick={() => onOpen(x.id)}><Cover g={x} style={{ aspectRatio: '1 / 1.12' }} /></button>
+          <button type="button" className="cs-foco" aria-label={`Abrir ${x.name}`} data-out={x.installed ? undefined : ''} onClick={() => onOpen(x.id)}><Cover g={x} sharp style={{ aspectRatio: '1 / 1.12' }} /></button>
           <strong title={x.name}>{x.name}</strong>
           <small>{[fmtHours(x.hoursPlayed), gamePct(x) !== null ? `${gamePct(x)}%` : null].filter(Boolean).join(', ')}</small>
           <PlayButton size="sm" wide label={actionLabel(x)} onClick={() => onPlay(x)} />
@@ -125,7 +125,7 @@ function Squares(p: Shelf): JSX.Element {
   return (
     <>
       <div className="cs-quadros">
-        {p.games.map((x) => <button key={x.id} type="button" className="cs-foco" aria-label={label(p, x)} aria-pressed={x.id === p.g.id} data-out={x.installed ? undefined : ''} onClick={() => p.pick(x.id)}><Cover g={x} style={{ aspectRatio: '1' }} /><span>{x.name}</span></button>)}
+        {p.games.map((x) => <button key={x.id} type="button" className="cs-foco" aria-label={label(p, x)} aria-pressed={x.id === p.g.id} data-out={x.installed ? undefined : ''} onClick={() => p.pick(x.id)}><Cover g={x} sharp style={{ aspectRatio: '1' }} /><span>{x.name}</span></button>)}
       </div>
       <Bar {...p} />
     </>

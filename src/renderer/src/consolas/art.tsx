@@ -20,7 +20,7 @@ export function GameObject({ g, style }: { g: GameCard; style?: CSSProperties })
   const src = g.genre ? art(`ob-${g.genre}`) : null
   return src
     ? <img className="cs-obj" src={src} alt="" data-genre={g.genre} style={style} />
-    : <span className="cs-obj cs-caixa" style={style}><Cover g={g} /></span>
+    : <span className="cs-obj cs-caixa" style={style}><Cover g={g} sharp /></span>
 }
 
 /** "Steam, 112 h, 34 de 40 conquistas"; no jogo que se abriu noutro aparelho, também onde foi. */
@@ -56,5 +56,5 @@ export function Logo({ size, color, glow }: { size: number; color: string; glow?
 /** A caixa aberta com o disco a rodar (página do jogo no tema Torres). */
 export function OpenCase({ game: g }: { game: GameCard }): JSX.Element {
   const src = heroArt(g)
-  return <div className="cs-disco" aria-hidden="true"><i style={{ '--cs-capa': src ? `url("${src}")` : 'linear-gradient(#26345C,#0C1738)' } as CSSProperties} /><span><Cover g={g} /></span></div>
+  return <div className="cs-disco" aria-hidden="true"><i style={{ '--cs-capa': src ? `url("${src}")` : 'linear-gradient(#26345C,#0C1738)' } as CSSProperties} /><span><Cover g={g} sharp /></span></div>
 }

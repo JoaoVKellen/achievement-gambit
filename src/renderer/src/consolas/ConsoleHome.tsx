@@ -6,6 +6,7 @@ import { useMotion } from '../components/Cosmetics'
 import { PlayButton } from '../components/PlayButton'
 import { ProgressBar } from '../components/ProgressBar'
 import { Cover } from '../components/GameArt'
+import { Sharper } from '../components/Sharper'
 import type { ScreenName } from '../components/Sidebar'
 import { TITLE_BAR_HEIGHT } from '../components/TitleBar'
 import { actionLabel } from '../launch'
@@ -96,7 +97,7 @@ function Onda(p: Part): JSX.Element {
         ))}
       </div>
       <div className="cs-grande">
-        <div className="cs-grande-img" key={g.id} data-game-art={g.id} style={{ background: solidFor(g.id) }}>{big && <Picture src={big} />}</div>
+        <div className="cs-grande-img" key={g.id} data-game-art={g.id} style={{ background: solidFor(g.id) }}>{big && <Picture src={big} />}<Sharper appId={g.steamAppId} kind="hero" /></div>
         <h2>{g.name}</h2>
         {pct !== null && <div className="cs-pct"><ProgressBar value={g.achievementsUnlocked} max={g.achievementsTotal} /><span>{pct}%</span></div>}
         <Actions {...p} />
@@ -114,7 +115,7 @@ function Canais({ games, elsewhere, at, onOpen, onNavigate }: Part): JSX.Element
     <div className="cs-canais-grelha">
       {shown.map((g, i) => (
         <button key={g.id} type="button" data-game-art={g.id} data-on={!onNavigate && i === at ? '' : undefined} aria-label={`Abrir ${g.name}`} title={gameLine(g, elsewhere)} onClick={() => onOpen(g.id)} style={{ background: solidFor(g.id) }}>
-          {wideArt(g) && <Picture src={wideArt(g) as string} />}<b>{g.name}</b>
+          {wideArt(g) && <Picture src={wideArt(g) as string} />}<Sharper appId={g.steamAppId} kind="wide" /><b>{g.name}</b>
         </button>
       ))}
       {rooms.map(([k, name]) => <button key={k} type="button" className="sala" onClick={() => onNavigate?.(k)}><img src={screenArt('cn', k) ?? ''} alt="" /><b>{name}</b></button>)}
@@ -138,7 +139,7 @@ function Encaixe(p: Part): JSX.Element {
       <h2>{g.name}</h2>
       <div className="cs-fila ag-scroll">
         {games.map((x, i) => (
-          <button key={x.id} type="button" data-game-art={x.id} aria-current={i === at || undefined} aria-label={nameFor(p, i)} onClick={pickOrOpen(p, i)} ref={i === at ? keepInSight : undefined}><Cover g={x} style={{ height: '100%', aspectRatio: 'auto' }} /></button>
+          <button key={x.id} type="button" data-game-art={x.id} aria-current={i === at || undefined} aria-label={nameFor(p, i)} onClick={pickOrOpen(p, i)} ref={i === at ? keepInSight : undefined}><Cover g={x} sharp style={{ height: '100%', aspectRatio: 'auto' }} /></button>
         ))}
         {onNavigate && <button type="button" className="todos" onClick={() => onNavigate('library')}><i aria-hidden="true" />Todos os jogos</button>}
       </div>

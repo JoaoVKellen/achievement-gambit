@@ -18,6 +18,7 @@ import type { PadEvent } from '../gamepad'
 import { BpProfileEditor } from './BpProfileEditor'
 import { BpDevices } from './BpDevices'
 import { BpSettings, useBpSettings } from './BpSettings'
+import { Sharper, type SteamImageKind } from '../components/Sharper'
 
 /**
  * Modo Big Picture (0.12.0, proposta v8 do canvas): ecrã inteiro para a TV, tudo pelo comando.
@@ -103,23 +104,24 @@ function Shoulder({ label }: { label: string }): JSX.Element {
   return <span aria-hidden="true" style={{ minWidth: 44, height: 30, padding: '0 8px', boxSizing: 'border-box', borderRadius: 9, border: '2px solid rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, color: 'rgba(255,255,255,0.8)' }}>{label}</span>
 }
 
-function Art({ src, id, pos = 'center', style }: { src: string | null; id: number; pos?: string; style?: CSSProperties }): JSX.Element {
+function Art({ src, id, pos = 'center', style, appId = null, kind = 'wide' }: { src: string | null; id: number; pos?: string; style?: CSSProperties; appId?: number | null; kind?: SteamImageKind }): JSX.Element {
   const [bad, setBad] = useState(false)
   useEffect(() => setBad(false), [src])
   if (!src || bad) return <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: solidFor(id), ...style }} />
-  return <img src={src} alt="" onError={() => setBad(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos, display: 'block', ...style }} />
+  const look = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos, display: 'block', ...style } as const
+  return <><img src={src} alt="" onError={() => setBad(true)} style={look} />{appId !== null && <Sharper key={appId} appId={appId} kind={kind} style={look} />}</>
 }
 
 const BG_FADE_MS = 800
 
 /** Fundo do Big Picture: a arte do jogo em foco aparece por cima da anterior, nítida ou desfocada. */
-function Backdrop({ src, id, sharp }: { src: string | null; id: number | null; sharp: boolean }): JSX.Element {
+function Backdrop({ src, id, appId, sharp }: { src: string | null; id: number | null; appId: number | null; sharp: boolean }): JSX.Element {
   const { shown, under } = useFade(src, BG_FADE_MS)
   const look = { position: 'absolute', inset: 0, filter: sharp ? 'none' : 'blur(50px) saturate(150%)', transform: sharp ? 'none' : 'scale(1.15)' } as const
   return (
     <>
       {under && <div key={under} data-testid="bp-bg-old" style={look}><Art src={under} id={0} /></div>}
-      {id !== null && <div key={src ?? 'none'} data-testid="bp-bg" className="bp-bg" style={{ ...look, opacity: shown ? 1 : 0 }}><Art src={src} id={id} /></div>}
+      {id !== null && <div key={src ?? 'none'} data-testid="bp-bg" className="bp-bg" style={{ ...look, opacity: shown ? 1 : 0 }}><Art src={src} id={id} appId={sharp ? appId : null} kind="hero" /></div>}
     </>
   )
 }
@@ -461,7 +463,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
       >
         {/* fundo: arte do jogo em foco */}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -2 }}>
-          <Backdrop src={bgSrc} id={bgGame?.id ?? null} sharp={sharp} />
+          <Backdrop src={bgSrc} id={bgGame?.id ?? null} appId={bgGame?.steamAppId ?? null} sharp={sharp} />
         </div>
         {themedHome && <div data-testid="bp-tema" style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate', background: theme.wall, color: theme.text }}>
           <ThemeBackdrop kind={style.backdrop} skin={themed} />
@@ -506,7 +508,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
                   return (
                     <div key={c.id} style={{ display: 'flex', flexDirection: 'column', gap: 16, width: 260 }}>
                       <button type="button" className="bp-btn bp-fx" aria-label={c.name} {...itemProps(0, i, () => openGame(c.id))} style={{ position: 'relative', width: 260, height: 146, borderRadius: 18, overflow: 'hidden', background: '#1A1C22', ...focusLook(on) }}>
-                        <Art src={tileArt(c)} id={c.id} />
+                        <Art src={tileArt(c)} id={c.id} appId={c.steamAppId} />
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
                       </button>
                       <span className="bp-fx" style={{ fontSize: 20, fontWeight: 600, textAlign: 'center', opacity: on ? 1 : 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
@@ -543,7 +545,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
                     const on = contentOn && tab === 1 && cur === i
                     return (
                       <button key={c.id} type="button" className="bp-btn bp-fx" aria-label={c.name} {...itemProps(1, i, () => openGame(c.id))} style={{ position: 'relative', height: 200, borderRadius: 22, overflow: 'hidden', background: '#1A1C22', color: '#fff', ...focusLook(on) }}>
-                        <Art src={tileArt(c)} id={c.id} />
+                        <Art src={tileArt(c)} id={c.id} appId={c.steamAppId} />
                         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0) 60%)' }} />
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
                         <div style={{ position: 'absolute', left: 20, right: 20, bottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 }}>
@@ -595,7 +597,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
                     const on = contentOn && cur === i + 1
                     return (
                       <button key={c.id} type="button" className="bp-btn bp-fx" aria-label={c.name} {...itemProps(PROFILE_TAB, i + 1, () => openGame(c.id))} style={{ position: 'relative', width: 480, height: 250, borderRadius: 24, overflow: 'hidden', background: '#1A1C22', color: '#fff', ...focusLook(on) }}>
-                        <Art src={tileArt(c)} id={c.id} />
+                        <Art src={tileArt(c)} id={c.id} appId={c.steamAppId} />
                         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.85) 0%, rgba(8,9,12,0) 55%)' }} />
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
                         <span style={{ position: 'absolute', left: 24, right: 24, bottom: 20, fontSize: 24, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}{c.achievementsTotal > 0 ? ` · ${pctOf(c)}%` : ''}</span>

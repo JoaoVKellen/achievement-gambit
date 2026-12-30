@@ -17,6 +17,7 @@ import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { useSkin } from '../appStyle'
 import { OpenCase } from '../consolas/art'
+import { Sharper } from '../components/Sharper'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
@@ -57,6 +58,7 @@ function Banner({ game }: { game: GameView }): JSX.Element {
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: base && loaded !== src ? 0 : 1, transition: 'opacity .35s ease' }}
         />
       )}
+      {stage === 0 && <Sharper key={game.id} appId={game.steamAppId} kind="hero" className="ag-faixa" />}
       <div className="ag-faixa-veu" aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
     </>
   )
