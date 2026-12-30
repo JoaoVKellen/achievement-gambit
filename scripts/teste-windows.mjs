@@ -1,6 +1,6 @@
 // Temporário: o que o Ourox põe no Windows entra, funciona e sai.
 import { spawn, execFileSync, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 const [oldSetup, newSetup] = process.argv.slice(2)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -50,7 +50,8 @@ async function open(exe, extra = []) {
 }
 
 mkdirSync(`D:\\Games\\${NAME}`, { recursive: true })
-copyFileSync('C:\\Windows\\System32\\charmap.exe', `D:\\Games\\${NAME}\\${NAME}.exe`)
+ps(`Add-Type -TypeDefinition 'class P { static void Main() { System.Threading.Thread.Sleep(600000); } }' -OutputAssembly 'D:\\Games\\${NAME}\\${NAME}.exe' -OutputType WindowsApplication`)
+check('jogo de teste feito', existsSync(`D:\\Games\\${NAME}\\${NAME}.exe`))
 
 console.log('\n== Versão pública, com o arranque ligado')
 execFileSync(oldSetup, ['/S', '/currentuser'], { stdio: 'inherit' })
@@ -117,7 +118,7 @@ light(0); await sleep(3000)
 check('muda sozinho para o escuro', (await look()).mode === 'escuro', (await look()).mode)
 const photo = async (name) => { const d = await app.send('Page.captureScreenshot', { format: 'jpeg', quality: 60 }); if (d.result?.data) console.log(`FOTO ${name} ${d.result.data}`) }
 const click = (sel, text) => app.run(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim().startsWith(${JSON.stringify(text)}) && x.offsetParent); e?.click(); return !!e })()`)
-await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false })
+await app.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
 for (const label of ['Fixe', 'Fechar', 'Entendido', 'Continuar', 'Agora não', 'Saltar']) if (await click('button', label)) await sleep(1000)
 await click('nav button, nav a, aside button, aside a', 'Definições'); await sleep(1500)
 await photo('definicoes'); check('separador Windows', await click('[role=tab]', 'Windows')); await sleep(1000); await photo('windows')
