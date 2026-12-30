@@ -6,8 +6,11 @@ const COLS = 11
 const ROWS = 17
 type P = [number, number]
 
-/** Voo por cima de um campo de torres de vidro, com luzes a passar entre elas. speed: células por segundo; dim: 0 a 1. */
-export const towers = (speed: number, dim = 1, tint = '63,123,255'): Draw => {
+/**
+ * Voo por cima de um campo de torres de vidro, com luzes a passar entre elas. speed: células por segundo; dim: 0 a 1.
+ * height: 1 à altura de sempre, 0 rente ao topo das torres (o arranque começa lá em baixo).
+ */
+export const towers = (speed: number, dim = 1, tint = '63,123,255', height: () => number = () => 1): Draw => {
   const [R0, G0, B0] = tint.split(',').map(Number)
   /** a cor do tema, mais clara (k > 0) ou mais escura (k < 0) */
   const hue = (k: number): string => [R0, G0, B0].map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))).join(',')
@@ -15,11 +18,12 @@ export const towers = (speed: number, dim = 1, tint = '63,123,255'): Draw => {
   return (c, w, h, t) => {
   const go = t * speed
   const first = Math.floor(go / CELL)
-  const pitch = 0.62, cp = Math.cos(pitch), sp = Math.sin(pitch), f = h * 1.05
+  const up = height()
+  const eye = 6.4 + 6.1 * up, pitch = 0.2 + 0.42 * up, cp = Math.cos(pitch), sp = Math.sin(pitch), f = h * 1.05
   const sway = Math.sin(t * 0.11) * 1.6, turn = Math.sin(t * 0.07) * 0.16, ct = Math.cos(turn), st = Math.sin(turn)
   const at = (x: number, y: number, z: number): P | null => {
     const X = (x - sway) * ct - z * st, Z = (x - sway) * st + z * ct
-    const dy = y - 12.5, zz = Z + 5
+    const dy = y - eye, zz = Z + 5
     const depth = zz * cp - dy * sp
     if (depth < 0.6) return null
     return [w * 0.5 + (X * f) / depth, h * 0.42 - ((dy * cp + zz * sp) * f) / depth]

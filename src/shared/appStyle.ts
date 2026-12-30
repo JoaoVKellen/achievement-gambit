@@ -12,7 +12,7 @@ export type PaletteKey = 'sempre' | 'neon' | 'terminal' | 'bd' | 'cartucho' | 'a
 export type SkinKey = 'terminal' | 'bd' | 'neon' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | ConsoleKey | PalcoKey
 /** Dos temas acima, os que têm um cenário e uma letra só deles, com o mesmo nome. */
 export type SceneKey = 'eclipse' | 'espectro' | 'tarot' | 'novela' | 'aero'
-/** Os inspirados em consolas: mudam todos os ecrãs, têm arranque e aviso próprios (src/renderer/src/consolas). */
+/** Os inspirados em consolas: mudam todos os ecrãs e têm aviso próprio (src/renderer/src/consolas). */
 export type ConsoleKey = 'torres' | 'onda' | 'encaixe'
 /** Os que também são temas do Big Picture (src/renderer/src/palcos). prisma: chama-se Cristal; as três letras de "cripta", que saiu, são as mesmas. */
 export type PalcoKey = 'prisma' | 'cinema' | 'conves'
@@ -52,7 +52,7 @@ export interface AppStyle {
   toast: ToastStyle
   icon: IconKey
   complete: CompleteKey
-  /** o arranque dos temas de consola, ao abrir a janela */
+  /** o arranque do tema, ao abrir a janela */
   boot: boolean
   /** o que se escolheu em cada opção do tema em uso (OPTIONS), pela mesma ordem */
   opts: string[]
@@ -335,13 +335,35 @@ export function activePalette(a: Appearance): Palette | null {
   return p.mode === a.mode ? p : p.alt?.mode === a.mode ? p.alt : null
 }
 
-/** O arranque a mostrar quando a janela abre; null sem um tema de consola ou com o arranque desligado. */
-export function bootSkin(a: Appearance): ConsoleKey | null {
-  const k = activeSkin(a)
-  return isConsole(k) && styleOf(a).boot ? k : null
+/** O que o arranque precisa de saber do tema. A janela abre antes de os dados da app chegarem, por isso isto vai no endereço dela. */
+export interface BootLook {
+  palette: PaletteKey
+  opts: string[]
+  accent: AccentKey
+  mode: ModeChoice
+}
+/** O arranque do tema em uso. Com a lua/sol no modo que o tema não tem, é o do Ourox: são as cores dele que se veem. */
+export function bootLook(a: Appearance): BootLook {
+  const s = styleOf(a)
+  const palette = activePalette(a) ? s.palette : 'sempre'
+  return { palette, opts: palette === s.palette ? optsOf(s) : FIRST_OPTS(palette), accent: s.accent, mode: a.mode }
+}
+/** O pedaço do endereço da janela com o arranque; null com ele desligado. */
+export function bootQuery(a: Appearance): string | null {
+  if (!styleOf(a).boot) return null
+  const l = bootLook(a)
+  return new URLSearchParams({ arranque: l.palette, op: l.opts.join('.'), cor: l.accent, modo: l.mode }).toString()
+}
+/** Lê o que bootQuery escreveu; null sem arranque ou com um tema que não existe. */
+export function readBoot(search: string): BootLook | null {
+  const q = new URLSearchParams(search)
+  const palette = q.get('arranque')
+  if (!has(PALETTE_NAMES, palette)) return null
+  const accent = q.get('cor')
+  return { palette, opts: optsOf({ palette, opts: (q.get('op') ?? '').split('.') }), accent: has(ACCENT_NAMES, accent) ? accent : 'sempre', mode: q.get('modo') === 'claro' ? 'claro' : 'escuro' }
 }
 
-/** A cor viva de um tema de consola, com a opção "Cor" já contada: vai para o arranque, os avisos e o overlay, que abrem fora da janela principal. */
+/** A cor viva de um tema de consola, com a opção "Cor" já contada: vai para os avisos e o overlay, que abrem fora da janela principal. */
 export function skinTint(a: Appearance): string | null {
   return isConsole(activeSkin(a)) ? activePalette(a)?.duo ?? null : null
 }

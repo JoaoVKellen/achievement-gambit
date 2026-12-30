@@ -39,7 +39,7 @@ import { playerFile, type ProgressStep } from './steam/progress'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
-import { activePalette, bootSkin, iconFile, skinTint, styleOf, themeCode, toastLook } from '../shared/appStyle'
+import { activePalette, bootQuery, iconFile, styleOf, themeCode, toastLook } from '../shared/appStyle'
 import { createToaster, toastStyleFor } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
@@ -388,8 +388,8 @@ function createWindow(): BrowserWindow {
     if (isAllowedExternal(url)) void shell.openExternal(url)
   })
   // o arranque do tema só aparece quando se abre o Ourox, nunca quando ele começa sozinho com o Windows
-  const boot = process.argv.includes(STARTUP_FLAG) && !mainWindow ? null : bootSkin(look)
-  const search = [GAME_MODE && 'deck=1', boot && `arranque=${boot}&cor=${(skinTint(look) ?? '').slice(1)}`].filter(Boolean).join('&')
+  const boot = process.argv.includes(STARTUP_FLAG) && !mainWindow ? null : bootQuery(look)
+  const search = [GAME_MODE && 'deck=1', boot].filter(Boolean).join('&')
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?${search}`)
   else win.loadFile(join(__dirname, '../renderer/index.html'), { search })
   return win
