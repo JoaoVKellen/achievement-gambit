@@ -879,7 +879,7 @@ const loginPath = process.env['PORTABLE_EXECUTABLE_FILE'] || process.execPath
 /** o nome que a entrada sempre teve; sem o dizer, o Electron usava o identificador da app na barra de tarefas */
 const LOGIN_NAME = 'electron.app.Ourox'
 const loginItem = {
-  get: (): boolean => (app.getLoginItemSettings({ path: loginPath, args: [STARTUP_FLAG] }).launchItems ?? []).some((i) => i.name === LOGIN_NAME && i.args.includes(STARTUP_FLAG)),
+  get: (): boolean => (app.getLoginItemSettings({ path: loginPath }).launchItems ?? []).some((i) => i.name === LOGIN_NAME),
   set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, name: LOGIN_NAME, path: loginPath, args: [STARTUP_FLAG] })
 }
 /** ícone da barra de tarefas, menu Iniciar e atalhos dos jogos; só na app instalada no Windows */

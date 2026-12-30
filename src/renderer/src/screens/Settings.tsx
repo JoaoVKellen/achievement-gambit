@@ -274,7 +274,7 @@ function SettingsTabs({ tabs, value, onChange, attention }: { tabs: typeof SETTI
             aria-selected={on} aria-controls="settings-panel" tabIndex={on ? 0 : -1} onClick={() => onChange(x.key)} className="ag-chip"
             {...(warn ? { 'aria-description': 'Precisa de atenção' } : {})}
             style={{
-              position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 16px', border: 0, borderRadius: rad(12),
+              position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: '0 12px', border: 0, borderRadius: rad(12),
               background: 'transparent', color: on ? t.onAccent : t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
             }}
           >
