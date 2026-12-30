@@ -168,6 +168,8 @@ export function Friends({ openId = null }: { openId?: string | null } = {}): JSX
   if (friend && open?.kind === 'perfil' && view.status === 'ligado') {
     return <FriendProfileScreen friend={friend} onBack={() => setOpen(null)} onChat={(text) => setOpen({ kind: 'chat', id: friend.id, text })} />
   }
+  // um link para o perfil de alguém: só se veem os dos amigos
+  const stranger = openId !== null && open?.id === openId && view.friends.length > 0 && !friend
   const groups: [string, FriendView[]][] = [
     ['A jogar no Ourox', view.friends.filter((f) => f.playing)],
     ['Online', view.friends.filter((f) => !f.playing && f.status !== 'offline')],
@@ -184,6 +186,7 @@ export function Friends({ openId = null }: { openId?: string | null } = {}): JSX
       ) : (
         <>
           {friend && open?.kind === 'chat' && <Chat key={friend.id} friend={friend} initialText={open.text} onClose={() => setOpen(null)} />}
+          {stranger && <p role="status" style={{ margin: 0, fontSize: 14, color: t.text }}>Este perfil só abre a amigos, e vocês ainda não são amigos no Discord.</p>}
           {view.friends.length === 0 && <Empty>Ainda não tens amigos no Discord.</Empty>}
           {groups.filter(([, list]) => list.length > 0).map(([title, list]) => (
             <section key={title} aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

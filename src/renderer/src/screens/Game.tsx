@@ -9,6 +9,7 @@ import { PlayButton } from '../components/PlayButton'
 import { useGrowing } from '../components/growing'
 import { Dropdown } from '../components/SettingRows'
 import { NativeOptions } from '../components/NativeOptions'
+import { CopyLink } from '../components/CopyLink'
 import { GameShortcuts } from '../components/GameShortcuts'
 import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
@@ -213,6 +214,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               Ver no SteamDB
             </a>
           )}
+          <CopyLink gameId={game.id} style={BANNER_BUTTON} />
         </div>
         {coverNote && <p role="alert" style={{ position: 'relative', margin: 0, fontSize: 13, color: '#FFFFFF' }}>{coverNote}</p>}
         {game.chosenPlatform && choices.length > 1 && (

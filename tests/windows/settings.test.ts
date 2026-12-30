@@ -11,13 +11,13 @@ beforeEach(() => { db = openDatabase(':memory:') })
 
 describe('opções do Windows', () => {
   it('de origem: recentes e progresso ligados, o que muda o aspeto ou o arranque desligado', () => {
-    expect(readWindows(db)).toEqual({ recent: true, progress: true, startMenu: 'nenhum', theme: false, accent: false, bigPicture: false })
+    expect(readWindows(db)).toEqual({ recent: true, progress: true, startMenu: 'nenhum', theme: false, accent: false, bigPicture: false, links: true, quick: true, quickHotkey: 'CommandOrControl+Shift+Space' })
   })
   it('guarda só o que mudou e recusa valores estranhos', () => {
     saveWindows(db, { recent: false })
     saveWindows(db, { startMenu: 'todos' })
     expect(readWindows(db)).toEqual({ ...DEFAULT_WINDOWS, recent: false, startMenu: 'todos' })
-    for (const bad of [null, { recent: 'sim' }, { startMenu: 'x' }, { outra: true }]) expect(() => saveWindows(db, bad as never)).toThrow()
+    for (const bad of [null, { recent: 'sim' }, { startMenu: 'x' }, { outra: true }, { quickHotkey: 'A' }]) expect(() => saveWindows(db, bad as never)).toThrow()
     repo.setSyncState(db, 'windows_settings', '{estragado')
     expect(readWindows(db)).toEqual(DEFAULT_WINDOWS)
   })

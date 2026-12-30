@@ -1,5 +1,6 @@
 import type { Db } from '../db/database'
 import * as repo from '../db/repo'
+import { normalizeHotkey } from '../../shared/hotkey'
 import { DEFAULT_WINDOWS, START_MENU_CHOICES, type WindowsSettings } from '../../shared/windows'
 
 const KEY = 'windows_settings'
@@ -8,7 +9,7 @@ const GAMES_KEY = 'windows_start_games'
 const LOOK_KEY = 'windows_look'
 
 const valid = (k: string, v: unknown): boolean =>
-  k === 'startMenu' ? START_MENU_CHOICES.includes(v as never) : k in DEFAULT_WINDOWS && typeof v === 'boolean'
+  k === 'quickHotkey' ? normalizeHotkey(v) === v : k === 'startMenu' ? START_MENU_CHOICES.includes(v as never) : k in DEFAULT_WINDOWS && typeof v === 'boolean'
 
 function json(db: Db, key: string): unknown {
   try {

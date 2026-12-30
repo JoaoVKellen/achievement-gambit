@@ -912,6 +912,29 @@ describe('Definições › Windows', () => {
     expect(await hh.getInStartMenu(gameId)).toBe('todos')
     await expect(hh.setInStartMenu(9999, true)).rejects.toThrow()
   })
+  it('as teclas da procura rápida não podem ser as do overlay nem as do chat, nem ao contrário', async () => {
+    let free = true
+    const hh = createHandlers({ ...deps, windows: { changed: () => undefined, desktop: async () => true, setQuickHotkey: () => free, quickTaken: () => !free } })
+    const s = await hh.getSettings()
+    const mine = s.windows!.quickHotkey
+    expect(await hh.setQuickHotkey(s.overlayHotkey)).toEqual({ ok: false, hotkey: mine })
+    expect(await hh.setQuickHotkey(s.overlayLayout.chatHotkey)).toEqual({ ok: false, hotkey: mine })
+    expect((await hh.setOverlayHotkey(mine)).ok).toBe(false)
+    expect((await hh.setChatHotkey(mine)).ok).toBe(false)
+    expect(await hh.setQuickHotkey('Alt+Q')).toEqual({ ok: true, hotkey: 'Alt+Q' })
+    free = false
+    expect(await hh.setQuickHotkey('Alt+W')).toEqual({ ok: false, hotkey: 'Alt+Q' })
+    expect((await hh.getSettings()).quickTaken).toBe(true)
+    await expect(hh.setQuickHotkey('A')).rejects.toThrow()
+  })
+  it('link para mandar: um jogo da Steam ou o meu perfil; sem número na Steam não há', async () => {
+    expect(await h.getShareLink({ gameId })).toBe('https://ourox.jgvkrs.workers.dev/abrir/#jogo/374320')
+    const other = repo.upsertGame(db, { name: 'Sem loja', coverUrl: null, preferredPlatform: 'native', exePath: null, installed: true })
+    expect(await h.getShareLink({ gameId: other })).toBeNull()
+    expect(await h.getShareLink('perfil')).toBeNull()
+    const hh = createHandlers({ ...deps, discord: { view: () => ({ me: { id: '123456789012345678' } }) } as never })
+    expect(await hh.getShareLink('perfil')).toBe('https://ourox.jgvkrs.workers.dev/abrir/#perfil/123456789012345678')
+  })
   it('atalho no ambiente de trabalho', async () => {
     expect(await win().createDesktopShortcut(gameId)).toBe(true)
     expect(calls).toEqual([gameId])

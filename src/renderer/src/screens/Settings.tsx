@@ -99,7 +99,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
           </>
         )}
 
-        {tab === 'windows' && data.windows && <WindowsSection value={data.windows} appearance={appearance} canStart={data.openAtLogin !== null} />}
+        {tab === 'windows' && data.windows && <WindowsSection value={data.windows} quickTaken={!!data.quickTaken} appearance={appearance} canStart={data.openAtLogin !== null} />}
 
         {tab === 'aparencia' && (
           <AppStyleSettings appearance={appearance} change={change} />

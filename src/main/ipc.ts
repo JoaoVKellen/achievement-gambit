@@ -145,6 +145,8 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
+import { appLink, parseAppLink, webLink } from '../shared/links'
+import { PROFILE_SERVER_URL } from './discord/config'
 import { APP_ICONS, OPTIONS, isPalco, activeSkin, skinTint, styleOf, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, upgradeAppearance, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
@@ -223,6 +225,11 @@ export interface IpcDeps {
     changed(): void
     /** cria o atalho de um jogo no ambiente de trabalho */
     desktop(gameId: number): Promise<boolean>
+    /** muda as teclas da procura rápida; false se estiverem ocupadas */
+    setQuickHotkey?(accel: string): boolean
+    quickTaken?(): boolean
+    quickOpen?(gameId: number, how: 'jogar' | 'pagina'): void
+    quickClose?(): void
   }
   /** janela do Windows para escolher um ficheiro com estas extensões (sem o ponto) */
   pickFile?(title: string, filterName: string, extensions: string[]): Promise<string | null>
@@ -666,6 +673,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     return playTarget(link, game.exePath)
   }
 
+  const isQuickHotkey = (accel: string): boolean => !!deps.windows && readWindows(db).quick && accel === readWindows(db).quickHotkey
+
   async function runLaunch(
     gameId: unknown,
     platform: Platform | undefined,
@@ -951,7 +960,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setOverlayHotkey(raw) {
       const accel = normalizeHotkey(raw)
       if (!accel) throw new Error('Atalho inválido')
-      if (accel === readOverlayLayout(db).chatHotkey) return { ok: false, hotkey: readOverlayHotkey(db) }
+      if (accel === readOverlayLayout(db).chatHotkey || isQuickHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
       if (deps.overlay?.setHotkey && !deps.overlay.setHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
       repo.setSyncState(db, 'overlay_hotkey', accel)
       deps.onChanged?.()
@@ -981,7 +990,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const accel = normalizeHotkey(raw)
       if (!accel) throw new Error('Atalho inválido')
       const cur = readOverlayLayout(db)
-      if (accel === readOverlayHotkey(db)) return { ok: false, hotkey: cur.chatHotkey }
+      if (accel === readOverlayHotkey(db) || isQuickHotkey(accel)) return { ok: false, hotkey: cur.chatHotkey }
       if (deps.overlay?.setChatHotkey && !deps.overlay.setChatHotkey(accel)) return { ok: false, hotkey: cur.chatHotkey }
       repo.setSyncState(db, OVERLAY_LAYOUT_KEY, JSON.stringify({ ...cur, chatHotkey: accel }))
       deps.onChanged?.()
@@ -1464,7 +1473,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         bigPicture: readBigPicture(db, !!deps.deck),
         closeToTray: readCloseToTray(db),
         openAtLogin: deps.loginItem ? deps.loginItem.get() : null,
-        ...(deps.windows ? { windows: readWindows(db) } : {})
+        ...(deps.windows ? { windows: readWindows(db), quickTaken: deps.windows.quickTaken?.() ?? false } : {})
       }
     },
 
@@ -1715,6 +1724,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setWindows(patch) {
       if (!deps.windows) throw new Error('Indisponível')
+      // as teclas têm de ser registadas primeiro: setQuickHotkey
+      if (patch && 'quickHotkey' in patch) throw new Error('Valor inválido')
       const before = readWindows(db)
       const { bigPicture } = saveWindows(db, patch)
       if (deps.loginItem && bigPicture !== before.bigPicture) {
@@ -1728,6 +1739,27 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
       deps.windows.changed()
       deps.onChanged?.()
+    },
+
+    async setQuickHotkey(raw) {
+      const accel = normalizeHotkey(raw)
+      if (!accel || !deps.windows) throw new Error('Atalho inválido')
+      const now = readWindows(db).quickHotkey
+      if (accel === readOverlayHotkey(db) || accel === readOverlayLayout(db).chatHotkey || deps.windows.setQuickHotkey?.(accel) === false) return { ok: false, hotkey: now }
+      saveWindows(db, { quickHotkey: accel })
+      deps.onChanged?.()
+      return { ok: true, hotkey: accel }
+    },
+    async quickOpen(gameId, how) {
+      deps.windows?.quickOpen?.(requireId(gameId), how === 'jogar' ? 'jogar' : 'pagina')
+    },
+    async quickClose() {
+      deps.windows?.quickClose?.()
+    },
+    async getShareLink(what) {
+      const id = what === 'perfil' ? deps.discord?.view().me?.id : 'appId' in what ? what.appId : repo.steamAppIdOf(db, requireId(what.gameId))
+      const link = id ? parseAppLink(appLink({ kind: what === 'perfil' ? 'perfil' : 'jogo', id: String(id) })) : null
+      return link && PROFILE_SERVER_URL ? webLink(PROFILE_SERVER_URL, link) : null
     },
 
     async getInStartMenu(gameId) {

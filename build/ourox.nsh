@@ -58,6 +58,7 @@
   ${ifNot} ${isUpdated}
     SetShellVarContext current
     RMDir /r "$SMPROGRAMS\Ourox"
+    DeleteRegKey HKCU "Software\Classes\ourox"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.Ourox"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.Ourox"
     ${if} $installMode == "all"

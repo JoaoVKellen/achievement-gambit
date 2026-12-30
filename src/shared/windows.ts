@@ -15,8 +15,15 @@ export interface WindowsSettings {
   accent: boolean
   /** ao ligar o PC, o Ourox abre logo no Big Picture */
   bigPicture: boolean
+  /** o Ourox abre os links que os amigos mandam */
+  links: boolean
+  /** procura rápida por cima de tudo, e as teclas dela */
+  quick: boolean
+  quickHotkey: string
 }
-export const DEFAULT_WINDOWS: WindowsSettings = { recent: true, progress: true, startMenu: 'nenhum', theme: false, accent: false, bigPicture: false }
+/** nunca Ctrl+Alt: num teclado português é o Alt Gr */
+export const DEFAULT_QUICK_HOTKEY = 'CommandOrControl+Shift+Space'
+export const DEFAULT_WINDOWS: WindowsSettings = { recent: true, progress: true, startMenu: 'nenhum', theme: false, accent: false, bigPicture: false, links: true, quick: true, quickHotkey: DEFAULT_QUICK_HOTKEY }
 
 /** Um jogo no menu Iniciar: escolhido, não escolhido, ou lá por estarem todos. */
 export type InStartMenu = 'sim' | 'nao' | 'todos'

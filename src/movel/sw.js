@@ -22,7 +22,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url)
   if (url.origin === location.origin) {
     // os dados cifrados nunca passam pela cache
-    if (url.pathname.startsWith('/v1/')) return
+    // nem a página dos links, que é de quem não tem a app aberta no telemóvel
+    if (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/abrir')) return
     e.respondWith(req.mode === 'navigate' ? page(req) : file(req))
   } else if (req.destination === 'image' && url.protocol === 'https:') e.respondWith(image(req, url))
 })

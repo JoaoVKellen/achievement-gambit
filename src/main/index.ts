@@ -65,7 +65,7 @@ import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
-import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type ToastPayload } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type ToastPayload, type OverlayEvent } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createExtrasServer } from './discord/extrasServer'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
@@ -93,6 +93,8 @@ import { dropOldDownloads, openDataDir } from './dataDir'
 import { moveLoginItem } from './startup'
 import { createWindowsDesktop, type WindowsDesktop } from './windows/desktop'
 import { gameFromArgs } from './windows/games'
+import { createQuickWindow, quickHotkey } from './windows/quickWindow'
+import { APP_SCHEME, linkFromArgs, type AppLink } from '../shared/links'
 import { readSystemLook, readWindows, setSystemLook } from './windows/settings'
 import { isGameMode, isLinux } from './deck/env'
 import { createLinuxOpener } from './deck/opener'
@@ -816,6 +818,8 @@ function watchTick(scan = false): Promise<void> {
   return watcher.tick({ scan }).finally(() => {
     ticking = false
     pinned.update({ game: watcher.runningGames().length > 0 })
+    // com um jogo aberto, as teclas da procura rápida são dele
+    quickKeys.update({ playing: watcher.runningGames().length > 0 })
     // vigia pendente que expirou sem janela aberta: nada mais a esperar
     quitIfIdle()
     if (scanAfter) { scanAfter = false; void watchTick(true) }
@@ -880,6 +884,26 @@ const loginItem = {
 }
 /** ícone da barra de tarefas, menu Iniciar e atalhos dos jogos; só na app instalada no Windows */
 let desktop: WindowsDesktop | null = null
+const quick = createQuickWindow(join(__dirname, '../preload/index.js'))
+const quickKeys = quickHotkey(() => quick.toggle())
+function applyQuickSearch(): void {
+  const w = readWindows(db)
+  if (!w.quick) quick.destroy()
+  quickKeys.update({ on: w.quick, accel: w.quickHotkey })
+}
+/** o Windows passa a abrir os links do Ourox com esta app, ou deixa de o fazer */
+function applyLinks(): void {
+  if (readWindows(db).links) app.setAsDefaultProtocolClient(APP_SCHEME, loginPath, [])
+  else app.removeAsDefaultProtocolClient(APP_SCHEME, loginPath, [])
+}
+/** Um link que um amigo mandou: só mostra a página do jogo ou do perfil. */
+function openLink(link: AppLink): void {
+  if (!readWindows(db).links) { showMainWindow(); return }
+  if (link.kind === 'perfil') { tellApp({ kind: 'open-friend', id: link.id }); return }
+  const appId = Number(link.id)
+  const mine = cards(db).find((g) => g.steamAppId === appId)
+  tellApp(mine ? { kind: 'open-game', gameId: mine.id } : { kind: 'open-store', appId })
+}
 /** o jogo de um atalho, quando foi ele que abriu o Ourox */
 const startGame = gameFromArgs(process.argv)
 /** aberto pelo Windows ao ligar o PC, com a opção de ir logo para o Big Picture */
@@ -904,13 +928,14 @@ function showMainWindow(): void {
   mainWindow.focus()
 }
 /** Botão do overlay: a janela da app na página do jogo. */
-function openInApp(gameId: number): void {
+const openInApp = (gameId: number): void => tellApp({ kind: 'open-game', gameId })
+function tellApp(e: OverlayEvent): void {
   overlay.hide()
-  const fresh = !mainWindow || mainWindow.isDestroyed()
   showMainWindow()
   const w = mainWindow
   if (!w) return
-  const tell = (): void => { if (!w.isDestroyed()) w.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'open-game', gameId }) }
+  const fresh = w.webContents.isLoading()
+  const tell = (): void => { if (!w.isDestroyed()) w.webContents.send(OVERLAY_EVENT_CHANNEL, e) }
   // uma janela acabada de criar ainda não está a ouvir
   if (fresh) w.webContents.once('did-finish-load', () => setTimeout(tell, 300))
   else tell()
@@ -953,6 +978,7 @@ function openMainWindow(): BrowserWindow {
   })
   w.on('closed', () => {
     rockstarPage.close()
+    quick.destroy()
     releaseOverlay(overlay)
     if (!pinned.isVisible()) pinned.destroy()
     mediaBridge.stop()
@@ -986,6 +1012,8 @@ if (!data) {
   app.on('second-instance', (_e, argv) => {
     const game = gameFromArgs(argv)
     if (game !== null) { void playFromWindows(game); return }
+    const link = linkFromArgs(argv)
+    if (link && handlers) { openLink(link); return }
     if (needsWindow(mainWindow) || !mainWindow) {
       mainWindow = openMainWindow()
       return
@@ -1067,8 +1095,16 @@ if (!data) {
           loginItem: app.isPackaged ? loginItem : undefined,
           windows: app.isPackaged && !LINUX
             ? {
-                changed: () => { applyAppearance(readAppearance(db)); desktop?.refresh() },
-                desktop: async (gameId) => (await desktop?.desktopShortcut(gameId)) ?? false
+                changed: () => { applyAppearance(readAppearance(db)); desktop?.refresh(); applyLinks(); applyQuickSearch() },
+                desktop: async (gameId) => (await desktop?.desktopShortcut(gameId)) ?? false,
+                setQuickHotkey: (accel) => quickKeys.change(accel),
+                quickTaken: () => quickKeys.taken(),
+                quickOpen: (gameId, how) => {
+                  quick.hide()
+                  if (how === 'jogar') void playFromWindows(gameId)
+                  else openInApp(gameId)
+                },
+                quickClose: () => quick.hide()
               }
             : undefined,
           pickExe: async (title?: string) => {
@@ -1182,10 +1218,14 @@ if (!data) {
           trayChanged: setTrayMenu
         })
         desktop.refresh()
+        applyLinks()
+        applyQuickSearch()
         nativeTheme.on('updated', windowsLookChanged)
         systemPreferences.on('accent-color-changed', windowsLookChanged)
       }
       if (startGame !== null) void playFromWindows(startGame)
+      const link = LINUX ? null : linkFromArgs(process.argv)
+      if (link) openLink(link)
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       if (GAME_MODE) {
         // no Modo de Jogo não há atalhos globais nem widgets fixos: dois botões do comando abrem e fecham o overlay

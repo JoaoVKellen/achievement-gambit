@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { Appearance } from '../../../shared/api'
 import { styleOf } from '../../../shared/appStyle'
-import type { StartMenuChoice, WindowsSettings } from '../../../shared/windows'
+import { hotkeyLabel } from '../../../shared/hotkey'
+import { DEFAULT_QUICK_HOTKEY, type StartMenuChoice, type WindowsSettings } from '../../../shared/windows'
+import { HotkeyField } from '../components/HotkeyField'
 import { Dropdown, Row, Rows, SwitchRow } from '../components/SettingRows'
 import { SectionTitle } from '../components/ui'
 import { api } from '../data'
@@ -17,7 +19,7 @@ const START_HELP: Record<StartMenuChoice, string> = {
 }
 
 /** O que o Ourox faz fora da sua janela. Desligar uma opção desfaz logo o que ela pôs no Windows. */
-export function WindowsSection({ value, appearance, canStart }: { value: WindowsSettings; appearance: Appearance; canStart: boolean }): JSX.Element {
+export function WindowsSection({ value, appearance, canStart, quickTaken = false }: { value: WindowsSettings; quickTaken?: boolean; appearance: Appearance; canStart: boolean }): JSX.Element {
   const t = useTheme()
   const [v, setV] = useState(value)
   useEffect(() => setV(value), [value])
@@ -36,6 +38,20 @@ export function WindowsSection({ value, appearance, canStart }: { value: Windows
           <Row title="Jogos no menu Iniciar" help={START_HELP[v.startMenu]}>
             <Dropdown label="Jogos no menu Iniciar" value={v.startMenu} onChange={(startMenu) => save({ startMenu })} options={START_OPTIONS} width={220} />
           </Row>
+        </Rows>
+      </section>
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <SectionTitle>Procura e links</SectionTitle>
+        <Rows>
+          <SwitchRow title="Procura rápida" help="Umas teclas abrem uma caixa por cima de tudo. Escreves duas letras, Enter, e o jogo abre. Com um jogo aberto, as teclas ficam para ele." checked={v.quick} onChange={(quick) => save({ quick })} />
+          {v.quick && (
+            <HotkeyField
+              label="Teclas da procura rápida" value={v.quickHotkey} fallback={DEFAULT_QUICK_HOTKEY} buttonLabel="Mudar teclas da procura rápida" testId="quick-hotkey"
+              help={quickTaken ? `Outra app já usa ${hotkeyLabel(v.quickHotkey)}. Escolhe outras teclas para a procura rápida funcionar.` : undefined}
+              onSave={(a) => api().setQuickHotkey(a)}
+            />
+          )}
+          <SwitchRow title="Abrir links do Ourox" help="Um amigo manda-te um jogo ou um perfil e o link abre-o aqui. Um link nunca instala nem começa um jogo." checked={v.links} onChange={(links) => save({ links })} />
         </Rows>
       </section>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
