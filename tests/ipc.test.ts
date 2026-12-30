@@ -77,6 +77,9 @@ beforeEach(() => {
   h = createHandlers(deps)
 })
 
+/** o Big Picture de origem: tema do Ourox */
+const BP = { theme: 'ourox', tint: null, sounds: true } as const
+
 describe('getGame', () => {
   it('devolve 2 listas separadas por origin', async () => {
     const a = repo.upsertAchievement(db, { gameId, origin: 'platform', platform: 'steam', apiName: 'A', name: 'A', description: null, iconUrl: null, rarityPct: 3, xp: 100 })
@@ -599,7 +602,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamFrom: null, steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }, closeToTray: true, openAtLogin: null })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamFrom: null, steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita', ...BP }, closeToTray: true, openAtLogin: null })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -1115,13 +1118,20 @@ describe('jogos sem loja (ipc)', () => {
 })
 
 describe('Big Picture (ipc)', () => {
+  it('guarda o tema, a cor e os sons do Big Picture, e recusa o que não conhece', async () => {
+    expect(await h.setBigPictureSettings({ theme: 'bolso', tint: 0, sounds: false })).toMatchObject({ theme: 'bolso', tint: 0, sounds: false })
+    expect((await h.getSettings()).bigPicture).toMatchObject({ theme: 'bolso', tint: 0, sounds: false })
+    expect(await h.setBigPictureSettings({ tint: null })).toMatchObject({ theme: 'bolso', tint: null })
+    for (const bad of [{ theme: 'outro' }, { tint: 12 }, { tint: 1.5 }, { sounds: 'sim' }]) await expect(h.setBigPictureSettings(bad as never)).rejects.toThrow()
+  })
+
   it('por defeito pergunta ao ligar um comando e confirma à direita na Switch', async () => {
-    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'perguntar', switchConfirm: 'direita' })
+    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'perguntar', switchConfirm: 'direita', ...BP })
   })
   it('guarda as escolhas, recusa valores estranhos e avisa a interface', async () => {
-    expect(await h.setBigPictureSettings({ onController: 'sempre' })).toEqual({ onController: 'sempre', switchConfirm: 'direita' })
-    expect(await h.setBigPictureSettings({ switchConfirm: 'baixo' })).toEqual({ onController: 'sempre', switchConfirm: 'baixo' })
-    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'sempre', switchConfirm: 'baixo' })
+    expect(await h.setBigPictureSettings({ onController: 'sempre' })).toEqual({ onController: 'sempre', switchConfirm: 'direita', ...BP })
+    expect(await h.setBigPictureSettings({ switchConfirm: 'baixo' })).toEqual({ onController: 'sempre', switchConfirm: 'baixo', ...BP })
+    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'sempre', switchConfirm: 'baixo', ...BP })
     expect(changed).toBe(2)
     await expect(h.setBigPictureSettings({ onController: 'talvez' as never })).rejects.toThrow()
     await expect(h.setBigPictureSettings({ switchConfirm: 'cima' as never })).rejects.toThrow()

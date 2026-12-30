@@ -104,7 +104,7 @@ export const settings: SettingsView = {
   priceKeys: { ggdeals: false },
   imageKey: false,
   steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
-  bigPicture: { onController: 'perguntar', switchConfirm: 'direita' },
+  bigPicture: { onController: 'perguntar', switchConfirm: 'direita', theme: 'ourox', tint: null, sounds: true },
   closeToTray: true,
   openAtLogin: false
 }

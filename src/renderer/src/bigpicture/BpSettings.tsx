@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { TOAST_POSITIONS, type DevicesView, type ManualCheck, type NotificationSettings, type SettingsView } from '../../../shared/api'
+import { BP_THEMES, TOAST_POSITIONS, type BpTheme, type DevicesView, type ManualCheck, type NotificationSettings, type SettingsView } from '../../../shared/api'
 import { OVERLAY_WIDGETS, WIDGET_LABELS } from '../../../shared/overlayLayout'
 import { PAD_BUTTONS, PAD_BUTTON_LABELS, type PadCombo } from '../../../shared/padCombo'
 import { GENERAL_ONLY, api, useData } from '../data'
@@ -22,6 +22,8 @@ export interface BpRow {
   step?(dir: -1 | 1): void
   press(): void
 }
+
+export const BP_THEME_NAMES: Record<BpTheme, string> = { ourox: 'Ourox', bolso: 'Bolso' }
 
 export const onOff = (v: boolean): string => (v ? 'Ligado' : 'Desligado')
 /** o valor a seguir na lista, a dar a volta */
@@ -90,7 +92,12 @@ export function useBpSettings(onOpenSettings: () => void, devices: { view: Devic
   }
 
   const deck = s.padCombo !== undefined
-  const rows: BpRow[] = []
+  const rows: BpRow[] = [
+    choice({ id: 'bp-tema', group: 'Big Picture', title: 'Tema', help: 'O Bolso é um menu em cruz com uma cor por mês.', value: BP_THEME_NAMES[s.bigPicture.theme] }, (d) => save('bp-tema', (cur) => {
+      const theme = cycle(BP_THEMES, cur.bigPicture.theme, d)
+      return { next: { ...cur, bigPicture: { ...cur.bigPicture, theme } }, send: () => api().setBigPictureSettings({ theme }) }
+    }))
+  ]
   if (s.padCombo) {
     rows.push(
       choice({ id: 'botao1', group: 'Overlay', title: 'Primeiro botão', help: 'Carrega nos dois ao mesmo tempo, com o jogo à frente, para abrir e fechar.', value: PAD_BUTTON_LABELS[s.padCombo[0]] }, (d) => combo('botao1', 0, d)),
@@ -105,7 +112,7 @@ export function useBpSettings(onOpenSettings: () => void, devices: { view: Devic
       const next = { ...l, widgets: { ...l.widgets, [w]: { ...l.widgets[w], overlay: !l.widgets[w].overlay } } }
       return { next: { ...cur, overlayLayout: next }, send: () => api().setOverlayLayout(next) }
     })
-    rows.push(choice({ id, group: rows.length === 0 ? 'Overlay' : undefined, title: `${WIDGET_LABELS[w]} no overlay`, value: onOff(s.overlayLayout.widgets[w].overlay) }, flip))
+    rows.push(choice({ id, group: rows.some((r) => r.group === 'Overlay') ? undefined : 'Overlay', title: `${WIDGET_LABELS[w]} no overlay`, value: onOff(s.overlayLayout.widgets[w].overlay) }, flip))
   }
   rows.push(
     choice({ id: 'avisos', group: 'Conquistas', title: 'Avisos de conquista', value: onOff(s.notifications.enabled) }, () => notif('avisos', (n) => ({ enabled: !n.enabled }))),

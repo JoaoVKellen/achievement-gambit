@@ -81,7 +81,7 @@ export function App(): JSX.Element {
   const rail = !!scene?.rail || style.menu === 'icones'
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
-  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const }
+  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const, theme: 'ourox' as const, tint: null, sounds: true }
   const [bigPicture, setBigPicture] = useState(false)
   /** a entrar ou a sair: os dois modos estão desenhados, para um crescer ou desaparecer por cima do outro */
   const [bpMoving, setBpMoving] = useState(false)
