@@ -1,4 +1,5 @@
 import type { ConsoleKey } from '../../../shared/appStyle'
+import { ACHIEVEMENTS_CSS, GAME_CSS, LIBRARY_CSS } from './cssEcras'
 
 const S = (k: ConsoleKey): string => `:scope[data-skin=${k}]`
 
@@ -95,13 +96,13 @@ ${S('canais')} .ag-btn{border:3px solid #35BEEA!important;background:linear-grad
 ${S('canais')} .ag-main :is(h1,h2):not(.cs-home *){color:var(--ag-acc)}
 `
 
-export const CONSOLE_CSS = `@scope (.ag-root) to (.ag-root){${HOME}${ALL}}
+export const CONSOLE_CSS = `@scope (.ag-root) to (.ag-root){${HOME}${LIBRARY_CSS}${ACHIEVEMENTS_CSS}${GAME_CSS}${ALL}}
 @keyframes csPulso{from{opacity:.25}to{opacity:.95}}
 @keyframes csRoda{to{transform:rotate(1turn)}}
 @keyframes csGira{0%,100%{transform:translateY(4px) rotateY(-24deg)}50%{transform:translateY(-8px) rotateY(24deg)}}
 @keyframes csChega{from{opacity:0;transform:scale(.6)}}
 @keyframes csSurge{from{opacity:0}}
 @keyframes csAnel{from{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}to{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #6FE3F2}}
-@media (prefers-reduced-motion:reduce){.cs-home *{animation:none!important;transition:none!important}.cs-fila button[aria-current]{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}}
-[data-parado] :is(.cs-home *,.bd *){animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){:is(.cs-home,.cs-bib,.cs-conq,.cs-disco) *{animation:none!important;transition:none!important}:is(.cs-fila button[aria-current],.cs-quadros button[aria-pressed=true]>:first-child){box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}}
+:is(.cs-home,.bd)[data-parado] *{animation-play-state:paused!important}
 `

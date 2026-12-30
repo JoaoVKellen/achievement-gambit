@@ -2,6 +2,9 @@ import { matchesSearch } from '../../../shared/search'
 import { useDeferredValue, useMemo, useState } from 'react'
 import type { AchievementView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
+import { isConsole } from '../../../shared/appStyle'
+import { useSkin } from '../appStyle'
+import { ConsoleAchievements } from '../consolas/ConsoleAchievements'
 import { Backlog } from '../components/Backlog'
 import { IconTrophy } from '../components/Icons'
 import { ProgressBar } from '../components/ProgressBar'
@@ -27,6 +30,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
 }): JSX.Element {
   const t = useTheme()
   const platformNode = usePlatformNode()
+  const skin = useSkin()
   const [tab, setTabState] = useState<AchievementsTab>(initialTab)
   const setTab = (next: AchievementsTab): void => { setTabState(next); onTabChange?.(next) }
   const [status, setStatus] = useState<Status>('todas')
@@ -101,6 +105,8 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
 
       {tab === 'backlog' ? <Backlog onOpenGame={onOpenGame ?? (() => undefined)} /> : (<>
 
+      {isConsole(skin) && <ConsoleAchievements kind={skin} list={official} profile={p} onOpenGame={onOpenGame ?? (() => undefined)} />}
+
       <section className="ag-pane" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: rad(20), ...pane(t) }}>
         <div style={{ position: 'relative', width: 128, height: 128, flexShrink: 0 }}>
           <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={`Nível ${p?.level ?? 1}, ${Math.round(pct * 100)}% do caminho para o nível seguinte`}>
@@ -127,7 +133,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
         </div>
       </section>
 
-      {recent.length > 0 && (
+      {recent.length > 0 && skin !== 'canais' && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <SectionTitle>Desbloqueadas recentemente</SectionTitle>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>

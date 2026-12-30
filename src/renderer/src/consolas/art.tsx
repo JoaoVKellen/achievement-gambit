@@ -52,3 +52,9 @@ export function Logo({ size, color, glow }: { size: number; color: string; glow?
     </svg>
   )
 }
+
+/** A caixa aberta com o disco a rodar (página do jogo no tema Torres). */
+export function OpenCase({ game: g }: { game: GameCard }): JSX.Element {
+  const src = heroArt(g)
+  return <div className="cs-disco" aria-hidden="true"><i style={{ '--cs-capa': src ? `url("${src}")` : 'linear-gradient(#26345C,#0C1738)' } as CSSProperties} /><span><Cover g={g} /></span></div>
+}

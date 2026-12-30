@@ -13,6 +13,8 @@ import { PlatformLabel, emulationText } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
+import { useSkin } from '../appStyle'
+import { OpenCase } from '../consolas/art'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
@@ -39,20 +41,20 @@ function Banner({ game }: { game: GameView }): JSX.Element {
   const [loaded, setLoaded] = useState<string | null>(null)
   return (
     <>
-      <div style={{ position: 'absolute', inset: 0, background: solidFor(game.id) }} />
+      <div className="ag-faixa" style={{ position: 'absolute', inset: 0, background: solidFor(game.id) }} />
       {base && (
         <img
-          key={`base:${base}`} src={base} alt="" decoding="sync" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
+          key={`base:${base}`} className="ag-faixa" src={base} alt="" decoding="sync" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         />
       )}
       {src && (
         <img
-          key={src} src={src} alt="" data-testid="game-banner" decoding="sync" onLoad={() => setLoaded(src)} onError={() => setStage((s) => s + 1)}
+          key={src} className="ag-faixa" src={src} alt="" data-testid="game-banner" decoding="sync" onLoad={() => setLoaded(src)} onError={() => setStage((s) => s + 1)}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: base && loaded !== src ? 0 : 1, transition: 'opacity .35s ease' }}
         />
       )}
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
+      <div className="ag-faixa-veu" aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
     </>
   )
 }
@@ -71,6 +73,7 @@ const PC_STORE_PLATFORMS: Platform[] = ['steam', 'epic', 'gog', 'ubisoft', 'ea',
 export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: { id: number; onBack: () => void; backLabel?: string; onOpenSettings?: () => void }): JSX.Element {
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id], gameKey(id))
+  const skin = useSkin()
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
   const [showOptions, setShowOptions] = useState(false)
@@ -101,11 +104,12 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         <IconBack />{backLabel}
       </button>
 
-      <section data-game-art={game.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: rad(20), padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
+      <section data-game-art={game.id} className="ag-jogo" style={{ position: 'relative', overflow: 'hidden', borderRadius: rad(20), padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
         <Banner game={game} />
+        {skin === 'torres' && <OpenCase game={game} />}
         <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {game.platforms.map((p) => <span key={p} style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
-          <span style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
+          {game.platforms.map((p) => <span key={p} className="ag-etiqueta" style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
+          <span className="ag-etiqueta" style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
         <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
         {details?.shortDescription && (

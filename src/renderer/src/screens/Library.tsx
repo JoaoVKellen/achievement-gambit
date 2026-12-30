@@ -1,11 +1,14 @@
 import { rad } from '../glass'
 import { useEffect, useState } from 'react'
 import type { OuroxApi, Platform } from '../../../shared/api'
+import { isConsole } from '../../../shared/appStyle'
+import { useSkin } from '../appStyle'
 import { GameCard } from '../components/GameCard'
 import { RefreshButton } from '../components/RefreshButton'
 import { usePlatformNode } from '../components/PlatformLabel'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
 import { api, libraryKey, nativeExeMessage, useData } from '../data'
+import { ConsoleLibrary } from '../consolas/ConsoleLibrary'
 import { useLauncher } from '../launch'
 import { readLibraryView } from '../libraryViewPref'
 import { PLATFORM_SHORT, useTheme } from '../theme'
@@ -32,6 +35,7 @@ export function Library({
 }: { onOpenGame: (id: number) => void; initial?: LibraryFilters; onFiltersChange?: (f: LibraryFilters) => void }): JSX.Element {
   const t = useTheme()
   const platformNode = usePlatformNode()
+  const skin = useSkin()
   const [search, setSearch] = useState(initial.search)
   const [platform, setPlatform] = useState<Platform | 'todas'>(initial.platform)
   const [state, setState] = useState<State>(initial.state)
@@ -92,6 +96,8 @@ export function Library({
               : 'Ainda não há jogos. Os instalados aparecem sozinhos; liga as tuas lojas em Definições › Lojas e contas para veres também os que não estão instalados, ou junta um com "Adicionar jogo".'}
           </Empty>
         </Panel>
+      ) : isConsole(skin) ? (
+        <ConsoleLibrary kind={skin} games={data} onOpen={onOpenGame} onPlay={(game) => void launch.start(game)} />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${view === 'banner' || view === 'logo' ? 240 : 190}px, 1fr))`, gap: 18 }}>
           {data.map((g) => (
