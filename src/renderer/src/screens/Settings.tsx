@@ -9,7 +9,7 @@ import { Screen, SearchBox, Segmented, PageTitle, SectionTitle } from '../compon
 import { GENERAL_ONLY, api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { useOverlayEdit, type OverlayEdit } from '../overlayEdit'
-import { SETTINGS_TABS, findSettings, prepareSetting, revealSetting, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
+import { SETTINGS_TABS, findSettings, prepareSetting, revealSetting, stopReveal, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
 import { AppStyleSettings } from './AppStyleSettings'
 import { useAppStyle, useSkin } from '../appStyle'
 import { isConsole } from '../../../shared/appStyle'
@@ -62,6 +62,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
   useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
+  useEffect(() => stopReveal, [])
   const setTab = (k: SettingsTab): void => { lastTab = k; setTabState(k) }
   const overlay = useOverlayEdit(data?.overlayLayout)
   const [query, setQuery] = useState('')

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
 import { LaunchProvider } from '../../src/renderer/src/launch'
 import { Settings } from '../../src/renderer/src/screens/Settings'
-import { SETTINGS_INDEX, findSettings } from '../../src/renderer/src/settingsIndex'
+import { SETTINGS_INDEX, findSettings, revealSetting } from '../../src/renderer/src/settingsIndex'
 import type { GamePricesView, SettingsView } from '../../src/shared/api'
 import { card, installFakeApi, settings } from './fakeApi'
 
@@ -100,6 +100,40 @@ describe('Procurar nas definições', () => {
     }
     expect(lost).toEqual([])
   }, 60_000)
+})
+
+describe('ir até à linha', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const missing = { tab: 'geral' as const, title: 'Uma linha que não está neste separador' }
+
+  it('sair das Definições deixa de a procurar', async () => {
+    installFakeApi({ getSettings: async () => FULL })
+    const { unmount } = render(<Settings initialTab="geral" />, { wrapper: LaunchProvider })
+    await screen.findByRole('tab', { name: 'Geral' })
+    vi.useFakeTimers()
+    revealSetting(missing)
+    vi.advanceTimersByTime(200)
+    unmount()
+    const look = vi.spyOn(document, 'querySelectorAll')
+    vi.advanceTimersByTime(3000)
+    expect(look).not.toHaveBeenCalled()
+    look.mockRestore()
+  })
+
+  it('escolher outra deixa de procurar a primeira', () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="settings-panel"><div data-setting="Som"></div></div>'
+    revealSetting(missing)
+    revealSetting({ tab: 'avisos', title: 'Som' })
+    vi.advanceTimersByTime(100)
+    expect(document.activeElement?.getAttribute('data-setting')).toBe('Som')
+    const late = document.createElement('div')
+    late.dataset.setting = missing.title
+    document.getElementById('settings-panel')!.append(late)
+    vi.advanceTimersByTime(3000)
+    expect(document.activeElement?.getAttribute('data-setting')).toBe('Som')
+    document.body.innerHTML = ''
+  })
 })
 
 describe('Chaves', () => {
