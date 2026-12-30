@@ -37,6 +37,19 @@ Cripta, Vitral, Metro, Azulejo, Horizonte e Canais. "De sempre" e "Ourox" passar
 - A fotografia do jogador encolhe para 2560 px e fica em `fotografia.*`, na pasta de dados da app (`profileMedia.ts`). **Nunca sai do PC**: não vai no perfil, no código do tema, na sincronização com a Deck nem para o telemóvel. Nesses sítios aparece o fundo do tema. Há testes para cada um.
 - Escurecer e desfocar valem para as imagens; "Cores do fundo" tira as cores da imagem (`useWallInfo`).
 
+## Caixas, discos e placas
+
+Pedido do João a 30 de dezembro: "as capas de jogos parecem só retângulos 3D". As vistas Caixa 3D, Disco e Logótipo da Biblioteca (Definições › Aparência › Início e Biblioteca) passaram a ser objetos, em `renderer/caixas/`.
+
+- **Caixa** (`GameCase`): plástico com dobradiça e película, faixa com a loja, lombada com o nome e a cor da capa. Com o rato parado 380 ms a tampa abre-se e vê-se o disco. Só passar por cima inclina-a, sem a abrir. O interior só existe na página enquanto a caixa está aberta.
+- **Tipo de caixa** (`tipos.ts`): preta para as lojas do PC, azul, verde ou clara para as consolas de disco, e de cartão, sem abrir, para as de cartucho.
+- **Disco e cartucho** (`GameDisc`): o disco roda com o rato em cima e a luz fica parada. O rótulo usa a capa ampliada, para não repetir o título, com o logótipo por cima.
+- **Placa** (`LogoView` em `GameArt.tsx`): a arte ao fundo, o aro de metal e o logótipo à frente.
+- **Tema Torres**: a estante mostra as lombadas, o jogo escolhido é a caixa, e a página do jogo mostra-a aberta. Nas Conquistas, um jogo sem género conhecido aparece como caixa.
+- A loja já vem na faixa da caixa, por isso a etiqueta da loja não se repete nessa vista. As outras (Não instalado, Família) ficam em baixo, para não taparem o título.
+- As peças são desenhadas ao dobro e encolhidas (`--s`), porque o Chromium desenha as faces inclinadas ao tamanho do ecrã e o texto da lombada ficava aos quadrados.
+- Com "menos movimento" no Windows, nada se inclina, abre nem roda.
+
 ## Movimento
 
 Os fundos vivos são desenhados em `cenas/`, no máximo a 30 imagens por segundo, por `LiveCanvas`. Param com um jogo aberto, com a janela escondida e com movimento reduzido.

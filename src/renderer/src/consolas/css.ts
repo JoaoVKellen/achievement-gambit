@@ -16,8 +16,6 @@ const HOME = `
 .cs-det{box-sizing:border-box;height:46px;padding:0 22px;border:1px solid var(--ag-edge);border-radius:var(--ag-pill);background:none;color:var(--ag-text);font-weight:600!important;font-size:16px!important;white-space:nowrap;cursor:pointer}
 .cs-det:hover{background:var(--ag-field)}
 .cs-obj{display:block;max-width:100%;max-height:100%;object-fit:contain}
-.cs-caixa{position:relative;height:100%;aspect-ratio:2/3;transform-style:preserve-3d}
-.cs-caixa>*{width:100%;height:100%;aspect-ratio:auto!important;border-radius:3px!important;box-shadow:-5px 0 0 #0A0F1F,0 18px 34px rgba(0,0,0,.6)}
 
 .cs-anel{flex:1;min-height:0;position:relative;container-type:size;--d:min(74cqh,46cqw)}
 .cs-anel>button{position:absolute;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;perspective:1100px}
@@ -95,6 +93,6 @@ export const CONSOLE_CSS = `@scope (.ag-root) to (.ag-root){${HOME}${LIBRARY_CSS
 @keyframes csChega{from{opacity:0;transform:scale(.6)}}
 @keyframes csSurge{from{opacity:0}}
 @keyframes csAnel{from{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}to{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #6FE3F2}}
-@media (prefers-reduced-motion:reduce){:is(.cs-home,.cs-bib,.cs-conq,.cs-disco) *{animation:none!important;transition:none!important}:is(.cs-fila button[aria-current],.cs-quadros button[aria-pressed=true]>:first-child){box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}}
+@media (prefers-reduced-motion:reduce){:is(.cs-home,.cs-bib,.cs-conq) *{animation:none!important;transition:none!important}:is(.cs-fila button[aria-current],.cs-quadros button[aria-pressed=true]>:first-child){box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}}
 :is(.cs-home,.bd)[data-parado] *{animation-play-state:paused!important}
 `

@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import type { GameCard } from '../../../shared/api'
 import type { ConsoleKey } from '../../../shared/appStyle'
+import { GameCase, Spine, shellVars } from '../caixas/GameCase'
 import { Cover } from '../components/GameArt'
 import { PlayButton } from '../components/PlayButton'
 import { ProgressBar } from '../components/ProgressBar'
 import { fmtHours } from '../format'
 import { actionLabel } from '../launch'
-import { solidFor } from '../theme'
 import { gameLine, gamePct } from './art'
 
 interface LibraryProps { kind: ConsoleKey; games: GameCard[]; onOpen: (id: number) => void; onPlay: (g: GameCard) => void }
@@ -61,7 +61,7 @@ function Shelves(p: Shelf): JSX.Element {
           <div key={row[0].id}>
             {row.map((x) => (
               <button key={x.id} type="button" title={x.name} aria-label={label(p, x)} aria-pressed={x.id === p.g.id} data-out={x.installed ? undefined : ''} onClick={() => p.pick(x.id)}>
-                {x.id === p.g.id ? <Cover g={x} sharp style={{ height: '100%', aspectRatio: 'auto' }} /> : <><i style={{ background: solidFor(x.id) }} /><span>{x.name}</span></>}
+                {x.id === p.g.id ? <GameCase g={x} /> : <span style={shellVars(x)}><Spine g={x} /></span>}
               </button>
             ))}
           </div>

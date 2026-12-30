@@ -8,6 +8,7 @@ import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
 import { CONSOLE_CSS } from './consolas/css'
+import { CASE_CSS } from './caixas/css'
 import { forgetGrown } from './components/growing'
 import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
 import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
@@ -294,7 +295,7 @@ export function App(): JSX.Element {
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div {...root} data-testid="app-root" style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
-        <style>{SKIN_CSS}{CONSOLE_CSS}</style>
+        <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}</style>
         <LookLayers look={look} />
         <LaunchProvider>
         {(bigPicture || bpMoving) && (

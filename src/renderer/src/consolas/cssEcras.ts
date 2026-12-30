@@ -16,12 +16,16 @@ export const LIBRARY_CSS = `
 .cs-barra .ag-btn{height:46px!important}
 .cs-estante{display:flex;flex-direction:column;gap:22px}
 .cs-estante>div{display:flex;align-items:flex-end;height:262px;padding:0 20px;box-sizing:border-box;border-bottom:12px solid var(--ag-field);background:linear-gradient(transparent 60%,color-mix(in srgb,var(--ag-duo) 12%,transparent));box-shadow:0 14px 18px -8px rgba(0,0,0,.6);content-visibility:auto;contain-intrinsic-size:auto 262px}
-.cs-estante button{position:relative;box-sizing:border-box;flex:0 0 46px;width:46px;height:228px;margin-right:4px;padding:0;border:1px solid var(--ag-side);cursor:pointer;overflow:hidden;background:linear-gradient(90deg,var(--ag-side),color-mix(in srgb,var(--ag-duo) 12%,#2A2D36) 18%,color-mix(in srgb,var(--ag-duo) 8%,#14161E) 60%,var(--ag-side));transition:transform .18s}
-.cs-estante button:is(:hover,:focus-visible){transform:translateY(-8px);border-color:var(--ag-bright)}
+.cs-estante button{position:relative;box-sizing:border-box;flex:0 0 46px;width:46px;height:226px;margin-right:3px;padding:0;border:0;background:none;cursor:pointer;transition:transform .18s}
+.cs-estante button>span{position:absolute;inset:0;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.6),4px 6px 12px rgba(0,0,0,.45)}
+.cs-estante button>span>.cx-lombada{--w:188px;position:absolute;inset:0;width:auto;transform:none}
+.cs-estante button>span b{line-height:46px;text-shadow:0 1px 4px #000,0 0 10px rgba(0,0,0,.7)}
+.cs-estante button:is(:hover,:focus-visible){transform:translateY(-8px)}
+.cs-estante button:is(:hover,:focus-visible)>span{box-shadow:0 0 0 1px var(--ag-bright),0 0 18px var(--ag-duo)}
 .cs-estante button:focus-visible{outline:3px solid var(--ag-acc)}
-.cs-estante button i{position:absolute;left:6px;right:6px;top:8px;height:26px;border-radius:2px}
-.cs-estante button span{position:absolute;left:0;right:0;top:44px;bottom:8px;writing-mode:vertical-rl;line-height:46px;font-size:15px;font-weight:600;color:var(--ag-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cs-estante button[aria-pressed=true]{flex-basis:164px;width:164px;height:242px;margin:0 6px 0 2px;border-color:var(--ag-bright);box-shadow:0 0 26px var(--ag-duo)}
+.cs-estante button[aria-pressed=true]{z-index:1;flex-basis:164px;width:164px;height:244px;margin:0 8px 0 4px;transform:none}
+.cs-estante .cx-cena{--w:calc(82cqw*var(--s));height:100%;aspect-ratio:auto;filter:drop-shadow(0 0 20px var(--ag-duo))}
+.cs-estante .cx{top:52%}
 .cs-tira{display:flex;align-items:flex-start;gap:12px;height:304px;margin:0 -8px;padding:8px;overflow-x:auto;scrollbar-width:thin;box-sizing:border-box}
 .cs-tira button{flex:0 0 160px;width:160px;height:160px;padding:0;border:0;border-radius:4px;overflow:hidden;cursor:pointer;transition:flex-basis .28s cubic-bezier(.2,.8,.2,1),width .28s,height .28s}
 .cs-tira button[aria-pressed=true]{flex-basis:268px;width:268px;height:268px;box-shadow:0 0 0 3px #fff,0 10px 26px rgba(0,16,50,.5)}
@@ -51,7 +55,7 @@ export const ACHIEVEMENTS_CSS = `
 .cs-objetos{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));grid-auto-rows:146px;align-content:start;gap:8px;max-height:480px;overflow-y:auto;box-sizing:border-box;padding:20px;background:radial-gradient(95% 110% at 14% 0,color-mix(in srgb,var(--ag-duo) 16%,#C6C9D2),color-mix(in srgb,var(--ag-duo) 20%,#8B8E9A) 40%,color-mix(in srgb,var(--ag-duo) 16%,#262A36) 92%)}
 .cs-objetos button{position:relative;display:grid;place-items:center;padding:12px;border:2px solid transparent;background:none;cursor:pointer;content-visibility:auto}
 .cs-objetos .cs-obj{position:relative;z-index:1;width:100%;height:102px;transition:transform .2s}
-.cs-objetos .cs-caixa{width:auto}
+.cs-objetos .cs-caixa{--w:calc(60px*var(--s));aspect-ratio:auto}
 .cs-objetos i{position:absolute;left:22%;right:22%;bottom:12px;height:14px;border-radius:50%;background:radial-gradient(rgba(6,8,16,.6),transparent 70%)}
 .cs-objetos button:is(:hover,:focus-visible) .cs-obj{transform:translateY(-6px)}
 .cs-objetos button[aria-pressed=true]{border-color:#fff;background:#FFFFFF2E;box-shadow:0 0 22px color-mix(in srgb,var(--ag-bright) 60%,transparent)}
@@ -101,10 +105,11 @@ export const ACHIEVEMENTS_CSS = `
 export const GAME_CSS = `
 ${S('torres')} .ag-jogo{min-height:400px!important;border:1px solid var(--ag-edge);padding-right:min(46%,470px)!important}
 ${S('torres')} .ag-jogo>.ag-faixa-veu{background:linear-gradient(90deg,color-mix(in srgb,var(--ag-side) 94%,transparent),color-mix(in srgb,var(--ag-side) 70%,transparent) 45%,color-mix(in srgb,var(--ag-side) 35%,transparent))!important}
-.cs-disco{position:absolute!important;right:36px;top:50%;width:min(40%,400px);aspect-ratio:1.42;transform:translateY(-50%);pointer-events:none}
-.cs-disco>i{position:absolute;right:0;top:6%;height:88%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--ag-side) 0 7%,var(--ag-bright) 7.5% 16%,transparent 16.5%),var(--cs-capa) center/cover;box-shadow:0 0 0 3px color-mix(in srgb,var(--ag-bright) 60%,transparent),0 10px 34px rgba(0,0,0,.7);animation:csRoda 14s linear infinite}
-.cs-disco>span{position:absolute;left:0;top:0;height:100%;aspect-ratio:2/3;box-shadow:-9px 0 0 var(--ag-side),0 16px 34px rgba(0,0,0,.7)}
-.cs-disco>span>*{width:100%;height:100%;aspect-ratio:auto!important;border-radius:2px!important}
+.cs-disco{position:absolute!important;right:30px;top:50%;width:min(42%,440px);transform:translateY(-50%)}
+.cs-disco .cx-cena{--s:1.34;--w:calc(42cqw*var(--s));aspect-ratio:1.42;perspective:1300px}
+.cs-disco .cx[data-aberta]{transform:translate(20cqw,-3cqw) rotateX(calc(-7deg - var(--my)*6deg)) rotateY(calc(12deg + var(--mx)*12deg)) scale3d(var(--e),var(--e),var(--e))}
+.cs-disco .cx[data-aberta] .cx-tampa{transform:translateZ(calc(var(--d)*.5)) rotateY(-142deg)}
+.cs-disco .cx[data-aberta] .cx-rotulo{animation-duration:14s}
 ${S('onda')} .ag-jogo{min-height:max(420px,calc(var(--ag-h,100vh) - 380px))!important}
 ${S('onda')} .ag-jogo h1{font-size:52px!important;font-weight:300!important}
 ${CLEAR} .ag-jogo{padding:352px 28px 24px!important;background:var(--ag-surface)}
