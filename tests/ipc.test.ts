@@ -13,6 +13,7 @@ import { mkdtempSync, readdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { readCustomCover } from '../src/main/library/customCovers'
+import { applyTheme } from '../src/shared/appStyle'
 
 const KEY = 'a'.repeat(32)
 
@@ -352,6 +353,9 @@ describe('overlay à medida (ipc)', () => {
 describe('quick overlay (ipc)', () => {
   it('sem overlay ligado devolve vazio e recusa comandos estranhos', async () => {
     expect((await h.getOverlay()).game).toBeNull()
+    expect((await h.getOverlay()).skin).toBeUndefined()
+    await h.setAppearance(applyTheme(await h.getSettings().then((x) => x.appearance), 'onda'))
+    expect((await h.getOverlay()).skin).toBe('onda')
     expect(await h.getMedia()).toBeNull()
     await expect(h.mediaControl('apagar' as never)).rejects.toThrow()
   })

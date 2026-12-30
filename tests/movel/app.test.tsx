@@ -2,6 +2,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/movel/App'
+import { wallFor } from '../../src/movel/fundo'
+import { DEFAULT_APPEARANCE, makeTheme } from '../../src/renderer/src/theme'
+import { applyTheme, styleOf } from '../../src/shared/appStyle'
 import type { Session, SessionState } from '../../src/movel/session'
 import { sampleSnapshot } from './fixture'
 
@@ -132,5 +135,16 @@ describe('ligar o telemóvel', () => {
   it('diz quando foi o PC a desligar', () => {
     render(<App session={fake({ phase: 'por-ligar', snapshot: null, removed: true })} installed={false} />)
     expect(screen.getByText(/foi desligado no PC/)).toBeTruthy()
+  })
+})
+
+describe('temas de consola no telemóvel', () => {
+  it('levam o fundo do tema; os outros temas ficam com a parede de sempre', () => {
+    const wall = (k: 'torres' | 'onda' | 'canais' | 'encaixe' | 'eclipse'): string => { const a = applyTheme(DEFAULT_APPEARANCE, k); return wallFor(styleOf(a), makeTheme(a, null)) }
+    expect(wall('torres')).toContain('fd-torres')
+    expect(wall('onda')).toContain('fd-fita')
+    expect(wall('canais')).toContain('repeating-linear-gradient')
+    expect(wall('encaixe')).toContain('#2BA8DB')
+    expect(wall('eclipse')).toBe(makeTheme(applyTheme(DEFAULT_APPEARANCE, 'eclipse'), null).wall)
   })
 })

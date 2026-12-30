@@ -7,6 +7,7 @@ import { createRef, type MutableRefObject } from 'react'
 import { BigPicture, stageFor } from '../../src/renderer/src/bigpicture/BigPicture'
 import { App } from '../../src/renderer/src/App'
 import { LaunchProvider } from '../../src/renderer/src/launch'
+import { SkinContext } from '../../src/renderer/src/appStyle'
 import type { PadEvent } from '../../src/renderer/src/gamepad'
 import { card, game, installFakeApi, profile, settings } from './fakeApi'
 
@@ -377,4 +378,31 @@ describe('ligar um comando no modo normal', () => {
     await frames()
     expect(screen.queryByText('Comando da Switch ligado')).toBeNull()
   })
+})
+
+describe('Big Picture com um tema de consola', () => {
+  const themed = (k: 'torres' | 'onda' | 'canais' | 'encaixe', press: PadEvent[]) => async (): Promise<void> => {
+    const { press: pad, api } = setupThemed(k)
+    await screen.findByRole('region', { name: 'Últimos jogos' })
+    for (const a of press) pad(a)
+    pad('confirm')
+    await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(2))
+  }
+  const setupThemed = (k: 'torres' | 'onda' | 'canais' | 'encaixe'): { press: (a: PadEvent) => void; api: ReturnType<typeof installFakeApi> } => {
+    const api = installFakeApi({
+      getHome: async () => ({ recentGames: recent, recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }),
+      getLibrary: async () => recent
+    })
+    const ref = { current: null } as MutableRefObject<((a: PadEvent) => void) | null>
+    render(
+      <SkinContext.Provider value={k}>
+        <LaunchProvider><BigPicture actionRef={ref} padKind="xbox" padConnected switchConfirm="direita" solid={false} onExit={() => undefined} /></LaunchProvider>
+      </SkinContext.Provider>
+    )
+    return { api, press: (a) => { act(() => ref.current?.(a)) } }
+  }
+  it('Torres: anda para o lado', themed('torres', ['right']))
+  it('Onda: anda para baixo, na lista', themed('onda', ['down']))
+  it('Canais: anda para o lado, na grelha', themed('canais', ['right']))
+  it('Encaixe: anda para o lado, na fila', themed('encaixe', ['right']))
 })

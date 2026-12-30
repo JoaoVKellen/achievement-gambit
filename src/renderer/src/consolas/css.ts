@@ -70,6 +70,7 @@ const HOME = `
 @media (max-width:1060px){.cs-canais-grelha{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}}
 
 .cs-home.cs-encaixe{--q:clamp(170px,calc(var(--cs-h) - 318px),300px);padding:12px 8px 0;justify-content:space-between}
+.bp-inicio .cs-home.cs-encaixe{justify-content:center;gap:26px}
 .cs-encaixe header{display:flex;justify-content:space-between;align-items:center}
 .cs-encaixe header button{display:flex;align-items:center;gap:12px;padding:0;border:0;background:none;font-size:16px;font-weight:600;cursor:pointer}
 .cs-encaixe time{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}

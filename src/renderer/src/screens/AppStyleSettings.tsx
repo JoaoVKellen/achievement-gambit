@@ -67,7 +67,7 @@ const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
   tarot: { groups: ['sombrios'], text: 'Os jogos são cartas numeradas e o menu é a tua mão.' },
   novela: { groups: ['retro'], text: 'Um computador japonês dos anos 90, com caixa de diálogo.' },
   aero: { groups: ['claros', 'retro'], text: 'Vidro brilhante, bolhas e erva, como em 2007.' },
-  torres: { groups: ['consolas', 'retro', 'sombrios'], text: 'Um anel de cristal no escuro, os jogos de lombada na estante e as conquistas no cartão de memória.' },
+  torres: { groups: ['consolas', 'retro'], text: 'Um anel de cristal no escuro, os jogos de lombada na estante e as conquistas no cartão de memória.' },
   onda: { groups: ['consolas'], text: 'Uma fita de luz sobre azul, ícones de vidro em linha e taças de bronze a platina.' },
   canais: { groups: ['consolas', 'claros'], text: 'Cada jogo é um canal, com o relógio em baixo e as conquistas num mural.' },
   encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos entre dois lados de cor. Tem claro e escuro.' }

@@ -292,7 +292,7 @@ describe('Aparência: personalização', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Temas' }))
     const all = within(await screen.findByRole('radiogroup', { name: 'Tema completo' }))
-    expect(all.getAllByRole('radio')).toHaveLength(21)
+    expect(all.getAllByRole('radio')).toHaveLength(25)
     fireEvent.click(within(screen.getByRole('group', { name: 'Tipo de tema' })).getByRole('button', { name: 'Sombrios' }))
     expect(all.getAllByRole('radio').map((x) => x.getAttribute('aria-label'))).toEqual(['Eclipse', 'Cripta', 'Vitral', 'Horizonte', 'Espectro', 'Tarot'].map((n) => `Tema ${n}`))
   })
