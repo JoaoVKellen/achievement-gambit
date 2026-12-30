@@ -64,6 +64,7 @@ describe('Big Picture › Ligar a outro aparelho', () => {
     render(<LaunchProvider><BigPicture actionRef={ref} padKind="xbox" padConnected switchConfirm="direita" solid={false} deck onExit={vi.fn()} /></LaunchProvider>)
     const press = (a: PadEvent): void => { act(() => ref.current?.(a)) }
     const go = async (name: RegExp): Promise<void> => {
+      await screen.findByRole('button', { name: 'Definições' })
       for (let i = 0; i < 4; i++) press('nextTab')
       await screen.findByRole('button', { name })
       for (let i = 0; i < 30 && !screen.getByRole('button', { name }).getAttribute('aria-current'); i++) press('down')

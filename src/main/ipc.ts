@@ -104,7 +104,8 @@ import {
   type MobileView,
   type ConnectSteamFamilyResult,
   type DataTopic,
-  CONTROLLER_CHOICES
+  CONTROLLER_CHOICES,
+  BP_THEMES
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
@@ -283,13 +284,19 @@ const PLATFORM_LABELS = ['nome', 'ambos', 'icone'] as const
 const PLATFORMS: Platform[] = ['steam', 'epic', 'ea', 'ubisoft', 'gog', 'xbox', 'battlenet', 'rockstar', 'psn', 'nintendo', 'native', 'emulacao']
 const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'erro', 'sem-chave', 'sem-conta']
 
+const isTint = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 12
+
 /** Definições do Big Picture guardadas (perguntar e A à direita na Switch, por defeito). */
 export function readBigPicture(db: Db): BigPictureSettings {
   const on = repo.getSyncState(db, 'bp_on_controller')
   const sw = repo.getSyncState(db, 'bp_switch_confirm')
+  const tint = Number(repo.getSyncState(db, 'bp_tint') || NaN)
   return {
     onController: CONTROLLER_CHOICES.includes(on as ControllerChoice) ? (on as ControllerChoice) : 'perguntar',
-    switchConfirm: sw === 'baixo' ? 'baixo' : 'direita'
+    switchConfirm: sw === 'baixo' ? 'baixo' : 'direita',
+    theme: repo.getSyncState(db, 'bp_theme') === 'bolso' ? 'bolso' : 'ourox',
+    tint: isTint(tint) ? tint : null,
+    sounds: repo.getSyncState(db, 'bp_sounds') !== '0'
   }
 }
 
@@ -1437,6 +1444,18 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (p.switchConfirm !== undefined) {
         if (p.switchConfirm !== 'direita' && p.switchConfirm !== 'baixo') throw new Error('Escolha inválida')
         repo.setSyncState(db, 'bp_switch_confirm', p.switchConfirm)
+      }
+      if (p.theme !== undefined) {
+        if (!BP_THEMES.includes(p.theme)) throw new Error('Escolha inválida')
+        repo.setSyncState(db, 'bp_theme', p.theme)
+      }
+      if (p.tint !== undefined) {
+        if (p.tint !== null && !isTint(p.tint)) throw new Error('Escolha inválida')
+        repo.setSyncState(db, 'bp_tint', p.tint === null ? '' : String(p.tint))
+      }
+      if (p.sounds !== undefined) {
+        if (typeof p.sounds !== 'boolean') throw new Error('Escolha inválida')
+        repo.setSyncState(db, 'bp_sounds', p.sounds ? '1' : '0')
       }
       deps.onChanged?.()
       return readBigPicture(db)

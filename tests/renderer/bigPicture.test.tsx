@@ -102,6 +102,8 @@ describe('Big Picture', () => {
     await screen.findByRole('button', { name: 'Hades' })
     for (let i = 0; i < 4; i++) press('nextTab')
     await screen.findByRole('button', { name: 'Primeiro botão: View' })
+    // a primeira linha é o tema do Big Picture
+    press('down')
     press('down')
     press('right')
     press('right')
@@ -370,7 +372,7 @@ describe('ligar um comando no modo normal', () => {
   })
 
   it('com "Não fazer nada" não pergunta', async () => {
-    installFakeApi({ getSettings: async () => ({ ...settings, bigPicture: { onController: 'nunca', switchConfirm: 'direita' } }) })
+    installFakeApi({ getSettings: async () => ({ ...settings, bigPicture: { ...settings.bigPicture, onController: 'nunca' } }) })
     render(<App />)
     await screen.findByTestId('app-root')
     await frames()

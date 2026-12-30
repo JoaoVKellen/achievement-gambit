@@ -19,7 +19,8 @@ import type { PadEvent } from '../gamepad'
 import { BpProfileEditor } from './BpProfileEditor'
 import { BpDevices } from './BpDevices'
 import { BpSettings, useBpSettings } from './BpSettings'
-import { Sharper, type SteamImageKind } from '../components/Sharper'
+import { Bolso } from './Bolso'
+import { Art, BP_CSS, PadGlyph, heroArt, pctOf, plain, tileArt, useBattery, type BigPictureProps } from './pieces'
 
 /**
  * Modo Big Picture (0.12.0, proposta v8 do canvas): ecrã inteiro para a TV, tudo pelo comando.
@@ -47,29 +48,6 @@ const BP_TOP = 136
 const BP_FOOT = 96
 const BP_ZOOM = 1.45
 
-const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
-const heroArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | null => (g.steamAppId !== null ? steamArt(g.steamAppId, 'library_hero.jpg') : g.coverUrl)
-const tileArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | null => (g.steamAppId !== null ? steamArt(g.steamAppId, 'header.jpg') : g.coverUrl)
-const pctOf = (g: Pick<GameCard, 'achievementsUnlocked' | 'achievementsTotal'>): number => (g.achievementsTotal > 0 ? Math.round((g.achievementsUnlocked / g.achievementsTotal) * 100) : 0)
-
-export const BP_CSS = `
-.bp-fx{transition:transform .28s cubic-bezier(.2,.9,.3,1.2),box-shadow .28s ease,opacity .28s ease,background .28s ease,color .28s ease}
-.bp-bg{transition:opacity .8s ease}
-.bp-leaving{opacity:0;transform:scale(1.03);pointer-events:none;transition:opacity .28s ease,transform .28s ease}
-.bp-ring{transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1)}
-.bp-glass{background:linear-gradient(160deg,rgba(255,255,255,0.20) 0%,rgba(255,255,255,0.08) 45%,rgba(255,255,255,0.05) 100%);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border:1px solid rgba(255,255,255,0.16);box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 20px 50px rgba(0,0,0,0.30)}
-.bp-glass-dark{background:linear-gradient(160deg,rgba(40,42,52,0.72) 0%,rgba(20,22,28,0.66) 100%);-webkit-backdrop-filter:blur(60px) saturate(180%);backdrop-filter:blur(60px) saturate(180%);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.22),0 40px 90px rgba(0,0,0,0.55)}
-.bp-solid .bp-glass{background:rgba(48,51,60,0.96);-webkit-backdrop-filter:none;backdrop-filter:none}
-.bp-solid .bp-glass-dark{background:#1C1E25;-webkit-backdrop-filter:none;backdrop-filter:none}
-.bp-sheen{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,0.28) 46%,rgba(255,255,255,0) 60%);transition:opacity .3s ease}
-.bp-btn{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none;text-align:left}
-.bp-btn:focus{outline:none}
-.bp-hide-cursor,.bp-hide-cursor *{cursor:none!important}
-.bp-scroll{overflow-y:auto;scrollbar-width:none}
-.bp-scroll::-webkit-scrollbar{display:none}
-@media (prefers-reduced-motion: reduce){.bp-fx,.bp-bg,.bp-ring,.bp-sheen{transition:none!important}}
-`
-
 function focusLook(on: boolean): CSSProperties {
   return {
     transform: on ? 'scale(1.1) translateY(-6px)' : 'scale(1)',
@@ -79,38 +57,8 @@ function focusLook(on: boolean): CSSProperties {
   }
 }
 
-/** Símbolo de um botão do comando (letra, cruz ou círculo), cheio (confirmar) ou só contorno. */
-export function PadGlyph({ g, which, size = 32 }: { g: PadGlyphs; which: 'confirm' | 'back' | 'option' | 'search' | 'menu'; size?: number }): JSX.Element {
-  const filled = which === 'confirm'
-  const box: CSSProperties = {
-    width: size, height: size, borderRadius: '50%', boxSizing: 'border-box', flex: '0 0 auto',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: size * 0.5,
-    background: filled ? '#fff' : 'transparent', color: filled ? '#0B0C10' : '#fff', border: filled ? 0 : '2px solid #fff'
-  }
-  const s = size * 0.42
-  if (which === 'confirm' && g.confirmShape === 'cross') {
-    return <span style={box} aria-hidden="true"><svg width={s} height={s} viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></span>
-  }
-  if (which === 'back' && g.backShape === 'circle') {
-    return <span style={box} aria-hidden="true"><svg width={s} height={s} viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg></span>
-  }
-  if (which === 'menu' && g.menu !== '+') {
-    return <span style={box} aria-hidden="true"><svg width={s} height={s * 0.85} viewBox="0 0 14 12"><path d="M1 1h12M1 6h12M1 11h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
-  }
-  const label = which === 'confirm' ? g.confirm : which === 'back' ? g.back : which === 'option' ? g.option : which === 'search' ? g.search : g.menu
-  return <span style={box} aria-hidden="true">{label}</span>
-}
-
 function Shoulder({ label }: { label: string }): JSX.Element {
   return <span aria-hidden="true" style={{ minWidth: 44, height: 30, padding: '0 8px', boxSizing: 'border-box', borderRadius: 9, border: '2px solid rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, color: 'rgba(255,255,255,0.8)' }}>{label}</span>
-}
-
-function Art({ src, id, pos = 'center', style, appId = null, kind = 'wide' }: { src: string | null; id: number; pos?: string; style?: CSSProperties; appId?: number | null; kind?: SteamImageKind }): JSX.Element {
-  const [bad, setBad] = useState(false)
-  useEffect(() => setBad(false), [src])
-  if (!src || bad) return <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: solidFor(id), ...style }} />
-  const look = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos, display: 'block', ...style } as const
-  return <><img src={src} alt="" onError={() => setBad(true)} style={look} />{appId !== null && <Sharper key={appId} appId={appId} kind={kind} style={look} />}</>
 }
 
 const BG_FADE_MS = 800
@@ -143,53 +91,17 @@ function useStage(): { scale: number; h: number } {
   return stage
 }
 
-/** Bateria da consola, ou null se o sistema não a mostrar. */
-function useBattery(on: boolean): { pct: number; charging: boolean } | null {
-  const [b, setB] = useState<{ pct: number; charging: boolean } | null>(null)
-  useEffect(() => {
-    const get = (navigator as Navigator & { getBattery?(): Promise<EventTarget & { level: number; charging: boolean }> }).getBattery
-    if (!on || !get) return
-    let live = true
-    let stop = (): void => undefined
-    get.call(navigator).then((m) => {
-      if (!live) return
-      const read = (): void => setB({ pct: Math.round(m.level * 100), charging: m.charging })
-      read()
-      m.addEventListener('levelchange', read)
-      m.addEventListener('chargingchange', read)
-      stop = () => { m.removeEventListener('levelchange', read); m.removeEventListener('chargingchange', read) }
-    }, () => undefined)
-    return () => { live = false; stop() }
-  }, [on])
-  return b
-}
-
-/** sem acentos nem maiúsculas, para procurar */
-const plain = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
 type Zone = 'tabs' | 'content'
 
-export interface BigPictureProps {
-  /** de onde cresce ao entrar */
-  from?: OriginRect | null
-  /** a desaparecer por cima da app */
-  leaving?: boolean
-  /** o App liga aqui as ações do comando enquanto o Big Picture está aberto */
-  actionRef: MutableRefObject<((a: PadEvent) => void) | null>
-  padKind: PadKind | null
-  padConnected: boolean
-  switchConfirm: SwitchConfirm
-  solid: boolean
-  /** Steam Deck, Modo de Jogo: não há modo normal por trás, sair fecha a app */
-  deck?: boolean
-  onExit: () => void
-  /** sai para o ecrã Definições do modo normal */
-  onOpenSettings?: () => void
-  /** sai para o Perfil do modo normal */
-  onOpenProfile?: () => void
+/** O Big Picture no tema escolhido em Definições › Big Picture. */
+export function BigPicture(props: BigPictureProps): JSX.Element | null {
+  const { data, error } = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
+  // sem isto, quem usa outro tema via o do Ourox a piscar ao abrir na Steam Deck
+  if (!data && !error) return <div data-testid="big-picture" style={{ position: 'fixed', inset: 0, background: '#050506', zIndex: 50 }} />
+  return data?.bigPicture.theme === 'bolso' ? <Bolso {...props} look={data.bigPicture} /> : <OuroxBigPicture {...props} />
 }
 
-export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, deck = false, onExit, onOpenSettings = onExit, onOpenProfile = onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
+function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, deck = false, onExit, onOpenSettings = onExit, onOpenProfile = onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
   const root = useRef<HTMLDivElement>(null)
   // entra a crescer da arte que estava à vista; espera um instante, porque a janela passa a ecrã inteiro ao mesmo tempo
   useLayoutEffect(() => {
