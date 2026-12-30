@@ -32,6 +32,11 @@ extraResources:
       - '*/LICENSE'
   - from: node_modules/react/LICENSE
     to: licencas/react.txt
+  # onde cada jogo guarda o save; feito com scripts/lugares-dos-saves.mjs
+  - from: build/saves/lugares.json.gz
+    to: lugares.json.gz
+  - from: build/saves/LICENSE-ludusavi-manifest.txt
+    to: licencas/ludusavi-manifest.txt
 win:
   icon: build/icon.ico
   target:

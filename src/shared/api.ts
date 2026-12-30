@@ -736,7 +736,7 @@ export type ToastPayload =
 
 export type LaunchResult = {
   ok: boolean
-  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro' | 'sem-heroic' | 'so-windows'
+  error?: 'sem-executavel' | 'launcher' | 'nao-encontrado' | 'sem-emulador' | 'escolher-emulador' | 'sem-ficheiro' | 'sem-heroic' | 'so-windows' | 'save-em-troca'
   /** jogos de emulação: o sistema e, em 'escolher-emulador', os emuladores à escolha */
   system?: SystemId
   emulators?: { id: EmulatorId; name: string }[]
@@ -1102,7 +1102,55 @@ export interface DevicesPreview {
   levelAfter: number
 }
 
+/** Porque a última cópia do save não se fez. */
+export type SaveProblem = 'grande' | 'cheio' | 'a-mudar' | 'sem-pasta' | 'falhou'
+export interface SaveCopyView {
+  id: string
+  /** segundos */
+  at: number
+  /** sessao = ao fechar o jogo; pedida = pelo botão; antes = o save que estava antes de uma reposição */
+  kind: 'sessao' | 'pedida' | 'antes'
+  files: number
+  bytes: number
+}
+export interface SavesView {
+  /** desconhecido = não se sabe onde o jogo guarda; sem-save = sabe-se, mas ainda não há lá nada */
+  status: 'ok' | 'sem-save' | 'desconhecido' | 'sem-suporte'
+  /** ligado nas Definições; desligado, a app não lê nem copia saves e a página do jogo não os mostra */
+  on: boolean
+  folders: string[]
+  /** a pasta foi escolhida pelo jogador */
+  chosen: boolean
+  /** a loja leva o save deste jogo para a cloud dela */
+  cloud: boolean
+  problem: SaveProblem | null
+  copies: SaveCopyView[]
+}
+export interface SaveCopySettings {
+  on: boolean
+  maxGb: number
+  choices: number[]
+  folder: string
+  /** a pasta escolhida não está ligada (disco externo) */
+  missing: boolean
+}
+export type RestoreSaveResult =
+  /** same = o save já era igual a esta cópia; undo = a cópia do que lá estava */
+  | { ok: true; same: boolean; undo: string | null }
+  | { ok: false; error: 'aberto' | 'sem-copia' | 'estragada' | 'sem-lugar' | 'sem-pasta' | 'grande' | 'falhou' }
+export type CopySaveResult = 'ok' | 'igual' | 'sem-save' | 'aberto' | SaveProblem
+export type ChooseSaveFolderResult = { ok: true } | { ok: false; error: 'cancelado' | 'proibida' | 'larga' | 'ilegivel' }
+
 export interface OuroxApi {
+  getSaves(gameId: number): Promise<SavesView>
+  copySave(gameId: number): Promise<CopySaveResult>
+  restoreSave(gameId: number, copyId: string): Promise<RestoreSaveResult>
+  /** escolher = abre a janela do sistema; lista = volta ao sítio conhecido */
+  setSaveFolder(gameId: number, how: 'escolher' | 'lista'): Promise<ChooseSaveFolderResult>
+  getSaveSettings(): Promise<SaveCopySettings & { used: number }>
+  setSaveSettings(p: { on?: boolean; maxGb?: number }): Promise<void>
+  /** passa as cópias para outra pasta; false se foi cancelado */
+  moveSaveCopies(): Promise<boolean>
   getDevices(): Promise<DevicesView>
   /** troca já o que houver de novo com os outros aparelhos */
   syncDevices(): Promise<DevicesView>
@@ -1531,6 +1579,13 @@ export interface ChatMessage {
 export type SendMessageResult = { ok: true } | { ok: false; error: 'vazio' | 'nao-amigo' | 'desligado' | 'limite' | 'falhou' }
 
 export const INVOKE_METHODS = [
+  'getSaves',
+  'copySave',
+  'restoreSave',
+  'setSaveFolder',
+  'getSaveSettings',
+  'setSaveSettings',
+  'moveSaveCopies',
   'getDevices',
   'syncDevices',
   'startDevicePairing',

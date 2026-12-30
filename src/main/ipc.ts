@@ -125,6 +125,7 @@ import { isAllowedExternal } from './externalLinks'
 import type { DiscordService } from './discord/service'
 import type { MobileService } from './mobile/service'
 import type { DeviceService } from './devices/service'
+import type { SaveCopies } from './copies/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
@@ -171,6 +172,8 @@ export interface IpcDeps {
   /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
   devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom' | 'names'>
   mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
+  /** cópias dos saves */
+  saves?: Pick<SaveCopies, 'view' | 'copyNow' | 'restore' | 'chooseFolder' | 'usage' | 'set' | 'setFolder' | 'readyToPlay'>
   db: Db
   opener: Opener
   watcher: { watch(gameId: number, installDir: string): void }
@@ -662,6 +665,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         : has(game.chosenPlatform) ? game.chosenPlatform : (game.preferredPlatform ?? game.platforms[0]?.platform)
       const link = game.platforms.find((p) => p.platform === wanted)
       if (!link) return { ok: false, error: 'nao-encontrado' }
+      if (kind === 'play' && deps.saves && !(await deps.saves.readyToPlay(id))) return { ok: false, error: 'save-em-troca' }
       if (link.platform === 'emulacao') return kind === 'play' ? await playEmulation(id, game) : { ok: false, error: 'sem-executavel' }
       // consola: abre a página do jogo na loja, sem pop-up de instalação nem vigia de processos
       const store = consoleStoreUrl(link.platform, game.name)
@@ -1298,6 +1302,46 @@ export function createHandlers(deps: IpcDeps): Handlers {
       repo.setSyncState(db, NATIVE_IGNORED_KEY, JSON.stringify(ignored))
       repo.deleteGame(db, g.id)
       deps.onChanged?.()
+    },
+
+    async getSaves(gameId) {
+      if (!deps.saves) return { status: 'sem-suporte', on: false, folders: [], chosen: false, cloud: false, problem: null, copies: [] }
+      return deps.saves.view(requireId(gameId))
+    },
+
+    async copySave(gameId) {
+      if (!deps.saves) return 'falhou'
+      return deps.saves.copyNow(requireId(gameId))
+    },
+
+    async restoreSave(gameId, copyId) {
+      if (!deps.saves || typeof copyId !== 'string') return { ok: false, error: 'falhou' }
+      return deps.saves.restore(requireId(gameId), copyId)
+    },
+
+    async setSaveFolder(gameId, how) {
+      const id = requireId(gameId)
+      if (!deps.saves) return { ok: false, error: 'cancelado' }
+      if (how === 'lista') return deps.saves.chooseFolder(id, null)
+      const dir = await deps.pickFolder?.('Escolher a pasta onde o jogo guarda o save')
+      return dir ? deps.saves.chooseFolder(id, dir) : { ok: false, error: 'cancelado' }
+    },
+
+    async getSaveSettings() {
+      if (!deps.saves) throw new Error('Sem cópias de saves')
+      return deps.saves.usage()
+    },
+
+    async setSaveSettings(p) {
+      deps.saves?.set(p ?? {})
+      deps.onChanged?.()
+    },
+
+    async moveSaveCopies() {
+      const dir = deps.saves ? await deps.pickFolder?.('Escolher onde ficam as cópias dos saves') : null
+      if (!dir) return false
+      await deps.saves!.setFolder(dir)
+      return true
     },
 
     async openGameFolder(gameId) {

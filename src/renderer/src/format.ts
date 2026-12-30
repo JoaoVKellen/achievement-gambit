@@ -74,3 +74,16 @@ export function fmtDuration(seconds: number): string {
   const r = m % 60
   return r === 0 ? `${h} h` : `${h}h ${String(r).padStart(2, '0')}m`
 }
+
+/** 21:05 */
+export function fmtTime(seconds: number): string {
+  const d = new Date(seconds * 1000)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** 812 KB · 2,4 MB · 1,5 GB */
+export function fmtBytes(n: number): string {
+  if (n < 1000) return `${n} B`
+  if (n < 1e6) return `${Math.round(n / 1000)} KB`
+  return n < 1e9 ? `${hf.format(n / 1e6)} MB` : `${hf.format(n / 1e9)} GB`
+}
