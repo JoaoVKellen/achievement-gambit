@@ -8,6 +8,7 @@ import { useAmbientArt } from '../ambient'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 import { useFade } from './motion'
 import { useSkin } from '../appStyle'
+import { NoteLine } from './GameNote'
 import { PlayButton } from './PlayButton'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -158,6 +159,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
             <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: rad(6), background: t.accentBright }} />
           </div>
         )}
+        {s.kind === 'game' && <NoteLine gameId={s.game.id} />}
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
           {s.kind === 'game' ? (

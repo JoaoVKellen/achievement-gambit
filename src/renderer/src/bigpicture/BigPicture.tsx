@@ -7,6 +7,7 @@ import { fmtAgo, fmtDuration, fmtHours, fmtNum, fmtPct } from '../format'
 import { Slider, canMove, useFade } from '../components/motion'
 import { clipFrom, type OriginRect } from '../origin'
 import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
+import { NoteLine } from '../components/GameNote'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor, useTheme } from '../theme'
 import { FONT_STACKS, useAppStyle, useSkin } from '../appStyle'
@@ -485,6 +486,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
                 <h1 style={{ margin: 0, fontSize: 92, lineHeight: 0.98, fontWeight: 800, letterSpacing: '-0.035em', textShadow: '0 6px 30px rgba(0,0,0,0.45)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{hero.name}</h1>
                 {elsewhere && <span style={{ fontSize: T(24), fontWeight: 600, color: '#C9D4FF' }}>Último jogo em {elsewhere.device}{hero.lastPlayedAt ? ` · ${fmtAgo(hero.lastPlayedAt)}` : ''}</span>}
                 <span style={{ fontSize: T(24), color: '#D5D8E0' }}>{fmtHours(hero.hoursPlayed)} jogadas{hero.achievementsTotal > 0 ? ` · ${pctOf(hero)}% concluído` : ''}</span>
+                <NoteLine gameId={hero.id} size={T(24)} color="#C9D4FF" />
                 {hero.achievementsTotal > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 6 }}>
                     <div style={{ width: 420, height: 8, borderRadius: 8, background: 'rgba(255,255,255,0.18)' }}><div style={{ width: `${pctOf(hero)}%`, height: 8, borderRadius: 8, background: '#fff' }} /></div>
@@ -843,6 +845,7 @@ function GamePage({ id, btn, onBtn, onPress, pointer }: { id: number; btn: numbe
           {fmtHours(gm.hoursPlayed)} jogadas{gm.achievementsTotal > 0 ? ` · ${gm.achievementsUnlocked} de ${gm.achievementsTotal} conquistas · ${pctOf(gm)}%` : ''}
           {gm.lastPlayedAt ? ` · jogado ${fmtAgo(gm.lastPlayedAt)}` : ''}
         </span>
+        <NoteLine gameId={gm.id} size={T(24)} color="#C9D4FF" />
         <div style={{ display: 'flex', gap: 20, marginTop: 18 }}>
           {labels.map((label, i) => {
             const on = btn === i

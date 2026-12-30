@@ -4,6 +4,7 @@ import { optsOf, type PalcoKey } from '../../../shared/appStyle'
 import { useAmbientArt } from '../ambient'
 import { useAppStyle } from '../appStyle'
 import { wideArt } from '../components/GameArt'
+import { NoteLine } from '../components/GameNote'
 import { hour, useNow } from '../consolas/ConsoleMenu'
 import { GENERAL_ONLY, useData } from '../data'
 import { fmtAgo, fmtHours, fmtLongDate } from '../format'
@@ -52,11 +53,12 @@ export function PalcoHome({ kind, games, cur, onCur, onOpen, onPlay, height, pro
     <section ref={ref} className={`pc pc-janela pc-${kind}`} aria-label="Últimos jogos" style={{ height: `max(${Math.ceil(DESIGN_H[kind] * SMALLEST)}px, ${height})`, ...palcoVars(kind, optsOf(style)[0]) } as CSSProperties}>
       <div className="pc-home" style={{ inset: 'auto', left: 0, top: 0, width: size.w / k, height: size.h / k, boxSizing: 'border-box', zoom: k }}>
         {kind === 'prisma'
-          ? <><div className="pc-barra" data-escura={optsOf(style)[0] === 'jogo' ? '' : undefined}><b>{hour(now)}</b><span>{fmtLongDate(now)}</span><span className="pc-fim"><span>{profile?.name ?? 'Jogador'}, nível {profile?.level ?? 1}</span>{avatar && <img className="pc-av" src={avatar} alt="" />}</span></div><h2 className="pc-cab">Continuar a jogar</h2></>
+          ? <><div className="pc-barra" data-escura={optsOf(style)[0] === 'jogo' ? '' : undefined}><b>{hour(now)}</b><span>{fmtLongDate(now)}</span><span className="pc-fim"><span>{profile?.name ?? 'Jogador'}, nível {profile?.level ?? 1}</span>{avatar && <img className="pc-av" src={avatar} alt="" />}</span></div><div className="pc-cab"><h2>Continuar a jogar</h2><NoteLine gameId={g.id} size={15} lines={1} /></div></>
           : (
             <div className="pc-texto">
               {kind === 'cinema' ? <Logo g={g} /> : <h1>{g.name}</h1>}
               {about && <p>{about}</p>}
+              <NoteLine gameId={g.id} size={16} />
               <div className="pc-linha">
                 <button type="button" className="pc-go" onClick={() => onPlay(g)}>{actionLabel(g)}</button>
                 <button type="button" className="pc-sec" onClick={() => onOpen(g.id)}>Página do jogo</button>

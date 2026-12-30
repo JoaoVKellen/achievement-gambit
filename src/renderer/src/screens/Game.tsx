@@ -13,6 +13,7 @@ import { NativeOptions } from '../components/NativeOptions'
 import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { PlatformLabel, emulationText } from '../components/PlatformLabel'
+import { NotePanel } from '../components/GameNote'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
@@ -226,6 +227,8 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
 
       {game.native && showOptions && <NativeOptions game={game} onRemoved={onBack} />}
       {!game.native && game.emulation && showOptions && <EmulationOptions game={game} />}
+
+      <NotePanel key={game.id} gameId={game.id} />
 
       {palco ? <div className={`pc pc-${palco}`} style={palcoVars(palco, optsOf(style)[0])}><Numbers g={game} official={game.official} /></div> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />
