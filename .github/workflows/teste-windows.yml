@@ -1,0 +1,57 @@
+name: Teste no Windows
+# Temporário: gera o instalador deste ramo, atualiza a versão pública num Windows e percorre os ecrãs. Sai antes de juntar ao main.
+on:
+  push:
+    branches: [claude/project-thread-uu0zfp]
+permissions:
+  contents: read
+concurrency:
+  group: teste-windows
+  cancel-in-progress: true
+jobs:
+  gerar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Gerar a versão 0.31.99 (não é publicada)
+        shell: bash
+        run: |
+          npm version 0.31.99 --no-git-tag-version
+          mkdir -p build/discord
+          npx electron-vite build
+          npx electron-builder --win nsis --x64 --publish never
+          ls -l dist
+          mkdir feed && cp dist/latest.yml dist/*.blockmap feed/
+          # o nome que o latest.yml anuncia tem hífens
+          cp "dist/Ourox Setup 0.31.99.exe" feed/Ourox-Setup-0.31.99.exe
+          cat feed/latest.yml
+      - uses: actions/upload-artifact@v4
+        with: { name: feed, path: feed, retention-days: 1, compression-level: 0 }
+  atualizar:
+    needs: gerar
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cenario: [utilizador, todos, manual]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: feed, path: feed }
+      - name: Descarregar a versão pública
+        shell: bash
+        run: |
+          mkdir antigas
+          gh release download v0.31.0 -D antigas -p '*Setup*.exe'
+          ls -l antigas feed
+          # sem rede para o SteamGridDB a app guarda a chave de teste sem a confirmar
+          echo "127.0.0.1 www.steamgriddb.com steamgriddb.com" >> /c/Windows/System32/drivers/etc/hosts
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/teste-windows.mjs ${{ matrix.cenario }} (Resolve-Path feed) (Get-ChildItem antigas | % FullName)
