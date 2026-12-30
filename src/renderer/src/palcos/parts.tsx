@@ -16,10 +16,12 @@ const LIGHTS: Record<string, string[]> = {
   brasa: ['#2b0719', '#ff6a3d', '#e8345f', '#ffd08a', '#c42a6e', '#ff9040'],
   jogo: ['#14141c', '#8a8aa8', '#6c6c8a', '#d8d8ea', '#5a5a78', '#9a9ab8']
 }
+/** As luzes do Cristal na cor escolhida. */
+export const palcoLights = (color: string): string[] => LIGHTS[color] ?? LIGHTS.magenta
 /** As cores de um dos três temas, com a escolha feita na opção "Cor". */
 export function palcoVars(kind: PalcoKey, color: string): CSSProperties {
   const p = tinted(kind, color)
-  const lights = LIGHTS[color] ?? LIGHTS.magenta
+  const lights = palcoLights(color)
   return {
     '--f': kind === 'prisma' ? '#fff' : p.duo, '--ac': p.accent?.btn, '--on': kind === 'prisma' ? lights[0] : '#101216',
     ...(kind === 'prisma' && Object.fromEntries(lights.map((c, i) => [`--c${i}`, c])))

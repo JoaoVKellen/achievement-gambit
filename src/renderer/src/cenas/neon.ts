@@ -1,14 +1,19 @@
 import type { Draw } from './LiveCanvas'
 import { rnd } from './cor'
 
+/** a força das luzes em cada escolha (Brilho do Néon, Efeitos do Terminal) */
+export const POWER: Record<string, number> = { suave: 0.6, calmo: 0.5, normal: 1, forte: 1.55, treme: 1.1 }
 export type NeonScene = 'sol' | 'cidade' | 'chuva' | 'tunel'
 
+/** onde fica o ponto de fuga em cada cenário, em fração da largura: à direita, para o menu não o tapar */
+export const NEON_EYE: Record<NeonScene, number> = { sol: 0.62, cidade: 0.62, chuva: 0.62, tunel: 0.56 }
+
 /** Os cenários do tema Néon, nas duas cores do tema ("r,g,b"). power: 0,6 suave, 1 normal, 1,5 forte. */
-export const neon = (kind: NeonScene, a: string, b: string, power: number, flicker: boolean): Draw => (c, w, h, t) => {
+export const neon = (kind: NeonScene, a: string, b: string, power: number, flicker: boolean, eye: { x: number } = { x: NEON_EYE[kind] }): Draw => (c, w, h, t) => {
   const p = power * (flicker && rnd(Math.floor(t * 9)) > 0.86 ? 0.45 : 1)
   const al = (v: number): number => Math.min(1, v * p)
   if (kind === 'tunel') {
-    const cx = w * 0.56, cy = h * 0.46
+    const cx = w * eye.x, cy = h * 0.46
     c.lineWidth = 1.6
     for (let i = 0; i < 16; i++) {
       const z = ((i - t * 0.7) % 16 + 16) % 16, k = 1 / (z * 0.32 + 0.22), s = Math.min(w, h) * 0.24 * k, turn = z * 0.09 + t * 0.03
@@ -27,7 +32,7 @@ export const neon = (kind: NeonScene, a: string, b: string, power: number, flick
   c.fillStyle = sky; c.fillRect(0, 0, w, hz)
   for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(255,255,255,${0.5 * rnd(i, 3) * (0.5 + 0.5 * Math.sin(t * (0.6 + rnd(i, 5)) + i))})`; c.fillRect(rnd(i, 1) * w, rnd(i, 2) * hz * 0.8, 1.6, 1.6) }
   if (kind === 'sol') {
-    const R = h * 0.25, x = w * 0.62, y = hz - R * 0.32
+    const R = h * 0.25, x = w * eye.x, y = hz - R * 0.32
     const halo = c.createRadialGradient(x, y, R * 0.6, x, y, R * 2.3)
     halo.addColorStop(0, `rgba(${a},${al(0.34)})`); halo.addColorStop(1, `rgba(${a},0)`)
     c.fillStyle = halo; c.fillRect(x - R * 2.4, y - R * 2.4, R * 4.8, R * 4.8)
@@ -59,7 +64,7 @@ export const neon = (kind: NeonScene, a: string, b: string, power: number, flick
   floor.addColorStop(0, `rgba(${a},${al(0.3)})`); floor.addColorStop(0.25, `rgba(${b},${al(0.05)})`); floor.addColorStop(1, `rgba(${b},0)`)
   c.fillStyle = floor; c.fillRect(0, hz, w, h - hz)
   c.lineWidth = 1.5
-  const cx = w * 0.62
+  const cx = w * eye.x
   for (let i = -26; i <= 26; i++) { c.strokeStyle = `rgba(${b},${al(0.34)})`; c.beginPath(); c.moveTo(cx + i * w * 0.018, hz); c.lineTo(cx + i * w * 0.16, h); c.stroke() }
   for (let i = 0; i < 16; i++) { const z = (i + ((t * 0.55) % 1)) / 16, y = hz + (h - hz) * z ** 2.4; c.strokeStyle = `rgba(${b},${al(0.12 + 0.5 * z)})`; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke() }
   c.strokeStyle = `rgba(${a},${al(0.95)})`; c.lineWidth = 2; c.beginPath(); c.moveTo(0, hz); c.lineTo(w, hz); c.stroke()

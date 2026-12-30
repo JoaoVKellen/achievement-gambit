@@ -4,7 +4,9 @@ As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atua
 
 ## 0.34.1
 
-- O arranque do Torres, da Onda e do Encaixe já não usa imagens paradas. No Torres voas entre as torres, na Onda um fio de luz abre-se na seda, e no Encaixe os dois lados batem e acendem os quadrados. No fim, o movimento continua no fundo da app, sem corte.
+- Cada tema tem agora o seu arranque, sempre animado: o Eclipse tapa o sol, o livro do Grimório abre-se, a carta do Tarot vira-se, os canos da Secretária antiga enchem o ecrã, o Cinema conta 3, 2, 1. Também o tema de origem tem um, curto. Seguem a cor e as opções que escolheste, e um clique, uma tecla ou um botão do comando saltam-nos. Desligam-se em Definições › Aparência › Início e Biblioteca.
+- O arranque do Torres, da Onda e do Encaixe já não usa imagens paradas. No Torres voas entre as torres, na Onda um fio de luz abre-se na seda, e no Encaixe os dois lados batem e acendem os quadrados.
+- No Torres, na Onda, no Néon, no Terminal, na BD, no Fanzine e no Aero, o movimento do arranque continua no fundo da app, sem corte.
 - No Torres, a cidade que aparece ao abrir um jogo também mexe, na cor que escolheste.
 
 ## 0.34.0

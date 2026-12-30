@@ -7,7 +7,7 @@ import { LiveCanvas } from '../cenas/LiveCanvas'
 import { bubbles, embers } from '../cenas/agua'
 import { rgb } from '../cenas/cor'
 import { phosphor } from '../cenas/fosforo'
-import { neon, type NeonScene } from '../cenas/neon'
+import { POWER, neon, type NeonScene } from '../cenas/neon'
 import { PalcoBackdrop, palcoVars } from '../palcos/parts'
 import { silk } from '../cenas/onda'
 import { COMIC_TONE, comic, zine, type ComicPattern } from '../cenas/papel'
@@ -15,7 +15,6 @@ import { towers } from '../cenas/torres'
 
 const SILK_DAY = silk('60,120,200', 0.7)
 const EMBERS = embers('255,170,80')
-const POWER: Record<string, number> = { suave: 0.6, calmo: 0.5, normal: 1, forte: 1.55, treme: 1.1 }
 
 /** Só transform e opacity mudam, para o movimento correr na placa gráfica sem voltar a desenhar a janela. */
 const CSS = `

@@ -1,5 +1,5 @@
 import type { SettingsView } from '../../shared/api'
-import { OPTIONS, activeSkin, isConsole, styleOf } from '../../shared/appStyle'
+import { OPTIONS, styleOf } from '../../shared/appStyle'
 import { foldName } from '../../shared/search'
 import { openFold } from './components/SettingRows'
 import { openLookPart, type LookPart } from './screens/AppStyleSettings'
@@ -52,7 +52,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'aparencia', part: 'medida', title: 'Forma', words: 'cantos vidro sólido material disposição contínuo blocos' },
   { tab: 'aparencia', part: 'medida', title: 'Ícone da app', words: 'barra de tarefas logótipo' },
   { tab: 'aparencia', part: 'inicio', title: 'O teu Início, por peças', words: 'ordem secções desafios novidades recentes' },
-  { tab: 'aparencia', part: 'inicio', title: 'Arranque do tema', words: 'entrada abertura logótipo consola animação', when: (d) => isConsole(activeSkin(d.appearance)) },
+  { tab: 'aparencia', part: 'inicio', title: 'Arranque do tema', words: 'entrada abertura logótipo consola animação' },
   { tab: 'aparencia', part: 'inicio', title: 'Jogos na Biblioteca', words: 'vista capa banner caixa disco logótipo' },
   { tab: 'aparencia', part: 'inicio', title: 'Jogos a 100%', words: 'platina selo moldura completos' },
   { tab: 'aparencia', part: 'inicio', title: 'Lojas', words: 'nome ícone etiqueta plataforma' },
