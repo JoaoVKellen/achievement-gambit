@@ -266,7 +266,7 @@ describe('Big Picture', () => {
 })
 
 describe('Big Picture na Steam Deck', () => {
-  const running = async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: null, coverUrl: null }, running: true, sessionStartedAt: 1, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '', padCombo: 'View + Menu' })
+  const running = async () => ({ game: { id: 1, name: 'Dark Souls', steamAppId: null, coverUrl: null }, running: true, sessionStartedAt: 1, sessionUnlocks: 0, sessionXp: 0, tracker: { followed: [], suggestions: [], staleAt: null }, achievements: { total: 0, unlocked: 0 }, hotkey: '', padCombo: 'View + Menu' })
 
   it('o palco enche o ecrã 16:10 e continua inteiro numa TV e num ecrã largo', () => {
     expect(stageFor(1280, 800)).toEqual({ scale: 1280 / 1920, h: 1200 })

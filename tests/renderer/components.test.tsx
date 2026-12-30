@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { RarityPill } from '../../src/renderer/src/components/RarityPill'
 import { fireEvent } from '@testing-library/react'
@@ -7,7 +7,7 @@ import { GameCard } from '../../src/renderer/src/components/GameCard'
 import type { GameCard as GameCardData } from '../../src/shared/api'
 import { OriginBadge } from '../../src/renderer/src/components/OriginBadge'
 import { AchievementRow } from '../../src/renderer/src/components/AchievementRow'
-import { ach } from './fakeApi'
+import { ach, installFakeApi } from './fakeApi'
 
 describe('RarityPill', () => {
   it('mostra a raridade com vírgula decimal portuguesa', () => {
@@ -67,5 +67,17 @@ describe('AchievementRow e as regras de save', () => {
   it('confirmada pelo save diz isso na data', () => {
     render(<AchievementRow a={ach({ id: 2, name: 'Capítulo 4', unlockedAt: 1_766_000_000, saveState: 'confirmed' })} />)
     expect(screen.getByText(/confirmada pelo save/)).toBeTruthy()
+  })
+  it('a estrela segue no overlay e volta atrás quando já há 5; não aparece nas feitas, nas da app nem nas não verificáveis', async () => {
+    const api = installFakeApi({ setFollowed: vi.fn(async () => ({ ok: false as const, error: 'limite' as const })) })
+    render(<AchievementRow a={ach({ id: 3, name: 'Livros' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir Livros' }))
+    expect(api.setFollowed).toHaveBeenCalledWith(3, true)
+    expect(await screen.findByText(/Já segues 5 neste jogo/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Seguir Livros' }).getAttribute('aria-pressed')).toBe('false')
+    for (const a of [ach({ id: 4, name: 'Feita', unlockedAt: 1 }), ach({ id: 5, name: 'Da app', origin: 'app' }), ach({ id: 6, name: 'Cega', pending: true, saveState: 'unverifiable' })]) {
+      render(<AchievementRow a={a} />)
+      expect(screen.queryByRole('button', { name: `Seguir ${a.name}` })).toBeNull()
+    }
   })
 })

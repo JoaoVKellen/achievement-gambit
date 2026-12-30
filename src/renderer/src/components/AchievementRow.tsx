@@ -4,6 +4,7 @@ import type { AchievementView } from '../../../shared/api'
 import { fmtDay, fmtNum } from '../format'
 import { rarityIconColors, useTheme } from '../theme'
 import { IconCheck, IconClock, IconLock, IconTrophy } from './Icons'
+import { FollowStar, canFollow } from './FollowStar'
 import { OriginBadge } from './OriginBadge'
 import { ProgressBar } from './ProgressBar'
 import { RarityPill } from './RarityPill'
@@ -69,6 +70,7 @@ export const AchievementRow = memo(function AchievementRow({ a, last, showGame =
       )}
       {a.origin !== 'app' && <RarityPill pct={a.rarityPct} tier={a.rarityTier} />}
       {showGame && <OriginBadge origin={a.origin} platform={a.platform} />}
+      {canFollow(a) && <FollowStar a={a} />}
       <span style={{ width: 56, textAlign: 'right', fontSize: 13, fontWeight: 600, color: done ? t.accentText : t.sub }}>+{fmtNum(a.xp)} XP</span>
     </div>
   )

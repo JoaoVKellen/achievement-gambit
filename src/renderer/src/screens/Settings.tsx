@@ -506,11 +506,12 @@ export function OverlaySection({ hotkey, edit, padCombo }: { hotkey: string; edi
               onPointerUp={() => save({})} onKeyUp={() => save({})} onBlur={() => save({})} style={{ width: 200, accentColor: t.accentBtn }} />
             <span style={{ minWidth: 36, textAlign: 'right', fontSize: 13, color: t.sub }}>{l.opacity}%</span>
           </Row>
-          <SwitchRow title="Só aparecem quando há novidades" help="Os fixos ficam escondidos até chegar uma mensagem ou começar outra música." checked={l.onlyNews} onChange={(onlyNews) => save({ onlyNews })} />
+          <SwitchRow title="Só aparecem quando há novidades" help="Os fixos ficam escondidos até chegar uma mensagem, começar outra música ou avançar uma conquista que segues." checked={l.onlyNews} onChange={(onlyNews) => save({ onlyNews })} />
           <SwitchRow
             title="Encolher os fixos e abrir ao passar o rato" checked={l.collapse} onChange={(collapse) => save({ collapse })}
             help="O traço no canto minimiza para uma lingueta na borda do ecrã. Nos jogos que escondem o rato (como os de tiros), usa o atalho do overlay."
           />
+          <SwitchRow title="Conquistas fixas em linhas" help="Mostra o nome e o progresso das que segues. Desligado, encolhem para uma bolha." checked={l.trackerLines} onChange={(trackerLines) => save({ trackerLines })} />
           {l.minimized.length > 0 && (
             <Row title={`Minimizados: ${l.minimized.map((id) => WIDGET_LABELS[id]).join(', ')}`}>
               <button type="button" className="ag-btn" onClick={() => save({ minimized: [] })} style={rowButton(t)}>Mostrar todos</button>

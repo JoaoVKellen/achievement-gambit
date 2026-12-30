@@ -64,6 +64,7 @@ import { SPOTIFY_REDIRECT, isContextUri, isItemUri, isSpotifyClientId, isSpotify
 import { DEFAULT_PAD_COMBO, normalizePadCombo, padComboLabel, type PadCombo } from '../shared/padCombo'
 import { DEFAULT_OVERLAY_HOTKEY, hotkeyLabel, normalizeHotkey } from '../shared/hotkey'
 import type { SceneLight } from '../shared/sceneLight'
+import { EMPTY_TRACKER, setFollowed, trackerList } from './overlay/tracker'
 import { OVERLAY_LAYOUT_KEY, defaultOverlayLayout, sanitizeOverlayLayout, type OverlayLayout } from '../shared/overlayLayout'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
 import { AccountOfflineError, type AccountProvider, type Fetch } from './accounts/types'
@@ -901,7 +902,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     },
     getNews: () => news(),
     async getOverlay() {
-      const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
+      const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, tracker: EMPTY_TRACKER, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
       const look = readAppearance(db)
       const skin = activeSkin(look)
       return { ...v, ...(isConsole(skin) ? { skin, tint: skinTint(look) ?? undefined } : {}), hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
@@ -921,6 +922,15 @@ export function createHandlers(deps: IpcDeps): Handlers {
       repo.setSyncState(db, 'overlay_hotkey', accel)
       deps.onChanged?.()
       return { ok: true, hotkey: accel }
+    },
+    async getTrackerList(gameId) {
+      return Number.isSafeInteger(gameId) ? trackerList(db, gameId) : []
+    },
+    async setFollowed(id, on) {
+      if (!Number.isSafeInteger(id)) return { ok: false, error: 'indisponivel' }
+      const r = setFollowed(db, id, on === true, nowSec())
+      if (r.ok) deps.onChanged?.()
+      return r
     },
     async getOverlayLayout() {
       return readOverlayLayout(db)

@@ -45,6 +45,11 @@ export function openDatabase(path: string): Db {
   if (!achCols.includes('save_state')) {
     db.exec('ALTER TABLE achievements ADD COLUMN save_state TEXT')
   }
+  // migração: conquistas que a loja esconde (não se sugerem no overlay); volta a pedir as listas para o saber
+  if (!achCols.includes('hidden')) {
+    db.exec('ALTER TABLE achievements ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0')
+    db.exec("DELETE FROM sync_state WHERE key LIKE 'steam_schema_%'")
+  }
   // migração: loja escolhida pelo jogador com "Lembrar a escolha" (não é tocada pelas recolhas)
   const gameCols = (db.prepare('PRAGMA table_info(games)').all() as { name: string }[]).map((c) => c.name)
   if (!gameCols.includes('chosen_platform')) {

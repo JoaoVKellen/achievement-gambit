@@ -46,6 +46,19 @@ CREATE TABLE IF NOT EXISTS unlocks (
   hardcore INTEGER NOT NULL DEFAULT 0
 );
 
+-- quanto falta nas conquistas com barra (Steam); as que não têm linha não dizem o progresso
+CREATE TABLE IF NOT EXISTS achievement_progress (
+  achievement_id INTEGER PRIMARY KEY REFERENCES achievements(id) ON DELETE CASCADE,
+  current REAL NOT NULL,
+  total REAL NOT NULL
+);
+
+-- conquistas que o jogador segue no overlay
+CREATE TABLE IF NOT EXISTS followed_achievements (
+  achievement_id INTEGER PRIMARY KEY REFERENCES achievements(id) ON DELETE CASCADE,
+  added_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS badges (
   id TEXT PRIMARY KEY,
   tier INTEGER NOT NULL DEFAULT 0,

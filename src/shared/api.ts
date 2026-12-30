@@ -75,6 +75,8 @@ export interface AchievementView {
   saveState: 'confirmed' | 'unverifiable' | null
   /** RetroAchievements: feita no modo hardcore */
   hardcore?: boolean
+  /** está a ser seguida no overlay */
+  followed?: boolean
 }
 
 export interface GameCard {
@@ -359,6 +361,29 @@ export type GenreKey = keyof typeof GENRE_NAMES
 /** first: a primeira conquista; complete: o primeiro jogo a 100%; count: a conquista número n; perfect: o n-ésimo jogo a 100% */
 export interface LifeMark { kind: 'first' | 'complete' | 'count' | 'perfect'; at: number; gameName: string; n: number }
 
+/** Uma conquista oficial por fazer, no seguidor do overlay. */
+export interface TrackerItem {
+  id: number
+  name: string
+  description: string | null
+  iconUrl: string | null
+  rarityPct: number | null
+  /** null = o jogo não diz o progresso */
+  progress: { current: number; total: number } | null
+  /** a loja esconde-a: nunca é sugerida e vem tapada na lista */
+  hidden: boolean
+  followed: boolean
+}
+export interface TrackerView {
+  followed: TrackerItem[]
+  /** 'perto' = a mais adiantada; 'comum' = a que mais jogadores têm; null = sem dados para dizer */
+  suggestions: { why: 'perto' | 'comum' | null; item: TrackerItem }[]
+  /** a Steam não respondeu e o progresso é o que estava no PC: segundos da leitura */
+  staleAt: number | null
+}
+/** limite = já segues 5 neste jogo; indisponivel = já feita, ou não se pode seguir */
+export type FollowResult = { ok: true } | { ok: false; error: 'limite' | 'indisponivel' }
+
 /** Quick overlay (Ctrl+Shift+G por cima do jogo). */
 export interface OverlayView {
   /** jogo aberto (pelo Ourox, pela loja ou por atalho); se nenhum estiver aberto, o último jogado */
@@ -369,9 +394,9 @@ export interface OverlayView {
   sessionStartedAt: number | null
   sessionUnlocks: number
   sessionXp: number
-  /** a conquista que falta mais fácil: com progresso, a mais perto do fim; senão, a mais comum */
-  next: { name: string; description: string | null; iconUrl: string | null; rarityPct: number | null; progress: { current: number; total: number } | null } | null
-  /** conquistas oficiais do jogo: sem next, total 0 = ainda não há lista; unlocked = total = todas feitas */
+  /** as conquistas que segues e as sugeridas */
+  tracker: TrackerView
+  /** conquistas oficiais do jogo: total 0 = ainda não há lista; unlocked = total = todas feitas */
   achievements: { total: number; unlocked: number }
   hotkey: string
   /** Steam Deck: os botões do comando que o abrem e fecham ("View + Menu") */
@@ -394,6 +419,8 @@ export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'cha
   | { kind: 'seen'; friendId: string }
   /** conquistas e desafios para a ilha mostrar */
   | { kind: 'news'; items: ToastPayload[] }
+  /** uma conquista seguida avançou */
+  | { kind: 'progress'; name: string; iconUrl: string | null; current: number; total: number }
   /** à janela da app: abre a página deste jogo (botão do overlay) */
   | { kind: 'open-game'; gameId: number }
 
@@ -1117,7 +1144,11 @@ export interface OuroxApi {
   swapChallenge(id: number): Promise<ChallengesView>
   /** notícias da Steam dos jogos jogados há menos tempo (vazio sem internet) */
   getNews(): Promise<NewsItem[]>
-  /** quick overlay: sessão, próxima conquista */
+  /** as conquistas que faltam no jogo, as mais adiantadas primeiro */
+  getTrackerList(gameId: number): Promise<TrackerItem[]>
+  /** segue ou deixa de seguir uma conquista (até 5 por jogo) */
+  setFollowed(achievementId: number, on: boolean): Promise<FollowResult>
+  /** quick overlay: sessão e conquistas a seguir */
   getOverlay(): Promise<OverlayView>
   /** música a tocar no Windows, ou null */
   getMedia(): Promise<MediaState | null>
@@ -1533,6 +1564,8 @@ export const INVOKE_METHODS = [
   'setOverlayHotkey',
   'setPadCombo',
   'getOverlayLayout',
+  'getTrackerList',
+  'setFollowed',
   'setOverlayLayout',
   'setChatHotkey',
   'arrangeOverlay',

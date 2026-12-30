@@ -12,6 +12,7 @@ import { IconFlag, IconTag, IconTrophy } from './Icons'
 export const NEWS_SIZE: Record<IslandItem['kind'], { w: number; h: number }> = {
   toast: { w: 360, h: 88 },
   message: { w: 360, h: 156 },
+  progress: { w: 320, h: 72 },
   game: { w: 260, h: 44 },
   track: { w: 280, h: 40 }
 }
@@ -110,6 +111,22 @@ function ToastFace({ news, view }: { news: IslandNews & { kind: 'toast' }; view:
   )
 }
 
+function ProgressFace({ news }: { news: IslandNews & { kind: 'progress' } }): JSX.Element {
+  const part = Math.min(1, news.current / news.total)
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, height: '100%', padding: '0 18px 0 14px' }}>
+      {news.iconUrl
+        ? <img src={news.iconUrl} alt="" width={40} height={40} style={{ borderRadius: 12, flex: '0 0 auto' }} />
+        : <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 12, flex: '0 0 auto', display: 'grid', placeItems: 'center', background: 'var(--cta, var(--btn))', color: 'var(--on-cta, #FFFFFF)' }}><IconTrophy size={20} /></span>}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, ...ELLIPSIS }}>{news.name}</div>
+        <div className="is-bar" style={{ marginTop: 6 }}><span style={{ transform: `scaleX(${part})` }} /></div>
+      </div>
+      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--acc)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{fmtNum(news.current)} de {fmtNum(news.total)}</span>
+    </div>
+  )
+}
+
 function MessageFace({ news, friend, hint, onDone }: { news: IslandNews & { kind: 'message' }; friend: FriendView | null; hint: string; onDone(): void }): JSX.Element {
   const [state, setState] = useState<'livre' | 'a-enviar' | 'enviada' | 'falhou'>('livre')
   useEffect(() => {
@@ -148,11 +165,12 @@ function MessageFace({ news, friend, hint, onDone }: { news: IslandNews & { kind
 export function IslandNewsFace({ news, view, friend, hint, track, onDone }: {
   news: IslandNews; view: OverlayView | null; friend: FriendView | null; hint: string; track?: ReactNode; onDone(): void
 }): JSX.Element {
-  const label = { toast: 'Conquista', message: 'Mensagem nova', game: 'Jogo aberto', track: 'Música nova' }[news.kind]
+  const label = { toast: 'Conquista', message: 'Mensagem nova', progress: 'Progresso da conquista', game: 'Jogo aberto', track: 'Música nova' }[news.kind]
   return (
     <div key={news.id} className="is-face" role="status" aria-label={label} style={{ height: '100%' }}>
       {news.kind === 'toast' && <ToastFace news={news} view={view} />}
       {news.kind === 'message' && <MessageFace news={news} friend={friend} hint={hint} onDone={onDone} />}
+      {news.kind === 'progress' && <ProgressFace news={news} />}
       {news.kind === 'game' && <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 16px', fontSize: 14 }}><span style={{ color: 'var(--sub, rgba(255,255,255,0.75))' }}>A jogar</span><b style={{ fontWeight: 700, ...ELLIPSIS }}>{news.name}</b></div>}
       {news.kind === 'track' && track}
     </div>

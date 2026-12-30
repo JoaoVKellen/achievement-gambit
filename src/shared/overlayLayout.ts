@@ -33,6 +33,8 @@ export interface OverlayLayout {
   collapse: boolean
   /** fixos minimizados para uma lingueta na borda do ecrã; voltam ao abrir o overlay */
   minimized: OverlayWidgetId[]
+  /** as conquistas fixas ficam em linhas com o progresso; desligado, encolhem como os outros */
+  trackerLines: boolean
   /** o vidro segue a luz do jogo (lê o ecrã em miniatura); desligado, usa só as cores da capa */
   followLight: boolean
   /** a ilha fica no jogo: pílula com a nota em repouso, conquistas e mensagens quando chegam */
@@ -49,7 +51,7 @@ export const WIDGET_LABELS: Record<OverlayWidgetId, string> = {
   hora: 'Hora',
   musica: 'Música',
   sessao: 'Esta sessão',
-  conquista: 'Próxima conquista',
+  conquista: 'Conquistas',
   chat: 'Chat do Discord',
   amigos: 'Amigos online'
 }
@@ -59,7 +61,7 @@ export const WIDGET_SIZE: Record<OverlayWidgetId, { w: number; h: number }> = {
   hora: { w: 340, h: 118 },
   musica: { w: 300, h: 44 },
   sessao: { w: 300, h: 150 },
-  conquista: { w: 340, h: 150 },
+  conquista: { w: 380, h: 430 },
   chat: { w: 340, h: 330 },
   amigos: { w: 250, h: 190 }
 }
@@ -75,7 +77,7 @@ const DEFAULT_WIDGETS: Record<OverlayWidgetId, OverlayWidgetConfig> = {
 
 export function defaultOverlayLayout(): OverlayLayout {
   const widgets = Object.fromEntries(OVERLAY_WIDGETS.map((id) => [id, { ...DEFAULT_WIDGETS[id] }])) as OverlayLayout['widgets']
-  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [], followLight: true, island: true }
+  return { widgets, opacity: 70, onlyNews: false, chatToasts: true, chatHotkey: DEFAULT_CHAT_HOTKEY, collapse: true, minimized: [], trackerLines: true, followLight: true, island: true }
 }
 
 /** quanto demoram os widgets a voltar para a ilha, antes de a janela se esconder */
@@ -117,6 +119,7 @@ export function sanitizeOverlayLayout(raw: unknown, base: OverlayLayout = defaul
     minimized: Array.isArray(r.minimized)
       ? [...new Set(r.minimized.filter((id): id is OverlayWidgetId => OVERLAY_WIDGETS.includes(id as OverlayWidgetId)))]
       : base.minimized,
+    trackerLines: typeof r.trackerLines === 'boolean' ? r.trackerLines : base.trackerLines,
     followLight: typeof r.followLight === 'boolean' ? r.followLight : base.followLight,
     island: typeof r.island === 'boolean' ? r.island : base.island
   }

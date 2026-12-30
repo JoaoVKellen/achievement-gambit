@@ -58,6 +58,19 @@ describe('que jogos se juntam', () => {
     expect(u).not.toBe(s)
   })
 
+  it('as conquistas que se seguem e o progresso delas passam para o jogo que fica', () => {
+    const a = game('Hades', [['steam', '1145360']], { installed: true })
+    const b = game('Hades™', [['epic', 'Min']])
+    const ids = [ach(a, 'X'), ach(b, 'X')]
+    for (const id of ids) db.prepare('INSERT INTO achievement_progress VALUES (?, 2, 4)').run(id)
+    db.prepare('INSERT INTO followed_achievements VALUES (?, 5), (?, 6)').run(...ids)
+    expect(run()).toBe(1)
+    const left = (db.prepare('SELECT id FROM achievements').all() as { id: number }[]).map((r) => r.id)
+    expect(left).toHaveLength(1)
+    expect(db.prepare('SELECT achievement_id AS id FROM followed_achievements').all()).toEqual([{ id: left[0] }])
+    expect(db.prepare('SELECT achievement_id AS id, current FROM achievement_progress').all()).toEqual([{ id: left[0], current: 2 }])
+  })
+
   it('dois jogos com ids diferentes na mesma loja ficam separados (Prey de 2006 e de 2017)', () => {
     game('Prey', [['steam', '3970']])
     game('PREY™', [['steam', '480490']])
