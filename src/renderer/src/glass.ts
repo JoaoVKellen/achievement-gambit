@@ -113,7 +113,7 @@ export const GLASS_CSS = `
 @keyframes agSpin{to{transform:rotate(360deg)}}
 .ag-island-news{transform-origin:50% 0;animation:agIslandNews .5s cubic-bezier(.3,1.25,.5,1) both}
 @keyframes agIslandNews{from{opacity:.4;width:162px;height:26px;border-radius:13px}}
-.ag-scrim{animation:agFade .2s ease both}
+.ag-scrim{animation:agFade .2s ease backwards}
 .ag-grow{transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .ag-lift:hover .ag-box,.ag-lift:focus-within .ag-box{transform:rotateY(-8deg)!important}
 .ag-fx{display:inline-block}
