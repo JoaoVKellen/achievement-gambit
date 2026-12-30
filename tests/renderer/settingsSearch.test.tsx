@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { DEFAULT_WINDOWS } from '../../src/shared/windows'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
@@ -10,7 +11,7 @@ import { card, installFakeApi, settings } from './fakeApi'
 
 /** tudo o que pode aparecer nas Definições, para a lista da pesquisa se confirmar inteira */
 const FULL: SettingsView = {
-  ...settings, openAtLogin: false, padCombo: ['view', 'menu']
+  ...settings, openAtLogin: false, padCombo: ['view', 'menu'], windows: { ...DEFAULT_WINDOWS }
 }
 const PRICES: GamePricesView = {
   status: 'ok', fetchedAt: 1_700_000_000, keys: { ggdeals: false }, cheapest: null, cheapestOfficial: null, official: [], keyshop: null, keyshops: [],

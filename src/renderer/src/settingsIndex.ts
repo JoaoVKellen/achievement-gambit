@@ -4,9 +4,10 @@ import { foldName } from '../../shared/search'
 import { openFold } from './components/SettingRows'
 import { openLookPart, type LookPart } from './screens/AppStyleSettings'
 
-export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'avisos' | 'musica' | 'telemovel'
+export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'avisos' | 'musica' | 'telemovel' | 'windows'
 export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'geral', label: 'Geral' },
+  { key: 'windows', label: 'Windows' },
   { key: 'aparencia', label: 'Aparência' },
   { key: 'lojas', label: 'Lojas e contas' },
   { key: 'emulacao', label: 'Emulação' },
@@ -15,6 +16,9 @@ export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
   { key: 'musica', label: 'Música e Discord' },
   { key: 'telemovel', label: 'Aparelhos' }
 ]
+
+/** Os separadores deste aparelho: o do Windows não existe na Steam Deck. */
+export const tabsFor = (d: SettingsView): typeof SETTINGS_TABS => SETTINGS_TABS.filter((x) => x.key !== 'windows' || d.windows)
 
 /** Uma definição que a pesquisa encontra. O título é o da linha no ecrã (o data-setting dela). */
 export interface SettingEntry {
@@ -34,11 +38,20 @@ export interface SettingEntry {
 
 const WIDGETS = 'overlay-widgets'
 
+const onWindows = (d: SettingsView): boolean => !!d.windows
+
 export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'geral', title: 'Fechar a janela deixa o Ourox em segundo plano', words: 'minimizar tabuleiro relógio sair' },
   { tab: 'geral', title: 'Iniciar o Ourox com o Windows', words: 'arranque ligar o pc automático', when: (d) => d.openAtLogin !== null },
   { tab: 'geral', title: 'Registo da app', words: 'log erros problema ajuda' },
   { tab: 'geral', title: 'Procurar atualizações', words: 'versão nova atualizar update' },
+
+  { tab: 'windows', title: 'Jogos recentes no ícone do Ourox', words: 'barra de tarefas botão direito lista tabuleiro relógio', when: onWindows },
+  { tab: 'windows', title: 'Progresso e novidades na barra de tarefas', words: 'instalação percentagem ponto dourado ícone conquista', when: onWindows },
+  { tab: 'windows', title: 'Jogos no menu Iniciar', words: 'atalho atalhos pesquisa', when: onWindows },
+  { tab: 'windows', title: 'Claro ou escuro como o Windows', words: 'modo tema automático sistema noite dia', when: onWindows },
+  { tab: 'windows', title: 'Cor de destaque do Windows', words: 'botões sistema acento', when: onWindows },
+  { tab: 'windows', title: 'Abrir em Big Picture ao ligar o PC', words: 'arranque tv ecrã inteiro iniciar', when: (d) => !!d.windows && d.openAtLogin !== null },
 
   { tab: 'aparencia', part: 'temas', title: 'Temas', words: 'tema skin cores visual' },
   { tab: 'aparencia', part: 'temas', title: 'Tons do escuro e do claro', at: 'Tons', words: 'tom fundo cinzento modo noite dia' },

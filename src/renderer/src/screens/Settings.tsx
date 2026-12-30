@@ -9,7 +9,8 @@ import { Screen, SearchBox, Segmented, PageTitle, SectionTitle } from '../compon
 import { GENERAL_ONLY, api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { useOverlayEdit, type OverlayEdit } from '../overlayEdit'
-import { SETTINGS_TABS, findSettings, prepareSetting, revealSetting, stopReveal, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
+import { WindowsSection } from './WindowsSettings'
+import { SETTINGS_TABS, tabsFor, findSettings, prepareSetting, revealSetting, stopReveal, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
 import { AppStyleSettings } from './AppStyleSettings'
 import { useAppStyle, useSkin } from '../appStyle'
 import { isConsole } from '../../../shared/appStyle'
@@ -88,7 +89,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         </form>
       </div>
       {query.trim() ? <SearchResults query={query} data={data} onPick={openSetting} /> : <>
-      <SettingsTabs value={tab} onChange={setTab} attention={bad ? ['lojas'] : []} />
+      <SettingsTabs tabs={tabsFor(data)} value={tab} onChange={setTab} attention={bad ? ['lojas'] : []} />
 
       <div role="tabpanel" id="settings-panel" aria-label={SETTINGS_TABS.find((x) => x.key === tab)?.label} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28, maxWidth: tab === 'aparencia' ? LOOK_WIDTH : PANEL_WIDTH, '--ag-found': t.ring } as CSSProperties}>
         {tab === 'geral' && (
@@ -97,6 +98,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
             <UpdatesSection appVersion={data.appVersion} />
           </>
         )}
+
+        {tab === 'windows' && data.windows && <WindowsSection value={data.windows} appearance={appearance} canStart={data.openAtLogin !== null} />}
 
         {tab === 'aparencia' && (
           <AppStyleSettings appearance={appearance} change={change} />
@@ -208,7 +211,7 @@ function SearchResults({ query, data, onPick }: { query: string; data: SettingsV
  * Separadores das Definições: setas esquerda/direita, Home e End mudam de separador.
  * Se não couberem todos numa linha, passam a uma lista pendente.
  */
-function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onChange: (k: SettingsTab) => void; attention: SettingsTab[] }): JSX.Element {
+function SettingsTabs({ tabs, value, onChange, attention }: { tabs: typeof SETTINGS_TABS; value: SettingsTab; onChange: (k: SettingsTab) => void; attention: SettingsTab[] }): JSX.Element {
   const t = useTheme()
   const { font } = useAppStyle()
   /** os temas de consola põem as partes ao lado ou em botões grandes (consolas/cssEcras.ts): cabem sempre */
@@ -237,12 +240,12 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
   }, [compact, font, open])
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const move = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const i = SETTINGS_TABS.findIndex((x) => x.key === value)
-    const n = SETTINGS_TABS.length
+    const i = tabs.findIndex((x) => x.key === value)
+    const n = tabs.length
     const to = e.key === 'ArrowRight' || (open && e.key === 'ArrowDown') ? (i + 1) % n : e.key === 'ArrowLeft' || (open && e.key === 'ArrowUp') ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
     if (to < 0) return
     e.preventDefault()
-    onChange(SETTINGS_TABS[to].key)
+    onChange(tabs[to].key)
     refs.current[to]?.focus()
   }
   if (compact && !open) {
@@ -250,7 +253,7 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
       <div ref={box}>
         <Dropdown
           label="Partes das definições" value={value} onChange={onChange} width={280}
-          options={SETTINGS_TABS.map((x) => (attention.includes(x.key)
+          options={tabs.map((x) => (attention.includes(x.key)
             ? { value: x.key, label: `${x.label} (precisa de atenção)`, node: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{x.label}<span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: rad(999), background: t.warn }} /></span> }
             : { value: x.key, label: x.label }))}
         />
@@ -262,7 +265,7 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
     <div role="tablist" aria-label="Partes das definições" onKeyDown={move}
       style={{ position: 'relative', display: 'flex', width: 'max-content', gap: 4, padding: 4, borderRadius: rad(16), ...glass(t) }}>
       <Slider style={{ borderRadius: rad(12), background: t.accentBtn }} />
-      {SETTINGS_TABS.map((x, i) => {
+      {tabs.map((x, i) => {
         const on = x.key === value
         const warn = attention.includes(x.key)
         return (

@@ -390,7 +390,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
             </div>
           </Group>
         ) : null}
-        <Group title="Cor" help={appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : appearance.colors === 'fundo' ? 'A cor vem do fundo em alta definição ou da tua fotografia.' : 'A cor dos botões e dos destaques. O modo também se muda na lua/sol da barra de cima.'}>
+        <Group title="Cor" help={appearance.windowsAccent ? 'Agora manda a cor de destaque do Windows. Escolher uma aqui passa a mandar essa.' : appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : appearance.colors === 'fundo' ? 'A cor vem do fundo em alta definição ou da tua fotografia.' : 'A cor dos botões e dos destaques. O modo também se muda na lua/sol da barra de cima.'}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <Segmented label="Modo" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
             <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS.filter((o) => o.value !== 'fundo' || isImage(s.backdrop))} />

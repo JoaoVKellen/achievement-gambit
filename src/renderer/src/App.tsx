@@ -49,6 +49,8 @@ const BACK_LABELS: Record<ScreenName, string> = {
 }
 
 /** Steam Deck, Modo de Jogo (?deck=1 no endereço da janela) */
+/** o Windows abriu a app ao ligar o PC, com a opção de ir logo para o Big Picture (Definições › Windows) */
+const startsBig = (): boolean => new URLSearchParams(window.location.search).get('grande') === '1'
 const GAME_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('deck') === '1'
 
 export function App(): JSX.Element {
@@ -122,8 +124,8 @@ export function App(): JSX.Element {
   }, [enterBigPicture])
   const promptAlwaysRef = useRef(promptAlways)
   promptAlwaysRef.current = promptAlways
-  // Steam Deck, Modo de Jogo: a app abre logo no Big Picture
-  useEffect(() => { if (GAME_MODE) { asked.current = true; enterBigPicture() } }, [enterBigPicture])
+  // Steam Deck, Modo de Jogo, ou ao ligar o PC: a app abre logo no Big Picture
+  useEffect(() => { if (GAME_MODE || startsBig()) { asked.current = true; enterBigPicture() } }, [enterBigPicture])
   const pads = usePads({
     // com o jogo (ou outra janela) à frente, os botões são dele
     paused: () => !document.hasFocus() && !loginShown.current,

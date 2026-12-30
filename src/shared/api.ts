@@ -1,4 +1,5 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
+import type { InStartMenu, WindowsSettings } from './windows'
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
@@ -47,6 +48,8 @@ export interface Appearance {
   platformLabels: PlatformLabelChoice
   /** temas completos, cor, letra, menu, peças do Início…; ausente = a app como sempre foi */
   custom?: AppStyle
+  /** cor de destaque do Windows (#RRGGBB), quando manda ela (Definições › Windows); só de leitura */
+  windowsAccent?: string
 }
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
@@ -647,6 +650,8 @@ export interface SettingsView {
   closeToTray: boolean
   /** iniciar com o Windows; null quando não dá (versão de desenvolvimento) */
   openAtLogin: boolean | null
+  /** o que o Ourox faz no Windows; não existe na Steam Deck */
+  windows?: WindowsSettings
 }
 
 export type SteamFamilyStatus = 'desligado' | 'ligado' | 'sem-familia' | 'expirada' | 'erro'
@@ -1358,6 +1363,12 @@ export interface OuroxApi {
   /** fechar a janela deixa a app em segundo plano */
   setCloseToTray(on: boolean): Promise<void>
   setOpenAtLogin(on: boolean): Promise<void>
+  setWindows(patch: Partial<WindowsSettings>): Promise<void>
+  /** o jogo está no menu Iniciar? null onde não há (Steam Deck) */
+  getInStartMenu(gameId: number): Promise<InStartMenu | null>
+  setInStartMenu(gameId: number, on: boolean): Promise<void>
+  /** cria um atalho do jogo no ambiente de trabalho; false se o Windows não deixou */
+  createDesktopShortcut(gameId: number): Promise<boolean>
   /** mostra o registo da app (registo.txt) no Explorador, para o mandar quando algo falha */
   showLogFile(): Promise<void>
   /** Big Picture: ecrã inteiro ligado ou desligado */
@@ -1689,6 +1700,10 @@ export const INVOKE_METHODS = [
   'setNotifications',
   'setCloseToTray',
   'setOpenAtLogin',
+  'setWindows',
+  'getInStartMenu',
+  'setInStartMenu',
+  'createDesktopShortcut',
   'showLogFile',
   'setBigPicture',
   'returnToGame',

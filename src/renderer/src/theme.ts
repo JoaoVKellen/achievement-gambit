@@ -139,8 +139,32 @@ function withAppAccent(th: Theme, key: AccentKey): Theme {
   }
 }
 
+/** clareia (ou escurece) uma cor só o preciso para se distinguir do fundo */
+function readable(c: string, bg: string, dark: boolean, min: number): string {
+  const rgb = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+  const end = dark ? 255 : 0
+  for (let k = 0; k <= 20; k++) {
+    const out = '#' + rgb.map((v) => Math.round(v + ((end - v) * k) / 20).toString(16).padStart(2, '0')).join('').toUpperCase()
+    if (contrast(out, bg) >= min) return out
+  }
+  return dark ? '#FFFFFF' : '#000000'
+}
+
+/** Cor de destaque do Windows (Definições › Windows), acertada para se ler no tom escolhido. */
+function withSystemAccent(th: Theme, c: string): Theme {
+  const text = readable(c, th.bg, th.dark, 4.6)
+  const btn = readable(c, th.bg, th.dark, 1.6)
+  return {
+    ...th,
+    accentText: text, accentBtn: btn, onAccent: inkOn(btn),
+    accentBright: readable(c, '#1A1C22', true, 4.6), accentSoft: rgba(text, th.dark ? 0.16 : 0.12), ring: text,
+    wall: th.solid ? th.wall : tintedGlow(th.bg, btn, th.dark ? 0.16 : 0.10, th.dark ? 0.10 : 0.08)
+  }
+}
+
 /** `amb`: cores tiradas da arte do jogo em destaque; só contam com Aparência › Cores: Do jogo. */
 export function makeTheme(a: Appearance, amb?: AmbientPalette | null): Theme {
+  if (a.windowsAccent) return withSystemAccent(baseTheme(a), a.windowsAccent)
   const th = withAppAccent(baseTheme(a), styleOf(a).accent)
   return a.colors === 'app' ? th : withAmbient(th, amb)
 }
