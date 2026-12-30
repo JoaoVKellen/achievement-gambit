@@ -72,6 +72,19 @@ describe('código nas Definições', () => {
     expect((await screen.findByRole('status')).textContent).toContain('Já está no teu cartão')
   })
 
+  it('um código errado a seguir não deixa a mensagem de que já está no cartão', async () => {
+    let answer: CodeResult = { ok: true, key: 'tempestade', name: 'Tempestade', scene: true }
+    installFakeApi({ useCode: vi.fn(async () => answer) })
+    render(<CodeSection />)
+    type('uma palavra')
+    fireEvent.click(await screen.findByRole('button', { name: 'Pôr no meu cartão' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Já está no teu cartão'))
+    answer = { ok: false, error: 'invalido' }
+    type('outra')
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('um conjunto diz onde se escolhe, e um código errado diz porquê', async () => {
     let answer: CodeResult = { ok: false, error: 'espera' }
     installFakeApi({ useCode: vi.fn(async () => answer) })

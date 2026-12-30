@@ -74,7 +74,11 @@ jobs:
       - name: Juntar as cenas do cartão
         if: steps.cfg.outputs.ok == '1'
         run: |
-          gh release download cenas-do-cartao --dir server/publico/v1/cenas
+          # sem o rascunho, o servidor sai na mesma e os códigos das cenas dão inválido; com ele, uma falha pára tudo
+          HA=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'any(.[]; .draft and .tag_name == "cenas-do-cartao")')
+          if [ "$HA" != true ]; then echo "::warning::Sem o rascunho cenas-do-cartao: o servidor sai sem as cenas com código."; exit 0; fi
+          gh release download cenas-do-cartao --pattern '*.zip' --dir "$RUNNER_TEMP/cenas"
+          unzip -q -o "$RUNNER_TEMP"/cenas/*.zip -d server/publico/v1/cenas
           test -s server/publico/v1/cenas/cenas.json
         env:
           GH_TOKEN: ${{ github.token }}

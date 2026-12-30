@@ -20,7 +20,7 @@ export type Opened = Extract<CodeResult, { ok: true }>
 type Note = { ok: boolean; text: string } | null
 
 /** Escrever um código e saber o que abriu. O mesmo no editor do perfil e nas Definições. */
-export function CodeField({ onOpen, opened }: { onOpen: (r: Opened) => void; /** o que se diz quando abre */ opened: (r: Opened) => string }): JSX.Element {
+export function CodeField({ onOpen, onTry, opened }: { onOpen: (r: Opened) => void; /** ao confirmar um código, antes da resposta */ onTry?: () => void; /** o que se diz quando abre */ opened: (r: Opened) => string }): JSX.Element {
   const t = useTheme()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -29,6 +29,7 @@ export function CodeField({ onOpen, opened }: { onOpen: (r: Opened) => void; /**
     if (busy || !code.trim()) return
     setBusy(true)
     setNote(null)
+    onTry?.()
     const r = await api().useCode(code).catch(() => ({ ok: false as const, error: 'falhou' as const }))
     setBusy(false)
     if (!r.ok) { setNote({ ok: false, text: CODE_ERROR[r.error] }); return }
@@ -75,7 +76,7 @@ export function CodeSection(): JSX.Element {
       <Rows>
         <Row title="Usar um código" help="Abre coisas para o teu perfil que não estão à vista. Precisa do Discord ligado."
           below={<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10, maxWidth: 420 }}>
-            <CodeField key={turn} onOpen={(r) => { setDone(null); setScene(r.scene ? r : null) }}
+            <CodeField key={turn} onTry={() => { setDone(null); setScene(null) }} onOpen={(r) => setScene(r.scene ? r : null)}
               opened={(r) => (r.scene ? `Abriste ${r.name}, uma cena para o teu cartão.` : `Abriste ${r.name}. Escolhe-o em Perfil, Editar perfil, Arte.`)} />
             {scene && <button type="button" className="ag-btn" onClick={() => void wear()} style={rowButton(t, 'principal')}>Pôr no meu cartão</button>}
             {done && <p role={done.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 12, color: done.ok ? t.green : t.warn }}>{done.text}</p>}
