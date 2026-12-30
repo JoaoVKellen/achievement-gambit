@@ -6,7 +6,7 @@ import { CONSOLES, applyTheme, bootSkin, styleOf, type ConsoleKey } from '../../
 import { App } from '../../src/renderer/src/App'
 import { ToastView, readToastStyling } from '../../src/renderer/src/Toast'
 import { countCups, cupOf } from '../../src/renderer/src/consolas/art'
-import { BOOT_MS, Boot, bootOf, bootPad } from '../../src/renderer/src/consolas/Boot'
+import { BOOT_MS, Boot, bootOf, bootPad, bootTint } from '../../src/renderer/src/consolas/Boot'
 import { DEFAULT_APPEARANCE } from '../../src/renderer/src/theme'
 import { OverlayView } from '../../src/renderer/src/Overlay'
 import { PinnedView } from '../../src/renderer/src/Pinned'
@@ -47,11 +47,49 @@ describe('Temas de consola: Início, Biblioteca e Conquistas', () => {
     }
   })
 
-  it('Torres: o objeto é o do género; sem género conhecido, a capa numa caixa', async () => {
+  it('Torres: o jogo é um cubo com a arte dele, entre os dois vizinhos', async () => {
     withTheme('torres')
     const { container } = render(<App />)
     await screen.findByRole('region', { name: 'Últimos jogos' })
-    expect([...container.querySelectorAll('.cs-home .cs-obj')].map((o) => (o as HTMLElement).dataset.genre ?? 'caixa').sort()).toEqual(['caixa', 'plataformas', 'roguelike'])
+    expect(container.querySelectorAll('.cs-centro .cs-cubo > span > *')).toHaveLength(6)
+    expect(container.querySelectorAll('.cs-vizinho .cs-cubo')).toHaveLength(2)
+    // só o do meio roda
+    expect(container.querySelectorAll('.cs-cubo[data-spin]')).toHaveLength(1)
+  })
+
+  it('Torres: trocar o disco desliza os mesmos cubos uma casa, também do último para o primeiro', async () => {
+    withTheme('torres')
+    const { container } = render(<App />)
+    await screen.findByRole('region', { name: 'Últimos jogos' })
+    const places = (): string[] => [...container.querySelectorAll<HTMLElement>('.cs-anel>button')].map((b) => b.style.getPropertyValue('--casa'))
+    const centre = (): HTMLElement => container.querySelector<HTMLElement>('.cs-centro')!
+    expect(places()).toEqual(['-2', '-1', '0', '1', '2'])
+    for (const name of ['Celeste', 'Jogo sem género', 'Hades']) {
+      const next = container.querySelectorAll<HTMLElement>('.cs-vizinho')[1]
+      const now = centre()
+      fireEvent.click(screen.getByRole('button', { name: 'Trocar o disco' }))
+      // o vizinho da direita passa a ser o do meio, e o do meio vai para a esquerda: é o mesmo elemento, por isso desliza
+      expect(centre()).toBe(next)
+      expect(now.style.getPropertyValue('--casa')).toBe('-1')
+      expect(centre().getAttribute('aria-label')).toBe(`Abrir ${name}`)
+      expect(container.querySelector<HTMLElement>('.cs-desliza')!.style.getPropertyValue('--dir')).toBe('1')
+    }
+    // carregar no da esquerda anda para o outro lado
+    const left = container.querySelectorAll<HTMLElement>('.cs-vizinho')[0]
+    fireEvent.click(left)
+    expect(centre()).toBe(left)
+    expect(container.querySelector<HTMLElement>('.cs-desliza')!.style.getPropertyValue('--dir')).toBe('-1')
+  })
+
+  it('Torres: com dois jogos só aparece um vizinho, e com um não há disco para trocar', async () => {
+    for (const n of [2, 1]) {
+      withTheme('torres', { getHome: async () => ({ recentGames: games.slice(0, n), recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }), getLibrary: async () => games.slice(0, n) })
+      const { container } = render(<App />)
+      await screen.findByRole('region', { name: 'Últimos jogos' })
+      expect(container.querySelectorAll('.cs-vizinho')).toHaveLength(n - 1)
+      expect(screen.queryByRole('button', { name: 'Trocar o disco' }) === null).toBe(n === 1)
+      cleanup()
+    }
   })
 
   it('sem jogos recentes, o Início de sempre explica como começar', async () => {
@@ -80,6 +118,9 @@ describe('Arranque do tema', () => {
     expect(bootOf('?deck=1&arranque=torres')).toBe('torres')
     expect(bootOf('?arranque=eclipse')).toBeNull()
     expect(bootOf('')).toBeNull()
+    expect(bootTint('?arranque=torres&cor=FF3F52')).toBe('#FF3F52')
+    expect(bootTint('?arranque=torres&cor=url(x)')).toBeNull()
+    expect(bootTint('?arranque=torres')).toBeNull()
   })
 
   it.each(CONSOLES)('%s: mostra o logótipo do Ourox e sai sozinho em 3 segundos', (k) => {
@@ -130,7 +171,7 @@ describe('Avisos dos temas de consola', () => {
     render(<ToastView toast={toast} look={readToastStyling(`?estilo=${k}&cor=E8C15A&lado=direito`)} />)
     return screen.getByRole('status')
   }
-  it.each([['torres', 'Conquista gravada, só 3,2% a têm'], ['onda', 'Ganhaste uma conquista de ouro'], ['canais', 'Chegou uma conquista ao mural'], ['encaixe', 'Conquista rara, só 3,2% a têm']])('%s', (k, line) => {
+  it.each([['torres', 'Conquista gravada, só 3,2% a têm'], ['onda', 'Ganhaste uma conquista de ouro'], ['encaixe', 'Conquista rara, só 3,2% a têm']])('%s', (k, line) => {
     const el = show(k, unlock)
     expect(el.dataset.style).toBe(k)
     expect(el.textContent).toContain(line)
@@ -140,9 +181,9 @@ describe('Avisos dos temas de consola', () => {
     expect(show('encaixe', { ...unlock, rarityTier: 'comum', rarityPct: 71 } as ToastPayload).textContent).toContain('Conquista em Hades')
   })
   it('resumos, desafios e etiquetas também têm a forma do tema; o alerta de preço fica como sempre', () => {
-    expect(show('canais', { kind: 'summary', count: 4, xp: 80, dark: true }).textContent).toContain('Mais 4 conquistas')
+    expect(show('onda', { kind: 'summary', count: 4, xp: 80, dark: true }).textContent).toContain('Mais 4 conquistas')
     cleanup()
-    expect(show('canais', { kind: 'price', title: 'Celeste', price: 5, currency: 'EUR', shop: 'Steam', target: 6, imageUrl: null, dark: true }).dataset.style).toBeUndefined()
+    expect(show('onda', { kind: 'price', title: 'Celeste', price: 5, currency: 'EUR', shop: 'Steam', target: 6, imageUrl: null, dark: true }).dataset.style).toBeUndefined()
   })
   it('sem a imagem do jogo usa o ícone da conquista e, sem ele, a taça', () => {
     const el = show('encaixe', { ...unlock, imageUrl: 'https://a/jogo.jpg', iconUrl: 'https://a/icone.png' } as ToastPayload)
@@ -159,13 +200,13 @@ describe('Overlay com um tema de consola', () => {
   it('os painéis levam a forma do tema e deixam de ler a luz do jogo', async () => {
     const readScene = vi.fn(async () => null)
     const base = await installFakeApi().getOverlay()
-    installFakeApi({ readScene, getOverlay: async () => ({ ...base, skin: 'canais' }), getOverlayLayout: async () => ({ ...defaultOverlayLayout(), followLight: false }) })
+    installFakeApi({ readScene, getOverlay: async () => ({ ...base, skin: 'encaixe' }), getOverlayLayout: async () => ({ ...defaultOverlayLayout(), followLight: false }) })
     render(<OverlayView />)
-    await waitFor(() => expect(screen.getByTestId('overlay').dataset.tema).toBe('canais'))
+    await waitFor(() => expect(screen.getByTestId('overlay').dataset.tema).toBe('encaixe'))
     cleanup()
-    installFakeApi({ readScene, getOverlay: async () => ({ ...base, skin: 'canais' }) })
+    installFakeApi({ readScene, getOverlay: async () => ({ ...base, skin: 'encaixe' }) })
     render(<PinnedView />)
-    await waitFor(() => expect(screen.getByTestId('pinned').dataset.tema).toBe('canais'))
+    await waitFor(() => expect(screen.getByTestId('pinned').dataset.tema).toBe('encaixe'))
     readScene.mockClear()
     await new Promise((r) => setTimeout(r, 60))
     expect(readScene).not.toHaveBeenCalled()

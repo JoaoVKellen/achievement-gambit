@@ -8,6 +8,7 @@ import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
 import { CONSOLE_CSS } from './consolas/css'
+import { CASE_CSS } from './caixas/css'
 import { forgetGrown } from './components/growing'
 import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
 import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
@@ -33,7 +34,7 @@ import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
 import { stagePad } from './components/LaunchStage'
-import { Boot, bootOf, bootPad } from './consolas/Boot'
+import { Boot, bootOf, bootPad, bootTint } from './consolas/Boot'
 import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
 import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
@@ -80,7 +81,7 @@ export function App(): JSX.Element {
   const rail = !!scene?.rail || style.menu === 'icones'
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
-  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const }
+  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const, theme: 'ourox' as const, tint: null, sounds: true }
   const [bigPicture, setBigPicture] = useState(false)
   /** a entrar ou a sair: os dois modos estão desenhados, para um crescer ou desaparecer por cima do outro */
   const [bpMoving, setBpMoving] = useState(false)
@@ -294,7 +295,7 @@ export function App(): JSX.Element {
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div {...root} data-testid="app-root" style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
-        <style>{SKIN_CSS}{CONSOLE_CSS}</style>
+        <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}</style>
         <LookLayers look={look} />
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
@@ -339,7 +340,7 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
-        {boot && <Boot kind={boot} name={profile.data?.name ?? null} onDone={() => setBoot(null)} />}
+        {boot && <Boot kind={boot} name={profile.data?.name ?? null} tint={bootTint(window.location.search)} onDone={() => setBoot(null)} />}
       </div>
       </PlatformLabelContext.Provider>
     </LookProvider>

@@ -3,15 +3,17 @@ import type { SkinMenu as Kind } from '../../../shared/appStyle'
 import type { ProfileView } from '../../../shared/api'
 import { ConsoleMenu, isConsoleMenu } from '../consolas/ConsoleMenu'
 import { SCENE_MENU_CSS } from '../skinsScene'
+import { LIGHT_MENU_CSS } from '../temas/luz'
+import { PAPER_MENU_CSS } from '../temas/papel'
 import { useTheme } from '../theme'
 import { ITEMS, type ScreenName } from './Sidebar'
 
 /** Menus por cima e por baixo do conteúdo; os outros ficam ao lado. */
-export const isTopMenu = (m: string): boolean => ['fitas', 'metro', 'ogivas', 'bolhas', 'cruzada'].includes(m)
-export const isLowMenu = (m: string): boolean => ['cartas', 'comandos', 'canais', 'doca'].includes(m)
+export const isTopMenu = (m: string): boolean => ['fitas', 'bolhas', 'cruzada'].includes(m)
+export const isLowMenu = (m: string): boolean => ['cartas', 'comandos', 'doca'].includes(m)
 /** ao lado, mas à direita */
 export const isRightMenu = (m: string): boolean => m === 'recortes' || m === 'anel'
-export const SKIN_MENU_WIDTH: Partial<Record<string, number>> = { mosaico: 228, recortes: 232, ambiente: 124, gravador: 252, fases: 218, lapides: 236, orbita: 262, letreiro: 284, anel: 236 }
+export const SKIN_MENU_WIDTH: Partial<Record<string, number>> = { recortes: 232, ambiente: 124, gravador: 252, fases: 218, letreiro: 284, anel: 236 }
 /** altura que a barra de tarefas tapa no fim de cada ecrã */
 export const TASKBAR = 48
 
@@ -20,20 +22,8 @@ const CSS = `
 .sm{display:flex;box-sizing:border-box;color:var(--sm-text);font-family:var(--ag-body)}
 .sm button{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 14px;border:0;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}
 .sm button:focus-visible,.sm-bar button:focus-visible{outline:3px solid var(--sm-acc);outline-offset:2px}
-.sm-mosaico{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start;padding:18px 8px 18px 18px;width:100%}
-.sm-mosaico button{flex-direction:column;justify-content:center;gap:6px;aspect-ratio:1;padding:4px;background:var(--sm-surface);border:2px solid var(--sm-line);box-shadow:inset 0 0 0 4px var(--sm-surface),inset 0 0 0 5px var(--sm-line);transition:background .2s,color .2s}
-.sm-mosaico button:last-child:nth-child(odd){grid-column:span 2;aspect-ratio:auto;min-height:64px;flex-direction:row}
-.sm-mosaico button:hover{background:var(--sm-soft)}
-.sm-mosaico button[aria-current]{background:var(--sm-btn);color:var(--sm-on);box-shadow:inset 0 0 0 4px var(--sm-btn),inset 0 0 0 5px var(--sm-on)}
-.sm-recortes{flex-direction:column;align-items:flex-start;gap:12px;padding:26px 18px;width:100%}
-.sm-recortes button{background:#111;color:#fff;font-family:Anton,Impact,sans-serif;font-size:22px;text-transform:uppercase;letter-spacing:.02em;rotate:-2deg;box-shadow:0 5px 10px rgba(0,0,0,.3);transition:rotate .2s}
-.sm-recortes button:nth-child(even){rotate:1.6deg;margin-left:22px;background:#fff;color:#111}
-.sm-recortes button:nth-child(3n){font-family:"Special Elite",monospace;font-size:18px;text-transform:none}
-.sm-recortes button:hover{rotate:0deg}
-.sm-recortes button[aria-current]{background:#FFE14A;color:#111;box-shadow:0 0 0 3px #111}
-.sm-recortes svg{display:none}
 .sm-ambiente{flex-direction:column;gap:8px;padding:18px 6px 18px 12px;width:100%;align-items:center;color:var(--sm-wall)}
-.sm-ambiente button{flex-direction:column;gap:6px;width:100%;padding:4px 0;font-size:13px}
+.sm-ambiente button{flex-direction:column;gap:6px;width:100%;padding:4px 0;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 .sm-ambiente svg{box-sizing:content-box;width:26px;height:26px;padding:8px;background:#F2EFD8;color:#1C2F8C;box-shadow:inset -2px -2px #A8A48A,2px 2px 0 rgba(0,0,0,.4)}
 .sm-ambiente b{font-weight:400;padding:1px 5px}
 .sm-ambiente button[aria-current] b,.sm-ambiente button:hover b{background:#1C2F8C;color:#fff;outline:1px dotted #fff}
@@ -56,14 +46,6 @@ const CSS = `
 .sm-gravador button[aria-current]::before{opacity:1}
 .sm-gravador svg{display:none}
 .sm-gravador p{margin:0 0 8px;padding:0 10px;font-size:15px;color:var(--sm-sub);text-transform:uppercase}
-.sm-metro{flex:0 0 auto;position:relative;gap:0;padding:8px 34px 10px;z-index:5}
-.sm-metro::before{content:"";position:absolute;left:calc(34px + (100% - 68px)/14);right:0;top:21px;height:10px;background:var(--sm-btn)}
-.sm-metro button{flex:1 1 0;min-width:0;position:relative;flex-direction:column;gap:6px;padding:0 2px;font-size:14px;font-weight:600}
-.sm-metro button::before{content:"";box-sizing:border-box;width:36px;height:36px;border-radius:50%;background:#fff;border:7px solid #14181C;transition:scale .2s}
-.sm-metro button:hover::before{scale:1.12}
-.sm-metro button[aria-current]{font-weight:800}
-.sm-metro button[aria-current]::before{background:#FFC93C}
-.sm-metro svg{display:none}
 @media (prefers-reduced-motion:reduce){.sm button,.sm button::before{transition:none!important}}
 `
 
@@ -86,7 +68,7 @@ export function SkinMenu({ kind, active, onNavigate }: { kind: Kind; active: Scr
   } as React.CSSProperties
   return (
     <nav aria-label="Navegação principal" data-testid="skin-menu" data-kind={kind} className={`sm sm-${kind}`} style={vars}>
-      <style>{CSS + SCENE_MENU_CSS}</style>
+      <style>{CSS + SCENE_MENU_CSS + PAPER_MENU_CSS + LIGHT_MENU_CSS}</style>
       {kind === 'gravador' && <p aria-hidden="true">Menu</p>}
       {ITEMS.map((i) => (
         <button key={i.key} type="button" onClick={() => onNavigate(i.key)} aria-current={active === i.key || active === i.also ? 'page' : undefined}>

@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { rgb } from '../cenas/cor'
+import { useMemo, useState, type CSSProperties } from 'react'
 import type { ElsewhereView, GameCard, ProfileView } from '../../../shared/api'
 import type { ConsoleKey, MenuKey } from '../../../shared/appStyle'
 import { useAmbientArt } from '../ambient'
@@ -6,13 +7,16 @@ import { useMotion } from '../components/Cosmetics'
 import { PlayButton } from '../components/PlayButton'
 import { ProgressBar } from '../components/ProgressBar'
 import { Cover } from '../components/GameArt'
+import { Sharper } from '../components/Sharper'
 import type { ScreenName } from '../components/Sidebar'
 import { TITLE_BAR_HEIGHT } from '../components/TitleBar'
 import { actionLabel } from '../launch'
 import { Avatar } from '../look'
-import { solidFor } from '../theme'
-import { GameObject, art, gameLine, gamePct, heroArt, wideArt } from './art'
-import { barHeight, hour, screenArt, shortDay, useNow } from './ConsoleMenu'
+import { solidFor, useTheme } from '../theme'
+import { LiveCanvas } from '../cenas/LiveCanvas'
+import { ring } from '../cenas/torres'
+import { GameCube, gameLine, gamePct, heroArt, wideArt } from './art'
+import { barHeight, hour, shortDay, useNow } from './ConsoleMenu'
 
 /** o princípio da peça seguinte fica à vista, para se perceber que há mais por baixo */
 const PEEK = 64
@@ -42,7 +46,7 @@ export function ConsoleHome(p: ConsoleHomeProps): JSX.Element | null {
   const moves = useMotion()
   useAmbientArt(g ? wideArt(g) : null)
   if (!g) return null
-  const Stage = { torres: Torres, onda: Onda, canais: Canais, encaixe: Encaixe }[p.kind]
+  const Stage = { torres: Torres, onda: Onda, encaixe: Encaixe }[p.kind]
   return <section className={`cs-home cs-${p.kind}`} aria-label="Últimos jogos" data-parado={moves ? undefined : ''} style={{ height: p.height, '--cs-h': p.height } as CSSProperties}><Stage {...p} g={g} at={at} /></section>
 }
 
@@ -59,22 +63,46 @@ function Actions({ g, onOpen, onPlay }: Part): JSX.Element {
   )
 }
 
-/** O anel de cristal, com o jogo ao centro e os vizinhos ao lado. */
+/** voltas dadas pelo carrossel: passar do último para o primeiro continua a andar para o mesmo lado, em vez de atravessar o palco todo */
+function useCarousel(at: number, n: number): number {
+  const [turn, setTurn] = useState(at)
+  let by = (((at - turn) % n) + n) % n
+  if (by > n / 2) by -= n
+  if (by !== 0) setTurn(turn + by)
+  return turn + by
+}
+
+/** O anel de luzes, com o jogo ao centro e os vizinhos ao lado; ao trocar de disco, deslizam todos uma casa. */
 function Torres(p: Part): JSX.Element {
+  const duo = useTheme().duo
+  const [back, front] = useMemo(() => [ring(false, rgb(duo)), ring(true, rgb(duo))], [duo])
   const { g, at, games } = p
   const n = games.length
-  const side = (by: number): number => (at + by + n) % n
+  const turn = useCarousel(at, n)
+  const [from, setFrom] = useState({ turn, dir: 1 })
+  if (from.turn !== turn) setFrom({ turn, dir: turn > from.turn ? 1 : -1 })
+  // duas casas para cada lado: as de fora não se veem e servem para entrar e sair a deslizar
+  const places = n === 1 ? [0] : [-2, -1, 0, 1, 2]
   return (
     <>
       <div className="cs-anel">
-        <i className="cs-anel-img" style={{ backgroundImage: `url("${art('fd-anel')}")` }} /><i className="cs-anel-pulso" /><i className="cs-anel-luz" />
-        <button key={g.id} type="button" className="cs-centro" data-game-art={g.id} aria-label={`Abrir ${g.name}`} onClick={() => p.onOpen(g.id)}><GameObject g={g} /></button>
-        {n > 1 && <button type="button" className="cs-vizinho e" aria-label={nameFor(p, side(-1))} onClick={() => p.onCur(side(-1))}><GameObject g={games[side(-1)]} /></button>}
-        {n > 2 && <button type="button" className="cs-vizinho d" aria-label={nameFor(p, side(1))} onClick={() => p.onCur(side(1))}><GameObject g={games[side(1)]} /></button>}
+        <LiveCanvas draw={back} />
+        {places.map((by) => {
+          const i = (((turn + by) % n) + n) % n
+          // com dois jogos, o outro só aparece de um lado
+          const out = Math.abs(by) > 1 || (n === 2 && by < 0)
+          return (
+            <button
+              key={turn + by} type="button" className={by === 0 ? 'cs-centro' : out ? 'cs-fora' : 'cs-vizinho'} style={{ '--casa': by } as CSSProperties} data-game-art={by === 0 ? g.id : undefined}
+              aria-hidden={out || undefined} tabIndex={out ? -1 : undefined} aria-label={out ? undefined : nameFor(p, i)} onClick={pickOrOpen(p, i)}
+            ><GameCube g={games[i]} spin={by === 0} /></button>
+          )
+        })}
+        <LiveCanvas draw={front} />
       </div>
       <div className="cs-pe">
-        <div><h2>{g.name}</h2><p>{gameLine(g, p.elsewhere)}</p></div>
-        {n > 1 && <button type="button" className="cs-det" onClick={() => p.onCur(side(1))}>Trocar o disco</button>}
+        <div key={g.id} className="cs-desliza" style={{ '--dir': from.dir } as CSSProperties}><h2>{g.name}</h2><p>{gameLine(g, p.elsewhere)}</p></div>
+        {n > 1 && <button type="button" className="cs-det" onClick={() => p.onCur((at + 1) % n)}>Trocar o disco</button>}
         <Actions {...p} />
       </div>
     </>
@@ -96,30 +124,12 @@ function Onda(p: Part): JSX.Element {
         ))}
       </div>
       <div className="cs-grande">
-        <div className="cs-grande-img" key={g.id} data-game-art={g.id} style={{ background: solidFor(g.id) }}>{big && <Picture src={big} />}</div>
+        <div className="cs-grande-img" key={g.id} data-game-art={g.id} style={{ background: solidFor(g.id) }}>{big && <Picture src={big} />}<Sharper appId={g.steamAppId} kind="hero" /></div>
         <h2>{g.name}</h2>
         {pct !== null && <div className="cs-pct"><ProgressBar value={g.achievementsUnlocked} max={g.achievementsTotal} /><span>{pct}%</span></div>}
         <Actions {...p} />
       </div>
     </>
-  )
-}
-
-/** Uma grelha de canais: os últimos jogos e as secções da app. */
-function Canais({ games, elsewhere, at, onOpen, onNavigate }: Part): JSX.Element {
-  const rooms: [ScreenName, string][] = onNavigate ? [['library', 'Biblioteca'], ['achievements', 'Conquistas'], ['discover', 'Loja'], ['friends', 'Amigos'], ['profile', 'Perfil'], ['settings', 'Definições']] : []
-  const shown = games.slice(0, 12 - rooms.length)
-  const empty = Math.max(0, 12 - rooms.length - shown.length)
-  return (
-    <div className="cs-canais-grelha">
-      {shown.map((g, i) => (
-        <button key={g.id} type="button" data-game-art={g.id} data-on={!onNavigate && i === at ? '' : undefined} aria-label={`Abrir ${g.name}`} title={gameLine(g, elsewhere)} onClick={() => onOpen(g.id)} style={{ background: solidFor(g.id) }}>
-          {wideArt(g) && <Picture src={wideArt(g) as string} />}<b>{g.name}</b>
-        </button>
-      ))}
-      {rooms.map(([k, name]) => <button key={k} type="button" className="sala" onClick={() => onNavigate?.(k)}><img src={screenArt('cn', k) ?? ''} alt="" /><b>{name}</b></button>)}
-      {Array.from({ length: empty }, (_, i) => <i key={i} aria-hidden="true" />)}
-    </div>
   )
 }
 
@@ -138,7 +148,7 @@ function Encaixe(p: Part): JSX.Element {
       <h2>{g.name}</h2>
       <div className="cs-fila ag-scroll">
         {games.map((x, i) => (
-          <button key={x.id} type="button" data-game-art={x.id} aria-current={i === at || undefined} aria-label={nameFor(p, i)} onClick={pickOrOpen(p, i)} ref={i === at ? keepInSight : undefined}><Cover g={x} style={{ height: '100%', aspectRatio: 'auto' }} /></button>
+          <button key={x.id} type="button" data-game-art={x.id} aria-current={i === at || undefined} aria-label={nameFor(p, i)} onClick={pickOrOpen(p, i)} ref={i === at ? keepInSight : undefined}><Cover g={x} sharp style={{ height: '100%', aspectRatio: 'auto' }} /></button>
         ))}
         {onNavigate && <button type="button" className="todos" onClick={() => onNavigate('library')}><i aria-hidden="true" />Todos os jogos</button>}
       </div>

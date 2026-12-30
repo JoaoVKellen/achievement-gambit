@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import type { CSSProperties } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/movel/App'
-import { wallFor } from '../../src/movel/fundo'
+import { contrast } from '../../src/shared/ambient'
+import { linkColor, pageColor, wallFor } from '../../src/movel/fundo'
 import { DEFAULT_APPEARANCE, makeTheme } from '../../src/renderer/src/theme'
-import { applyTheme, styleOf } from '../../src/shared/appStyle'
+import { OPTIONS, optsOf, applyTheme, styleOf } from '../../src/shared/appStyle'
 import type { Session, SessionState } from '../../src/movel/session'
 import { sampleSnapshot } from './fixture'
 
@@ -139,12 +141,39 @@ describe('ligar o telemóvel', () => {
 })
 
 describe('temas de consola no telemóvel', () => {
-  it('levam o fundo do tema; os outros temas ficam com a parede de sempre', () => {
-    const wall = (k: 'torres' | 'onda' | 'canais' | 'encaixe' | 'eclipse'): string => { const a = applyTheme(DEFAULT_APPEARANCE, k); return wallFor(styleOf(a), makeTheme(a, null)) }
-    expect(wall('torres')).toContain('fd-torres')
-    expect(wall('onda')).toContain('fd-fita')
-    expect(wall('canais')).toContain('repeating-linear-gradient')
-    expect(wall('encaixe')).toContain('#2BA8DB')
-    expect(wall('eclipse')).toBe(makeTheme(applyTheme(DEFAULT_APPEARANCE, 'eclipse'), null).wall)
+  const wall = (k: 'torres' | 'onda' | 'encaixe' | 'eclipse', opts?: string[]): CSSProperties => {
+    const a = applyTheme(DEFAULT_APPEARANCE, k), b = opts ? { ...a, custom: { ...styleOf(a), opts } } : a
+    return wallFor(styleOf(b), makeTheme(b, null))
+  }
+  it('o Torres e a Onda levam o fundo do tema; o Encaixe e os outros ficam com a parede de sempre', () => {
+    expect(wall('torres').background).toContain('fd-torres')
+    expect(wall('onda').background).toContain('fd-fita')
+    for (const k of ['encaixe', 'eclipse'] as const) expect(wall(k)).toEqual({ background: makeTheme(applyTheme(DEFAULT_APPEARANCE, k), null).wall })
+  })
+  it('com outra cor escolhida, a arte é pintada dessa cor', () => {
+    expect(wall('torres').backgroundBlendMode).toBeUndefined()
+    const red = wall('torres', ['rubro'])
+    expect(red.background).toContain('#FF3F52')
+    expect(red.backgroundBlendMode).toBe('normal,color,normal')
+  })
+  it('a Secretária antiga, o Grimório e o Fanzine escrevem por cima de uma cor em que o texto se lê', () => {
+    for (const k of ['secretaria', 'grimorio', 'fanzine'] as const) {
+      const a = applyTheme(DEFAULT_APPEARANCE, k), t = makeTheme(a, null), page = pageColor(styleOf(a), t)
+      expect(page).toBe(k === 'fanzine' ? t.surface : t.bg)
+      expect(wallFor(styleOf(a), t).background).toContain(page)
+    }
+  })
+  it('na BD, a página tem a cor da parede e as ligações leem-se em cima dela, em todas as cores', () => {
+    const base = applyTheme(DEFAULT_APPEARANCE, 'bd')
+    for (const c of OPTIONS.bd![0].options) {
+      const a = { ...base, custom: { ...styleOf(base), opts: optsOf(styleOf(base)).map((x, n) => (n === 0 ? c.key : x)) } }, t = makeTheme(a, null)
+      expect(pageColor(styleOf(a), t)).toBe(t.wall)
+      expect(contrast(linkColor(styleOf(a), t), t.wall), c.key).toBeGreaterThanOrEqual(3.9)
+    }
+  })
+  it('um fundo HD aparece com um véu por cima; a fotografia do PC não chega cá', () => {
+    const a = applyTheme(DEFAULT_APPEARANCE, 'abismo'), t = makeTheme(a, null)
+    expect(wallFor({ ...styleOf(a), backdrop: 'aurora' }, t).background).toMatch(/^linear-gradient\(.*aurora/)
+    expect(wallFor({ ...styleOf(a), backdrop: 'foto' }, t)).toEqual({ background: t.wall })
   })
 })

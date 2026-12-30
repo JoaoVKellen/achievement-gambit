@@ -9,6 +9,7 @@ import { StoreGame, type StoreGameOpen, type StoreTab } from './StoreGame'
 import { api, useData } from '../data'
 import { fmtAgo, fmtNum, fmtPrice } from '../format'
 import { glass, pane, rad } from '../glass'
+import { Sharper } from '../components/Sharper'
 import { useTheme } from '../theme'
 
 type PromoFilter = 'todas' | 'nao-tens' | 'minimo' | 'ate15'
@@ -131,13 +132,14 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         />
       )}
+      {!heroFailed && <Sharper key={p.appId} appId={p.appId} kind="hero" />}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(8,10,16,0.88) 0%, rgba(8,10,16,0.55) 55%, rgba(8,10,16,0.15) 100%)' }} />
       <div style={{ position: 'relative', flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, padding: '26px 28px', color: '#FFFFFF' }}>
         <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', opacity: 0.85 }}>
             PROMOÇÃO EM DESTAQUE{f.inWishlist ? ' · NA TUA LISTA DE DESEJOS' : ''}
           </span>
-          <h2 style={{ margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
+          <h2 className="ag-onimg" style={{ margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: '-0.02em' }}>{p.name}</h2>
           <span style={{ fontSize: 14, opacity: 0.85 }}>
             {p.atHistoryLow ? 'O preço mais baixo de sempre na Steam.' : `-${p.cut}% na Steam.`}
             {elsewhere ? (best.kind === 'keys' ? ' Nas lojas de keys está ainda mais barato.' : ` Na ${best.shop} está ainda mais barato.`) : ''}
@@ -156,7 +158,7 @@ function Featured({ f, onOpen }: { f: NonNullable<DiscoverView['featured']>; onO
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
           <div style={{ display: 'flex', gap: 6 }}>
-            <span style={{ padding: '3px 10px', borderRadius: rad(999), background: t.green, color: '#0B1A10', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
+            <span style={{ padding: '3px 10px', borderRadius: rad(999), background: t.green, color: t.dark ? '#0B1A10' : '#FFFFFF', fontSize: 13, fontWeight: 800 }}>-{best.cut || p.cut}%</span>
             {p.atHistoryLow && !elsewhere && <span style={{ padding: '3px 10px', borderRadius: rad(999), background: 'rgba(255,255,255,0.16)', fontSize: 12, fontWeight: 700 }}>▼ Mínimo histórico</span>}
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>

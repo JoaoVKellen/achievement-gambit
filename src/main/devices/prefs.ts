@@ -5,7 +5,7 @@ import { backlogHidden, saveBacklogHidden } from '../backlog'
 import { DEFAULT_SOUND } from '../notify/feed'
 import { cleanBio } from '../profilePage'
 import { PROFILE_STATUSES, TOAST_POSITIONS } from '../../shared/api'
-import { DEFAULT_APP_STYLE, parseAppStyle, type AppStyle } from '../../shared/appStyle'
+import { DEFAULT_APP_STYLE, optsOf, parseAppStyle, type AppStyle } from '../../shared/appStyle'
 import { MEDIA_SLOTS, type MediaSlot } from '../../shared/devices/protocol'
 import { DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, parseProfileCustom, type ProfileCustom, type SectionKey } from '../../shared/profileCustom'
 import { SOUND_CHOICES } from '../../shared/sounds'
@@ -100,13 +100,16 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
   })
   const saveCustom = (patch: Record<string, unknown>): void =>
     set('profile_custom', JSON.stringify(parseProfileCustom(JSON.stringify({ ...parseProfileCustom(get('profile_custom')), ...patch }))))
+  const styleNow = (): AppStyle => parseAppStyle(parse(get('appearance_custom'), {}))
   const style = (k: keyof AppStyle): Field => look({
     key: `app:${k}`,
     read: () => {
-      const v = parseAppStyle(parse(get('appearance_custom'), {}))[k]
-      return same(v, DEFAULT_APP_STYLE[k]) ? '' : JSON.stringify(v)
+      const s = styleNow()
+      // a fotografia só existe neste aparelho: para os outros é como se o fundo não tivesse mudado
+      if (k === 'backdrop' && s.backdrop === 'foto') return rowsOf(db).get('app:backdrop')?.seen ?? ''
+      return same(s[k], k === 'opts' ? optsOf({ palette: s.palette, opts: [] }) : DEFAULT_APP_STYLE[k]) ? '' : JSON.stringify(s[k])
     },
-    put: (raw) => set('appearance_custom', JSON.stringify(parseAppStyle({ ...parseAppStyle(parse(get('appearance_custom'), {})), [k]: parse<unknown>(raw, DEFAULT_APP_STYLE[k]) })))
+    put: (raw) => set('appearance_custom', JSON.stringify(parseAppStyle({ ...styleNow(), [k]: parse<unknown>(raw, k === 'opts' ? [] : DEFAULT_APP_STYLE[k]) })))
   })
 
   return [
@@ -169,7 +172,7 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
     },
     // a definição antiga "claro" ainda conta, como em readAppearance
     { ...look(state('modo', 'appearance_mode', oneOf(['escuro', 'claro']), 'escuro')), read: () => ((get('appearance_mode') || get('theme')) === 'claro' ? 'claro' : '') },
-    look(state('cores', 'appearance_colors', oneOf(['jogo', 'app']), 'jogo')),
+    look(state('cores', 'appearance_colors', oneOf(['jogo', 'app', 'fundo']), 'jogo')),
     look(state('aspeto', 'appearance_look', oneOf(['vidro', 'solido']), 'vidro')),
     look(state('disposicao', 'appearance_layout', oneOf(['blocos', 'continuo']), 'blocos')),
     look(state('escuro', 'appearance_dark_tone', undefined, DEFAULT_DARK_TONE)),

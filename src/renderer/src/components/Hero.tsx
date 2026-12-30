@@ -44,8 +44,25 @@ function HeroArt({ art, onFail }: { art: string | null; onFail: () => void }): J
 
 /** O título em letras recortadas de revistas (tema Fanzine). */
 function Ransom({ text }: { text: string }): JSX.Element {
-  return <>{[...text.slice(0, 44)].map((c, i) => <span key={i} aria-hidden="true" data-gap={c === ' ' ? '' : undefined}>{c}</span>)}</>
+  let at = 0
+  return (
+    <>
+      {text.slice(0, 44).split(' ').map((word, w) => {
+        const from = at
+        at += [...word].length + 1
+        // a palavra não se parte ao meio, a não ser que seja maior do que a linha
+        return (
+          <span key={w} aria-hidden="true" data-long={word.length > LONG_WORD ? '' : undefined}>
+            {[...word].map((c, i) => { const n = from + i + 1; return <i key={i} className={`${n % 3 === 0 ? 'r3 ' : ''}${n % 4 === 2 ? 'r4 ' : ''}${n % 5 === 0 ? 'r5' : ''}`.trim() || undefined}>{c}</i> })}
+          </span>
+        )
+      })}
+    </>
+  )
 }
+const LONG_WORD = 11
+/** letra mais pequena para títulos compridos ou com uma palavra que não cabia inteira */
+const ransomSize = (title: string): number => (title.length > 18 || title.split(' ').some((w) => w.length > 7) ? 24 : 34)
 
 /** Banner grande do Início: roda sozinho, para com o rato ou o foco por cima, e muda pelas setas ou pelos traços. */
 export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
@@ -134,7 +151,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
       <div className="ag-hero-box" style={{ position: 'absolute', left: 28, bottom: 26, width: 'min(500px, 56%)', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div key={key} className={first.current === key ? undefined : 'ag-hero-text'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: s.kind === 'game' ? t.accentBright : '#8FE3B4' }}>{tag}</span>
-        <h2 className={skin === 'fanzine' ? 'ag-ransom' : undefined} aria-label={skin === 'fanzine' ? title : undefined} style={{ margin: 0, fontSize: skin === 'fanzine' && title.length > 18 ? 24 : 34, lineHeight: 1.08, fontWeight: 800, letterSpacing: '-0.02em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{skin === 'fanzine' ? <Ransom text={title} /> : title}</h2>
+        <h2 className={skin === 'fanzine' ? 'ag-ransom' : undefined} aria-label={skin === 'fanzine' ? title : undefined} style={{ margin: 0, fontSize: skin === 'fanzine' ? ransomSize(title) : 34, lineHeight: 1.08, fontWeight: 800, letterSpacing: '-0.02em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{skin === 'fanzine' ? <Ransom text={title} /> : title}</h2>
         {line && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: '#D3D7E0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{line}</p>}
         {pct !== null && (
           <div role="progressbar" aria-label="Conquistas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ width: 300, maxWidth: '100%', height: 5, borderRadius: rad(6), background: 'rgba(255,255,255,0.18)' }}>

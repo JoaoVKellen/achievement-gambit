@@ -3,13 +3,13 @@ import { openDatabase, type Db } from '../src/main/db/database'
 import { recomputeProgress } from '../src/main/steam/sync'
 import * as repo from '../src/main/db/repo'
 import { DEFAULT_APP_STYLE } from '../src/shared/appStyle'
-import { createHandlers, readAppearance, registerIpc, type Handlers, type IpcDeps } from '../src/main/ipc'
+import { createHandlers, readAppearance, registerIpc, upgradeSavedLook, type Handlers, type IpcDeps } from '../src/main/ipc'
 import type { Cipher, SecretStore } from '../src/main/secrets'
 import { loadSteamKey } from '../src/main/secrets'
 import { SteamKeyError, SteamOfflineError, SteamPrivateProfileError, type SteamApi } from '../src/main/steam/api'
 import { treeFs } from './platform/drivesFake'
 import { defaultOverlayLayout } from '../src/shared/overlayLayout'
-import { mkdtempSync, readdirSync } from 'fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { readCustomCover } from '../src/main/library/customCovers'
@@ -76,6 +76,9 @@ beforeEach(() => {
   }
   h = createHandlers(deps)
 })
+
+/** o Big Picture de origem: tema do Ourox */
+const BP = { theme: 'ourox', tint: null, sounds: true } as const
 
 describe('getGame', () => {
   it('devolve 2 listas separadas por origin', async () => {
@@ -355,7 +358,7 @@ describe('quick overlay (ipc)', () => {
     expect((await h.getOverlay()).game).toBeNull()
     expect((await h.getOverlay()).skin).toBeUndefined()
     await h.setAppearance(applyTheme(await h.getSettings().then((x) => x.appearance), 'onda'))
-    expect((await h.getOverlay()).skin).toBe('onda')
+    expect(await h.getOverlay()).toMatchObject({ skin: 'onda', tint: '#4E97E2' })
     expect(await h.getMedia()).toBeNull()
     await expect(h.mediaControl('apagar' as never)).rejects.toThrow()
   })
@@ -484,10 +487,54 @@ describe('tema e definições', () => {
     const base = readAppearance(db)
     expect(base.custom).toBeUndefined()
     await h.setAppearance({ ...base, custom: { ...DEFAULT_APP_STYLE, palette: 'abismo', home: ['dia'] } })
-    expect(readAppearance(db).custom).toEqual({ ...DEFAULT_APP_STYLE, palette: 'abismo', home: ['dia'] })
+    // as opções que vieram eram do Ourox; o Abismo não tem nenhuma
+    expect(readAppearance(db).custom).toEqual({ ...DEFAULT_APP_STYLE, palette: 'abismo', home: ['dia'], opts: [] })
     await expect(h.setAppearance({ ...base, custom: { ...DEFAULT_APP_STYLE, icon: 'obsidiana' } })).rejects.toThrow('Ícone não disponível')
     await expect(h.setAppearance({ ...base, custom: { ...DEFAULT_APP_STYLE, font: 'x' } as never })).rejects.toThrow('Aparência inválida')
     expect(readAppearance(db).custom?.palette).toBe('abismo')
+  })
+
+  it('quem tinha um tema que saiu na 0.33 passa para o Ourox ao abrir, uma só vez', async () => {
+    const save = (palette: string): void => {
+      for (const [k, v] of [['colors', 'app'], ['look', 'solido'], ['mode', 'escuro'], ['custom', JSON.stringify({ ...DEFAULT_APP_STYLE, palette, backdrop: palette, menu: palette, home: ['dia'], toast: 'epico' })]]) repo.setSyncState(db, `appearance_${k}`, v)
+    }
+    save('canais')
+    upgradeSavedLook(db)
+    expect(readAppearance(db)).toMatchObject({ colors: 'jogo', look: 'vidro', custom: { ...DEFAULT_APP_STYLE, home: ['dia'], toast: 'epico' } })
+    // o que se escolher depois já não é mexido
+    await h.setAppearance({ ...readAppearance(db), look: 'solido' })
+    upgradeSavedLook(db)
+    expect(readAppearance(db).look).toBe('solido')
+    save('ourox')
+    upgradeSavedLook(db)
+    expect(readAppearance(db)).toMatchObject({ darkTone: 'dourado', colors: 'app', custom: { palette: 'sempre' } })
+    // sem nada guardado, ou com lixo, não rebenta nem escreve
+    for (const raw of ['', '{estragado']) {
+      repo.setSyncState(db, 'appearance_custom', raw)
+      upgradeSavedLook(db)
+      expect(repo.getSyncState(db, 'appearance_custom')).toBe(raw)
+    }
+  })
+
+  it('a fotografia do fundo fica numa pasta deste PC, troca-se e apaga-se', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fundo-'))
+    const hh = createHandlers({ ...deps, photoDir: join(dir, 'fundo') })
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40)]), png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)])
+    expect(await hh.getOwnPhoto()).toBeNull()
+    await hh.setOwnPhoto({ base64: jpg.toString('base64') })
+    expect(await hh.getOwnPhoto()).toBe(`data:image/jpeg;base64,${jpg.toString('base64')}`)
+    await hh.setOwnPhoto({ base64: png.toString('base64') })
+    expect(readdirSync(join(dir, 'fundo'))).toEqual(['fotografia.png'])
+    // um ficheiro que não é imagem, ou grande demais, não estraga a que lá está
+    await expect(hh.setOwnPhoto({ base64: Buffer.from('MZ programa').toString('base64') })).rejects.toThrow('Só PNG')
+    await expect(hh.setOwnPhoto({ base64: Buffer.concat([jpg, Buffer.alloc(8 * 1024 * 1024)]).toString('base64') })).rejects.toThrow('8 MB')
+    expect(await hh.getOwnPhoto()).toContain('data:image/png')
+    writeFileSync(join(dir, 'fundo', 'fotografia.png'), 'estragado')
+    expect(await hh.getOwnPhoto()).toBeNull()
+    await hh.setOwnPhoto(null)
+    expect(readdirSync(join(dir, 'fundo'))).toEqual([])
+    expect(await h.getOwnPhoto()).toBeNull()
+    rmSync(dir, { recursive: true })
   })
 
   it('os meus temas guardam-se com nome e recusam códigos estranhos', async () => {
@@ -555,7 +602,7 @@ describe('tema e definições', () => {
   })
 
   it('getSettings', async () => {
-    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamFrom: null, steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita' }, closeToTray: true, openAtLogin: null })
+    expect(await h.getSettings()).toEqual({ appearance: { mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'grafite', lightTone: 'nevoa', platformLabels: 'nome' }, steamStatus: 'sem-chave', steamFrom: null, steamErrors: [], hasKey: false, steamName: null, accounts: ['gog', 'epic', 'xbox', 'ubisoft', 'ea', 'rockstar', 'psn', 'nintendo'].map((id) => ({ id, status: 'desligado', userName: null, gameCount: null })), autoDetected: [{ platform: 'battlenet', installed: 0 }], appVersion: null, notifications: { enabled: true, position: 'inferior-direito', sound: 'bolha', volume: 70, customSound: null }, gameFolders: { auto: [], custom: [] }, overlayHotkey: 'CommandOrControl+Shift+G', overlayLayout: defaultOverlayLayout(), music: { source: 'windows', spotifyConnected: false, spotifyClientId: null, redirectUri: 'http://127.0.0.1:43821/callback', spotifyNeedsReconnect: false }, priceKeys: { ggdeals: false }, imageKey: false, steamFamily: { status: 'desligado', name: null, gameCount: null, members: null }, bigPicture: { onController: 'perguntar', switchConfirm: 'direita', ...BP }, closeToTray: true, openAtLogin: null })
     await h.setSteamKey(KEY)
     repo.setSyncState(db, 'steam_status', 'perfil-privado')
     repo.setSyncState(db, 'steam_errors', JSON.stringify(['perfil-privado']))
@@ -1071,13 +1118,20 @@ describe('jogos sem loja (ipc)', () => {
 })
 
 describe('Big Picture (ipc)', () => {
+  it('guarda o tema, a cor e os sons do Big Picture, e recusa o que não conhece', async () => {
+    expect(await h.setBigPictureSettings({ theme: 'bolso', tint: 0, sounds: false })).toMatchObject({ theme: 'bolso', tint: 0, sounds: false })
+    expect((await h.getSettings()).bigPicture).toMatchObject({ theme: 'bolso', tint: 0, sounds: false })
+    expect(await h.setBigPictureSettings({ tint: null })).toMatchObject({ theme: 'bolso', tint: null })
+    for (const bad of [{ theme: 'outro' }, { tint: 12 }, { tint: 1.5 }, { sounds: 'sim' }]) await expect(h.setBigPictureSettings(bad as never)).rejects.toThrow()
+  })
+
   it('por defeito pergunta ao ligar um comando e confirma à direita na Switch', async () => {
-    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'perguntar', switchConfirm: 'direita' })
+    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'perguntar', switchConfirm: 'direita', ...BP })
   })
   it('guarda as escolhas, recusa valores estranhos e avisa a interface', async () => {
-    expect(await h.setBigPictureSettings({ onController: 'sempre' })).toEqual({ onController: 'sempre', switchConfirm: 'direita' })
-    expect(await h.setBigPictureSettings({ switchConfirm: 'baixo' })).toEqual({ onController: 'sempre', switchConfirm: 'baixo' })
-    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'sempre', switchConfirm: 'baixo' })
+    expect(await h.setBigPictureSettings({ onController: 'sempre' })).toEqual({ onController: 'sempre', switchConfirm: 'direita', ...BP })
+    expect(await h.setBigPictureSettings({ switchConfirm: 'baixo' })).toEqual({ onController: 'sempre', switchConfirm: 'baixo', ...BP })
+    expect((await h.getSettings()).bigPicture).toEqual({ onController: 'sempre', switchConfirm: 'baixo', ...BP })
     expect(changed).toBe(2)
     await expect(h.setBigPictureSettings({ onController: 'talvez' as never })).rejects.toThrow()
     await expect(h.setBigPictureSettings({ switchConfirm: 'cima' as never })).rejects.toThrow()

@@ -14,7 +14,7 @@ import { DeviceService } from '../../src/main/devices/service'
 import type { ProfileFetch } from '../../src/main/discord/profileServer'
 import { createHandlers, readAppearance, type Handlers, type IpcDeps } from '../../src/main/ipc'
 import type { Cipher, SecretStore } from '../../src/main/secrets'
-import { DEFAULT_APP_STYLE } from '../../src/shared/appStyle'
+import { DEFAULT_APP_STYLE, applyTheme, styleOf, type AppStyle } from '../../src/shared/appStyle'
 import { parseProfileCustom, type ProfileCustom } from '../../src/shared/profileCustom'
 import { memObjects } from '../server/memObject'
 
@@ -173,6 +173,28 @@ describe('perfil e aparência entre aparelhos', () => {
     drop = null
     await trade()
     expect(deck.media.hash('avatar')).toBe(pc.media.hash('avatar'))
+  })
+  it('as opções do tema e os fundos HD passam; a fotografia fica só no aparelho onde está', async () => {
+    await link()
+    const look = (m: Machine): AppStyle => styleOf(readAppearance(m.db))
+    await pc.api.setAppearance(applyTheme(readAppearance(pc.db), 'neon'))
+    await pc.api.setAppearance({ ...readAppearance(pc.db), custom: { ...look(pc), opts: ['brasa', 'chuva', 'forte'], backdrop: 'aurora', dim: 'muito' } })
+    await trade()
+    expect(look(deck)).toMatchObject({ palette: 'neon', opts: ['brasa', 'chuva', 'forte'], backdrop: 'aurora', dim: 'muito' })
+    now += 60_000
+    await pc.api.setAppearance({ ...readAppearance(pc.db), colors: 'fundo', custom: { ...look(pc), backdrop: 'foto', soft: 'leve' } })
+    await trade()
+    expect(look(pc).backdrop).toBe('foto')
+    // na Deck fica o fundo que lá estava, e o resto segue
+    expect(look(deck)).toMatchObject({ backdrop: 'aurora', soft: 'leve' })
+    now += 60_000
+    await setLook(deck, { mode: 'claro' })
+    await trade()
+    expect(look(pc).backdrop).toBe('foto')
+    now += 60_000
+    await pc.api.setAppearance({ ...readAppearance(pc.db), custom: { ...look(pc), backdrop: 'oceano' } })
+    await trade()
+    expect(look(deck).backdrop).toBe('oceano')
   })
   it('com a aparência separada só o perfil passa; ao juntar outra vez fica a dos outros', async () => {
     await link()

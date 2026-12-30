@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { fmtHours } from '../format'
 import { mainPlatform } from '../launch'
 import { PLATFORM_SHORT } from '../theme'
+import { GameCase } from '../caixas/GameCase'
 import { Cover } from '../components/GameArt'
 import type { AchievementView, ElsewhereView, GameCard } from '../../../shared/api'
 
@@ -10,17 +11,26 @@ const FILES = import.meta.glob<string>('../assets/consolas/*.webp', { eager: tru
 export const art = (name: string): string | null => FILES[`../assets/consolas/${name}.webp`] ?? null
 
 const STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
-/** imagem larga e pequena de um jogo (listas e canais) */
+/** imagem larga e pequena de um jogo (listas) */
 export const wideArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | null => (g.steamAppId !== null ? `${STEAM}/${g.steamAppId}/header.jpg` : g.coverUrl)
 /** imagem larga e grande (fundos) */
 export const heroArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | null => (g.steamAppId !== null ? `${STEAM}/${g.steamAppId}/library_hero.jpg` : g.coverUrl)
 
-/** O objeto 3D do género do jogo; sem género conhecido, a capa numa caixa. */
+/** O objeto 3D do género do jogo; sem género conhecido, a caixa do jogo. */
 export function GameObject({ g, style }: { g: GameCard; style?: CSSProperties }): JSX.Element {
   const src = g.genre ? art(`ob-${g.genre}`) : null
   return src
     ? <img className="cs-obj" src={src} alt="" data-genre={g.genre} style={style} />
-    : <span className="cs-obj cs-caixa" style={style}><Cover g={g} /></span>
+    : <GameCase g={g} className="cs-obj cs-caixa" style={style} />
+}
+
+/** O jogo num cubo a rodar, com a capa nas quatro faces (tema Torres). */
+export function GameCube({ g, spin = true }: { g: GameCard; spin?: boolean }): JSX.Element {
+  return (
+    <span className="cs-cubo" data-spin={spin ? '' : undefined} aria-hidden="true">
+      <span>{[0, 1, 2, 3].map((i) => <Cover key={i} g={g} sharp style={{ aspectRatio: 'auto' }} />)}<i /><i /></span>
+    </span>
+  )
 }
 
 /** "Steam, 112 h, 34 de 40 conquistas"; no jogo que se abriu noutro aparelho, também onde foi. */
@@ -55,6 +65,5 @@ export function Logo({ size, color, glow }: { size: number; color: string; glow?
 
 /** A caixa aberta com o disco a rodar (página do jogo no tema Torres). */
 export function OpenCase({ game: g }: { game: GameCard }): JSX.Element {
-  const src = heroArt(g)
-  return <div className="cs-disco" aria-hidden="true"><i style={{ '--cs-capa': src ? `url("${src}")` : 'linear-gradient(#26345C,#0C1738)' } as CSSProperties} /><span><Cover g={g} /></span></div>
+  return <div className="cs-disco" aria-hidden="true"><GameCase g={g} open /></div>
 }

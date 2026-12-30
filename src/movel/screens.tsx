@@ -84,7 +84,7 @@ export function Home({ s, state, onGame, onAll }: ScreenProps & { state: Session
         </Section>
       )}
       {recent.length > 0 && (
-        <Section title="Conquistas recentes" aside={<button type="button" className="mv-link" style={{ color: t.accentText }} onClick={onAll}>Ver todas</button>}>
+        <Section title="Conquistas recentes" aside={<button type="button" className="mv-link" style={{ color: 'var(--mv-link)' }} onClick={onAll}>Ver todas</button>}>
           <AchievementRows list={recent} sub={(a) => names.get(a.game) ?? null} />
         </Section>
       )}
@@ -112,7 +112,7 @@ export function Library({ s, onGame, view, onView }: ScreenProps & { view: Libra
         {stores.length > 1 && <div className="mv-strip" role="group" aria-label="Lojas">{chip('Todas', null)}{stores.map((p) => chip(PLATFORM_SHORT[p], p))}</div>}
         <div className="mv-order" style={{ color: t.sub }}>
           <span role="status">{fmtNum(list.length)} {list.length === 1 ? 'jogo' : 'jogos'}</span>
-          <button type="button" className="mv-link" style={{ color: t.accentText }} onClick={() => onView({ ...view, order: ORDERS[(order + 1) % ORDERS.length].key })}>Ordem: {ORDERS[order].name}</button>
+          <button type="button" className="mv-link" style={{ color: 'var(--mv-link)' }} onClick={() => onView({ ...view, order: ORDERS[(order + 1) % ORDERS.length].key })}>Ordem: {ORDERS[order].name}</button>
         </div>
       </div>
       {list.length === 0 && <p className="mv-note" style={{ color: t.sub }}>{s.games.length === 0 ? 'Ainda não há jogos no Ourox do PC.' : 'Nenhum jogo com esse nome.'}</p>}

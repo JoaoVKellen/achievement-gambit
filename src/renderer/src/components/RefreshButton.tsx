@@ -27,7 +27,7 @@ export function RefreshButton(): JSX.Element {
 
   return (
     <button
-      type="button" disabled={busy} onClick={() => void run()} className="ag-btn"
+      type="button" disabled={busy} onClick={() => void run()} className="ag-btn ag-solto"
       style={{ ...rowButton(t), cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
     >
       {busy ? 'A atualizar…' : 'Atualizar'}

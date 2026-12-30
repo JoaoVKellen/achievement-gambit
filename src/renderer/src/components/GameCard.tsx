@@ -41,6 +41,8 @@ export function GameCard({
   const platform = mainPlatform(game)
   const focused = focusPlatform && focusPlatform !== platform && game.platforms.includes(focusPlatform) ? focusPlatform : null
   const action = actionLabel(game)
+  // a caixa e o disco têm o título em cima: as etiquetas ficam por baixo, e a loja já vem na faixa da caixa
+  const object = view === 'caixa' || view === 'disco'
   return (
     <article className="ag-card ag-lift ag-shine" data-complete={mark ?? undefined} style={{ display: 'flex', flexDirection: 'column', borderRadius: rad(20), overflow: 'hidden', ...glass(t, false, false), contentVisibility: 'auto', containIntrinsicSize: 'auto var(--ag-card-h, 320px)' }}>
       <div className={mark ? `ag-full-${mark}` : undefined} style={{ position: 'relative' }}>
@@ -76,9 +78,9 @@ export function GameCard({
             <span style={{ position: 'relative', color: '#FFFFFF', fontSize: 16, fontWeight: 700, lineHeight: 1.2, textShadow: '0 1px 6px rgba(0,0,0,0.5)' }}>{game.name}</span>
           </button>
         )}
-        <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', ...(object ? { bottom: 8 } : { top: 12 }), left: 12, display: 'flex', gap: 6, flexWrap: 'wrap', pointerEvents: 'none' }}>
           {focused && <Pill><PlatformLabel p={focused} size={12} /></Pill>}
-          {platform && (
+          {platform && !(view === 'caixa' && !focused) && (
             <Pill>
               {focused
                 ? <PlatformLabel p={platform} short prefix="+ " size={12} label={platform === 'emulacao' ? emulationText(game.emulation) : undefined} />
@@ -90,7 +92,7 @@ export function GameCard({
           {game.family && <Pill>Família</Pill>}
         </div>
         {mark === 'folha' && <span aria-hidden="true" className="ag-full-brilho" />}
-        {mark === 'selo' && <Medal />}
+        {mark === 'selo' && <Medal low={view === 'caixa'} />}
       </div>
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {view !== 'banner' && <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={game.name}>{game.name}</span>}
@@ -107,10 +109,10 @@ export function GameCard({
   )
 }
 
-/** Selo dos jogos a 100% no canto da capa. */
-function Medal(): JSX.Element {
+/** Selo dos jogos a 100% no canto da capa (low: em baixo, para não tapar a faixa da caixa). */
+function Medal({ low }: { low: boolean }): JSX.Element {
   return (
-    <svg data-testid="medal" role="img" aria-label="100% completo" width="56" height="56" viewBox="0 0 56 56" style={{ position: 'absolute', right: 10, top: 10, filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.45))' }}>
+    <svg data-testid="medal" role="img" aria-label="100% completo" width="56" height="56" viewBox="0 0 56 56" style={{ position: 'absolute', right: 10, ...(low ? { bottom: 8 } : { top: 10 }), filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.45))' }}>
       <defs><linearGradient id="ag-medal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFEBB0" /><stop offset=".55" stopColor="#E2B24E" /><stop offset="1" stopColor="#9A6E1E" /></linearGradient></defs>
       <path d="M17 32 13 53l9-4 4 6 4-19zM39 32l4 21-9-4-4 6-4-19z" fill="#B0342A" />
       <circle cx="28" cy="22" r="19" fill="url(#ag-medal)" stroke="#7A5510" strokeWidth="1.5" />

@@ -17,6 +17,7 @@ import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { useSkin } from '../appStyle'
 import { OpenCase } from '../consolas/art'
+import { Sharper } from '../components/Sharper'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
 import { capitalize, fmtDay, fmtHours, fmtNum } from '../format'
 import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
@@ -57,6 +58,7 @@ function Banner({ game }: { game: GameView }): JSX.Element {
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: base && loaded !== src ? 0 : 1, transition: 'opacity .35s ease' }}
         />
       )}
+      {stage === 0 && <Sharper key={game.id} appId={game.steamAppId} kind="hero" className="ag-faixa" />}
       <div className="ag-faixa-veu" aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%)' }} />
     </>
   )
@@ -125,7 +127,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
 
   return (
     <Screen gap={24} top={28}>
-      <button type="button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>
+      <button type="button" className="ag-volta" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>
         <IconBack />{backLabel}
       </button>
 
@@ -136,7 +138,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
           {game.platforms.map((p) => <span key={p} className="ag-etiqueta" style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
           <span className="ag-etiqueta" style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
-        <h1 style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
+        <h1 className="ag-onimg" style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
         {details?.shortDescription && (
           <p style={{ position: 'relative', margin: 0, maxWidth: 720, color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {details.shortDescription}

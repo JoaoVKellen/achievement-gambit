@@ -1,6 +1,6 @@
 # Ecrã Aparência e temas com cenário
 
-Aprovada pelo João a 28 dez 2026 ("Tudo"). Quem não mexer em nada continua a ver a app como estava.
+Aprovada pelo João a 28 dez 2026 ("Tudo"). Quem não mexer em nada continua a ver a app como estava. Na 0.33 saíram a Cripta, o Vitral e o Horizonte, e entraram as opções por tema e os fundos em alta definição: ver [especificacao-temas-fundos-033.md](especificacao-temas-fundos-033.md).
 
 ## Definições › Aparência
 
@@ -9,7 +9,7 @@ Uma página comprida de grupos passou a quatro partes. Nenhuma opção saiu.
 | Parte | O que tem |
 |---|---|
 | Temas | O tema em grande (parar o rato ou o foco num tema espreita-o, carregar usa-o), os tons, os meus temas, a galeria com filtros e o código para amigos |
-| À tua medida | Cor, bordas, fundo, letra, menu e forma, escolhidos pela imagem, com o Início do jogador ao lado a mudar em direto |
+| À tua medida | As opções do tema, cor, bordas, fundo, letra, menu e forma, escolhidos pela imagem, com o Início do jogador ao lado a mudar em direto |
 | Início e Biblioteca | As peças do Início, a vista da Biblioteca, os jogos a 100% e as lojas |
 | Avisos e ícone | O aviso de conquista e o ícone da app |
 
@@ -24,7 +24,7 @@ Uma página comprida de grupos passou a quatro partes. Nenhuma opção saiu.
 
 ## Temas com cenário
 
-Eclipse, Cripta, Vitral, Horizonte, Espectro, Tarot, Novela 98 e Aero (`SceneKey` em `shared/appStyle.ts`). Cada um tem menu, disposição do Início, letra e imagem de fundo próprios. Os outros ecrãs ficam com a disposição de sempre.
+Eclipse, Espectro, Tarot, Novela 98 e Aero (`SceneKey` em `shared/appStyle.ts`). Cada um tem menu, disposição do Início, letra e imagem de fundo próprios. Os outros ecrãs ficam com a disposição de sempre.
 
 | Parte | Ficheiros |
 |---|---|
@@ -35,10 +35,10 @@ Eclipse, Cripta, Vitral, Horizonte, Espectro, Tarot, Novela 98 e Aero (`SceneKey
 
 - Letra trabalhada só nos títulos e no menu. O véu de cada fundo existe para o texto que assenta nele se ler: ao trocar uma imagem, ver Amigos e Loja, onde não há painel por trás.
 - Os títulos com cor própria não valem no perfil: os cartões podem ser de papel ou de metal.
-- As bordas `Correntes e morcegos` e `Caveiras` não têm tema com o mesmo nome (a Cripta usa as Caveiras).
+- As bordas `Correntes e morcegos` e `Caveiras` não têm tema com o mesmo nome.
 - Um amigo com uma versão anterior não conhece estes códigos e vê o perfil no aspeto de origem.
 - A arte foi feita de propósito com o Gemini. As letras são todas de licença aberta (OFL), pelo `@fontsource`.
 
 ## As fotografias da galeria
 
-`src/renderer/src/assets/temas/<tema>.webp`: o Início a 1360 × 850 com jogos inventados, reduzido a 720 × 450. Refazem-se quando um tema mudar de aspeto, sempre sem nomes nem jogos de ninguém.
+`src/renderer/src/assets/temas/<tema>.webp`: o Início a 1440 × 900 com jogos inventados, reduzido a 720 × 450. Refazem-se quando um tema mudar de aspeto, sempre sem nomes nem jogos de ninguém.
