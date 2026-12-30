@@ -3,6 +3,7 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type { Cipher, SecretStore } from '../secrets'
 import { clearCredentials, loadCredentials, saveCredentials } from './credentials'
+import { readNow } from './due'
 import { xpFor } from '../xp/rules'
 import { AccountExpiredError, AccountOfflineError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch, type ProviderCache } from './types'
 
@@ -134,8 +135,52 @@ async function fresh(provider: AccountProvider, c: Credentials, deps: AccountDep
   return next
 }
 
+const busy = new Map<AccountId, Promise<unknown>>()
+/** Uma recolha de cada vez por loja: duas a renovar a mesma autorização ao mesmo tempo deitavam a ligação abaixo. */
+function inTurn<T>(id: AccountId, job: () => Promise<T>): Promise<T> {
+  const run = (busy.get(id) ?? Promise.resolve()).then(job)
+  const settled = run.then(() => undefined, () => undefined)
+  busy.set(id, settled)
+  void settled.then(() => { if (busy.get(id) === settled) busy.delete(id) })
+  return run
+}
+
+/**
+ * Lê já as conquistas de um só jogo (durante o jogo e ao fechá-lo), sem esperar pelo ciclo de 6 h nem pela vez dele.
+ * Devolve quantas são novas. Nunca lança; uma autorização recusada fica para o ciclo completo tratar.
+ */
+export async function syncAccountGame(provider: AccountProvider, deps: AccountDeps, platformGameId: string, live = false): Promise<number> {
+  // durante o jogo não se espera por um ciclo completo desta loja: a leitura seguinte é daí a 2 minutos
+  if (live && (busy.has(provider.id) || !provider.readsOneGame)) return 0
+  if (!provider.readsOneGame) {
+    await syncAccount(provider, deps)
+    return 0
+  }
+  return inTurn(provider.id, async () => {
+    const stored = loadCredentials(provider.id, deps.store, deps.cipher)
+    if (!stored || !provider.achievements) return 0
+    const http = provider.http ?? deps.http
+    try {
+      const c = await fresh(provider, stored, { ...deps, http })
+      const staged = stagedCache(providerCache(deps.db, provider.id))
+      const game: AccountGame = { platformGameId, name: platformGameId, coverUrl: null, playtimeMinutes: null }
+      const byGame = await provider.achievements(c, http, readNow(staged, platformGameId), [game])
+      const added = mergeAccountAchievements(deps.db, provider, byGame, deps.nowSec())
+      staged.commit()
+      return added
+    } catch (e) {
+      deps.log(`${provider.id}: conquistas do jogo por ler (${e instanceof Error ? e.message : String(e)})`)
+      return 0
+    }
+  })
+}
+
 /** Recolhe a biblioteca de uma conta ligada. Nunca lança e nunca apaga jogos já conhecidos. */
-export async function syncAccount(provider: AccountProvider, deps: AccountDeps): Promise<AccountStatus> {
+export function syncAccount(provider: AccountProvider, deps: AccountDeps): Promise<AccountStatus> {
+  return inTurn(provider.id, () => syncAccountNow(provider, deps))
+}
+
+async function syncAccountNow(provider: AccountProvider, deps: AccountDeps): Promise<AccountStatus> {
   const { db } = deps
   const set = (k: string, v: string): void => repo.setSyncState(db, key(provider.id, k), v)
   const stored = loadCredentials(provider.id, deps.store, deps.cipher)

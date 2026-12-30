@@ -77,6 +77,7 @@ function hasPc(v: unknown): boolean {
 export const ubisoftProvider: AccountProvider = {
   id: 'ubisoft',
   platform: 'ubisoft',
+  readsOneGame: true,
   loginUrl:
     'https://connect.ubisoft.com/login?' +
     new URLSearchParams({ appId: APP_ID, genomeId: GENOME_ID, lang: 'pt-PT', nextUrl: 'https://connect.ubisoft.com/' }).toString(),

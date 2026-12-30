@@ -1,4 +1,4 @@
-import { achievementsDue, isoToSec, markAchievementsSeen } from './due'
+import { achievementsDue, isoToSec, markAchievementsSeen, retryAchievementsTomorrow } from './due'
 import { getJson, AccountExpiredError, type AccountAchievement, type AccountGame, type AccountProvider, type Credentials, type Fetch } from './types'
 
 /**
@@ -37,13 +37,14 @@ interface SchemaAch {
   }
 }
 
-async function storeGql(c: Credentials, http: Fetch, query: string, variables: Record<string, string>): Promise<Record<string, unknown>> {
+async function storeGql(c: Credentials, http: Fetch, query: string, variables: Record<string, string>): Promise<{ data: Record<string, unknown>; error: string | null }> {
   const r = (await getJson(http, STORE_GRAPHQL, {
     method: 'POST',
     headers: { Authorization: `bearer ${c.accessToken}`, 'Content-Type': 'application/json', 'User-Agent': UA },
     body: JSON.stringify({ query, variables })
-  })) as { data?: Record<string, unknown> }
-  return r?.data ?? {}
+  })) as { data?: Record<string, unknown> | null; errors?: { message?: string }[] }
+  // a Epic responde 200 também quando falha: o erro vem no corpo
+  return { data: r?.data ?? {}, error: r?.errors?.length ? r.errors[0]?.message || 'erro sem texto' : null }
 }
 
 const basic = (): string => {
@@ -131,6 +132,7 @@ export function isPlayable(item: CatalogItem): boolean {
 export const epicProvider: AccountProvider = {
   id: 'epic',
   platform: 'epic',
+  readsOneGame: true,
   loginUrl: 'https://www.epicgames.com/id/login?' + new URLSearchParams({ redirectUrl: REDIRECT_PAGE }).toString(),
   allowedHosts: [
     'epicgames.com', 'epicgames.dev', 'unrealengine.com', 'hcaptcha.com', 'arkoselabs.com',
@@ -260,20 +262,27 @@ async function epicAchievements(
   for (const g of achievementsDue(games, cache, now)) {
     const ns = g.platformGameId.split(':')[0]
     try {
-      const d = (await storeGql(c, http, ACH_SCHEMA_QUERY, { SandboxId: ns, Locale: 'pt-PT' })) as {
+      const s = await storeGql(c, http, ACH_SCHEMA_QUERY, { SandboxId: ns, Locale: 'pt-PT' })
+      const d = s.data as {
         Achievement?: { productAchievementsRecordBySandbox?: { productId?: string; achievements?: SchemaAch[] } | null }
       }
       const rec = d.Achievement?.productAchievementsRecordBySandbox
       const schema = (rec?.achievements ?? []).map((x) => x.achievement).filter((a): a is NonNullable<SchemaAch['achievement']> => !!a?.name)
       if (!rec?.productId || schema.length === 0) {
-        markAchievementsSeen(cache, g, now, true)
+        // um erro não é "sem conquistas": não se espera 14 dias
+        if (s.error) {
+          console.warn(`Epic: lista de conquistas de ${g.name} recusada: ${s.error}`)
+          retryAchievementsTomorrow(cache, g, now)
+        } else markAchievementsSeen(cache, g, now, true)
         continue
       }
-      const p = (await storeGql(c, http, ACH_PLAYER_QUERY, { EpicAccountId: c.userId, ProductId: rec.productId })) as {
+      const mine = await storeGql(c, http, ACH_PLAYER_QUERY, { EpicAccountId: c.userId, ProductId: rec.productId })
+      const p = mine.data as {
         PlayerProfile?: { playerProfile?: { productAchievements?: { data?: { playerAchievements?: { playerAchievement?: { achievementName?: string; unlocked?: boolean; unlockDate?: string } }[] } } } }
       }
       const unlocked = new Map<string, number>()
-      for (const x of p.PlayerProfile?.playerProfile?.productAchievements?.data?.playerAchievements ?? []) {
+      const own = p.PlayerProfile?.playerProfile?.productAchievements?.data?.playerAchievements
+      for (const x of own ?? []) {
         const pa = x.playerAchievement
         if (pa?.achievementName && pa.unlocked) unlocked.set(pa.achievementName, isoToSec(pa.unlockDate) ?? 0)
       }
@@ -291,10 +300,19 @@ async function epicAchievements(
           }
         })
       )
-      markAchievementsSeen(cache, g, now)
+      if (own) markAchievementsSeen(cache, g, now)
+      else {
+        // veio a lista do jogo, mas não o que o jogador já fez
+        console.warn(`Epic: conquistas do jogador em ${g.name} por ler: ${mine.error ?? 'resposta sem dados'}`)
+        retryAchievementsTomorrow(cache, g, now)
+      }
     } catch (e) {
       // conquistas recusadas (401/403) não invalidam a conta: pára este ciclo e tenta no próximo
-      if (e instanceof AccountExpiredError) break
+      if (e instanceof AccountExpiredError) {
+        console.warn(`Epic: conquistas recusadas (${e.message})`)
+        break
+      }
+      console.warn(`Epic: conquistas de ${g.name} falharam (${e instanceof Error ? e.message : String(e)})`)
       // este jogo fica para o próximo ciclo
     }
   }

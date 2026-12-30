@@ -266,19 +266,23 @@ function mergeChallenges(db: Db, list: SharedChallenge[], from: string): void {
 
 const lastFeed = (db: Db): number => (db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM unlock_feed').get() as { m: number }).m
 
+/** Uma conquista feita há menos do que isto no outro aparelho também se avisa neste. */
+export const FRESH_UNLOCK_S = 15 * 60
+
 /** Junta o que os outros aparelhos enviaram e recalcula tudo. Ou entra tudo, ou nada. */
 export function importData(db: Db, me: string, from: { id: string; data: DeviceData }[], nowSec: number): MergeResult {
   const sum: MergeResult = { games: 0, sessions: 0, seconds: 0, appUnlocks: 0, unlocks: 0 }
   db.transaction(() => {
     const feed = lastFeed(db)
     for (const f of from) mergeOne(db, f.id, me, f.data, sum)
+    const arrived = lastFeed(db)
     const had = new Set((db.prepare('SELECT achievement_id AS id FROM unlocks').all() as { id: number }[]).map((r) => r.id))
     recomputeProgress(db, nowSec)
     // o que só se ganhou por juntar as horas dos dois também sai ao desfazer
     const tag = db.prepare('UPDATE unlocks SET device = ? WHERE achievement_id = ?')
     for (const { id } of db.prepare('SELECT achievement_id AS id FROM unlocks WHERE device IS NULL').all() as { id: number }[]) if (!had.has(id)) tag.run(from[0]?.id ?? null, id)
-    // conquistas antigas a chegar não são novidade: sem avisos
-    db.prepare('DELETE FROM unlock_feed WHERE id > ?').run(feed)
+    // só as acabadas de fazer no outro aparelho são novidade: as antigas, e as que saem das contas de cá, não dão aviso
+    db.prepare('DELETE FROM unlock_feed WHERE id > ? AND (id > ? OR achievement_id IN (SELECT achievement_id FROM unlocks WHERE unlocked_at < ?))').run(feed, arrived, nowSec - FRESH_UNLOCK_S)
   })()
   return sum
 }

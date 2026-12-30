@@ -86,6 +86,9 @@ export class DeviceService {
   private claimed: { code: string; link: Link } | null = null
   private triedAt = Number.NEGATIVE_INFINITY
   private problem: DevicesView['problem'] = null
+  /** ligação aberta ao servidor, que avisa quando outro aparelho envia alguma coisa */
+  private ear: { account: string; close(): void } | null = null
+  private newsWaiting = false
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly deps: DeviceDeps) {
@@ -243,6 +246,7 @@ export class DeviceService {
 
   /** De minuto a minuto: troca de 5 em 5, ou logo no seguinte se a última falhou. */
   async tick(): Promise<void> {
+    this.listen()
     const wait = this.problem === 'rede' ? RETRY_MS : EVERY_MS
     if (this.state?.link && this.deps.now() - this.triedAt >= wait) await this.sync()
   }
@@ -330,7 +334,34 @@ export class DeviceService {
     const run = this.queue.then(job)
     this.queue = run.catch(() => undefined)
     await run
+    this.listen()
     return this.view()
+  }
+
+  /** Enquanto houver ligação a outro aparelho, está à escuta; se cair, volta a tentar no minuto seguinte. */
+  private listen(): void {
+    const link = this.state?.link ?? null
+    if (this.ear && this.ear.account !== link?.account) {
+      this.ear.close()
+      this.ear = null
+    }
+    if (!link || this.ear || !this.deps.client.listen) return
+    const ear = { account: link.account, close: (): void => undefined }
+    this.ear = ear
+    ear.close = this.deps.client.listen(this.access(link), {
+      news: () => this.heardNews(),
+      closed: () => { if (this.ear === ear) this.ear = null }
+    }).close
+  }
+
+  /** Vários avisos seguidos dão uma só troca. */
+  private heardNews(): void {
+    if (this.newsWaiting) return
+    this.newsWaiting = true
+    void this.serial(async () => {
+      this.newsWaiting = false
+      await this.exchange()
+    }).catch((e) => this.deps.log('Aparelhos: troca falhou', e))
   }
 
   private available(): boolean {

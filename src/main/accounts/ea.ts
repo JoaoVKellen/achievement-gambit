@@ -125,6 +125,7 @@ export function isSubscription(i: OwnedItem): boolean {
 export const eaProvider: AccountProvider = {
   id: 'ea',
   platform: 'ea',
+  readsOneGame: true,
   get loginUrl() {
     return (
       'https://accounts.ea.com/connect/auth?' +
