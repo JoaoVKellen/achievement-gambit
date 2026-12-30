@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react'
 import type { PriceSourceId, SetPriceKeyResult } from '../../../shared/api'
 import { api } from '../data'
 import { useTheme } from '../theme'
-import { Panel, SectionTitle } from '../components/ui'
 
 const NAMES: Record<PriceSourceId, string> = { ggdeals: 'GG.deals' }
 
@@ -56,8 +55,7 @@ export function KeyCard({ name, feminine = false, saved, steps, onSave, onClear,
 
   const btn = { height: 36, padding: '0 14px', border: 0, borderRadius: rad(12), font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
   return (
-    <Panel style={{ padding: 18, borderRadius: rad(16), display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{name}</h3>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* com a chave guardada, os passos só voltam para a trocar */}
       {showForm && (
         <ol style={{ margin: 0, paddingLeft: 22, fontSize: 13, lineHeight: 1.7 }}>
@@ -96,17 +94,16 @@ export function KeyCard({ name, feminine = false, saved, steps, onSave, onClear,
         </form>
       )}
       {note && <p role="status" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: note.ok ? t.green : t.warn }}>{note.text}</p>}
-    </Panel>
+    </div>
   )
 }
 
-/** Definições › Preços: chaves gratuitas das fontes do separador Comprar, guardadas cifradas só neste PC. */
+/** Definições › Lojas e contas › Chaves: a do GG.deals, para o separador Comprar. */
 export function PriceKeysSection({ keys }: { keys: Record<PriceSourceId, boolean> }): JSX.Element {
   const t = useTheme()
   const link = (href: string, label: string): ReactNode => <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
   return (
-    <section id="precos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <SectionTitle>Preços</SectionTitle>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18 }}>
       <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
         O separador Comprar de cada jogo compara os preços para Portugal. A Steam e a {link('https://www.allkeyshop.com/', 'Allkeyshop')} funcionam sem chave:
         a Allkeyshop dá as lojas oficiais e as lojas de keys, loja a loja, com códigos de desconto e mínimos históricos. A chave gratuita do GG.deals
@@ -123,17 +120,16 @@ export function PriceKeysSection({ keys }: { keys: Record<PriceSourceId, boolean
           <>É grátis para uso pessoal.</>
         ]}
       />
-    </section>
+    </div>
   )
 }
 
-/** Definições › Imagens dos jogos: a chave gratuita da SteamGridDB, para os jogos que a Steam não tem (World of Warcraft…). */
+/** Definições › Lojas e contas › Chaves: a da SteamGridDB, para os jogos que a Steam não tem (World of Warcraft…). */
 export function ImageKeySection({ saved }: { saved: boolean }): JSX.Element {
   const t = useTheme()
   const link = (href: string, label: string): ReactNode => <a href={href} target="_blank" rel="noreferrer" style={{ color: t.accentText }}>{label}</a>
   return (
-    <section id="imagens" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <SectionTitle>Imagens dos jogos</SectionTitle>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18 }}>
       <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
         Os jogos sem imagem vão buscá-la à Steam quando também lá estão. Para os outros (World of Warcraft e outros da Battle.net,
         jogos antigos ou sem loja), a chave gratuita da {link('https://www.steamgriddb.com/', 'SteamGridDB')} junta as imagens feitas
@@ -150,6 +146,6 @@ export function ImageKeySection({ saved }: { saved: boolean }): JSX.Element {
           <>É grátis.</>
         ]}
       />
-    </section>
+    </div>
   )
 }

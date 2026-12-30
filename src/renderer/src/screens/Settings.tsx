@@ -1,12 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { TOAST_POSITIONS, type Appearance, type ManualCheck, type MusicSource, type SettingsView, type NotificationSettings, type NotificationsView, type SteamStatus, type ToastPosition } from '../../../shared/api'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import type { Appearance, ManualCheck, MusicSource, SettingsView, SteamStatus } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
 import { Dropdown, Fold, Row, Rows, Switch, SwitchRow, rowButton } from '../components/SettingRows'
 import { DevicesSection } from './DeviceSettings'
 import { MobileSection } from './MobileSettings'
-import { Screen, Segmented, PageTitle, SectionTitle } from '../components/ui'
+import { HotkeyField } from '../components/HotkeyField'
+import { Screen, SearchBox, Segmented, PageTitle, SectionTitle } from '../components/ui'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
+import { useOverlayEdit, type OverlayEdit } from '../overlayEdit'
+import { SETTINGS_TABS, findSettings, prepareSetting, revealSetting, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
 import { AppStyleSettings } from './AppStyleSettings'
 import { useAppStyle } from '../appStyle'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
@@ -15,15 +18,13 @@ import { AccountRow, AutoDetectRow } from './Accounts'
 import { ImageKeySection, PriceKeysSection } from './PriceKeys'
 import { Slider } from '../components/motion'
 import { glass, rad } from '../glass'
-import { DiscordConnect } from './Friends'
+import { DiscordSection } from './DiscordSettings'
+import { NotificationsSection } from './NotificationSettings'
 import { EmulationSection } from './EmulationSettings'
-import type { BigPictureSettings, ControllerChoice, DiscordSettings, SwitchConfirm } from '../../../shared/api'
+import type { BigPictureSettings, ControllerChoice, SwitchConfirm } from '../../../shared/api'
 import { DEFAULT_PAD_COMBO, PAD_BUTTONS, PAD_BUTTON_LABELS, padComboLabel, type PadButton, type PadCombo } from '../../../shared/padCombo'
-import { DEFAULT_OVERLAY_HOTKEY, hotkeyFromEvent, hotkeyLabel } from '../../../shared/hotkey'
-import { DEFAULT_CHAT_HOTKEY, MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, defaultOverlayLayout, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
-import { MAX_SOUND_BYTES, SOUND_CHOICES, SOUND_LABELS, type SoundChoice } from '../../../shared/sounds'
-import { playSound } from '../sound'
-import { OwnerPanel } from '../components/OwnerPanel'
+import { DEFAULT_OVERLAY_HOTKEY } from '../../../shared/hotkey'
+import { MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
 
 export const STEAM_MESSAGES: Record<SteamStatus, string> = {
   ok: 'A Steam está ligada e as conquistas são atualizadas automaticamente.',
@@ -42,17 +43,6 @@ export const STEAM_ERROR_MESSAGES: Record<string, string> = {
   erro: 'Erro inesperado ao falar com a Steam.'
 }
 
-export type SettingsTab = 'geral' | 'aparencia' | 'lojas' | 'emulacao' | 'jogo' | 'musica' | 'telemovel' | 'precos'
-export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
-  { key: 'geral', label: 'Geral' },
-  { key: 'aparencia', label: 'Aparência' },
-  { key: 'lojas', label: 'Lojas e contas' },
-  { key: 'emulacao', label: 'Emulação' },
-  { key: 'jogo', label: 'No jogo' },
-  { key: 'musica', label: 'Música e Discord' },
-  { key: 'telemovel', label: 'Aparelhos' },
-  { key: 'precos', label: 'Preços e imagens' }
-]
 /** numa janela muito larga, os controlos ficavam longe demais do nome */
 const PANEL_WIDTH = 1000
 /** a Aparência mostra imagens e precisa de mais largura */
@@ -62,7 +52,7 @@ let lastTab: SettingsTab = 'geral'
 
 export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, initialTab }: {
   appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void; onBigPicture?: () => void
-  /** abre neste separador (ex.: Preços e imagens vindo do separador Comprar de um jogo) */
+  /** abre neste separador (ex.: Lojas e contas, vindo do separador Comprar de um jogo) */
   initialTab?: SettingsTab
 }): JSX.Element {
   const t = useTheme()
@@ -72,18 +62,35 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
   useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
   const setTab = (k: SettingsTab): void => { lastTab = k; setTabState(k) }
+  const overlay = useOverlayEdit(data?.overlayLayout)
+  const [query, setQuery] = useState('')
+  const openSetting = (e: SettingEntry): void => {
+    prepareSetting(e)
+    setQuery('')
+    setTab(e.tab)
+    revealSetting(e)
+  }
   if (!data) return <Screen>{null}</Screen>
   const bad = data.steamStatus !== 'ok' && data.steamFrom === null
   return (
     <Screen>
-      <PageTitle>Definições</PageTitle>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px', maxWidth: LOOK_WIDTH }}>
+        <PageTitle>Definições</PageTitle>
+        <form
+          role="search" onSubmit={(e) => { e.preventDefault(); const first = findSettings(query, data)[0]; if (first) openSetting(first) }}
+          // o Esc limpa a pesquisa; sem isto a app voltava ao ecrã anterior
+          onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery('') } }}
+        >
+          <SearchBox value={query} onChange={setQuery} placeholder="Procurar nas definições" />
+        </form>
+      </div>
+      {query.trim() ? <SearchResults query={query} data={data} onPick={openSetting} /> : <>
       <SettingsTabs value={tab} onChange={setTab} attention={bad ? ['lojas'] : []} />
 
-      <div role="tabpanel" id="settings-panel" aria-label={SETTINGS_TABS.find((x) => x.key === tab)?.label} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28, maxWidth: tab === 'aparencia' ? LOOK_WIDTH : PANEL_WIDTH }}>
+      <div role="tabpanel" id="settings-panel" aria-label={SETTINGS_TABS.find((x) => x.key === tab)?.label} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28, maxWidth: tab === 'aparencia' ? LOOK_WIDTH : PANEL_WIDTH, '--ag-found': t.ring } as CSSProperties}>
         {tab === 'geral' && (
           <>
             <BackgroundSection value={data.closeToTray} atLogin={data.openAtLogin} />
-            <NotificationsSection value={data.notifications} />
             <UpdatesSection appVersion={data.appVersion} />
           </>
         )}
@@ -92,6 +99,8 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
           <AppStyleSettings appearance={appearance} change={change} />
         )}
 
+        {tab === 'avisos' && <NotificationsSection value={data.notifications} appearance={appearance} change={change} overlay={overlay} />}
+
         {tab === 'lojas' && (
           <>
             <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -99,7 +108,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
               <Rows>
                 <div style={bad ? { background: t.warnSoft } : undefined}>
                   <Row
-                    title={data.steamName ? `Conta: ${data.steamName}` : 'Conta'}
+                    name="Conta da Steam" title={data.steamName ? `Conta: ${data.steamName}` : 'Conta'}
                     help={<span role={bad ? 'status' : undefined} style={bad ? { color: t.warn } : undefined}>{data.steamFrom === null ? STEAM_MESSAGES[data.steamStatus] : `Ligada em ${data.steamFrom}. Os jogos, as horas e as conquistas vêm de lá, por isso não precisas de a ligar aqui.`}</span>}
                   >
                     <RefreshButton />
@@ -127,9 +136,21 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
 
             <GameFoldersSection folders={data.gameFolders} />
 
-            <Fold id="steam-key" title="Chave da Steam" initialOpen={(!data.hasKey && data.steamFrom === null) || data.steamStatus === 'chave'} summary={data.hasKey ? 'Guardada neste PC' : data.steamFrom === null ? 'Em falta' : 'Não é precisa aqui'}>
-              <div style={{ padding: 18 }}><SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} /></div>
-            </Fold>
+            <section id="chaves" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <SectionTitle>Chaves</SectionTitle>
+              <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
+                São gratuitas e ficam cifradas só neste PC. A da Steam lê as tuas conquistas; as outras duas são opcionais.
+              </p>
+              <Fold id="steam-key" title="Chave da Steam" initialOpen={(!data.hasKey && data.steamFrom === null) || data.steamStatus === 'chave'} summary={data.hasKey ? 'Guardada neste PC' : data.steamFrom === null ? 'Em falta' : 'Não é precisa aqui'}>
+                <div style={{ padding: 18 }}><SteamKeyGuide hasKey={data.hasKey} steamName={data.steamName} /></div>
+              </Fold>
+              <Fold id="precos" title="Chave do GG.deals" summary={data.priceKeys.ggdeals ? 'Guardada neste PC' : 'Opcional, para comparar preços'}>
+                <PriceKeysSection keys={data.priceKeys} />
+              </Fold>
+              <Fold id="imagens" title="Chave da SteamGridDB" summary={data.imageKey ? 'Guardada neste PC' : 'Opcional, para as imagens dos jogos'}>
+                <ImageKeySection saved={data.imageKey} />
+              </Fold>
+            </section>
           </>
         )}
 
@@ -137,7 +158,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
 
         {tab === 'jogo' && (
           <>
-            <OverlaySection hotkey={data.overlayHotkey} layout={data.overlayLayout} padCombo={data.padCombo} />
+            <OverlaySection hotkey={data.overlayHotkey} edit={overlay} padCombo={data.padCombo} />
             {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
           </>
         )}
@@ -145,20 +166,38 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         {tab === 'musica' && (
           <>
             <MusicSection value={data.music} />
-            <DiscordSection />
+            <DiscordSection overlay={overlay} />
           </>
         )}
 
         {tab === 'telemovel' && <><DevicesSection /><MobileSection /></>}
-
-        {tab === 'precos' && (
-          <>
-            <PriceKeysSection keys={data.priceKeys} />
-            <ImageKeySection saved={data.imageKey} />
-          </>
-        )}
       </div>
+      </>}
     </Screen>
+  )
+}
+
+/** O que a pesquisa encontrou: cada linha diz em que separador está e leva até lá. */
+function SearchResults({ query, data, onPick }: { query: string; data: SettingsView; onPick: (e: SettingEntry) => void }): JSX.Element {
+  const t = useTheme()
+  const found = findSettings(query, data)
+  if (found.length === 0) return <p role="status" style={{ margin: 0, fontSize: 14, color: t.sub }}>Nada encontrado para "{query.trim()}". Experimenta outra palavra, por exemplo som, overlay ou chave.</p>
+  return (
+    <Rows style={{ maxWidth: PANEL_WIDTH }}>
+      <ul aria-label="Definições encontradas" className="ag-rows" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {found.map((e) => (
+          <li key={`${e.tab}/${e.title}`}>
+            <button
+              type="button" className="ag-fold" data-entry={`${e.tab}/${e.title}`} onClick={() => onPick(e)}
+              style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '10px 18px', border: 0, background: 'transparent', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+            >
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{e.title}</span>
+              <span style={{ fontSize: 13, color: t.sub, textAlign: 'right' }}>{tabLabel(e)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Rows>
   )
 }
 
@@ -289,15 +328,6 @@ export function GameFoldersSection({ folders }: { folders: { auto: string[]; cus
   )
 }
 
-export const POSITION_LABELS: Record<ToastPosition, string> = {
-  'superior-esquerdo': 'Em cima, à esquerda',
-  'superior-centro': 'Em cima, ao centro',
-  'superior-direito': 'Em cima, à direita',
-  'inferior-esquerdo': 'Em baixo, à esquerda',
-  'inferior-centro': 'Em baixo, ao centro',
-  'inferior-direito': 'Em baixo, à direita'
-}
-
 /** Fechar a janela deixa a app em segundo plano, com o ícone junto ao relógio (0.16.2). */
 export function BackgroundSection({ value, atLogin = null }: { value: boolean; atLogin?: boolean | null }): JSX.Element {
   const t = useTheme()
@@ -329,187 +359,6 @@ export function BackgroundSection({ value, atLogin = null }: { value: boolean; a
         </Row>
       </Rows>
     </section>
-  )
-}
-
-const settingsOf = (v: NotificationSettings): NotificationSettings => ({ enabled: v.enabled, position: v.position, sound: v.sound, volume: v.volume })
-
-/** Pop-up de conquista desbloqueada: ligar/desligar, canto do ecrã, som e notificação de teste. */
-export function NotificationsSection({ value }: { value: NotificationsView }): JSX.Element {
-  const t = useTheme()
-  const [n, setN] = useState<NotificationSettings>(settingsOf(value))
-  const [sent, setSent] = useState(false)
-  useEffect(() => setN(settingsOf(value)), [value.enabled, value.position, value.sound, value.volume])
-  useEffect(() => {
-    if (!sent) return
-    const id = setTimeout(() => setSent(false), 6000)
-    return () => clearTimeout(id)
-  }, [sent])
-  const save = (next: NotificationSettings): void => {
-    setN(next)
-    void api().setNotifications(next).catch(() => setN(settingsOf(value)))
-  }
-  return (
-    <section id="notificacoes" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <SectionTitle>Notificações</SectionTitle>
-      <Rows>
-        <SwitchRow
-          title="Mostrar um pop-up quando desbloqueio uma conquista" checked={n.enabled} onChange={(enabled) => save({ ...n, enabled })}
-          help="Por cima do jogo, em janela ou em ecrã inteiro sem bordas. Na Steam aparece enquanto jogas; nas outras lojas, quando fechas o jogo."
-        />
-        <Row
-          dim={!n.enabled} title={<>Posição: <strong>{POSITION_LABELS[n.position]}</strong></>}
-          help={
-            <span style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
-              <button type="button" className="ag-btn" onClick={() => { setSent(true); void api().testNotification().catch(() => setSent(false)) }} style={rowButton(t)}>
-                Enviar notificação de teste
-              </button>
-              {sent && <span role="status">Enviada. Olha para o canto escolhido.</span>}
-            </span>
-          }
-        >
-          <div
-            role="radiogroup" aria-label="Posição do pop-up"
-            style={{
-              position: 'relative', width: 180, height: 100, borderRadius: rad(12), boxSizing: 'border-box', padding: 8,
-              border: `2px solid ${t.edge}`, background: t.fill, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: '1fr 1fr', gap: 8
-            }}
-          >
-            {TOAST_POSITIONS.map((p) => {
-              const on = n.position === p
-              const [v, h] = p.split('-')
-              return (
-                <button
-                  key={p} type="button" role="radio" aria-checked={on} aria-label={POSITION_LABELS[p]} disabled={!n.enabled}
-                  onClick={() => save({ ...n, position: p })}
-                  style={{
-                    display: 'flex', alignItems: v === 'superior' ? 'flex-start' : 'flex-end',
-                    justifyContent: h === 'esquerdo' ? 'flex-start' : h === 'direito' ? 'flex-end' : 'center',
-                    padding: 0, border: 0, background: 'transparent', cursor: n.enabled ? 'pointer' : 'default'
-                  }}
-                >
-                  <span style={{ width: 34, height: 12, borderRadius: rad(4), background: on ? t.accentBtn : t.sep, border: `1px solid ${on ? t.accentBtn : t.edge}` }} />
-                </button>
-              )
-            })}
-          </div>
-        </Row>
-        <NotificationSound n={n} customSound={value.customSound} save={save} />
-      </Rows>
-    </section>
-  )
-}
-
-const SOUND_ERRORS = {
-  formato: 'Esse ficheiro não é MP3, WAV nem OGG.',
-  grande: 'O ficheiro tem mais de 1 MB. Escolhe um som mais curto.',
-  vazio: 'O ficheiro está vazio.'
-} as const
-
-function readAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => {
-      const s = String(r.result ?? '')
-      resolve(s.slice(s.indexOf(',') + 1))
-    }
-    r.onerror = () => reject(r.error)
-    r.readAsDataURL(file)
-  })
-}
-
-/** Som do pop-up: os sons da app, um ficheiro do utilizador ou nenhum; volume e botão "Ouvir". */
-function NotificationSound({ n, customSound, save }: { n: NotificationSettings; customSound: string | null; save(next: NotificationSettings): void }): JSX.Element {
-  const t = useTheme()
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [vol, setVol] = useState(n.volume)
-  const [error, setError] = useState<string | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // o volume grava-se com as definições de agora (não as de quando se começou a arrastar)
-  const latest = useRef({ n, save })
-  latest.current = { n, save }
-  const pendingVol = useRef<number | null>(null)
-  const flushVolume = (): void => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
-    const v = pendingVol.current
-    pendingVol.current = null
-    if (v !== null) latest.current.save({ ...latest.current.n, volume: v })
-  }
-  useEffect(() => setVol(n.volume), [n.volume])
-  // sair das Definições logo a seguir a mexer no volume não o perde
-  useEffect(() => () => flushVolume(), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const off = !n.enabled
-  const pick = (sound: SoundChoice): void => {
-    setError(null)
-    if (sound === 'proprio' && !customSound) {
-      fileRef.current?.click()
-      return
-    }
-    save({ ...n, sound })
-  }
-  const changeVolume = (v: number): void => {
-    setVol(v)
-    pendingVol.current = v
-    if (timer.current) clearTimeout(timer.current)
-    // grava quando o utilizador para de arrastar
-    timer.current = setTimeout(flushVolume, 300)
-  }
-  const listen = (): void => {
-    void api()
-      .getNotificationSound(n.sound)
-      .then((s) => playSound(s ? { ...s, volume: vol / 100 } : null))
-      .catch(() => undefined)
-  }
-  const choose = async (file: File | undefined): Promise<void> => {
-    if (!file) return
-    setError(null)
-    if (file.size > MAX_SOUND_BYTES) {
-      setError(SOUND_ERRORS.grande)
-      return
-    }
-    try {
-      const r = await api().setNotificationSoundFile({ name: file.name, base64: await readAsBase64(file) })
-      if (!r.ok) setError(SOUND_ERRORS[r.error])
-    } catch {
-      setError('Não foi possível guardar o ficheiro.')
-    }
-  }
-  const mute = n.sound === 'nenhum' || vol === 0 || (n.sound === 'proprio' && !customSound)
-  return (
-    <div>
-    <fieldset disabled={off} className="ag-rows" style={{ margin: 0, padding: 0, border: 0, minWidth: 0, ...(off ? { opacity: 0.5 } : {}) }}>
-      <Row
-        title="Som" help="Sons retro feitos para o Ourox, ou um ficheiro teu (MP3, WAV ou OGG, até 1 MB)."
-        below={error && <span role="alert" style={{ fontSize: 13, color: t.warn }}>{error}</span>}
-      >
-        <button type="button" className="ag-btn" onClick={listen} disabled={mute} style={{ ...rowButton(t), opacity: mute ? 0.5 : 1 }}>Ouvir</button>
-        <Dropdown label="Som do pop-up" value={n.sound} onChange={pick} disabled={off} options={SOUND_CHOICES.map((id) => ({ value: id, label: SOUND_LABELS[id] }))} />
-        <input
-          ref={fileRef} type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" aria-label="Ficheiro de som" hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            void choose(f)
-          }}
-        />
-      </Row>
-      {customSound && (
-        <Row title="Ficheiro meu" help={<span data-testid="custom-sound">{customSound}</span>}>
-          <button type="button" className="ag-btn" onClick={() => void api().setNotificationSoundFile(null).catch(() => undefined)} style={rowButton(t, 'texto')}>Remover</button>
-          <button type="button" className="ag-btn" onClick={() => fileRef.current?.click()} style={rowButton(t)}>Trocar ficheiro…</button>
-        </Row>
-      )}
-      <Row title="Volume">
-        <input
-          type="range" min={0} max={100} step={5} value={vol} aria-label="Volume do som"
-          disabled={n.sound === 'nenhum'} onChange={(e) => changeVolume(Number(e.target.value))}
-          style={{ width: 200, accentColor: t.accentBtn }}
-        />
-        <span style={{ minWidth: 36, textAlign: 'right', fontSize: 13, color: t.sub }}>{vol}%</span>
-      </Row>
-    </fieldset>
-    </div>
   )
 }
 
@@ -558,57 +407,6 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
   )
 }
 
-/** Carregar nas teclas para escolher um atalho global (overlay, chat). */
-function HotkeyField({ label, help, value, fallback, buttonLabel, testId, onSave }: {
-  label: string; help?: string; value: string; fallback: string; buttonLabel?: string; testId?: string
-  onSave(accel: string): Promise<{ ok: boolean; hotkey: string }>
-}): JSX.Element {
-  const t = useTheme()
-  const [current, setCurrent] = useState(value)
-  const [listening, setListening] = useState(false)
-  const [msg, setMsg] = useState<{ kind: 'ok' | 'erro' | 'dica'; text: string } | null>(null)
-  useEffect(() => setCurrent(value), [value])
-
-  const save = (accel: string): void => {
-    setListening(false)
-    void onSave(accel).then((r) => {
-      setCurrent(r.hotkey)
-      setMsg(r.ok ? { kind: 'ok', text: `Guardado: ${hotkeyLabel(r.hotkey)}.` } : { kind: 'erro', text: `${hotkeyLabel(accel)} já está a ser usado por outra app ou por outro atalho do Ourox. Fica ${hotkeyLabel(r.hotkey)}.` })
-    }).catch(() => setMsg({ kind: 'erro', text: 'Não foi possível guardar este atalho.' }))
-  }
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if (!listening) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.key === 'Escape') { setListening(false); setMsg(null); return }
-    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
-    const accel = hotkeyFromEvent(e)
-    if (accel) save(accel)
-    else setMsg({ kind: 'dica', text: 'Usa Ctrl, Alt ou Ctrl+Shift com uma letra, um número, Enter ou uma tecla F (ou uma tecla F sozinha).' })
-  }
-  const keyCap = { display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: rad(8), background: t.fill, border: `1px solid ${t.edge}`, fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap' } as const
-  return (
-    <Row
-      title={label} help={help}
-      below={msg && <span role={msg.kind === 'erro' ? 'alert' : 'status'} style={{ fontSize: 13, color: msg.kind === 'erro' ? t.warn : msg.kind === 'ok' ? t.green : t.sub }}>{msg.text}</span>}
-    >
-      {current !== fallback && (
-        <button type="button" className="ag-btn" onClick={() => save(fallback)} style={rowButton(t, 'texto')}>Repor {hotkeyLabel(fallback)}</button>
-      )}
-      <span data-testid={testId} style={keyCap}>{hotkeyLabel(current)}</span>
-      <button
-        type="button" className="ag-btn" aria-pressed={listening} aria-label={buttonLabel}
-        onClick={() => { setListening((l) => !l); setMsg(null) }} onKeyDown={onKeyDown}
-        // ao sair do botão (clique noutro sítio, Tab) deixa de esperar pelas teclas
-        onBlur={() => setListening(false)}
-        style={{ ...rowButton(t), color: listening ? t.accentText : t.text }}
-      >
-        {listening ? 'Carrega nas teclas… (Esc cancela)' : 'Mudar atalho'}
-      </button>
-    </Row>
-  )
-}
-
 /** Steam Deck: os dois botões do comando que abrem o overlay por cima do jogo. */
 function PadComboField({ value }: { value: PadCombo }): JSX.Element {
   const t = useTheme()
@@ -639,18 +437,13 @@ function PadComboField({ value }: { value: PadCombo }): JSX.Element {
 
 /**
  * Overlay (proposta v13): o atalho do quick overlay, o que aparece nele, o que fica fixo por cima do
- * jogo, a opacidade dos fixos e o chat do Discord.
+ * jogo e a opacidade dos fixos. O que avisa durante o jogo está em Notificações.
  */
-export function OverlaySection({ hotkey, layout, padCombo }: { hotkey: string; layout?: OverlayLayout; padCombo?: PadCombo }): JSX.Element {
+export function OverlaySection({ hotkey, edit, padCombo }: { hotkey: string; edit: OverlayEdit; padCombo?: PadCombo }): JSX.Element {
   const t = useTheme()
-  const [l, setL] = useState<OverlayLayout>(layout ?? defaultOverlayLayout())
-  useEffect(() => { if (layout) setL(layout) }, [layout])
-  const save = (next: OverlayLayout): void => {
-    setL(next)
-    void api().setOverlayLayout(next).then(setL).catch(() => setL(l))
-  }
+  const { layout: l, save, show } = edit
   const setWidget = (id: OverlayWidgetId, p: Partial<OverlayLayout['widgets'][OverlayWidgetId]>): void =>
-    save({ ...l, widgets: { ...l.widgets, [id]: { ...l.widgets[id], ...p } } })
+    save({ widgets: { ...l.widgets, [id]: { ...l.widgets[id], ...p } } })
   const cell = { padding: '10px 18px', fontSize: 14, textAlign: 'left' } as const
   const count = (k: 'overlay' | 'pinned'): number => OVERLAY_WIDGETS.filter((id) => l.widgets[id][k]).length
   return (
@@ -664,11 +457,7 @@ export function OverlaySection({ hotkey, layout, padCombo }: { hotkey: string; l
           {padCombo && <PadComboField value={padCombo} />}
           <HotkeyField label={padCombo ? 'Abrir no Ambiente de Trabalho' : 'Abrir o overlay'} value={hotkey} fallback={DEFAULT_OVERLAY_HOTKEY} testId="overlay-hotkey" onSave={(a) => api().setOverlayHotkey(a)} />
           <SwitchRow
-            title="Ilha no jogo" checked={l.island} onChange={(island) => save({ ...l, island })}
-            help="Uma pílula que cresce para mostrar conquistas, mensagens do Discord e a música que começa. Desligada, as conquistas aparecem no pop-up do canto."
-          />
-          <SwitchRow
-            title="Seguir a luz do jogo" checked={l.followLight} onChange={(followLight) => save({ ...l, followLight })}
+            title="Seguir a luz do jogo" checked={l.followLight} onChange={(followLight) => save({ followLight })}
             help="O vidro fica claro ou escuro conforme o que está no ecrã. A app lê só 32 por 18 pontos, na memória: nada é guardado nem enviado."
           />
         </Rows>
@@ -700,34 +489,21 @@ export function OverlaySection({ hotkey, layout, padCombo }: { hotkey: string; l
           </Row>
           <Row title="Opacidade dos fixos">
             <input type="range" min={MIN_OPACITY} max={100} step={5} value={l.opacity} aria-label="Opacidade dos widgets fixos"
-              onChange={(e) => setL({ ...l, opacity: Number(e.target.value) })}
-              onPointerUp={() => save(l)} onKeyUp={() => save(l)} onBlur={() => save(l)} style={{ width: 200, accentColor: t.accentBtn }} />
+              onChange={(e) => show({ opacity: Number(e.target.value) })}
+              onPointerUp={() => save({})} onKeyUp={() => save({})} onBlur={() => save({})} style={{ width: 200, accentColor: t.accentBtn }} />
             <span style={{ minWidth: 36, textAlign: 'right', fontSize: 13, color: t.sub }}>{l.opacity}%</span>
           </Row>
-          <SwitchRow title="Só aparecem quando há novidades" help="Os fixos ficam escondidos até chegar uma mensagem ou começar outra música." checked={l.onlyNews} onChange={(onlyNews) => save({ ...l, onlyNews })} />
+          <SwitchRow title="Só aparecem quando há novidades" help="Os fixos ficam escondidos até chegar uma mensagem ou começar outra música." checked={l.onlyNews} onChange={(onlyNews) => save({ onlyNews })} />
           <SwitchRow
-            title="Encolher os fixos e abrir ao passar o rato" checked={l.collapse} onChange={(collapse) => save({ ...l, collapse })}
+            title="Encolher os fixos e abrir ao passar o rato" checked={l.collapse} onChange={(collapse) => save({ collapse })}
             help="O traço no canto minimiza para uma lingueta na borda do ecrã. Nos jogos que escondem o rato (como os de tiros), usa o atalho do overlay."
           />
           {l.minimized.length > 0 && (
             <Row title={`Minimizados: ${l.minimized.map((id) => WIDGET_LABELS[id]).join(', ')}`}>
-              <button type="button" className="ag-btn" onClick={() => save({ ...l, minimized: [] })} style={rowButton(t)}>Mostrar todos</button>
+              <button type="button" className="ag-btn" onClick={() => save({ minimized: [] })} style={rowButton(t)}>Mostrar todos</button>
             </Row>
           )}
         </Fold>
-      </section>
-
-      <section id="overlay-chat" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <SectionTitle>Chat do Discord no jogo</SectionTitle>
-        <Rows>
-          <SwitchRow title="Mostrar mensagens novas por cima do jogo" help="Ficam à vista durante uns segundos." checked={l.chatToasts} onChange={(chatToasts) => save({ ...l, chatToasts })} />
-          <HotkeyField label="Escrever no chat" help="Abre só a caixa do chat. Enter envia e Esc volta ao jogo." value={l.chatHotkey} fallback={DEFAULT_CHAT_HOTKEY} buttonLabel="Mudar atalho do chat" testId="chat-hotkey"
-            onSave={async (a) => {
-              const r = await api().setChatHotkey(a)
-              setL((cur) => ({ ...cur, chatHotkey: r.hotkey }))
-              return r
-            }} />
-        </Rows>
       </section>
     </>
   )
@@ -780,7 +556,7 @@ export function MusicSection({ value }: { value: SettingsView['music'] }): JSX.E
       <SectionTitle>Música</SectionTitle>
       <Rows>
         <Row
-          title="Fonte" help={source === 'windows' ? 'O que estiver a tocar no Windows: Spotify, YouTube no navegador, Apple Music e outras. Não precisa de conta.' : 'A tua conta Spotify, com as playlists e a pesquisa na ilha da música.'}
+          name="Fonte da música" title="Fonte" help={source === 'windows' ? 'O que estiver a tocar no Windows: Spotify, YouTube no navegador, Apple Music e outras. Não precisa de conta.' : 'A tua conta Spotify, com as playlists e a pesquisa na ilha da música.'}
         >
           <Segmented label="Fonte da música" value={source} onChange={pick} options={SOURCE_OPTIONS} />
         </Row>
@@ -887,7 +663,7 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
       <SectionTitle>Atualizações</SectionTitle>
       <Rows>
         <Row
-          title={`Ourox ${appVersion ? `versão ${appVersion}` : '(versão de desenvolvimento)'}`}
+          name="Procurar atualizações" title={`Ourox ${appVersion ? `versão ${appVersion}` : '(versão de desenvolvimento)'}`}
           below={message && <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: t.text }}>{message}</p>}
         >
           <button type="button" disabled={busy} onClick={() => void run()} className="ag-btn" style={{ ...rowButton(t), cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
@@ -896,39 +672,5 @@ export function UpdatesSection({ appVersion }: { appVersion?: string | null }): 
         </Row>
       </Rows>
     </section>
-  )
-}
-
-const DISCORD_TOGGLES: { key: keyof DiscordSettings; label: string; help: string }[] = [
-  { key: 'presence', label: 'Mostrar o meu jogo no Discord', help: 'Os teus amigos veem no Discord o jogo que tens aberto e as conquistas.' },
-  { key: 'shareProfile', label: 'Partilhar o meu perfil Ourox com amigos', help: 'Nível, título, vitrine, números e jogo atual. Só os teus amigos do Discord o veem. Desligado, o perfil sai do servidor.' },
-  { key: 'notifyMessages', label: 'Avisar quando chega uma mensagem', help: 'Mensagens dos amigos do Discord.' },
-  { key: 'reactions', label: 'Mostrar as reações dos amigos', help: 'Quando um amigo te manda um coração, uma moeda ou um susto, rebenta no teu ecrã com o nome de quem o mandou.' }
-]
-
-/** Definições › Discord: conta e os interruptores; para o dono, também os códigos. */
-export function DiscordSection(): JSX.Element | null {
-  const { data } = useData((a) => a.getDiscord(), [], undefined, ['discord'])
-  const [s, setS] = useState<DiscordSettings | null>(null)
-  useEffect(() => {
-    if (data) setS(data.settings)
-  }, [data])
-  if (!data || !s) return null
-  const save = (next: Partial<DiscordSettings>): void => {
-    const prev = s
-    setS({ ...s, ...next })
-    void api().setDiscordSettings(next).then(setS).catch(() => setS(prev))
-  }
-  return (
-    <>
-    <section id="discord" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <SectionTitle>Discord</SectionTitle>
-      <Rows>
-        <div style={{ padding: '14px 18px' }}><DiscordConnect view={data} /></div>
-        {DISCORD_TOGGLES.map((x) => <SwitchRow key={x.key} title={x.label} help={x.help} checked={s[x.key]} onChange={(v) => save({ [x.key]: v })} />)}
-      </Rows>
-    </section>
-    <OwnerPanel connected={data.status === 'ligado'} />
-    </>
   )
 }

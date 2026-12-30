@@ -5,7 +5,7 @@ import { PAD_BUTTONS, PAD_BUTTON_LABELS, type PadCombo } from '../../../shared/p
 import { GENERAL_ONLY, api, useData } from '../data'
 import { DEVICE_PROBLEMS, deviceName } from '../devices'
 import { fmtAgo } from '../format'
-import { POSITION_LABELS } from '../screens/Settings'
+import { POSITION_LABELS } from '../screens/NotificationSettings'
 
 /**
  * Definições do Big Picture: só as que fazem sentido no sofá, uma por linha. Cima e baixo escolhem a linha,

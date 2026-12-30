@@ -20,7 +20,8 @@ import { Game } from './screens/Game'
 import { Home } from './screens/Home'
 import { DEFAULT_LIBRARY_FILTERS, Library, libraryQuery, type LibraryFilters } from './screens/Library'
 import { Profile } from './screens/Profile'
-import { Settings, type SettingsTab } from './screens/Settings'
+import { Settings } from './screens/Settings'
+import { prepareSetting, revealSetting, settingEntry, type SettingsTab } from './settingsIndex'
 import { Discover } from './screens/Discover'
 import { GLASS_CSS } from './glass'
 import { DEFAULT_APPEARANCE } from './theme'
@@ -245,20 +246,15 @@ export function App(): JSX.Element {
     achTabNow.current = 'backlog'
     show('achievements', () => { setAchTab('backlog'); setScreen('achievements') })
   }, [show])
-  // do separador Comprar para Definições › Preços
+  // do separador Comprar para a chave do GG.deals
   const openPriceSettings = useCallback(() => {
+    const key = settingEntry('Chave do GG.deals')
+    prepareSetting(key)
     show('settings', () => {
-      setSettingsTab('precos')
+      setSettingsTab(key.tab)
       setScreen('settings')
     })
-    // as Definições carregam os dados primeiro: espera pela secção até 1 segundo
-    let tries = 0
-    const find = (): void => {
-      const el = document.getElementById('precos')
-      if (el) el.scrollIntoView?.({ block: 'start' })
-      else if (++tries < 20) window.setTimeout(find, 50)
-    }
-    window.setTimeout(find, 50)
+    revealSetting(key)
   }, [show])
 
   // cada ecrã novo abre no topo; ao voltar de um jogo, no sítio onde estava (quando a lista já carregou);

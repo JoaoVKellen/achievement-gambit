@@ -101,7 +101,7 @@ describe('Settings', () => {
 describe('Notificações', () => {
   it('liga/desliga, escolhe a posição e envia a notificação de teste', async () => {
     const api = installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="avisos" />)
     const box = await screen.findByRole('checkbox', { name: /pop-up quando desbloqueio/ })
     expect((box as HTMLInputElement).checked).toBe(true)
     expect(screen.getByRole('radio', { name: 'Em baixo, à direita' }).getAttribute('aria-checked')).toBe('true')
@@ -127,7 +127,7 @@ describe('Notificações', () => {
     }
     vi.stubGlobal('Audio', FakeAudio)
     const api = installFakeApi()
-    render(<Settings />)
+    render(<Settings initialTab="avisos" />)
     const sound = await screen.findByRole('combobox', { name: 'Som do pop-up' })
     expect(sound.textContent).toBe('Bolha')
     fireEvent.click(sound)
@@ -157,7 +157,7 @@ describe('Notificações', () => {
       getSettings: async () => ({ ...settings, notifications: { ...settings.notifications, sound: 'proprio', customSound: 'aviso.mp3' } }),
       setNotificationSoundFile: vi.fn(async () => ({ ok: false as const, error: 'formato' as const }))
     })
-    render(<Settings />)
+    render(<Settings initialTab="avisos" />)
     expect((await screen.findByTestId('custom-sound')).textContent).toBe('aviso.mp3')
     fireEvent.change(screen.getByLabelText('Ficheiro de som'), { target: { files: [new File(['MZ'], 'virus.exe')] } })
     expect((await screen.findByRole('alert')).textContent).toBe('Esse ficheiro não é MP3, WAV nem OGG.')
@@ -171,9 +171,9 @@ describe('Notificações', () => {
     const { unmount } = render(<Settings />)
     const list = await screen.findByRole('tablist', { name: 'Partes das definições' })
     const tabs = within(list).getAllByRole('tab')
-    expect(tabs.map((x) => x.textContent)).toEqual(['Geral', 'Aparência', 'Lojas e contas', 'Emulação', 'No jogo', 'Música e Discord', 'Aparelhos', 'Preços e imagens'])
+    expect(tabs.map((x) => x.textContent)).toEqual(['Geral', 'Aparência', 'Lojas e contas', 'Emulação', 'No jogo', 'Notificações', 'Música e Discord', 'Aparelhos'])
     expect(screen.getByRole('tab', { name: 'Geral' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('heading', { name: 'Notificações' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Arranque e segundo plano' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Aparência' })).toBeNull()
     expect(screen.getByTestId('settings-tab-warn-lojas')).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Lojas e contas' }).getAttribute('aria-description')).toBe('Precisa de atenção')
@@ -182,7 +182,7 @@ describe('Notificações', () => {
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Aparência' }))
     expect(screen.getByRole('group', { name: 'Partes da Aparência' })).toBeTruthy()
     fireEvent.keyDown(list, { key: 'End' })
-    expect(screen.getByRole('heading', { name: 'Preços' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Aparelhos' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.click(screen.getByRole('tab', { name: 'Lojas e contas' }))
     expect(screen.getByRole('heading', { name: 'Contas das lojas' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Chave da Steam' })).toBeTruthy()
@@ -232,7 +232,7 @@ describe('Aparência: personalização', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Início e Biblioteca' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Neste dia' }))
     expect(api.setAppearance).toHaveBeenLastCalledWith(expect.objectContaining({ custom: expect.objectContaining({ home: ['desafios', 'continuar', 'novidades', 'recentes', 'dia'] }) }))
-    fireEvent.click(screen.getByRole('button', { name: 'Avisos e ícone' }))
+    fireEvent.click(screen.getByRole('button', { name: 'À tua medida' }))
     // o perfil de exemplo está no nível 12
     expect((screen.getByRole('radio', { name: /Bronze/ }) as HTMLButtonElement).disabled).toBe(false)
     expect((screen.getByRole('radio', { name: /Safira/ }) as HTMLButtonElement).disabled).toBe(true)
