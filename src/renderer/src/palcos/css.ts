@@ -80,7 +80,8 @@ export const PALCO_CSS = `
 .pc button.pc-sair{height:36px;padding:0 14px;border-radius:18px;background:#0000004d;font-weight:600}
 .pc-cab{display:flex;align-items:center;gap:28px;padding:20px 16px 12px}
 .pc-cab h2{flex:none;font-size:24px;font-weight:600}
-.pc-bp .pc-home>.ag-nota{flex:none;align-self:flex-start;margin:0 30px 18px;max-width:900px!important;text-shadow:0 1px 8px #000b}
+.pc :is(.pc-home,.pc-cab)>.ag-nota{padding:7px 14px 8px!important;border-radius:3px 10px 10px 3px;background:var(--pn2)}
+.pc-bp .pc-home>.ag-nota{flex:none;align-self:flex-start;margin:0 30px 18px;max-width:900px!important}
 .pc-bp:is(.pc-prisma,.pc-conves) .pc-home>.ag-nota{margin:0 76px 26px}
 .pc-dentro .ag-nota{margin-bottom:18px;max-width:600px!important}
 .pc-topo{position:absolute;left:28px;right:28px;top:14px;z-index:5;height:44px;display:flex;align-items:center;font-size:${L(18)};text-shadow:0 1px 5px #000a}

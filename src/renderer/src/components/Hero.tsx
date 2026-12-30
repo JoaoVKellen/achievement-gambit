@@ -159,7 +159,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
             <div className="ag-grow" style={{ width: `${pct}%`, height: 5, borderRadius: rad(6), background: t.accentBright }} />
           </div>
         )}
-        {s.kind === 'game' && <NoteLine gameId={s.game.id} color={t.accentBright} />}
+        {s.kind === 'game' && <NoteLine gameId={s.game.id} />}
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
           {s.kind === 'game' ? (

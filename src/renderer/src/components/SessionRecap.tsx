@@ -36,6 +36,8 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
   const xp = useGrow(recap.xp, { from: 0, ms: 1200 })
   const ask = recap.askNote === true
   const [writing, setWriting] = useState(false)
+  /** a escrever no Big Picture fica só o jogo e o campo, em cima: o teclado da Steam tapa a metade de baixo */
+  const compact = auto && writing
   // a escrever, o resumo espera
   useEffect(() => {
     if (!auto || writing) return
@@ -51,7 +53,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
   return (
     <section
       aria-label="Resumo da sessão" data-testid="session-recap" data-janela={auto ? '' : undefined} className="ag-recap"
-      style={{ ...glass(t, true), position: 'fixed', right: 24, ...(auto && writing ? { top: 24 } : { bottom: 24 }), zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: rad(20), overflow: 'hidden', color: t.text }}
+      style={{ ...glass(t, true), position: 'fixed', right: 24, ...(compact ? { top: 24 } : { bottom: 24 }), zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: rad(20), overflow: 'hidden', color: t.text }}
     >
       <div style={{ position: 'relative', height: 132, background: solidFor(recap.gameId), color: '#FFFFFF' }}>
         {art && <img src={art} alt="" onError={() => setArtBad(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
@@ -60,7 +62,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Bom jogo! Jogaste</div>
           <div style={{ fontSize: 34, lineHeight: 1.1, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(secs)}</div>
         </div>
-        {!(auto && writing) && <button type="button" data-cancelar="" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>}
+        {!compact && <button type="button" data-cancelar="" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>}
       </div>
       <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
@@ -69,7 +71,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
             {recap.unlocks === 0 ? 'Sem conquistas novas' : recap.unlocks === 1 ? '1 conquista' : `${fmtNum(recap.unlocks)} conquistas`}
           </span>
         </div>
-        {recap.top.length > 0 && (
+        {recap.top.length > 0 && !compact && (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {recap.top.map((a, i) => (
               <li key={i} className="ag-recap-item" style={{ display: 'flex', alignItems: 'center', gap: 10, animationDelay: `${350 + i * 90}ms` }}>
@@ -82,7 +84,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
             ))}
           </ul>
         )}
-        {recap.xp > 0 && level && <LevelBar from={from} to={to} level={level.level} xp={Math.round(xp)} total={recap.xp} />}
+        {recap.xp > 0 && level && !compact && <LevelBar from={from} to={to} level={level.level} xp={Math.round(xp)} total={recap.xp} />}
         {ask && (auto ? <PadNote gameId={recap.gameId} writing={writing} onWriting={setWriting} /> : <AskNote gameId={recap.gameId} />)}
         {/* abrir o jogo sai do Big Picture: lá o comando só fecha o resumo */}
         {auto ? <PadHints {...(!ask ? { confirm: 'Fechar' } : writing ? { back: 'Cancelar' } : { confirm: 'Escrever nota', back: 'Fechar' })} /> : <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>}

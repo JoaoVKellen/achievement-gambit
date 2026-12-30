@@ -519,7 +519,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   const i = index(l)
   const cur = l[i]
   const shot = cur?.game ?? cur?.art ?? null
-  const note = useNote(cur?.game?.id ?? null)
+  const note = useNote(shot?.id ?? null)
   const [art, setArt] = useState<GameCard | null>(null)
   const shotKey = shot ? `${shot.id}:${heroArt(shot)}` : ''
   const shotRef = useRef(shot)
