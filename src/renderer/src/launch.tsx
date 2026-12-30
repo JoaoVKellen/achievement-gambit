@@ -5,6 +5,7 @@ import { systemInfo } from '../../shared/emulation'
 import { ProgressBar } from './components/ProgressBar'
 import { PlatformLabel } from './components/PlatformLabel'
 import { PlayButton } from './components/PlayButton'
+import { PadHints } from './bigpicture/padWindow'
 import { usePop } from './components/motion'
 import { LaunchStage, STAGE_OUT_MS } from './components/LaunchStage'
 import { artOrigin, trackOrigin, type OriginRect } from './origin'
@@ -250,6 +251,15 @@ export function StoreChoice({
   const t = useTheme()
   const [remember, setRemember] = useState(false)
   const { game, kind, choices } = pending
+  // começa na loja da última vez
+  const [last, setLast] = useState<Platform | null>(null)
+  const buttons = useRef<Partial<Record<Platform, HTMLButtonElement | null>>>({})
+  useEffect(() => {
+    if (kind !== 'play') return
+    let on = true
+    api().getLastStore(game.id).then((p) => { if (on && p && buttons.current[p]) { setLast(p); buttons.current[p]?.focus() } }, () => undefined)
+    return () => { on = false }
+  }, [game.id, kind])
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onCancel() }
     window.addEventListener('keydown', onKey)
@@ -273,7 +283,7 @@ export function StoreChoice({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {choices.map((p, i) => (
             <button
-              key={p} type="button" autoFocus={i === 0} onClick={() => onChoose(p, remember)} className="ag-chip"
+              key={p} type="button" ref={(el) => { buttons.current[p] = el }} autoFocus={i === 0} onClick={() => onChoose(p, remember)} className="ag-chip"
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 44, padding: '0 16px', borderRadius: rad(12),
                 border: `1px solid ${t.edge}`, background: t.accentSoft, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer'
@@ -281,7 +291,7 @@ export function StoreChoice({
             >
               <PlatformLabel p={p} size={16} />
               <span style={{ fontSize: 12, fontWeight: 500, color: t.sub }}>
-                {kind === 'play' ? 'Jogar' : 'Instalar'}
+                {p === last ? 'Última vez aqui' : kind === 'play' ? 'Jogar' : 'Instalar'}
               </span>
             </button>
           ))}
@@ -290,10 +300,11 @@ export function StoreChoice({
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           Lembrar a escolha para este jogo
         </label>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <PadHints confirm={kind === 'play' ? 'Jogar' : 'Instalar'} back="Cancelar" search="Lembrar" />
           <button
-            type="button" onClick={onCancel}
-            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+            type="button" data-cancelar="" onClick={onCancel}
+            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer', marginLeft: 'auto' }}
           >
             Cancelar
           </button>
@@ -347,10 +358,11 @@ export function EmulatorChoice({
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           Lembrar a escolha para os jogos de {systemName}
         </label>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <PadHints confirm="Jogar" back="Cancelar" search="Lembrar" />
           <button
-            type="button" onClick={onCancel}
-            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+            type="button" data-cancelar="" onClick={onCancel}
+            style={{ height: 34, padding: '0 14px', borderRadius: rad(999), border: `1px solid ${t.edge}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer', marginLeft: 'auto' }}
           >
             Cancelar
           </button>

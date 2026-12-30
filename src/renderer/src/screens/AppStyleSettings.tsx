@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
   ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, DIMS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, OPTIONS, PALETTE_NAMES, SOFTS, WALLPAPERS,
-  activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isScene, isWallpaper, optsOf, skinTint, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
+  activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isPalco, isScene, isWallpaper, optsOf, skinTint, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { DARK_TONES, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
@@ -21,6 +21,7 @@ import { pane, rad } from '../glass'
 import { readLibraryView, saveLibraryView } from '../libraryViewPref'
 import { borderUrl } from '../skins'
 import { readPhoto, savePhoto, usePhoto } from '../photo'
+import { colorIndex } from '../palcos/parts'
 import { useTheme } from '../theme'
 
 const opts = <K extends string>(list: readonly { key: K; name: string }[]): { value: K; label: string }[] => list.map((o) => ({ value: o.key, label: o.name }))
@@ -58,10 +59,13 @@ const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
   aero: { groups: ['claros', 'retro'], text: 'Vidro brilhante, bolhas e erva, como em 2007.' },
   torres: { groups: ['consolas', 'retro'], text: 'Torres de vidro no escuro, um anel de luzes, os jogos de lombada na estante e as conquistas no cartão de memória.' },
   onda: { groups: ['consolas'], text: 'Uma fita de luz a ondular, ícones de vidro em linha e taças de bronze a platina.' },
-  encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos, com a cor do jogo por trás. Tem claro e escuro.' }
+  encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos, com a cor do jogo por trás. Tem claro e escuro.' },
+  prisma: { groups: ['consolas'], text: 'Cartões altos de vidro com luz por trás, e quatro números de cada jogo.' },
+  cinema: { groups: ['consolas', 'sombrios'], text: 'A arte do jogo enche a janela, com o logótipo dele e as capas em fila.' },
+  conves: { groups: ['consolas', 'sombrios'], text: 'O jogo escolhido maior na fila, e quatro números por baixo.' }
 }
 /** o de origem primeiro, depois os que mudam mais ecrãs */
-const age = (k: PaletteKey): number => (k === 'sempre' ? 0 : isConsole(k) ? 1 : ['cartucho', 'abismo'].includes(k) ? 3 : 2)
+const age = (k: PaletteKey): number => (k === 'sempre' ? 0 : isConsole(k) || isPalco(k) ? 1 : ['cartucho', 'abismo'].includes(k) ? 3 : 2)
 const GALLERY = [...PALETTE_NAMES].sort((a, b) => age(a.key) - age(b.key))
 
 /** O tema já não é o de origem: a fotografia dele não chega para mostrar o que está em uso. */
@@ -118,6 +122,35 @@ export function AppStyleSettings(props: Props): JSX.Element {
 
 // ---- Temas ----
 
+/** Cristal, Cinema e Convés também existem no Big Picture: pergunta uma vez por tema se se quer lá o mesmo. */
+function BigPictureToo({ kind, color }: { kind: PalcoKey; color: string }): JSX.Element | null {
+  const t = useTheme()
+  const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
+  const asked = `ourox:tema-no-big-picture:${kind}`
+  const [state, setState] = useState<'pergunta' | 'feito' | 'erro' | 'nao'>(() => (localStorage.getItem(asked) ? 'nao' : 'pergunta'))
+  const name = nameOf(PALETTE_NAMES, kind)
+  if (state === 'nao' || (state === 'pergunta' && (!settings.data || settings.data.bigPicture.theme === kind))) return null
+  const answer = async (yes: boolean): Promise<void> => {
+    if (!yes) { localStorage.setItem(asked, '1'); setState('nao'); return }
+    try {
+      // a cor guarda-se por tema, por isso o tema vai primeiro
+      await api().setBigPictureSettings({ theme: kind })
+      await api().setBigPictureSettings({ color: colorIndex(kind, color) })
+      localStorage.setItem(asked, '1')
+      setState('feito')
+    } catch { setState('erro') }
+  }
+  return (
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: '10px 12px', flexWrap: 'wrap', padding: '14px 16px', borderRadius: rad(16), fontSize: 14, ...pane(t) }}>
+      <span style={{ flex: '1 1 260px' }}>{state === 'feito' ? `O Big Picture também já está com o ${name}.` : state === 'erro' ? 'Não deu para mudar o Big Picture. Tenta outra vez.' : `O ${name} também existe no Big Picture. Queres usá-lo lá?`}</span>
+      {state !== 'feito' && <>
+        <button type="button" className="ag-btn" onClick={() => void answer(true)} style={rowButton(t)}>Usar também no Big Picture</button>
+        <button type="button" className="ag-btn" onClick={() => void answer(false)} style={rowButton(t)}>Agora não</button>
+      </>}
+    </div>
+  )
+}
+
 function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () => void }): JSX.Element {
   const t = useTheme()
   const s = styleOf(appearance)
@@ -131,6 +164,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   return (
     <>
       <Stage appearance={appearance} current={current} peek={peek} onCustomize={onCustomize} />
+      {isPalco(current) && <BigPictureToo key={current} kind={current} color={optsOf(s)[0]} />}
       <div data-setting="Tons" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px 28px' }}>
           <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} active={t.dark} onChange={(darkTone) => change({ ...base, darkTone, mode: 'escuro' })} />
@@ -275,7 +309,7 @@ function BorderSample({ url }: { url: string | null }): JSX.Element {
 }
 
 /** fundos que só fazem sentido dentro do tema deles */
-const THEME_ONLY: AppStyle['backdrop'][] = ['livro', 'fita', 'encaixe', 'colagem']
+const THEME_ONLY: AppStyle['backdrop'][] = ['livro', 'fita', 'encaixe', 'colagem', 'prisma', 'cena']
 
 /** Uma fotografia do jogador como fundo, e como ela (ou um fundo HD) se ajusta. */
 function PhotoPicker({ appearance, change }: Props): JSX.Element {

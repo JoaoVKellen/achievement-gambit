@@ -599,6 +599,11 @@ export interface AccountView {
 
 export type ConnectAccountResult = { ok: boolean; name?: string; error?: 'cancelado' | 'cifra' | 'offline' | 'erro' }
 
+/** Big Picture: onde a página da loja aparece dentro da janela, em pontos dela. */
+export interface LoginFrame { x: number; y: number; width: number; height: number }
+/** O comando a fazer de rato na página da loja. */
+export type LoginPad = { kind: 'move'; dx: number; dy: number } | { kind: 'scroll'; dy: number } | { kind: 'click' } | { kind: 'cancel' }
+
 export interface AutoDetectView {
   platform: 'battlenet'
   installed: number
@@ -663,15 +668,19 @@ export interface BigPictureSettings {
   onController: ControllerChoice
   /** botão de confirmar na Switch: à direita (A) ou em baixo, como no Xbox */
   switchConfirm: SwitchConfirm
-  /** bolso: menu em cruz, como nas consolas portáteis de 2005 */
+  /** bolso: menu em cruz, como nas consolas portáteis de 2005; prisma, cinema e conves: os mesmos da Aparência */
   theme: BpTheme
   /** Bolso: a cor de um mês (0 a 11), ou null para mudar sozinha todos os meses */
   tint: number | null
+  /** prisma, cinema e conves: a cor escolhida, pela ordem de OPTIONS; cada tema guarda a sua */
+  color: number
   /** Bolso: sons do menu */
   sounds: boolean
+  /** letras maiores, para se lerem no ecrã da Steam Deck ou de longe; na Deck começa ligado */
+  bigText: boolean
 }
 
-export const BP_THEMES = ['ourox', 'bolso'] as const
+export const BP_THEMES = ['ourox', 'bolso', 'prisma', 'cinema', 'conves'] as const
 export type BpTheme = (typeof BP_THEMES)[number]
 
 export const TOAST_POSITIONS = [
@@ -1309,7 +1318,9 @@ export interface OuroxApi {
   /** guarda (ou apaga, com null) a imagem/GIF do banner ou do avatar; bytes em base64 */
   setProfileMedia(kind: MediaKind, file: { base64: string } | null): Promise<void>
   /** Abre a janela de login oficial da loja e guarda a autorização cifrada. */
-  connectAccount(id: AccountId): Promise<ConnectAccountResult>
+  /** frame: no Big Picture, a página abre dentro da janela em vez de numa nova */
+  connectAccount(id: AccountId, frame?: LoginFrame): Promise<ConnectAccountResult>
+  loginPad(p: LoginPad): Promise<void>
   disconnectAccount(id: AccountId): Promise<void>
   setProfileLook(look: { emblem: string | null; tags: string[] }): Promise<void>
   /** cor, fundo, moldura, banner, nome a mostrar e secções do perfil */
@@ -1335,6 +1346,10 @@ export interface OuroxApi {
   /** novidades da versão instalada, se ainda não foram vistas */
   getWhatsNew(): Promise<WhatsNew | null>
   dismissWhatsNew(): Promise<void>
+  /** as mesmas novidades, mesmo que já tenham sido vistas */
+  getReleaseNotes(): Promise<WhatsNew | null>
+  /** a loja por onde se jogou este jogo da última vez, neste aparelho */
+  getLastStore(gameId: number): Promise<Platform | null>
   /** fecha a app, instala a atualização e volta a abrir */
   installUpdate(): Promise<void>
   /** botão "Procurar atualizações": procura e, se houver, descarrega e instala logo */
@@ -1650,6 +1665,7 @@ export const INVOKE_METHODS = [
   'setBannerPreset',
   'setProfileMedia',
   'connectAccount',
+  'loginPad',
   'disconnectAccount',
   'setProfileLook',
   'setProfileCustom',
@@ -1665,6 +1681,8 @@ export const INVOKE_METHODS = [
   'markTagsSeen',
   'getUpdateState',
   'getWhatsNew',
+  'getReleaseNotes',
+  'getLastStore',
   'dismissWhatsNew',
   'installUpdate',
   'checkForUpdates',

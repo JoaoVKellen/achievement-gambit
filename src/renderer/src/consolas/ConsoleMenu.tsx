@@ -3,6 +3,7 @@ import type { MenuKey } from '../../../shared/appStyle'
 import { ITEMS, type ScreenName } from '../components/Sidebar'
 import { useTheme } from '../theme'
 import { art } from './art'
+import { palcoBar } from '../palcos/PalcoMenu'
 import { OndaIcon } from './ondaIcons'
 
 export const CONSOLE_MENUS = ['anel', 'cruzada', 'doca'] as const
@@ -10,7 +11,7 @@ export type ConsoleMenuKey = (typeof CONSOLE_MENUS)[number]
 export const isConsoleMenu = (m: string): m is ConsoleMenuKey => (CONSOLE_MENUS as readonly string[]).includes(m)
 /** altura das barras de cima e de baixo, para o Início ocupar o que sobra */
 const BAR: Record<ConsoleMenuKey, number> = { anel: 0, cruzada: 116, doca: 108 }
-export const barHeight = (m: MenuKey): number => (isConsoleMenu(m) ? BAR[m] : 0)
+export const barHeight = (m: MenuKey): number => (isConsoleMenu(m) ? BAR[m] : palcoBar(m))
 
 /** nome da imagem de cada ecrã na doca (o Início não tem: usa o ícone do menu) */
 const PICTURE: Partial<Record<ScreenName, string>> = { library: 'bib', achievements: 'taca', discover: 'tag', friends: 'gente', profile: 'eu', settings: 'reg' }

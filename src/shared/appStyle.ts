@@ -9,25 +9,28 @@ export interface Named<K extends string> { key: K; name: string }
 
 export type PaletteKey = 'sempre' | 'neon' | 'terminal' | 'bd' | 'cartucho' | 'abismo' | SkinKey
 /** Temas que mudam também a disposição do Início, o menu e as bordas. */
-export type SkinKey = 'terminal' | 'bd' | 'neon' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | ConsoleKey
+export type SkinKey = 'terminal' | 'bd' | 'neon' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | ConsoleKey | PalcoKey
 /** Dos temas acima, os que têm um cenário e uma letra só deles, com o mesmo nome. */
 export type SceneKey = 'eclipse' | 'espectro' | 'tarot' | 'novela' | 'aero'
 /** Os inspirados em consolas: mudam todos os ecrãs, têm arranque e aviso próprios (src/renderer/src/consolas). */
 export type ConsoleKey = 'torres' | 'onda' | 'encaixe'
+/** Os que também são temas do Big Picture (src/renderer/src/palcos). prisma: chama-se Cristal; as três letras de "cripta", que saiu, são as mesmas. */
+export type PalcoKey = 'prisma' | 'cinema' | 'conves'
 export type AccentKey = 'sempre' | 'ouro' | 'coral' | 'rosa' | 'violeta' | 'azul' | 'agua' | 'verde'
 /** 'foto': a fotografia do jogador, que nunca sai deste PC (saveOwnPhoto) */
-export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'colagem' | 'livro' | 'fita' | SceneKey | 'torres' | 'seda' | 'encaixe' | WallpaperKey | 'foto'
+export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'colagem' | 'livro' | 'fita' | SceneKey | 'torres' | 'seda' | 'encaixe' | 'prisma' | 'cena' | WallpaperKey | 'foto'
 /** Fundos em alta definição (src/renderer/src/assets/fundos). */
 export type WallpaperKey = 'montanha' | 'nebulosa' | 'cidade' | 'prado' | 'cerejeira' | 'oceano' | 'aurora'
 /** quanto se escurece (ou clareia, nos temas claros) um fundo HD ou uma fotografia, para o texto se ler */
 export type DimKey = 'pouco' | 'medio' | 'muito'
 export type SoftKey = 'nitido' | 'leve' | 'forte'
-export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'recorte' | 'sistema' | 'gotica' | 'video' | SceneKey | ConsoleKey
+export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'recorte' | 'sistema' | 'gotica' | 'video' | SceneKey | ConsoleKey | 'prisma' | 'conves'
 export type CornersKey = 'suaves' | 'retos' | 'redondos'
 export type MenuKey = 'lado' | 'icones' | 'baixo' | SkinMenu
 export type SkinMenu = 'recortes' | 'ambiente' | 'fitas' | 'gravador'
   | 'fases' | 'letreiro' | 'cartas' | 'comandos' | 'bolhas'
   | 'anel' | 'cruzada' | 'doca'
+  | 'coluna' | 'titulo' | 'botoes'
 /** Moldura desenhada à volta dos painéis, dos cartões e das janelas. */
 export type BorderKey = 'nenhuma' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | 'caveiras' | 'morcegos'
 /** 'tema': o do tema de consola em uso; nos outros temas é igual a 'ilha' */
@@ -102,7 +105,10 @@ export const PALETTES: Record<Exclude<PaletteKey, 'sempre'>, Palette> = {
   encaixe: {
     mode: 'claro', bg: '#EFEFF1', side: '#E3E3E7', surface: '#FFFFFF', field: '#F6F6F8', text: '#2B2B2F', sub: '#5C5C66', edge: '#D3D3DA', line: 1, accent: { text: '#087A94', btn: '#087A94', bright: '#6FE3F2' },
     alt: { mode: 'escuro', bg: '#1F1F23', side: '#18181B', surface: '#2E2E34', field: '#3A3A41', text: '#F5F5F7', sub: '#B9B9C4', edge: '#494952', line: 1, accent: { text: '#5FDCF0', btn: '#12A9C9', bright: '#6FE3F2' } }
-  }
+  },
+  prisma: { mode: 'escuro', bg: '#1B0C45', side: '#14083A', surface: '#2A1358', field: '#3B1D73', text: '#FFFFFF', sub: '#DCCBF2', edge: 'rgba(255,255,255,0.42)', line: 1, accent: { text: '#FFB3E6', btn: '#FFFFFF', bright: '#FFC4EC' }, duo: '#E63AC4' },
+  cinema: { mode: 'escuro', bg: '#0D0F12', side: '#08090B', surface: '#16191E', field: '#252A31', text: '#F5F6F8', sub: '#C3C8D0', edge: 'rgba(255,255,255,0.16)', line: 1, accent: { text: '#D9D9D6', btn: '#FFFFFF', bright: '#FFFFFF' }, duo: '#D9D9D6' },
+  conves: { mode: 'escuro', bg: '#0B1114', side: '#070B0D', surface: '#111A1E', field: '#1E2A30', text: '#F3F6F7', sub: '#BFCBD1', edge: 'rgba(255,255,255,0.16)', line: 1, accent: { text: '#7DEB98', btn: '#5BE07A', bright: '#93F0A8' }, duo: '#5BE07A' }
 }
 
 /** O que se pode mudar dentro de um tema; a primeira escolha é a de origem. */
@@ -129,6 +135,9 @@ export const OPTIONS: Partial<Record<PaletteKey, ThemeOption[]>> = {
   onda: [opt('Cor', ['azul', 'Azul'], ['violeta', 'Violeta'], ['verde', 'Verde'], ['rubro', 'Vermelho'], ['ouro', 'Ouro'], ['grafite', 'Grafite'])],
   torres: [opt('Cor', ['azul', 'Azul'], ['violeta', 'Violeta'], ['esmeralda', 'Esmeralda'], ['rubro', 'Vermelho'])],
   encaixe: [opt('Fundo', ['jogo', 'Cor do jogo'], ['liso', 'Liso'])],
+  prisma: [opt('Cor', ['magenta', 'Magenta'], ['lagoa', 'Lagoa'], ['brasa', 'Brasa'], ['jogo', 'Cor do jogo'])],
+  cinema: [opt('Cor', ['prata', 'Prata'], ['ouro', 'Ouro'], ['azul', 'Azul'])],
+  conves: [opt('Cor', ['verde', 'Verde'], ['ouro', 'Ouro'], ['azul', 'Azul'])],
   secretaria: [opt('Janelas', ['azul', 'Azul'], ['agua', 'Verde-água'], ['ameixa', 'Ameixa'], ['preto', 'Preto'])],
   grimorio: [opt('Tinta', ['vermelha', 'Vermelha'], ['azul', 'Azul'], ['verde', 'Verde'])]
 }
@@ -165,6 +174,19 @@ const TINTS: Partial<Record<PaletteKey, Record<string, Partial<Palette>>>> = {
     esmeralda: { bg: '#031210', side: '#020B0A', surface: '#0A2A25', field: '#113B34', text: '#DDFFF5', sub: '#9ED2C4', edge: 'rgba(90,210,175,0.40)', accent: { text: '#7CEBCB', btn: '#14806A', bright: '#B4F7E4' }, duo: '#1FC79C' },
     rubro: { bg: '#140406', side: '#0D0204', surface: '#300C12', field: '#46151D', text: '#FFE6E6', sub: '#E2AEB0', edge: 'rgba(234,110,120,0.42)', accent: { text: '#FF9CA0', btn: '#B82836', bright: '#FFC7C9' }, duo: '#FF3F52' }
   },
+  prisma: {
+    lagoa: { bg: '#062B4A', side: '#041F38', surface: '#0B3A5E', field: '#124E78', sub: '#C3E2EE', accent: { text: '#8DEBF0', btn: '#FFFFFF', bright: '#B6F5F2' }, duo: '#19B7C9' },
+    brasa: { bg: '#3A0D22', side: '#2B0719', surface: '#521530', field: '#6D2040', sub: '#F4CDD2', accent: { text: '#FFBE9A', btn: '#FFFFFF', bright: '#FFD3B5' }, duo: '#FF7A3C' },
+    jogo: { bg: '#17171F', side: '#101017', surface: '#262631', field: '#363644', sub: '#CFCFDB', accent: { text: '#E4E4F2', btn: '#FFFFFF', bright: '#FFFFFF' }, duo: '#8A8AA8' }
+  },
+  cinema: {
+    ouro: { accent: { text: '#F4C452', btn: '#F4C452', bright: '#FFDD8F' }, duo: '#F4C452' },
+    azul: { accent: { text: '#8CC8FF', btn: '#5FB4FF', bright: '#A9D8FF' }, duo: '#5FB4FF' }
+  },
+  conves: {
+    ouro: { accent: { text: '#F4C452', btn: '#F4C452', bright: '#FFDD8F' }, duo: '#F4C452' },
+    azul: { accent: { text: '#8CC8FF', btn: '#5FB4FF', bright: '#A9D8FF' }, duo: '#5FB4FF' }
+  },
   secretaria: {
     agua: { accent: { text: '#0B5A5A', btn: '#0B6A6A', bright: '#9FE8E2' }, wall: '#24506E' },
     ameixa: { accent: { text: '#6A1F5A', btn: '#7A2A68', bright: '#F0B8E2' }, wall: '#4A3A66' },
@@ -198,7 +220,8 @@ export const PALETTE_NAMES: Named<PaletteKey>[] = [
   { key: 'fanzine', name: 'Fanzine' }, { key: 'secretaria', name: 'Secretária antiga' }, { key: 'grimorio', name: 'Grimório' },
   { key: 'cassete', name: 'Cassete' },
   { key: 'eclipse', name: 'Eclipse' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' },
-  { key: 'torres', name: 'Torres' }, { key: 'onda', name: 'Onda' }, { key: 'encaixe', name: 'Encaixe' }
+  { key: 'torres', name: 'Torres' }, { key: 'onda', name: 'Onda' }, { key: 'encaixe', name: 'Encaixe' },
+  { key: 'prisma', name: 'Cristal' }, { key: 'cinema', name: 'Cinema' }, { key: 'conves', name: 'Convés' }
 ]
 export const ACCENT_NAMES: Named<AccentKey>[] = [
   { key: 'sempre', name: 'De sempre' }, { key: 'ouro', name: 'Ouro' }, { key: 'coral', name: 'Coral' }, { key: 'rosa', name: 'Rosa' },
@@ -209,7 +232,8 @@ export const BACKDROPS: Named<BackdropKey>[] = [
   { key: 'estrelas', name: 'Estrelas' }, { key: 'pontos', name: 'Pontos' }, { key: 'ecra', name: 'Ecrã antigo' },
   { key: 'colagem', name: 'Colagem' }, { key: 'livro', name: 'Livro aberto' }, { key: 'fita', name: 'Fita de vídeo' },
   { key: 'eclipse', name: 'Eclipse' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' },
-  { key: 'torres', name: 'Torres de vidro' }, { key: 'seda', name: 'Fita de luz' }, { key: 'encaixe', name: 'Cor do jogo' }
+  { key: 'torres', name: 'Torres de vidro' }, { key: 'seda', name: 'Fita de luz' }, { key: 'encaixe', name: 'Cor do jogo' },
+  { key: 'prisma', name: 'Luz através do vidro' }, { key: 'cena', name: 'Arte do jogo' }
 ]
 export const WALLPAPERS: Named<WallpaperKey>[] = [
   { key: 'montanha', name: 'Lago ao anoitecer' }, { key: 'nebulosa', name: 'Planeta com anéis' }, { key: 'cidade', name: 'Rua com chuva' }, { key: 'oceano', name: 'Fundo do mar' },
@@ -223,7 +247,8 @@ export const FONTS: Named<FontKey>[] = [
   { key: 'pixel', name: 'Píxel' }, { key: 'cartaz', name: 'Cartaz' },
   { key: 'recorte', name: 'Recorte' }, { key: 'sistema', name: 'Sistema antigo' }, { key: 'gotica', name: 'Gótica' }, { key: 'video', name: 'Vídeo' },
   { key: 'eclipse', name: 'Eclipse' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' },
-  { key: 'torres', name: 'Torres' }, { key: 'onda', name: 'Onda' }, { key: 'encaixe', name: 'Encaixe' }
+  { key: 'torres', name: 'Torres' }, { key: 'onda', name: 'Onda' }, { key: 'encaixe', name: 'Encaixe' },
+  { key: 'prisma', name: 'Cristal' }, { key: 'conves', name: 'Convés' }
 ]
 export const CORNERS: Named<CornersKey>[] = [{ key: 'retos', name: 'Retos' }, { key: 'suaves', name: 'Suaves' }, { key: 'redondos', name: 'Redondos' }]
 export const MENUS: Named<MenuKey>[] = [{ key: 'lado', name: 'Ao lado' }, { key: 'icones', name: 'Só ícones' }, { key: 'baixo', name: 'Em baixo' },
@@ -231,7 +256,8 @@ export const MENUS: Named<MenuKey>[] = [{ key: 'lado', name: 'Ao lado' }, { key:
   { key: 'gravador', name: 'Menu de vídeo' },
   { key: 'fases', name: 'Fases da lua' },
   { key: 'letreiro', name: 'Letreiro' }, { key: 'cartas', name: 'Leque de cartas, em baixo' }, { key: 'comandos', name: 'Janela de comandos, em baixo' }, { key: 'bolhas', name: 'Bolhas, em cima' },
-  { key: 'anel', name: 'Lista de luz, à direita' }, { key: 'cruzada', name: 'Ícones em linha, em cima' }, { key: 'doca', name: 'Botões redondos, em baixo' }
+  { key: 'anel', name: 'Lista de luz, à direita' }, { key: 'cruzada', name: 'Ícones em linha, em cima' }, { key: 'doca', name: 'Botões redondos, em baixo' },
+  { key: 'coluna', name: 'Coluna de vidro' }, { key: 'titulo', name: 'Ícones ao centro, em cima' }, { key: 'botoes', name: 'Botões redondos, em cima' }
 ]
 export const BORDERS: Named<BorderKey>[] = [
   { key: 'nenhuma', name: 'Nenhuma' }, { key: 'eclipse', name: 'Eclipses' }, { key: 'caveiras', name: 'Caveiras' }, { key: 'fanzine', name: 'Papel rasgado' },
@@ -276,19 +302,27 @@ const PARTS: Record<PaletteKey, ThemeParts> = {
   aero: { accent: 'sempre', backdrop: 'aero', font: 'aero', corners: 'redondos', menu: 'bolhas', border: 'nenhuma' },
   torres: { accent: 'sempre', backdrop: 'torres', font: 'torres', corners: 'retos', menu: 'anel', border: 'nenhuma' },
   onda: { accent: 'sempre', backdrop: 'seda', font: 'onda', corners: 'suaves', menu: 'cruzada', border: 'nenhuma' },
-  encaixe: { accent: 'sempre', backdrop: 'encaixe', font: 'encaixe', corners: 'suaves', menu: 'doca', border: 'nenhuma' }
+  encaixe: { accent: 'sempre', backdrop: 'encaixe', font: 'encaixe', corners: 'suaves', menu: 'doca', border: 'nenhuma' },
+  prisma: { accent: 'sempre', backdrop: 'prisma', font: 'prisma', corners: 'redondos', menu: 'coluna', border: 'nenhuma' },
+  cinema: { accent: 'sempre', backdrop: 'cena', font: 'encaixe', corners: 'retos', menu: 'titulo', border: 'nenhuma' },
+  conves: { accent: 'sempre', backdrop: 'cena', font: 'conves', corners: 'suaves', menu: 'botoes', border: 'nenhuma' }
 }
 
 export const SCENES: readonly SceneKey[] = ['eclipse', 'espectro', 'tarot', 'novela', 'aero']
 export const isScene = (k: string): k is SceneKey => (SCENES as readonly string[]).includes(k)
 export const CONSOLES: readonly ConsoleKey[] = ['torres', 'onda', 'encaixe']
 export const isConsole = (k: string | null | undefined): k is ConsoleKey => (CONSOLES as readonly string[]).includes(k ?? '')
-const SKINS: readonly string[] = ['terminal', 'bd', 'neon', 'fanzine', 'secretaria', 'grimorio', 'cassete', ...SCENES, ...CONSOLES]
+export const PALCOS: readonly PalcoKey[] = ['prisma', 'cinema', 'conves']
+export const isPalco = (k: string | null | undefined): k is PalcoKey => (PALCOS as readonly string[]).includes(k ?? '')
+const SKINS: readonly string[] = ['terminal', 'bd', 'neon', 'fanzine', 'secretaria', 'grimorio', 'cassete', ...SCENES, ...CONSOLES, ...PALCOS]
 /** O tema que manda na disposição agora; null nos outros e quando a lua/sol pôs os tons do outro modo. */
 export function activeSkin(a: Appearance): SkinKey | null {
   const k = styleOf(a).palette
   return SKINS.includes(k) && activePalette(a) ? (k as SkinKey) : null
 }
+
+/** As cores de um tema numa das escolhas da primeira opção dele (o Big Picture tem a sua). */
+export const tinted = (k: Exclude<PaletteKey, 'sempre'>, opt: string): Palette => ({ ...PALETTES[k], ...TINTS[k]?.[opt] })
 
 export const styleOf = (a: Appearance): AppStyle => a.custom ?? DEFAULT_APP_STYLE
 

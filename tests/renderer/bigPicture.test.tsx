@@ -102,8 +102,8 @@ describe('Big Picture', () => {
     await screen.findByRole('button', { name: 'Hades' })
     for (let i = 0; i < 4; i++) press('nextTab')
     await screen.findByRole('button', { name: 'Primeiro botão: View' })
-    // a primeira linha é o tema do Big Picture
-    press('down')
+    // antes do overlay estão o tema, o tamanho da letra, a Steam e "Todas as lojas"
+    for (let i = 0; i < 4; i++) press('down')
     press('down')
     press('right')
     press('right')
