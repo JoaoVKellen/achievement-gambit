@@ -46,6 +46,7 @@ describe('cores do jogo', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Definições/ }))
     fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'À tua medida' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Da app' }))
     expect(api.setAppearance).toHaveBeenCalledWith(expect.objectContaining({ colors: 'app' }))
   })

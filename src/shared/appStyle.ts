@@ -9,15 +9,18 @@ export interface Named<K extends string> { key: K; name: string }
 
 export type PaletteKey = 'sempre' | 'ourox' | 'neon' | 'terminal' | 'bd' | 'cartucho' | 'abismo' | SkinKey
 /** Temas que mudam também a disposição do Início, o menu e as bordas. */
-export type SkinKey = 'azulejo' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | 'metro'
+export type SkinKey = 'azulejo' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | 'metro' | SceneKey
+/** Dos temas acima, os que têm um cenário e uma letra só deles, com o mesmo nome. */
+export type SceneKey = 'eclipse' | 'cripta' | 'vitral' | 'horizonte' | 'espectro' | 'tarot' | 'novela' | 'aero'
 export type AccentKey = 'sempre' | 'ouro' | 'coral' | 'rosa' | 'violeta' | 'azul' | 'agua' | 'verde'
-export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'azulejos' | 'colagem' | 'livro' | 'fita' | 'linhas'
-export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'faianca' | 'recorte' | 'sistema' | 'gotica' | 'video' | 'sinal'
+export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'azulejos' | 'colagem' | 'livro' | 'fita' | 'linhas' | SceneKey
+export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'faianca' | 'recorte' | 'sistema' | 'gotica' | 'video' | 'sinal' | SceneKey
 export type CornersKey = 'suaves' | 'retos' | 'redondos'
 export type MenuKey = 'lado' | 'icones' | 'baixo' | SkinMenu
 export type SkinMenu = 'mosaico' | 'recortes' | 'ambiente' | 'fitas' | 'gravador' | 'metro'
+  | 'fases' | 'lapides' | 'ogivas' | 'orbita' | 'letreiro' | 'cartas' | 'comandos' | 'bolhas'
 /** Moldura desenhada à volta dos painéis, dos cartões e das janelas. */
-export type BorderKey = 'nenhuma' | SkinKey | 'eclipse' | 'caveiras'
+export type BorderKey = 'nenhuma' | Exclude<SkinKey, 'cripta'> | 'caveiras' | 'morcegos'
 export type ToastStyle = 'ilha' | 'epico' | 'cartucho' | 'minimo'
 export type IconKey = 'ouro' | 'bronze' | 'prata' | 'safira' | 'obsidiana' | 'tema'
 export type CompleteKey = 'nenhum' | 'selo' | 'moldura' | 'folha'
@@ -71,7 +74,15 @@ export const PALETTES: Record<Exclude<PaletteKey, 'sempre'>, Palette> = {
   secretaria: { mode: 'claro', bg: '#D4D2CC', side: '#C4C2BC', surface: '#E4E2DD', field: '#FFFFFF', text: '#111111', sub: '#3A3A3A', edge: '#6B6B6B', line: 1, wall: '#2F6F73', accent: { text: '#1C2F8C', btn: '#1C2F8C', bright: '#A9C6FF' } },
   grimorio: { mode: 'claro', bg: '#EDD9AC', side: '#DDC289', surface: '#F5E7C6', field: '#FBF1D9', text: '#2C190C', sub: '#5A3D25', edge: '#8A5A2C', line: 1, wall: '#22110D', accent: { text: '#8E1B1B', btn: '#8E1B1B', bright: '#F2C65A' } },
   cassete: { mode: 'escuro', bg: '#1420C8', side: '#0C1489', surface: '#0F18A6', field: '#0C1489', text: '#FFFFFF', sub: '#D5DBFF', edge: '#FFFFFF', line: 3, accent: { text: '#FFE45C', btn: '#FFFFFF', bright: '#FFE45C' } },
-  metro: { mode: 'claro', bg: '#F5F6F4', side: '#E6E9E6', surface: '#FFFFFF', field: '#EDEFEC', text: '#14181C', sub: '#4B545C', edge: '#14181C', line: 2, accent: { text: '#B8231D', btn: '#C92A23', bright: '#FFC93C' } }
+  metro: { mode: 'claro', bg: '#F5F6F4', side: '#E6E9E6', surface: '#FFFFFF', field: '#EDEFEC', text: '#14181C', sub: '#4B545C', edge: '#14181C', line: 2, accent: { text: '#B8231D', btn: '#C92A23', bright: '#FFC93C' } },
+  eclipse: { mode: 'escuro', bg: '#090A0E', side: '#050609', surface: '#12141A', field: '#1D2028', text: '#F1F2F6', sub: '#B4B8C4', edge: 'rgba(220,226,240,0.24)', line: 1, accent: { text: '#FF6A55', btn: '#C9281B', bright: '#FF8A70' } },
+  cripta: { mode: 'escuro', bg: '#13110D', side: '#0C0B08', surface: '#1E1B15', field: '#2B271E', text: '#F1E9D3', sub: '#BDB196', edge: '#6E624A', line: 1, accent: { text: '#E3CC90', btn: '#8F1A1A', bright: '#EBD9A6' } },
+  vitral: { mode: 'escuro', bg: '#0D0F17', side: '#090A10', surface: '#171A26', field: '#232739', text: '#F5F0E1', sub: '#BDB9AE', edge: '#555B72', line: 2, accent: { text: '#FFBE55', btn: '#A81E2A', bright: '#FFD37A' } },
+  horizonte: { mode: 'escuro', bg: '#060304', side: '#030102', surface: '#140A0A', field: '#221010', text: '#FFF1EA', sub: '#CBAEA3', edge: 'rgba(255,100,55,0.38)', line: 1, accent: { text: '#FF8A5A', btn: '#FF6A33', bright: '#FFC08A' } },
+  espectro: { mode: 'escuro', bg: '#0A0A0A', side: '#000000', surface: '#121212', field: '#1F1F1F', text: '#F4F4F4', sub: '#B0B0B0', edge: '#F4F4F4', line: 2, accent: { text: '#FF5A5A', btn: '#D81E1E', bright: '#FFFFFF' } },
+  tarot: { mode: 'escuro', bg: '#0D1430', side: '#080D22', surface: '#141D44', field: '#1F2A5A', text: '#F9F0D6', sub: '#C8C3AF', edge: '#B8923F', line: 1, accent: { text: '#EBC970', btn: '#DDB04A', bright: '#F6DC94' } },
+  novela: { mode: 'escuro', bg: '#17123A', side: '#0F0B2A', surface: '#1F184C', field: '#2D2466', text: '#FFFFFF', sub: '#BFC9F5', edge: '#7FE0E8', line: 2, accent: { text: '#7FE0E8', btn: '#FF7FA8', bright: '#FFE08A' } },
+  aero: { mode: 'claro', bg: '#DDF2FC', side: '#C6E8F9', surface: '#F3FBFF', field: '#E0F3FC', text: '#0B3049', sub: '#335C78', edge: '#8CC8E8', line: 1, wall: '#8FD3F5', accent: { text: '#0A5F98', btn: '#0F76BC', bright: '#A6F07A' } }
 }
 
 /** Cada cor tem uma versão para fundos escuros e outra para claros. */
@@ -89,7 +100,8 @@ export const PALETTE_NAMES: Named<PaletteKey>[] = [
   { key: 'sempre', name: 'De sempre' }, { key: 'ourox', name: 'Ourox' }, { key: 'neon', name: 'Néon' }, { key: 'terminal', name: 'Terminal' },
   { key: 'bd', name: 'BD' }, { key: 'cartucho', name: 'Cartucho' }, { key: 'abismo', name: 'Abismo' },
   { key: 'azulejo', name: 'Azulejo' }, { key: 'fanzine', name: 'Fanzine' }, { key: 'secretaria', name: 'Secretária antiga' }, { key: 'grimorio', name: 'Grimório' },
-  { key: 'cassete', name: 'Cassete' }, { key: 'metro', name: 'Metro' }
+  { key: 'cassete', name: 'Cassete' }, { key: 'metro', name: 'Metro' },
+  { key: 'eclipse', name: 'Eclipse' }, { key: 'cripta', name: 'Cripta' }, { key: 'vitral', name: 'Vitral' }, { key: 'horizonte', name: 'Horizonte' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' }
 ]
 export const ACCENT_NAMES: Named<AccentKey>[] = [
   { key: 'sempre', name: 'De sempre' }, { key: 'ouro', name: 'Ouro' }, { key: 'coral', name: 'Coral' }, { key: 'rosa', name: 'Rosa' },
@@ -98,21 +110,26 @@ export const ACCENT_NAMES: Named<AccentKey>[] = [
 export const BACKDROPS: Named<BackdropKey>[] = [
   { key: 'nenhum', name: 'Nenhum' }, { key: 'dunas', name: 'Dunas' }, { key: 'grelha', name: 'Grelha' }, { key: 'ondas', name: 'Ondas' },
   { key: 'estrelas', name: 'Estrelas' }, { key: 'pontos', name: 'Pontos' }, { key: 'ecra', name: 'Ecrã antigo' },
-  { key: 'azulejos', name: 'Azulejos' }, { key: 'colagem', name: 'Colagem' }, { key: 'livro', name: 'Livro aberto' }, { key: 'fita', name: 'Fita de vídeo' }, { key: 'linhas', name: 'Linhas de metro' }
+  { key: 'azulejos', name: 'Azulejos' }, { key: 'colagem', name: 'Colagem' }, { key: 'livro', name: 'Livro aberto' }, { key: 'fita', name: 'Fita de vídeo' }, { key: 'linhas', name: 'Linhas de metro' },
+  { key: 'eclipse', name: 'Eclipse' }, { key: 'cripta', name: 'Cripta' }, { key: 'vitral', name: 'Vitral' }, { key: 'horizonte', name: 'Horizonte' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' }
 ]
 export const FONTS: Named<FontKey>[] = [
   { key: 'atual', name: 'Atual' }, { key: 'redonda', name: 'Redonda' }, { key: 'tecnica', name: 'Técnica' }, { key: 'maquina', name: 'Máquina' },
   { key: 'pixel', name: 'Píxel' }, { key: 'cartaz', name: 'Cartaz' },
-  { key: 'faianca', name: 'Faiança' }, { key: 'recorte', name: 'Recorte' }, { key: 'sistema', name: 'Sistema antigo' }, { key: 'gotica', name: 'Gótica' }, { key: 'video', name: 'Vídeo' }, { key: 'sinal', name: 'Sinalética' }
+  { key: 'faianca', name: 'Faiança' }, { key: 'recorte', name: 'Recorte' }, { key: 'sistema', name: 'Sistema antigo' }, { key: 'gotica', name: 'Gótica' }, { key: 'video', name: 'Vídeo' }, { key: 'sinal', name: 'Sinalética' },
+  { key: 'eclipse', name: 'Eclipse' }, { key: 'cripta', name: 'Cripta' }, { key: 'vitral', name: 'Vitral' }, { key: 'horizonte', name: 'Horizonte' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' }
 ]
 export const CORNERS: Named<CornersKey>[] = [{ key: 'retos', name: 'Retos' }, { key: 'suaves', name: 'Suaves' }, { key: 'redondos', name: 'Redondos' }]
 export const MENUS: Named<MenuKey>[] = [{ key: 'lado', name: 'Ao lado' }, { key: 'icones', name: 'Só ícones' }, { key: 'baixo', name: 'Em baixo' },
   { key: 'mosaico', name: 'Azulejos' }, { key: 'recortes', name: 'Recortes, à direita' }, { key: 'ambiente', name: 'Ícones e barra de tarefas' }, { key: 'fitas', name: 'Fitas, em cima' },
-  { key: 'gravador', name: 'Menu de vídeo' }, { key: 'metro', name: 'Linha de metro, em cima' }
+  { key: 'gravador', name: 'Menu de vídeo' }, { key: 'metro', name: 'Linha de metro, em cima' },
+  { key: 'fases', name: 'Fases da lua' }, { key: 'lapides', name: 'Lápides' }, { key: 'ogivas', name: 'Janelas em ogiva, em cima' }, { key: 'orbita', name: 'Em órbita' },
+  { key: 'letreiro', name: 'Letreiro' }, { key: 'cartas', name: 'Leque de cartas, em baixo' }, { key: 'comandos', name: 'Janela de comandos, em baixo' }, { key: 'bolhas', name: 'Bolhas, em cima' }
 ]
 export const BORDERS: Named<BorderKey>[] = [
   { key: 'nenhuma', name: 'Nenhuma' }, { key: 'eclipse', name: 'Eclipses' }, { key: 'caveiras', name: 'Caveiras' }, { key: 'azulejo', name: 'Azulejo' }, { key: 'fanzine', name: 'Papel rasgado' },
-  { key: 'secretaria', name: 'Caixa de computador' }, { key: 'grimorio', name: 'Runas' }, { key: 'cassete', name: 'Bobinas' }, { key: 'metro', name: 'Azulejo de metro' }
+  { key: 'secretaria', name: 'Caixa de computador' }, { key: 'grimorio', name: 'Runas' }, { key: 'cassete', name: 'Bobinas' }, { key: 'metro', name: 'Azulejo de metro' },
+  { key: 'morcegos', name: 'Correntes e morcegos' }, { key: 'vitral', name: 'Vitral' }, { key: 'horizonte', name: 'Horizonte' }, { key: 'espectro', name: 'Espectro' }, { key: 'tarot', name: 'Tarot' }, { key: 'novela', name: 'Novela 98' }, { key: 'aero', name: 'Aero' }
 ]
 export const TOAST_STYLES: Named<ToastStyle>[] = [{ key: 'ilha', name: 'Ilha' }, { key: 'epico', name: 'Épico' }, { key: 'cartucho', name: 'Cartucho' }, { key: 'minimo', name: 'Mínimo' }]
 export const COMPLETE_STYLES: Named<CompleteKey>[] = [{ key: 'nenhum', name: 'Nada' }, { key: 'selo', name: 'Selo' }, { key: 'moldura', name: 'Moldura' }, { key: 'folha', name: 'Folha de ouro' }]
@@ -147,10 +164,20 @@ const PARTS: Record<PaletteKey, ThemeParts> = {
   secretaria: { accent: 'sempre', backdrop: 'nenhum', font: 'sistema', corners: 'retos', menu: 'ambiente', border: 'secretaria' },
   grimorio: { accent: 'sempre', backdrop: 'livro', font: 'gotica', corners: 'retos', menu: 'fitas', border: 'grimorio' },
   cassete: { accent: 'sempre', backdrop: 'fita', font: 'video', corners: 'retos', menu: 'gravador', border: 'cassete' },
-  metro: { accent: 'sempre', backdrop: 'linhas', font: 'sinal', corners: 'redondos', menu: 'metro', border: 'metro' }
+  metro: { accent: 'sempre', backdrop: 'linhas', font: 'sinal', corners: 'redondos', menu: 'metro', border: 'metro' },
+  eclipse: { accent: 'sempre', backdrop: 'eclipse', font: 'eclipse', corners: 'suaves', menu: 'fases', border: 'eclipse' },
+  cripta: { accent: 'sempre', backdrop: 'cripta', font: 'cripta', corners: 'retos', menu: 'lapides', border: 'caveiras' },
+  vitral: { accent: 'sempre', backdrop: 'vitral', font: 'vitral', corners: 'retos', menu: 'ogivas', border: 'vitral' },
+  horizonte: { accent: 'sempre', backdrop: 'horizonte', font: 'horizonte', corners: 'suaves', menu: 'orbita', border: 'horizonte' },
+  espectro: { accent: 'sempre', backdrop: 'espectro', font: 'espectro', corners: 'retos', menu: 'letreiro', border: 'espectro' },
+  tarot: { accent: 'sempre', backdrop: 'tarot', font: 'tarot', corners: 'retos', menu: 'cartas', border: 'tarot' },
+  novela: { accent: 'sempre', backdrop: 'novela', font: 'novela', corners: 'retos', menu: 'comandos', border: 'novela' },
+  aero: { accent: 'sempre', backdrop: 'aero', font: 'aero', corners: 'redondos', menu: 'bolhas', border: 'aero' }
 }
 
-const SKINS: readonly string[] = ['azulejo', 'fanzine', 'secretaria', 'grimorio', 'cassete', 'metro']
+export const SCENES: readonly SceneKey[] = ['eclipse', 'cripta', 'vitral', 'horizonte', 'espectro', 'tarot', 'novela', 'aero']
+export const isScene = (k: string): k is SceneKey => (SCENES as readonly string[]).includes(k)
+const SKINS: readonly string[] = ['azulejo', 'fanzine', 'secretaria', 'grimorio', 'cassete', 'metro', ...SCENES]
 /** O tema que manda na disposição agora; null nos outros e quando a lua/sol pôs os tons do outro modo. */
 export function activeSkin(a: Appearance): SkinKey | null {
   const k = styleOf(a).palette
@@ -258,4 +285,22 @@ export function applyThemeCode(a: Appearance, code: string): Appearance | null {
     ...(light ? { lightTone: tone } : { darkTone: tone }),
     custom: { ...styleOf(a), palette, accent, backdrop, font, corners, menu, border } as AppStyle
   }
+}
+
+// ---- os meus temas ----
+
+/** Uma mistura guardada com nome; o código leva tudo o que é da aparência. */
+export interface MyTheme { name: string; code: string }
+export const MY_THEMES_MAX = 24
+export const MY_THEME_NAME_MAX = 24
+
+/** Lê o que está guardado ou vem da janela: sem nomes repetidos nem códigos desta app que não existam. */
+export function parseMyThemes(raw: unknown, base: Appearance): MyTheme[] {
+  const out: MyTheme[] = []
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const name = typeof x?.name === 'string' ? x.name.replace(/\s+/g, ' ').trim().slice(0, MY_THEME_NAME_MAX) : ''
+    const look = typeof x?.code === 'string' ? applyThemeCode(base, x.code) : null
+    if (name && look && !out.some((o) => o.name === name)) out.push({ name, code: themeCode(look) })
+  }
+  return out.slice(0, MY_THEMES_MAX)
 }

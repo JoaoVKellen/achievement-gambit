@@ -55,6 +55,8 @@ export const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
 ]
 /** numa janela muito larga, os controlos ficavam longe demais do nome */
 const PANEL_WIDTH = 1000
+/** a Aparência mostra imagens e precisa de mais largura */
+const LOOK_WIDTH = 1180
 // o último separador aberto, para voltar a ele enquanto a app está aberta
 let lastTab: SettingsTab = 'geral'
 
@@ -77,7 +79,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
       <PageTitle>Definições</PageTitle>
       <SettingsTabs value={tab} onChange={setTab} attention={bad ? ['lojas'] : []} />
 
-      <div role="tabpanel" id="settings-panel" aria-label={SETTINGS_TABS.find((x) => x.key === tab)?.label} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28, maxWidth: PANEL_WIDTH }}>
+      <div role="tabpanel" id="settings-panel" aria-label={SETTINGS_TABS.find((x) => x.key === tab)?.label} style={{ display: 'flex', flexDirection: 'column', gap: t.flow ? 21 : 28, maxWidth: tab === 'aparencia' ? LOOK_WIDTH : PANEL_WIDTH }}>
         {tab === 'geral' && (
           <>
             <BackgroundSection value={data.closeToTray} atLogin={data.openAtLogin} />

@@ -55,7 +55,7 @@ describe('lojas com nome, ícone e nome, ou só ícone', () => {
   it('Definições › Aparência guarda a escolha e mostra o exemplo', async () => {
     const api = installFakeApi()
     render(<Settings initialTab="aparencia" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Biblioteca' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Início e Biblioteca' }))
     expect(screen.getByTestId('platform-label-preview').querySelector('svg')).toBeNull()
     fireEvent.click(screen.getByRole('combobox', { name: 'Lojas' }))
     fireEvent.click(screen.getByRole('option', { name: 'Só ícone' }))

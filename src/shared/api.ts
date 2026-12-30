@@ -2,7 +2,7 @@
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
-import type { AppStyle } from './appStyle'
+import type { AppStyle, MyTheme } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
@@ -1243,6 +1243,9 @@ export interface OuroxApi {
   getSettings(): Promise<SettingsView>
   setSteamKey(key: string): Promise<SetSteamKeyResult>
   setAppearance(a: Appearance): Promise<void>
+  /** as misturas guardadas com nome (Definições › Aparência › Temas) */
+  getMyThemes(): Promise<MyTheme[]>
+  setMyThemes(themes: MyTheme[]): Promise<void>
   /** acento tirado da arte de um jogo (https), ou null se a imagem for cinzenta ou não abrir */
   getArtPalette(url: string): Promise<AmbientPalette | null>
   setFeaturedBadges(ids: string[]): Promise<void>
@@ -1583,6 +1586,8 @@ export const INVOKE_METHODS = [
   'getSettings',
   'setSteamKey',
   'setAppearance',
+  'getMyThemes',
+  'setMyThemes',
   'setFeaturedBadges',
   'setTitle',
   'setTitleEffect',

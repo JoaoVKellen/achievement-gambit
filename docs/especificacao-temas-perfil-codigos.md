@@ -11,7 +11,7 @@ Aprovada pelo João a 28 dez 2026. Quem não mexer em nada continua a ver tudo c
 | Imagens (só a chave segue para os amigos) | `src/renderer/src/assets/cosmetica`, `cosmeticArt.ts` |
 | Cartão de mouseover | `components/ProfileCard.tsx`, `FriendCard.tsx` |
 | Aberturas (canvas, 1,3 a 2,6 s) | `openings.ts` |
-| Temas que mudam a disposição e bordas | `src/shared/appStyle.ts`, `skins.ts`, `components/SkinMenu.tsx` |
+| Temas que mudam a disposição e bordas (os oito com cenário: `especificacao-aparencia-temas-novos.md`) | `src/shared/appStyle.ts`, `skins.ts`, `components/SkinMenu.tsx` |
 | Reações e códigos | `server/extras.ts`, `src/main/discord/extrasServer.ts`, `components/ReactionBurst.tsx`, `components/OwnerPanel.tsx` |
 
 ## Regras

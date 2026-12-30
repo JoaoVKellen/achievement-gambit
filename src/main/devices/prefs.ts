@@ -176,6 +176,7 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
     look(state('claro', 'appearance_light_tone', undefined, DEFAULT_LIGHT_TONE)),
     look(state('lojas', 'appearance_platform_labels', oneOf(['nome', 'ambos', 'icone']), 'nome')),
     ...(Object.keys(DEFAULT_APP_STYLE) as (keyof AppStyle)[]).map(style),
+    look(state('temas', 'my_themes', (v) => Array.isArray(parse(v, null)))),
     look(state('avisos', 'notif_enabled', oneOf(['0', '1']), '1')),
     look(state('avisos:lugar', 'notif_position', oneOf(TOAST_POSITIONS), 'inferior-direito')),
     look(state('avisos:som', 'notif_sound', oneOf(SOUND_CHOICES), DEFAULT_SOUND)),
