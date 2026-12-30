@@ -1,3 +1,4 @@
+import { asLoginFrame, asLoginPad } from './accounts/loginView'
 import type { Db } from './db/database'
 import type { RecapHolder } from './launch/recap'
 import type { ActivityTracker } from './activities'
@@ -106,7 +107,10 @@ import {
   type ConnectSteamFamilyResult,
   type DataTopic,
   CONTROLLER_CHOICES,
-  BP_THEMES
+  BP_THEMES,
+  type BpTheme,
+  type LoginFrame,
+  type LoginPad
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
@@ -140,7 +144,7 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
-import { APP_ICONS, activeSkin, skinTint, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, upgradeAppearance, type AppStyle, type MyTheme } from '../shared/appStyle'
+import { APP_ICONS, OPTIONS, isPalco, activeSkin, skinTint, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, upgradeAppearance, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -194,7 +198,9 @@ export interface IpcDeps {
   /** uma imagem da internet em data: (até 2 MB), ou null */
   readImage?: (url: string) => Promise<string | null>
   /** abre a janela de login oficial e devolve o código, ou null se fechada */
-  openLogin?(provider: AccountProvider): Promise<string | null>
+  openLogin?(provider: AccountProvider, frame?: LoginFrame): Promise<string | null>
+  /** Big Picture: um toque do comando na página da loja aberta dentro da janela */
+  loginPad?(p: LoginPad): void
   /** apaga a sessão de navegador guardada de uma loja (Rockstar) */
   clearSession?(partition: string): Promise<void>
   /** Steam Family: login na página da loja (devolve o acesso lido no fim, ou null se fechou a janela) */
@@ -288,16 +294,24 @@ const STATUSES: SteamStatus[] = ['ok', 'offline', 'perfil-privado', 'chave', 'er
 const isTint = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 12
 
 /** Definições do Big Picture guardadas (perguntar e A à direita na Switch, por defeito). */
-export function readBigPicture(db: Db): BigPictureSettings {
+const isBpColor = (theme: BpTheme, v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < (isPalco(theme) ? OPTIONS[theme]![0].options.length : 1)
+
+export function readBigPicture(db: Db, deck = false): BigPictureSettings {
+  const big = repo.getSyncState(db, 'bp_big_text')
   const on = repo.getSyncState(db, 'bp_on_controller')
   const sw = repo.getSyncState(db, 'bp_switch_confirm')
   const tint = Number(repo.getSyncState(db, 'bp_tint') || NaN)
+  const saved = repo.getSyncState(db, 'bp_theme')
+  const theme = BP_THEMES.find((t) => t === saved) ?? 'ourox'
+  const color = Number(repo.getSyncState(db, `bp_color_${theme}`) || 0)
   return {
     onController: CONTROLLER_CHOICES.includes(on as ControllerChoice) ? (on as ControllerChoice) : 'perguntar',
     switchConfirm: sw === 'baixo' ? 'baixo' : 'direita',
-    theme: repo.getSyncState(db, 'bp_theme') === 'bolso' ? 'bolso' : 'ourox',
+    theme,
+    color: isBpColor(theme, color) ? color : 0,
     tint: isTint(tint) ? tint : null,
-    sounds: repo.getSyncState(db, 'bp_sounds') !== '0'
+    sounds: repo.getSyncState(db, 'bp_sounds') !== '0',
+    bigText: big ? big === '1' : deck
   }
 }
 
@@ -694,6 +708,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       // jogo sem loja: vigia a pasta do executável escolhido (pode não ser a da ligação)
       const watchDir = (link.platform === 'native' || manualStoreExe) && game.exePath ? gameFolderOf(game.exePath) : link.installDir
       if (kind === 'play' && watchDir) deps.watcher.watch(id, watchDir)
+      if (kind === 'play') repo.setSyncState(db, `last_store_${id}`, link.platform)
       startActivity(id, game, link, kind)
       return { ok: true }
     } catch (e) {
@@ -1432,7 +1447,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         priceKeys: { ggdeals: loadPriceKey('ggdeals', deps.store, deps.cipher) !== null },
         imageKey: loadImageKey(deps.store, deps.cipher) !== null,
         steamFamily: familyView(db),
-        bigPicture: readBigPicture(db),
+        bigPicture: readBigPicture(db, !!deps.deck),
         closeToTray: readCloseToTray(db),
         openAtLogin: deps.loginItem ? deps.loginItem.get() : null
       }
@@ -1464,6 +1479,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
         if (!BP_THEMES.includes(p.theme)) throw new Error('Escolha inválida')
         repo.setSyncState(db, 'bp_theme', p.theme)
       }
+      if (p.color !== undefined) {
+        const { theme } = readBigPicture(db)
+        if (!isBpColor(theme, p.color)) throw new Error('Escolha inválida')
+        repo.setSyncState(db, `bp_color_${theme}`, String(p.color))
+      }
       if (p.tint !== undefined) {
         if (p.tint !== null && !isTint(p.tint)) throw new Error('Escolha inválida')
         repo.setSyncState(db, 'bp_tint', p.tint === null ? '' : String(p.tint))
@@ -1472,8 +1492,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
         if (typeof p.sounds !== 'boolean') throw new Error('Escolha inválida')
         repo.setSyncState(db, 'bp_sounds', p.sounds ? '1' : '0')
       }
+      if (p.bigText !== undefined) {
+        if (typeof p.bigText !== 'boolean') throw new Error('Escolha inválida')
+        repo.setSyncState(db, 'bp_big_text', p.bigText ? '1' : '0')
+      }
       deps.onChanged?.()
-      return readBigPicture(db)
+      return readBigPicture(db, !!deps.deck)
     },
 
     async addGameFolder() {
@@ -1755,13 +1779,18 @@ export function createHandlers(deps: IpcDeps): Handlers {
       }
     },
 
-    async connectAccount(raw): Promise<ConnectAccountResult> {
+    async loginPad(raw) {
+      const p = asLoginPad(raw)
+      if (!p) throw new Error('Pedido inválido')
+      deps.loginPad?.(p)
+    },
+    async connectAccount(raw, rawFrame): Promise<ConnectAccountResult> {
       const provider = providers[requireAccount(raw)]
       if (!deps.openLogin || !deps.http) return { ok: false, error: 'erro' }
       if (!deps.cipher.isAvailable()) return { ok: false, error: 'cifra' }
       let code: string | null
       try {
-        code = await deps.openLogin(provider)
+        code = await deps.openLogin(provider, asLoginFrame(rawFrame) ?? undefined)
       } catch (e) {
         console.warn('Janela de login falhou', e)
         return { ok: false, error: 'erro' }
@@ -1825,6 +1854,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getWhatsNew() {
       if (!deps.appVersion) return null
       return whatsNewSince(repo.getSyncState(db, 'last_seen_version'), deps.appVersion)
+    },
+    async getReleaseNotes() {
+      return deps.appVersion ? whatsNewSince(null, deps.appVersion) : null
+    },
+    async getLastStore(gameId) {
+      return (repo.getSyncState(db, `last_store_${requireId(gameId)}`) as Platform | undefined) ?? null
     },
     async dismissWhatsNew() {
       if (deps.appVersion) repo.setSyncState(db, 'last_seen_version', deps.appVersion)

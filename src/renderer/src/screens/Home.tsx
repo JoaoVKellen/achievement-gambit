@@ -7,9 +7,10 @@ import { Hero, NewsCard, heroSlides } from '../components/Hero'
 import { Challenges } from '../components/Challenges'
 import { Empty, Panel, Screen, SectionTitle } from '../components/ui'
 import { ClosestPiece, DayPiece, FriendsPiece, SoonPiece } from '../components/HomePieces'
-import { isConsole, type HomePiece } from '../../../shared/appStyle'
+import { isConsole, isPalco, type HomePiece } from '../../../shared/appStyle'
 import { useAppStyle, useSkin } from '../appStyle'
 import { ConsoleHome, homeHeight } from '../consolas/ConsoleHome'
+import { PalcoHome } from '../palcos/PalcoHome'
 import type { ScreenName } from '../components/Sidebar'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { withElsewhere } from '../elsewhere'
@@ -31,7 +32,8 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   const { home, menu } = useAppStyle()
   const skin = useSkin()
   const [cur, setCur] = useState(0)
-  const profile = useData((a) => (skin === 'encaixe' ? a.getProfile() : Promise.resolve(null)), [skin === 'encaixe'], undefined, GENERAL_ONLY)
+  const needsProfile = skin === 'encaixe' || skin === 'prisma'
+  const profile = useData((a) => (needsProfile ? a.getProfile() : Promise.resolve(null)), [needsProfile], undefined, GENERAL_ONLY)
   // só se lê o que as peças à vista pedem
   const discord = useData((a) => (home.includes('amigos') ? a.getDiscord() : Promise.resolve(null)), [home.includes('amigos')], undefined, ['discord'])
   const discover = useData((a) => (home.includes('breve') ? a.getDiscover() : Promise.resolve(null)), [home.includes('breve')], undefined, ['loja'])
@@ -39,7 +41,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []
   const openNews = (n: NewsItem): void => { void api().openNews(n.steamAppId, n.id).catch(() => undefined) }
-  const stage = isConsole(skin) ? withElsewhere(data.recentGames, data.elsewhere, 6) : []
+  const stage = isConsole(skin) ? withElsewhere(data.recentGames, data.elsewhere, 6) : isPalco(skin) ? withElsewhere(data.recentGames, data.elsewhere, 9) : []
   const slides = heroSlides(data.recentGames, items, data.elsewhere)
   // o jogo com que o destaque abre já se vê em grande: aqui ficam os outros
   const front = slides[0]?.kind === 'game' ? slides[0].game.id : null
@@ -87,6 +89,8 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
           kind={skin} games={stage} elsewhere={data.elsewhere} cur={cur} onCur={setCur} height={homeHeight(menu)} profile={profile.data}
           onOpen={onOpenGame} onPlay={(g) => void launch.start(g)} onNavigate={onNavigate}
         />
+      ) : isPalco(skin) && stage.length > 0 ? (
+        <PalcoHome kind={skin} games={stage} cur={cur} onCur={setCur} onOpen={onOpenGame} onPlay={(g) => void launch.start(g)} height={homeHeight(menu)} profile={profile.data} />
       ) : slides.length > 0 ? (
         <Hero slides={slides} onPlay={(g) => void launch.start(g)} onOpenGame={onOpenGame} onOpenNews={openNews} />
       ) : (

@@ -6,7 +6,7 @@ import { useTheme } from '../theme'
 
 export const ACCOUNT_NAMES: Record<AccountId, string> = { gog: 'GOG', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', ea: 'EA app', rockstar: 'Rockstar Games', psn: 'PlayStation', nintendo: 'Nintendo' }
 
-const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
+export const CONNECT_ERRORS: Record<NonNullable<ConnectAccountResult['error']>, string> = {
   cancelado: 'A janela de login foi fechada antes de terminar. Nada foi guardado.',
   cifra: 'O Windows não permitiu guardar a autorização de forma segura.',
   offline: 'Sem ligação à loja. Tenta outra vez daqui a pouco.',

@@ -1,3 +1,5 @@
+import type { LoginFrame } from '../../shared/api'
+import { openLoginView, type LoginHost } from './loginView'
 import { AccountOfflineError, hostAllowed, type AccountProvider } from './types'
 
 /** O que a janela de login precisa de saber (uma loja das Contas, ou o login da Steam Family). */
@@ -11,23 +13,30 @@ export type LoginTarget = Pick<AccountProvider, 'loginUrl' | 'allowedHosts' | 'p
  * Janela de login isolada: só o domínio oficial da loja, numa sessão separada e sem o preload da app
  * (sem acesso ao window.ourox). Lê apenas o código no endereço final (ou, na Epic, na página JSON
  * de redirecionamento da própria loja); nunca o conteúdo das páginas de login.
+ * Com `frame` (Big Picture), a página abre dentro da janela do Ourox em vez de numa nova.
  * Devolve o código, ou null se o João fechar a janela.
  */
-export async function openLoginWindow(provider: LoginTarget, parent?: unknown): Promise<string | null> {
+export async function openLoginWindow(provider: LoginTarget, parent?: unknown, frame?: LoginFrame): Promise<string | null> {
   const { BrowserWindow, session } = await import('electron')
   // Rockstar: sessão guardada (a página do Social Club renova o token sozinha); as outras: temporária
   const keep = provider.partition !== undefined
   const partition = provider.partition ?? `login-${provider.id}-${Date.now()}`
   const ses = session.fromPartition(partition)
-  const win = new BrowserWindow({
-    width: 520,
-    height: 760,
-    title: 'Ligar conta',
-    autoHideMenuBar: true,
-    parent: parent as Electron.BrowserWindow | undefined,
-    modal: parent !== undefined,
-    webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true }
-  })
+  const host: LoginHost = frame && parent ? await openLoginView(parent as Electron.BrowserWindow, frame, partition) : openWindow()
+  const web = host.webContents
+
+  function openWindow(): LoginHost {
+    const win = new BrowserWindow({
+      width: 520,
+      height: 760,
+      title: 'Ligar conta',
+      autoHideMenuBar: true,
+      parent: parent as Electron.BrowserWindow | undefined,
+      modal: parent !== undefined,
+      webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true }
+    })
+    return { webContents: win.webContents, close: () => win.close(), isDestroyed: () => win.isDestroyed(), onClosed: (cb) => void win.on('closed', cb) }
+  }
 
   return new Promise((resolve, reject) => {
     let done = false
@@ -35,11 +44,11 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
       if (done) return
       done = true
       if (!keep) void ses.clearStorageData().catch(() => undefined)
-      if (!win.isDestroyed()) win.close()
+      if (!host.isDestroyed()) host.close()
       resolve(code)
     }
     // nunca abre janelas novas; se a loja abrir o endereço final numa (Nintendo), lê só o código
-    win.webContents.setWindowOpenHandler(({ url }) => {
+    web.setWindowOpenHandler(({ url }) => {
       const code = provider.captureCode(url)
       if (code) finish(code)
       return { action: 'deny' }
@@ -53,10 +62,10 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
       }
       if (!hostAllowed(url, provider.allowedHosts)) event.preventDefault()
     }
-    win.webContents.on('will-navigate', check)
-    win.webContents.on('will-redirect', check)
+    web.on('will-navigate', check)
+    web.on('will-redirect', check)
     let jumped = false
-    win.webContents.on('did-navigate', (_e, url) => {
+    web.on('did-navigate', (_e, url) => {
       const code = provider.captureCode(url)
       if (code) {
         finish(code)
@@ -66,17 +75,17 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
       const after = provider.afterLogin
       if (after && !jumped && !done && after.matches(url)) {
         jumped = true
-        void win.loadURL(after.next)
+        void web.loadURL(after.next)
       }
     })
     // Epic: o código vem no texto de uma página JSON da própria loja (só nesse endereço).
     // Ubisoft: a sessão fica no armazenamento local da página da loja depois do login.
     const readPage = (): void => {
       const page = provider.codePage
-      if (done || win.isDestroyed() || !page) return
-      const url = win.webContents.getURL()
+      if (done || host.isDestroyed() || !page) return
+      const url = web.getURL()
       if (!page.matches(url)) return
-      void win.webContents
+      void web
         .executeJavaScript(page.script ?? 'document.body ? document.body.innerText : ""')
         .then((text: unknown) => {
           const code = typeof text === 'string' ? page.parse(text) : null
@@ -84,7 +93,7 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
         })
         .catch(() => undefined)
     }
-    win.webContents.on('did-finish-load', readPage)
+    web.on('did-finish-load', readPage)
     const poll = provider.codePage?.script ? setInterval(readPage, 1000) : null
     // Steam: a sessão abre sem mudar de página (Steam Guard, código QR), por isso vê-se o cookie de segundo a segundo
     const target = provider.sessionCookie
@@ -96,20 +105,20 @@ export async function openLoginWindow(provider: LoginTarget, parent?: unknown): 
       finish(found)
     }
     const cookiePoll = target ? setInterval(() => void readCookie().catch(() => undefined), 1000) : null
-    if (target) {
+    if (target || frame) {
       // sem rede a janela ficava em branco: fecha e diz que não há ligação (-3: navegação trocada por outra)
-      win.webContents.on('did-fail-load', (_e, code, reason, _url, mainFrame) => {
+      web.on('did-fail-load', (_e, code, reason, _url, mainFrame) => {
         if (done || !mainFrame || code === -3) return
         done = true
-        if (!win.isDestroyed()) win.close()
+        if (!host.isDestroyed()) host.close()
         reject(new AccountOfflineError(reason))
       })
     }
-    win.on('closed', () => {
+    host.onClosed(() => {
       if (poll) clearInterval(poll)
       if (cookiePoll) clearInterval(cookiePoll)
     })
-    win.on('closed', () => finish(null))
-    win.loadURL(provider.loginUrl).catch(() => undefined)
+    host.onClosed(() => finish(null))
+    web.loadURL(provider.loginUrl).catch(() => undefined)
   })
 }

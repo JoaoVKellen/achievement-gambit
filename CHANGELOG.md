@@ -2,6 +2,16 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.34.0
+
+- O Big Picture tem três temas novos: Cristal, com cartões altos de vidro, Cinema, com a arte do jogo a encher o ecrã, e Convés, com o jogo escolhido maior e quatro números por baixo. Escolhem-se em Definições › Big Picture, com a cor de que gostares.
+- Os mesmos três temas existem na janela normal, com Início, menu, Biblioteca e página do jogo próprios. Estão em Definições › Aparência.
+- O Big Picture usa-se todo com o comando: as novidades, a escolha do emulador, o resumo da sessão e os avisos já respondem aos botões.
+- Podes ligar as tuas lojas sem sair do Big Picture. A página da loja abre lá dentro e o comando mexe o cursor. No Windows, para escrever nela ainda precisas do teclado.
+- Há uma opção de letra grande no Big Picture, e a barra de cima deixou de se atropelar no ecrã da Steam Deck.
+- O overlay segue conquistas: mostra a que está mais perto e a mais fácil, e podes escolher até cinco por jogo com a estrela.
+- Uma conquista que sai num aparelho aparece logo no outro, com aviso, se lá tiveres o Ourox aberto. As da Epic, da GOG, da EA e da Ubisoft são lidas enquanto jogas e ao fechar o jogo, em vez de só algumas horas depois.
+
 ## 0.33.0
 
 - Os temas foram refeitos: Néon, BD, Fanzine, Terminal, Torres, Onda, Encaixe, Secretária antiga, Grimório, Novela 98 e Aero. O fundo de vários deles mexe, e para quando abres um jogo.

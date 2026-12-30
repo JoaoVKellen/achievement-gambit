@@ -5,6 +5,7 @@ import { fmtDuration, fmtNum, fmtPct } from '../format'
 import { glass, rad } from '../glass'
 import { solidFor, useTheme } from '../theme'
 import { IconTrophy } from './Icons'
+import { PadHints } from '../bigpicture/padWindow'
 import { useGrow, useWindowVisible } from './motion'
 
 /** no Big Picture não há rato para o fechar: sai sozinho */
@@ -45,7 +46,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
   const from = level ? Math.max(0, (level.xpIntoLevel - recap.xp) / level.xpForNext) : 0
   return (
     <section
-      aria-label="Resumo da sessão" data-testid="session-recap" className="ag-recap"
+      aria-label="Resumo da sessão" data-testid="session-recap" data-janela={auto ? '' : undefined} className="ag-recap"
       style={{ ...glass(t, true), position: 'fixed', right: 24, bottom: 24, zIndex: 54, width: 380, maxWidth: 'calc(100vw - 48px)', borderRadius: rad(20), overflow: 'hidden', color: t.text }}
     >
       <div style={{ position: 'relative', height: 132, background: solidFor(recap.gameId), color: '#FFFFFF' }}>
@@ -55,7 +56,7 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Bom jogo! Jogaste</div>
           <div style={{ fontSize: 34, lineHeight: 1.1, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{fmtDuration(secs)}</div>
         </div>
-        <button type="button" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>
+        <button type="button" data-cancelar="" aria-label="Fechar o resumo" onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: rad(999), border: 0, background: 'rgba(0,0,0,0.5)', color: '#FFFFFF', font: 'inherit', fontSize: 16, lineHeight: 1, cursor: 'pointer' }}>×</button>
       </div>
       <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
@@ -78,7 +79,8 @@ function RecapCard({ recap, profile, auto, onClose, onOpen }: { recap: Recap; pr
           </ul>
         )}
         {recap.xp > 0 && level && <LevelBar from={from} to={to} level={level.level} xp={Math.round(xp)} total={recap.xp} />}
-        <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>
+        {/* abrir o jogo sai do Big Picture: lá o comando só fecha o resumo */}
+        {auto ? <PadHints confirm="Fechar" /> : <button type="button" className="ag-btn" onClick={onOpen} style={{ height: 38, borderRadius: rad(999), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Ver jogo</button>}
       </div>
     </section>
   )

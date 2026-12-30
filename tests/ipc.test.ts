@@ -78,7 +78,7 @@ beforeEach(() => {
 })
 
 /** o Big Picture de origem: tema do Ourox */
-const BP = { theme: 'ourox', tint: null, sounds: true } as const
+const BP = { theme: 'ourox', tint: null, sounds: true, bigText: false, color: 0 } as const
 
 describe('getGame', () => {
   it('devolve 2 listas separadas por origin', async () => {
@@ -1148,7 +1148,37 @@ describe('Big Picture (ipc)', () => {
     expect(await h.setBigPictureSettings({ theme: 'bolso', tint: 0, sounds: false })).toMatchObject({ theme: 'bolso', tint: 0, sounds: false })
     expect((await h.getSettings()).bigPicture).toMatchObject({ theme: 'bolso', tint: 0, sounds: false })
     expect(await h.setBigPictureSettings({ tint: null })).toMatchObject({ theme: 'bolso', tint: null })
+    // cada tema guarda a sua cor
+    expect(await h.setBigPictureSettings({ theme: 'conves', color: 2 })).toMatchObject({ theme: 'conves', color: 2 })
+    expect(await h.setBigPictureSettings({ theme: 'cinema' })).toMatchObject({ theme: 'cinema', color: 0 })
+    expect(await h.setBigPictureSettings({ theme: 'conves' })).toMatchObject({ color: 2 })
+    for (const bad of [{ color: 9 }, { color: -1 }, { color: 0.5 }, { color: '1' }]) await expect(h.setBigPictureSettings(bad as never)).rejects.toThrow()
+    await h.setBigPictureSettings({ theme: 'bolso' })
     for (const bad of [{ theme: 'outro' }, { tint: 12 }, { tint: 1.5 }, { sounds: 'sim' }]) await expect(h.setBigPictureSettings(bad as never)).rejects.toThrow()
+  })
+
+  it('letra grande: a Steam Deck começa com ela, o PC não, e a escolha fica guardada', async () => {
+    expect((await h.getSettings()).bigPicture.bigText).toBe(false)
+    const hd = createHandlers({ ...deps, deck: { returnToGame: async () => true, keyboard: async () => undefined } })
+    expect((await hd.getSettings()).bigPicture.bigText).toBe(true)
+    expect(await hd.setBigPictureSettings({ bigText: false })).toMatchObject({ bigText: false })
+    expect((await hd.getSettings()).bigPicture.bigText).toBe(false)
+    await expect(hd.setBigPictureSettings({ bigText: 'sim' as never })).rejects.toThrow()
+  })
+
+  it('as novidades da versão instalada leem-se outra vez, mesmo já vistas', async () => {
+    const hv = createHandlers({ ...deps, appVersion: '0.33.0' })
+    await hv.dismissWhatsNew()
+    expect(await hv.getWhatsNew()).toBeNull()
+    const again = await hv.getReleaseNotes()
+    expect(again?.version).toBe('0.33.0')
+    expect(again?.items.length).toBeGreaterThan(0)
+  })
+
+  it('guarda a loja por onde se jogou da última vez', async () => {
+    expect(await h.getLastStore(gameId)).toBeNull()
+    await h.play(gameId, 'steam')
+    expect(await h.getLastStore(gameId)).toBe('steam')
   })
 
   it('por defeito pergunta ao ligar um comando e confirma à direita na Switch', async () => {
@@ -1170,6 +1200,25 @@ describe('Big Picture (ipc)', () => {
     await hh.setBigPicture(false)
     expect(got).toEqual([true, false])
     await expect(hh.setBigPicture('sim' as never)).rejects.toThrow()
+  })
+})
+
+describe('ligar uma loja com o comando (ipc)', () => {
+  it('a página da loja abre dentro da moldura pedida; uma moldura estranha abre a janela de sempre', async () => {
+    const frames: unknown[] = []
+    const hh = createHandlers({ ...deps, http: {} as never, cipher: { ...deps.cipher, isAvailable: () => true }, openLogin: async (_p, frame) => { frames.push(frame); return null } })
+    expect(await hh.connectAccount('gog', { x: 10, y: 20, width: 800, height: 500 })).toEqual({ ok: false, error: 'cancelado' })
+    await hh.connectAccount('gog')
+    await hh.connectAccount('gog', { x: 'a' } as never)
+    expect(frames).toEqual([{ x: 10, y: 20, width: 800, height: 500 }, undefined, undefined])
+  })
+  it('o comando mexe na página da loja, e pedidos estranhos são recusados', async () => {
+    const got: unknown[] = []
+    const hh = createHandlers({ ...deps, loginPad: (x) => void got.push(x) })
+    await hh.loginPad({ kind: 'move', dx: 1, dy: 0 })
+    await hh.loginPad({ kind: 'click' })
+    expect(got).toEqual([{ kind: 'move', dx: 1, dy: 0 }, { kind: 'click' }])
+    for (const bad of [null, { kind: 'outro' }, { kind: 'move', dx: 'x', dy: 0 }]) await expect(hh.loginPad(bad as never)).rejects.toThrow()
   })
 })
 

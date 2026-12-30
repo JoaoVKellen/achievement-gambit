@@ -1,7 +1,7 @@
 import { rad } from '../glass'
 import { useEffect, useState } from 'react'
 import type { OuroxApi, Platform } from '../../../shared/api'
-import { isConsole } from '../../../shared/appStyle'
+import { isConsole, isPalco } from '../../../shared/appStyle'
 import { useSkin } from '../appStyle'
 import { GameCard } from '../components/GameCard'
 import { useGrowing } from '../components/growing'
@@ -10,6 +10,7 @@ import { usePlatformNode } from '../components/PlatformLabel'
 import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '../components/ui'
 import { GENERAL_ONLY, api, libraryKey, nativeExeMessage, useData } from '../data'
 import { ConsoleLibrary } from '../consolas/ConsoleLibrary'
+import { PalcoLibrary } from '../palcos/PalcoLibrary'
 import { useLauncher } from '../launch'
 import { readLibraryView } from '../libraryViewPref'
 import { PLATFORM_SHORT, useTheme } from '../theme'
@@ -83,7 +84,7 @@ export function Library({
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <Segmented
           label="Filtrar por estado" value={state} onChange={setState}
-          options={[{ value: 'todos', label: 'Todos' }, { value: 'instalados', label: 'Instalados' }, { value: 'nao-instalados', label: 'Não instalados' }]}
+          options={[{ value: 'todos', label: 'Todos' }, { value: 'instalados', label: 'Instalados' }, { value: 'nao-instalados', label: isPalco(skin) ? 'Por instalar' : 'Não instalados' }]}
         />
         <Chips
           label="Filtrar por loja" value={platform} onChange={setPlatform}
@@ -100,6 +101,8 @@ export function Library({
         </Panel>
       ) : isConsole(skin) ? (
         <ConsoleLibrary kind={skin} games={data} count={count} end={end} onOpen={onOpenGame} onPlay={(game) => void launch.start(game)} />
+      ) : isPalco(skin) ? (
+        <PalcoLibrary kind={skin} games={data} count={count} end={end} onOpen={onOpenGame} />
       ) : (<>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${view === 'banner' || view === 'logo' ? 240 : 190}px, 1fr))`, gap: 18 }}>
           {data.slice(0, count).map((g) => (

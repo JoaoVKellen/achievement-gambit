@@ -16,6 +16,7 @@ import { HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
 import { artOf } from '../components/ProfileSections'
 import { api } from '../data'
 import type { PadEvent } from '../gamepad'
+import { T } from './pieces'
 import { pane, rad } from '../glass'
 import { bannerImage, emblemName, tagName } from '../look'
 import { useBannerStrip } from '../placas/faixa'
@@ -261,7 +262,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
               xpIntoLevel={profile.xpIntoLevel} xpForNext={profile.xpForNext} avatarUrl={profile.customAvatarUrl ?? profile.avatarUrl} emblem={d.emblem} tags={d.tags}
               banner={<Banner banner={d.banner} custom={c} />} actions={null}
             >
-              {page?.bio && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45 }}>{page.bio}</p>}
+              {page?.bio && <p style={{ margin: 0, fontSize: T(14), lineHeight: 1.45 }}>{page.bio}</p>}
             </ProfileHead>
             <Sections custom={c} />
           </Material>
@@ -277,7 +278,7 @@ function Sections({ custom }: { custom: ProfileCustom }): JSX.Element {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 12, marginTop: 14 }}>
       {sectionLayout(custom.order, custom.hidden).map(({ key, span, rows }) => (
-        <div key={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}`, padding: '14px 16px', borderRadius: rad(16), fontSize: 14, fontWeight: 600, ...pane(t) }}>{nameOf(PROFILE_SECTIONS, key)}</div>
+        <div key={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}`, padding: '14px 16px', borderRadius: rad(16), fontSize: T(14), fontWeight: 600, ...pane(t) }}>{nameOf(PROFILE_SECTIONS, key)}</div>
       ))}
     </div>
   )

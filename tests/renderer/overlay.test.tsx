@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
+import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { OverlayView, isOverlay, isViewOnly, overlayMode } from '../../src/renderer/src/Overlay'
 import { discordView, installFakeApi, settings } from './fakeApi'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
-import type { OverlayEvent, TrackerItem, TrackerView } from '../../src/shared/api'
+import type { OverlayEvent, OverlayView as OverlayViewData, TrackerItem, TrackerView } from '../../src/shared/api'
+import { TrackerWidget } from '../../src/renderer/src/components/TrackerWidget'
 import { PinnedView } from '../../src/renderer/src/Pinned'
 
 describe('quick overlay', () => {
@@ -731,6 +733,36 @@ describe('overlay: seguidor de conquistas', () => {
     fireEvent.click(within(list).getByRole('button', { name: 'Seguir Livros' }))
     expect(api.setFollowed).toHaveBeenCalledWith(2, true)
     expect((await screen.findByText(/Já segues 5 neste jogo/))).toBeTruthy()
+  })
+
+  it('carregar em "Escolher" mal o botão aparece deixa a lista aberta, mesmo num PC lento', async () => {
+    const ready = await (withTracker({}).getOverlay)()
+    installFakeApi(withTracker({}))
+    let show: (v: OverlayViewData) => void = () => undefined
+    // com um desenho de mais de 5 ms, o React deixa os efeitos para depois de o botão já estar na página
+    const Slow = (): JSX.Element => {
+      const [view, setView] = useState<OverlayViewData | null>(null)
+      show = setView
+      const t = performance.now()
+      while (performance.now() - t < 12) { /* lento de propósito */ }
+      return <TrackerWidget view={view} pinned={false} onPin={() => undefined} onChanged={() => undefined} />
+    }
+    const mine = within(render(<Slow />).container)
+    const seen = new MutationObserver(() => {
+      const b = mine.queryByText('Escolher entre as 28 que faltam')
+      if (b) { seen.disconnect(); b.click() }
+    })
+    seen.observe(document.body, { childList: true, subtree: true })
+    const g = globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+    g.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      show(ready)
+      await new Promise((r) => setTimeout(r, 150))
+      expect(mine.queryByRole('group', { name: 'Conquistas que faltam' })).toBeTruthy()
+    } finally {
+      seen.disconnect()
+      g.IS_REACT_ACT_ENVIRONMENT = true
+    }
   })
 
   it('"Fixar no jogo" guarda a escolha', async () => {

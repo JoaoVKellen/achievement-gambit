@@ -9,7 +9,7 @@ export const PRIVATE_PROFILE_MESSAGE =
 
 type ErrorCode = NonNullable<SetSteamKeyResult['error']>
 
-const ERROR_MESSAGES: Record<ErrorCode, string> = {
+export const KEY_ERRORS: Record<ErrorCode, string> = {
   chave: 'A Steam recusou esta chave. Confirma que a copiaste completa e que é a tua.',
   formato: 'A chave tem de ter 32 caracteres (letras e números).',
   'perfil-privado': PRIVATE_PROFILE_MESSAGE,
@@ -48,7 +48,7 @@ export function SteamKeyGuide({ hasKey, steamName }: { hasKey: boolean; steamNam
       setFeedback({ ok: true, text: result.name ? `Ligado como ${result.name}` : 'Chave guardada' })
       setEditing(false)
     } else {
-      setFeedback({ ok: false, text: ERROR_MESSAGES[result.error ?? 'erro'] ?? ERROR_MESSAGES.erro })
+      setFeedback({ ok: false, text: KEY_ERRORS[result.error ?? 'erro'] ?? KEY_ERRORS.erro })
     }
   }
 

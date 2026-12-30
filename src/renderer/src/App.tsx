@@ -8,6 +8,7 @@ import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
 import { CONSOLE_CSS } from './consolas/css'
+import { PALCO_CSS } from './palcos/css'
 import { CASE_CSS } from './caixas/css'
 import { forgetGrown } from './components/growing'
 import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
@@ -39,6 +40,8 @@ import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/
 import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
 import { usePads, type PadEvent } from './gamepad'
+import { loginShown } from './bigpicture/BpStores'
+import { PAD_WINDOW_CSS, PadContext, padWindow } from './bigpicture/padWindow'
 import { glyphsFor, type PadKind } from '../../shared/gamepad'
 
 const BACK_LABELS: Record<ScreenName, string> = {
@@ -81,7 +84,7 @@ export function App(): JSX.Element {
   const rail = !!scene?.rail || style.menu === 'icones'
   useEffect(() => { if (settings.data) setOverride(null) }, [settings.data])
   // Big Picture (0.12.0): ecrã inteiro para a TV, pelo comando; com o rato a app fica como sempre
-  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const, theme: 'ourox' as const, tint: null, sounds: true }
+  const bp = settings.data?.bigPicture ?? { onController: 'perguntar' as const, switchConfirm: 'direita' as const, theme: 'ourox' as const, tint: null, sounds: true, bigText: false, color: 0 }
   const [bigPicture, setBigPicture] = useState(false)
   /** a entrar ou a sair: os dois modos estão desenhados, para um crescer ou desaparecer por cima do outro */
   const [bpMoving, setBpMoving] = useState(false)
@@ -122,7 +125,8 @@ export function App(): JSX.Element {
   // Steam Deck, Modo de Jogo: a app abre logo no Big Picture
   useEffect(() => { if (GAME_MODE) { asked.current = true; enterBigPicture() } }, [enterBigPicture])
   const pads = usePads({
-    paused: GAME_MODE ? () => !document.hasFocus() : undefined,
+    // com o jogo (ou outra janela) à frente, os botões são dele
+    paused: () => !document.hasFocus() && !loginShown.current,
     switchConfirm: bp.switchConfirm,
     onConnect: (kind) => {
       const st = bpRef.current
@@ -137,7 +141,7 @@ export function App(): JSX.Element {
       if (bootPad.current) { bootPad.current(); return }
       if (stagePad.current) { stagePad.current(a); return }
       const st = bpRef.current
-      if (st.bigPicture) { bpAction.current?.(a); return }
+      if (st.bigPicture) { if (!padWindow(a)) bpAction.current?.(a); return }
       if (st.prompt) {
         if (a === 'confirm') answerPrompt(true, promptAlwaysRef.current)
         else if (a === 'back') answerPrompt(false, false)
@@ -293,10 +297,11 @@ export function App(): JSX.Element {
   return (
     <LookProvider look={look} setScene={setScene}>
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
-      <div {...root} data-testid="app-root" style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div {...root} data-testid="app-root" data-bp={bigPicture ? '' : undefined} style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
-        <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}</style>
+        <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}{PAD_WINDOW_CSS}{PALCO_CSS}</style>
         <LookLayers look={look} />
+        <PadContext.Provider value={bigPicture && pads.connected ? glyphsFor(pads.kind ?? 'xbox', bp.switchConfirm, GAME_MODE) : null}>
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
           <BigPicture from={bpFrom.current} leaving={!bigPicture} actionRef={bpAction} padKind={pads.kind} padConnected={pads.connected} switchConfirm={bp.switchConfirm} solid={appearance.look === 'solido'} deck={GAME_MODE} onExit={GAME_MODE ? () => window.close() : exitBigPicture} onOpenSettings={() => { exitBigPicture(); go('settings') }} onOpenProfile={() => { exitBigPicture(); go('profile') }} />
@@ -337,9 +342,11 @@ export function App(): JSX.Element {
         )}
         <SessionRecap profile={profile.data} auto={bigPicture} onOpenGame={(id) => { if (bigPicture) exitBigPicture(); openGame(id) }} />
         <ReactionBurst />
-        <UpdateBanner />
+        {/* no Big Picture é uma linha no Início (BpVersion) */}
+        {!bigPicture && <UpdateBanner />}
         <WhatsNew />
         </LaunchProvider>
+        </PadContext.Provider>
         {boot && <Boot kind={boot} name={profile.data?.name ?? null} tint={bootTint(window.location.search)} onDone={() => setBoot(null)} />}
       </div>
       </PlatformLabelContext.Provider>

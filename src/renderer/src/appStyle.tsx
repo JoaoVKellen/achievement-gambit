@@ -37,6 +37,12 @@ import '@fontsource/titillium-web/700.css'
 import '@fontsource/figtree/400.css'
 import '@fontsource/figtree/600.css'
 import '@fontsource/figtree/700.css'
+import '@fontsource/outfit/400.css'
+import '@fontsource/outfit/600.css'
+import '@fontsource/outfit/700.css'
+import '@fontsource/instrument-sans/400.css'
+import '@fontsource/instrument-sans/600.css'
+import '@fontsource/instrument-sans/700.css'
 import { createContext, useContext, type CSSProperties } from 'react'
 import { DEFAULT_APP_STYLE, iconFile, type AppStyle, type CornersKey, type FontKey, type SkinKey } from '../../shared/appStyle'
 import gold from './assets/app-icon.webp'
@@ -68,7 +74,9 @@ export const FONT_STACKS: Record<FontKey, { body: string; title: string }> = {
   aero: { body: `"Varela Round", ${INTER}`, title: `"Varela Round", ${INTER}` },
   torres: { body: `Jura, ${INTER}`, title: `Jura, ${INTER}` },
   onda: { body: `"Titillium Web", ${INTER}`, title: `"Titillium Web", ${INTER}` },
-  encaixe: { body: `Figtree, ${INTER}`, title: `Figtree, ${INTER}` }
+  encaixe: { body: `Figtree, ${INTER}`, title: `Figtree, ${INTER}` },
+  prisma: { body: `Outfit, ${INTER}`, title: `Outfit, ${INTER}` },
+  conves: { body: `"Instrument Sans", ${INTER}`, title: `"Instrument Sans", ${INTER}` }
 }
 /** Letras de olho pequeno: crescem até a altura das minúsculas ficar perto da de sempre, para o texto pequeno se ler. */
 const X_HEIGHT: Partial<Record<FontKey, number>> = { gotica: 0.47, video: 0.58, tarot: 0.47 }

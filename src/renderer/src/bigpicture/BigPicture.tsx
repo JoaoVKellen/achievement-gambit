@@ -9,18 +9,24 @@ import { clipFrom, type OriginRect } from '../origin'
 import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
 import { PLATFORM_NAMES, RARITY, solidFor, useTheme } from '../theme'
-import { useAppStyle, useSkin } from '../appStyle'
-import { isConsole, optsOf } from '../../../shared/appStyle'
+import { FONT_STACKS, useAppStyle, useSkin } from '../appStyle'
+import { isConsole, isPalco, optsOf, type PalcoKey } from '../../../shared/appStyle'
 import { Backdrop as ThemeBackdrop } from '../components/Backdrop'
 import { Wallpaper, useWallpaper } from '../components/Wallpaper'
 import { ConsoleHome } from '../consolas/ConsoleHome'
 import { withElsewhere } from '../elsewhere'
 import type { PadEvent } from '../gamepad'
+import { openWindow } from './padWindow'
 import { BpProfileEditor } from './BpProfileEditor'
 import { BpDevices } from './BpDevices'
-import { BpSettings, useBpSettings } from './BpSettings'
+import { BpStores, useStoresScreen } from './BpStores'
+import { BpSettings, BpVersion, useBpSettings } from './BpSettings'
 import { Bolso } from './Bolso'
-import { Art, BP_CSS, PadGlyph, heroArt, pctOf, plain, tileArt, useBattery, type BigPictureProps } from './pieces'
+import { KEYS, moveKey, typeKey } from '../palcos/palco'
+import { PALCO_CSS } from '../palcos/css'
+import { PalcoBpGame, PalcoBpHome, PalcoBpLibrary, PalcoLegend, PalcoStage, PalcoTop, homeItems, libCols } from '../palcos/PalcoBp'
+import { PalcoBackdrop, colorAt, palcoVars } from '../palcos/parts'
+import { Art, BP_CSS, T, PadGlyph, heroArt, pctOf, plain, tileArt, useBattery, type BigPictureProps } from './pieces'
 
 /**
  * Modo Big Picture (0.12.0, proposta v8 do canvas): ecrã inteiro para a TV, tudo pelo comando.
@@ -51,17 +57,20 @@ const BP_ZOOM = 1.45
 function focusLook(on: boolean): CSSProperties {
   return {
     transform: on ? 'scale(1.1) translateY(-6px)' : 'scale(1)',
-    boxShadow: on ? '0 34px 60px rgba(0,0,0,0.6), 0 0 0 3px rgba(255,255,255,0.7)' : '0 10px 24px rgba(0,0,0,0.35)',
+    boxShadow: on ? '0 34px 60px rgba(0,0,0,0.6), 0 0 0 3px var(--bp-foco,rgba(255,255,255,0.7))' : '0 10px 24px rgba(0,0,0,0.35)',
     opacity: on ? 1 : 0.82,
     zIndex: on ? 2 : 1
   }
 }
 
 function Shoulder({ label }: { label: string }): JSX.Element {
-  return <span aria-hidden="true" style={{ minWidth: 44, height: 30, padding: '0 8px', boxSizing: 'border-box', borderRadius: 9, border: '2px solid rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, color: 'rgba(255,255,255,0.8)' }}>{label}</span>
+  return <span aria-hidden="true" style={{ minWidth: 44, height: 30, padding: '0 8px', boxSizing: 'border-box', borderRadius: 9, border: '2px solid rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: T(14), fontWeight: 800, color: 'rgba(255,255,255,0.8)' }}>{label}</span>
 }
 
 const BG_FADE_MS = 800
+/** o teclado da pesquisa abre na tecla Q */
+const FIRST_KEY = KEYS.findIndex((k) => k.id === 'q')
+const PALCO_FONT = { prisma: 'prisma', cinema: 'encaixe', conves: 'conves' } as const
 
 /** Fundo do Big Picture: a arte do jogo em foco aparece por cima da anterior, nítida ou desfocada. */
 function Backdrop({ src, id, appId, sharp }: { src: string | null; id: number | null; appId: number | null; sharp: boolean }): JSX.Element {
@@ -98,10 +107,17 @@ export function BigPicture(props: BigPictureProps): JSX.Element | null {
   const { data, error } = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   // sem isto, quem usa outro tema via o do Ourox a piscar ao abrir na Steam Deck
   if (!data && !error) return <div data-testid="big-picture" style={{ position: 'fixed', inset: 0, background: '#050506', zIndex: 50 }} />
-  return data?.bigPicture.theme === 'bolso' ? <Bolso {...props} look={data.bigPicture} /> : <OuroxBigPicture {...props} />
+  const bp = data?.bigPicture
+  if (bp?.theme === 'bolso') return <Bolso {...props} look={bp} />
+  return <OuroxBigPicture {...props} bigText={bp?.bigText} palco={isPalco(bp?.theme) ? bp.theme : null} color={bp?.color} />
 }
 
-function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, deck = false, onExit, onOpenSettings = onExit, onOpenProfile = onExit, from = null, leaving = false }: BigPictureProps): JSX.Element {
+function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, solid, deck = false, onExit, onOpenSettings = onExit, onOpenProfile = onExit, from = null, leaving = false, bigText = false, palco = null, color = 0 }: BigPictureProps & {
+  bigText?: boolean
+  /** Cristal, Cinema ou Convés: outro Início, outra Biblioteca, outra página do jogo e outra barra; o resto é igual */
+  palco?: PalcoKey | null
+  color?: number
+}): JSX.Element {
   const root = useRef<HTMLDivElement>(null)
   // entra a crescer da arte que estava à vista; espera um instante, porque a janela passa a ecrã inteiro ao mesmo tempo
   useLayoutEffect(() => {
@@ -123,7 +139,12 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
   const [tab, setTab] = useState(0)
   const [zone, setZone] = useState<Zone>('content')
   const [idx, setIdx] = useState<number[]>([0, 0, 0, 0, 0])
-  const [installedOnly, setInstalledOnly] = useState(false)
+  /** 0: todos, 1: instalados, 2: por instalar (só nos palcos) */
+  const [libFilter, setLibFilter] = useState(0)
+  const installedOnly = libFilter === 1
+  /** a tecla escolhida no teclado do ecrã; null com ele fechado */
+  const [keyboard, setKeyboard] = useState<number | null>(null)
+  const achList = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const [gameId, setGameId] = useState<number | null>(null)
@@ -144,12 +165,17 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
   }, [library.data])
   const recent = useMemo(() => {
     const r = home.data?.recentGames ?? []
-    return withElsewhere(r.length > 0 ? r : allGames, home.data?.elsewhere ?? null, 6)
-  }, [home.data, allGames])
+    if (!palco) return withElsewhere(r.length > 0 ? r : allGames, home.data?.elsewhere ?? null, 6)
+    const more = allGames.filter((x) => x.lastPlayedAt !== null && !r.some((y) => y.id === x.id))
+    return withElsewhere(r.length > 0 ? [...r, ...more] : allGames, home.data?.elsewhere ?? null, 9)
+  }, [home.data, allGames, palco])
+  // só depois de os jogos chegarem: senão, no Cristal o foco começava na Biblioteca e saltava
+  const homeReady = home.data !== null || home.error || allGames.length > 0
+  const items = useMemo(() => (palco && homeReady ? homeItems(palco, recent) : []), [palco, recent, homeReady])
   const libList = useMemo(() => {
     const q = plain(query.trim())
-    return allGames.filter((x) => (!installedOnly || x.installed) && (q === '' || plain(x.name).includes(q)))
-  }, [allGames, installedOnly, query])
+    return allGames.filter((x) => (libFilter === 0 || (libFilter === 1) === x.installed) && (q === '' || plain(x.name).includes(q)))
+  }, [allGames, libFilter, query])
   const unlocks = useMemo(() => (home.data?.recentUnlocks ?? []).slice(0, 6), [home.data])
   const showcase = useMemo(() => {
     const out: GameCard[] = []
@@ -165,36 +191,39 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
   const [linking, setLinking] = useState(false)
   const linkAction = useRef<((a: PadEvent) => void) | null>(null)
   const closeLinking = useCallback(() => setLinking(false), [])
-  const settingRows = useBpSettings(onOpenSettings, { view: devices.view, run: devices.run, open: () => setLinking(true) })
+  const stores = useStoresScreen(devices.view)
+  const storesAction = useRef<((a: PadEvent) => void) | null>(null)
+  const settingRows = useBpSettings(onOpenSettings, { view: devices.view, run: devices.run, open: () => setLinking(true) }, stores.show)
 
   // no Perfil o primeiro lugar é o botão de editar e os outros são a vitrine
-  const counts = [recent.length, libList.length, unlocks.length, showcase.length + 1, settingRows.length]
+  const counts = [palco ? items.length : recent.length, libList.length, unlocks.length, showcase.length + 1, settingRows.length]
   // nos temas de consola o Início daqui é o mesmo da app, com o comando
   const skin = useSkin()
-  const themed = isConsole(skin) ? skin : null
+  const themed = !palco && isConsole(skin) ? skin : null
   const theme = useTheme()
   const style = useAppStyle()
   const wall = useWallpaper(style.backdrop)
   // cada um arruma os jogos à sua maneira: lista, grelha de quatro ou fila
-  const homeCols = themed === 'onda' ? 1 : Math.max(1, recent.length)
-  const cols = [homeCols, LIB_COLS, ACH_COLS, Math.max(1, showcase.length), 1]
+  const homeCols = themed === 'onda' ? 1 : Math.max(1, counts[0])
+  const perRow = palco ? libCols(palco) : LIB_COLS
+  const cols = [homeCols, perRow, ACH_COLS, Math.max(1, showcase.length), 1]
   const cur = Math.min(idx[tab], Math.max(0, counts[tab] - 1))
 
   const gameAt = (t: number, i: number): number | null => {
-    if (t === 0) return recent[i]?.id ?? null
+    if (t === 0) return (palco ? items[i]?.game?.id : recent[i]?.id) ?? null
     if (t === 1) return libList[i]?.id ?? null
     if (t === 2) return unlocks[i]?.gameId ?? null
     if (t === 3) return showcase[i - 1]?.id ?? null
     return null
   }
   // arte de fundo: o jogo em foco (ou aberto)
-  const bgGame: Pick<GameCard, 'id' | 'steamAppId' | 'coverUrl'> | null = useMemo(() => {
+  const bgGame: GameCard | null = useMemo(() => {
     const find = (id: number | null): GameCard | null => (id === null ? null : allGames.find((x) => x.id === id) ?? recent.find((x) => x.id === id) ?? null)
     if (gameId !== null) return find(gameId)
     if (tab === 2) return find(unlocks[cur]?.gameId ?? null) ?? recent[0] ?? null
     return find(gameAt(tab, cur)) ?? recent[0] ?? null
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, tab, cur, allGames, recent, unlocks, libList, showcase])
+  }, [gameId, tab, cur, allGames, recent, items, unlocks, libList, showcase])
 
   const setCur = (t: number, i: number): void => setIdx((v) => { const n = v.slice(); n[t] = i; return n })
   const openGame = (id: number | null): void => { if (id !== null) { setGameId(id); setGameBtn(0) } }
@@ -215,8 +244,19 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
 
   const startSearch = (): void => {
     setZone('content')
+    if (palco) { setTab(1); setKeyboard(FIRST_KEY); window.setTimeout(() => searchRef.current?.focus(), 0); return }
     searchRef.current?.focus()
     if (deck) void api().openSteamKeyboard().catch(() => undefined)
+  }
+
+  const pressKey = (k: number): void => { setKeyboard(k); setQuery((q) => typeKey(q, KEYS[k].id)); setCur(1, 0) }
+  const closeKeyboard = (): void => { setKeyboard(null); searchRef.current?.blur(); setZone('content') }
+  const pickFilter = (f: number): void => { setLibFilter((f + 3) % 3); setCur(1, 0); setZone('content') }
+  /** abre o que está escolhido na fila do Início dos palcos: um jogo ou um separador */
+  const openItem = (i: number): void => {
+    const x = items[i]
+    if (x?.game) openGame(x.game.id)
+    else if (x?.tab !== undefined) { setTab(x.tab); setZone('content') }
   }
 
   const ccActions: CcAction[] = [
@@ -233,10 +273,13 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
   const pressGameBtn = (b: number): void => {
     if (b === 1) { setGameId(null); return }
     const gm = allGames.find((x) => x.id === gameId) ?? recent.find((x) => x.id === gameId)
-    if (gm && launcher) void launcher.start(gm, gm.installed ? 'play' : 'install', mainPlatform(gm) ?? undefined)
+    if (gm && launcher) void launcher.start(gm, gm.installed ? 'play' : 'install')
   }
+  // a barra do Cristal não tem separadores: o foco fica onde está
+  const toTabs = (): void => { if (palco !== 'prisma') setZone('tabs') }
   const handle = useCallback((a: PadEvent): void => {
     setPadGone(false)
+    if (stores.open) { storesAction.current?.(a); return }
     if (a === 'menu' || a === 'view+menu') { setCc((v) => !v); setCcIdx(0); return }
     if (cc) {
       if (a === 'up') setCcIdx((i) => Math.max(0, i - 1))
@@ -252,8 +295,16 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
       else if (a === 'right') setGameBtn(1)
       else if (a === 'back') setGameId(null)
       else if (a === 'confirm') pressGameBtn(gameBtn)
+      else if (a === 'up' || a === 'down') achList.current?.scrollBy?.({ top: a === 'up' ? -168 : 168, behavior: 'smooth' })
       return
     }
+    if (keyboard !== null) {
+      if (a === 'up' || a === 'down' || a === 'left' || a === 'right') setKeyboard(moveKey(keyboard, a))
+      else if (a === 'confirm') pressKey(keyboard)
+      else if (a === 'back' || a === 'search') closeKeyboard()
+      return
+    }
+    if (palco && tab === 1 && (a === 'prevTab' || a === 'nextTab' || a === 'option')) { pickFilter(libFilter + (a === 'prevTab' ? -1 : 1)); return }
     if (a === 'prevTab' || a === 'nextTab') {
       setTab((t) => Math.min(TABS.length - 1, Math.max(0, t + (a === 'prevTab' ? -1 : 1))))
       setZone('content')
@@ -266,12 +317,14 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
       setCur(1, 0)
       return
     }
-    if (tab === 1 && a === 'search') { startSearch(); return }
+    if ((tab === 1 || (palco && tab === 0)) && a === 'search') { startSearch(); return }
     if (tab === 1 && a === 'back' && query !== '') { setQuery(''); setCur(1, 0); return }
+    // nos palcos, voltar atrás num ecrã vai ao Início; no Cristal não há separadores onde parar
+    if (palco && tab > 0 && a === 'back' && (palco === 'prisma' || tab === 1)) { setTab(0); setZone('content'); return }
     if (a === 'pageUp' || a === 'pageDown') {
       if (counts[tab] === 0) return
       setZone('content')
-      const jump = tab === 1 ? LIB_COLS * 3 : tab === SETTINGS_TAB ? 5 : counts[tab]
+      const jump = tab === 1 ? perRow * 3 : tab === SETTINGS_TAB ? 5 : counts[tab]
       setCur(tab, Math.min(counts[tab] - 1, Math.max(0, cur + (a === 'pageUp' ? -jump : jump))))
       return
     }
@@ -286,7 +339,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     if (tab === PROFILE_TAB && a === 'confirm' && cur === 0) { setEditing(true); return }
     // o botão de editar fica por cima da vitrine, que é uma fila
     if (tab === PROFILE_TAB && (a === 'up' || a === 'down' || a === 'left' || a === 'right')) {
-      if (a === 'up' && cur === 0) setZone('tabs')
+      if (a === 'up' && cur === 0) toTabs()
       else if (a === 'up') setCur(tab, 0)
       else if (a === 'down') { if (cur === 0 && showcase.length > 0) setCur(tab, 1) }
       else if (cur > 0) setCur(tab, Math.min(showcase.length, Math.max(1, cur + (a === 'left' ? -1 : 1))))
@@ -294,13 +347,14 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     }
     if (a === 'up' || a === 'down' || a === 'left' || a === 'right') {
       const n = moveInGrid(cur, counts[tab], cols[tab], a)
-      if (n === null) setZone('tabs')
+      if (n === null) toTabs()
       else setCur(tab, n)
-    } else if (a === 'back') setZone('tabs')
+    } else if (a === 'back') toTabs()
+    else if (a === 'confirm' && palco && tab === 0) openItem(cur)
     else if (a === 'confirm') openGame(gameAt(tab, cur))
-    else if (a === 'option' && tab === 1) { setInstalledOnly((v) => !v); setCur(1, 0) }
+    else if (a === 'option' && tab === 1) { setLibFilter((v) => (v === 1 ? 0 : 1)); setCur(1, 0) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cc, ccIdx, linking, editing, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit, query, behind])
+  }, [stores.open, cc, ccIdx, linking, editing, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit, query, behind, keyboard, libFilter, palco, items])
 
   // com o desenho e não depois dele: um botão carregado logo que os jogos aparecem já os encontra
   useLayoutEffect(() => {
@@ -311,18 +365,21 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
   // Esc no teclado: sai do Big Picture (com o Centro de controlo aberto, fecha-o primeiro)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.repeat) return
+      if (e.key !== 'Escape' || e.repeat || openWindow()) return
       e.preventDefault()
-      if (document.activeElement === searchRef.current && searchRef.current) searchRef.current.blur()
+      if (keyboard !== null) closeKeyboard()
+      else if (document.activeElement === searchRef.current && searchRef.current) searchRef.current.blur()
+      else if (stores.open) storesAction.current?.('back')
       else if (cc) setCc(false)
       else if (linking) linkAction.current?.('back')
       else if (editing) setEditing(false)
       // na Deck o Esc pode vir de um botão da Steam: não fecha a app
       else if (!deck) exit()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [cc, linking, editing, exit, deck])
+    // na captura: antes de a janela aberta ouvir o Esc e desaparecer
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [stores.open, cc, linking, editing, exit, deck, keyboard])
 
   // o comando foi desligado a meio: pergunta se volta ao modo normal
   const wasConnected = useRef(padConnected)
@@ -344,7 +401,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
   }
   const back = (): void => handle('back')
 
-  const contentOn = !cc && !editing && !linking && gameId === null && zone === 'content'
+  const contentOn = !cc && keyboard === null && !editing && !linking && gameId === null && zone === 'content'
   const itemProps = (t: number, i: number, open: () => void): { onMouseEnter: () => void; onClick: (e: ReactMouseEvent) => void; ref?: (el: HTMLElement | null) => void } => ({
     onMouseEnter: () => { if (pointer && !cc) { setTab(t); setZone('content'); setCur(t, i) } },
     // com o dedo não há passar por cima: um toque abre logo
@@ -366,56 +423,80 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
 
   return (
     <div
-      ref={root} data-testid="big-picture" className={`${leaving ? 'bp-leaving ' : ''}${solid ? 'bp-solid ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
+      ref={root} data-testid="big-picture" data-palco={palco ?? undefined} data-letra={bigText ? 'grande' : undefined} className={`${leaving ? 'bp-leaving ' : ''}${solid ? 'bp-solid ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
       onMouseMove={onMouseMove} onContextMenu={(e) => { e.preventDefault(); back() }}
-      style={{ position: 'fixed', inset: 0, background: '#050506', overflow: 'hidden', zIndex: 50, fontFamily: themed ? 'var(--ag-body)' : 'Inter, system-ui, sans-serif', color: '#F2F3F7' }}
+      style={{ position: 'fixed', inset: 0, background: '#050506', overflow: 'hidden', zIndex: 50, fontFamily: palco ? FONT_STACKS[PALCO_FONT[palco]].body : themed ? 'var(--ag-body)' : 'Inter, system-ui, sans-serif', color: '#F2F3F7', ...(palco && palcoVars(palco, colorAt(palco, color))) }}
     >
-      <style>{BP_CSS}</style>
+      <style>{BP_CSS}{palco && PALCO_CSS}</style>
       <div
         role="application" aria-label="Big Picture"
         style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: h, marginLeft: -W / 2, marginTop: -h / 2, transform: `scale(${scale})`, transformOrigin: 'center', isolation: 'isolate', overflow: 'hidden', background: '#0E0F13' }}
       >
         {/* fundo: arte do jogo em foco */}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -2 }}>
-          <Backdrop src={bgSrc} id={bgGame?.id ?? null} appId={bgGame?.steamAppId ?? null} sharp={sharp} />
+          {palco
+            ? <PalcoBackdrop kind={palco === 'prisma' ? 'prisma' : 'cena'} color={colorAt(palco, color)} art={bgSrc} open={gameId !== null} dim={gameId === null && (tab > 0 || editing)} />
+            : <Backdrop src={bgSrc} id={bgGame?.id ?? null} appId={bgGame?.steamAppId ?? null} sharp={sharp} />}
         </div>
         {themedHome && <div data-testid="bp-tema" style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate', background: theme.wall, color: theme.text }}>
           {wall ? <Wallpaper url={wall} dim={style.dim} soft={style.soft} /> : <ThemeBackdrop kind={style.backdrop} skin={themed} opts={optsOf(style)} art={hero && heroArt(hero)} />}
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: BP_TOP, background: theme.dark ? 'linear-gradient(rgba(4,6,12,.75),transparent)' : '#3B4A55', borderBottom: theme.dark ? undefined : `4px solid ${theme.accentBright}` }} />
           <div className="bp-inicio" style={{ position: 'absolute', left: 48, right: 48, top: BP_TOP + 16, zoom: BP_ZOOM }}>
-            <ConsoleHome kind={themed} games={recent} elsewhere={home.data?.elsewhere ?? null} cur={cur} onCur={(i) => { setZone('content'); setCur(0, i) }} onOpen={openGame} onPlay={(x) => { if (launcher) void launcher.start(x, x.installed ? 'play' : 'install', mainPlatform(x) ?? undefined) }} height={`${Math.round((h - BP_TOP - 16 - BP_FOOT) / BP_ZOOM)}px`} />
+            <ConsoleHome kind={themed} games={recent} elsewhere={home.data?.elsewhere ?? null} cur={cur} onCur={(i) => { setZone('content'); setCur(0, i) }} onOpen={openGame} onPlay={(x) => { if (launcher) void launcher.start(x, x.installed ? 'play' : 'install') }} height={`${Math.round((h - BP_TOP - 16 - BP_FOOT) / BP_ZOOM)}px`} />
           </div>
         </div>}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: gameId !== null ? 'linear-gradient(90deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.7) 40%, rgba(8,9,12,0.1) 75%)' : tab === 0 ? 'linear-gradient(90deg, rgba(8,9,12,0.78) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0) 70%)' : 'rgba(8,9,12,0.5)' }} />
-        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(0deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.55) 26%, rgba(8,9,12,0) 52%)' }} />
+        {!palco && <><div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: gameId !== null ? 'linear-gradient(90deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.7) 40%, rgba(8,9,12,0.1) 75%)' : tab === 0 ? 'linear-gradient(90deg, rgba(8,9,12,0.78) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0) 70%)' : 'rgba(8,9,12,0.5)' }} />
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(0deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.55) 26%, rgba(8,9,12,0) 52%)' }} /></>}
 
-        <TopBar
+        {palco ? (
+          <PalcoStage kind={palco} h={h} z={5}>
+            <PalcoTop
+              kind={palco} tab={tab} title={gameId !== null ? bgGame?.name ?? '' : editing ? 'Perfil' : null} tabsFocused={!cc && gameId === null && zone === 'tabs'} deck={deck}
+              onPick={(t) => { setTab(t); setZone('tabs') }} onBack={() => { if (gameId !== null) setGameId(null); else if (editing) setEditing(false); else setTab(0) }}
+              name={profile?.name ?? 'Jogador'} level={profile?.level ?? 1} avatar={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} music={media.media?.title ?? null} dark={gameId !== null || colorAt(palco, color) === 'jogo'} onExit={exit}
+            />
+          </PalcoStage>
+        ) : <TopBar
           pad={padConnected} deck={deck}
           g={g} tab={tab} showTabs={gameId === null && !editing} tabsFocused={!cc && gameId === null && zone === 'tabs'}
           onPick={(t) => { setTab(t); setZone('tabs') }} media={media.media} avatar={profile?.customAvatarUrl ?? profile?.avatarUrl ?? null} name={profile?.name ?? null}
           onExit={exit}
-        />
+        />}
 
-        {gameId === null && tab === 0 && !themedHome && (
+        {palco && gameId === null && !editing && tab === 0 && (
+          <PalcoBpHome
+            kind={palco} h={h} items={items} at={cur} on={contentOn} item={(i) => itemProps(0, i, () => openItem(i))} elsewhere={home.data?.elsewhere ?? null}
+            empty={home.data || library.data ? 'Ainda não há jogos. Liga as tuas lojas em Definições › Lojas e contas.' : 'A carregar…'}
+          />
+        )}
+        {palco && gameId === null && !editing && tab === 1 && (
+          <PalcoBpLibrary
+            kind={palco} h={h} games={libList} total={library.data?.length ?? null} at={cur} on={contentOn} item={(i) => itemProps(1, i, () => openGame(libList[i].id))}
+            filter={libFilter} onFilter={pickFilter} query={query} onQuery={(q) => { setQuery(q); setCur(1, 0) }} searchRef={searchRef} keyboard={keyboard} onKey={pressKey}
+            onSearch={() => { if (deck) startSearch() }} pad={padConnected} g={g}
+          />
+        )}
+
+        {gameId === null && !palco && tab === 0 && !themedHome && (
           <>
             {hero ? (
               <div style={{ position: 'absolute', left: 96, top: 250, width: 900, display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#C9D4FF' }}>{[hero.preferredPlatform ? PLATFORM_NAMES[hero.preferredPlatform] : null, hero.installed ? 'Instalado' : 'Não instalado'].filter(Boolean).join(' · ')}</span>
+                <span style={{ fontSize: T(18), fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#C9D4FF' }}>{[hero.preferredPlatform ? PLATFORM_NAMES[hero.preferredPlatform] : null, hero.installed ? 'Instalado' : 'Não instalado'].filter(Boolean).join(' · ')}</span>
                 <h1 style={{ margin: 0, fontSize: 92, lineHeight: 0.98, fontWeight: 800, letterSpacing: '-0.035em', textShadow: '0 6px 30px rgba(0,0,0,0.45)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{hero.name}</h1>
-                {elsewhere && <span style={{ fontSize: 24, fontWeight: 600, color: '#C9D4FF' }}>Último jogo em {elsewhere.device}{hero.lastPlayedAt ? ` · ${fmtAgo(hero.lastPlayedAt)}` : ''}</span>}
-                <span style={{ fontSize: 24, color: '#D5D8E0' }}>{fmtHours(hero.hoursPlayed)} jogadas{hero.achievementsTotal > 0 ? ` · ${pctOf(hero)}% concluído` : ''}</span>
+                {elsewhere && <span style={{ fontSize: T(24), fontWeight: 600, color: '#C9D4FF' }}>Último jogo em {elsewhere.device}{hero.lastPlayedAt ? ` · ${fmtAgo(hero.lastPlayedAt)}` : ''}</span>}
+                <span style={{ fontSize: T(24), color: '#D5D8E0' }}>{fmtHours(hero.hoursPlayed)} jogadas{hero.achievementsTotal > 0 ? ` · ${pctOf(hero)}% concluído` : ''}</span>
                 {hero.achievementsTotal > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 6 }}>
                     <div style={{ width: 420, height: 8, borderRadius: 8, background: 'rgba(255,255,255,0.18)' }}><div style={{ width: `${pctOf(hero)}%`, height: 8, borderRadius: 8, background: '#fff' }} /></div>
-                    <span style={{ fontSize: 20, fontWeight: 600 }}>{hero.achievementsUnlocked} de {hero.achievementsTotal} conquistas</span>
+                    <span style={{ fontSize: T(20), fontWeight: 600 }}>{hero.achievementsUnlocked} de {hero.achievementsTotal} conquistas</span>
                   </div>
                 )}
               </div>
             ) : (
-              <Empty text={home.data || library.data ? 'Ainda não há jogos. Liga as tuas lojas no modo normal, em Definições › Lojas e contas.' : 'A carregar…'} />
+              <Empty text={home.data || library.data ? 'Ainda não há jogos. Liga as tuas lojas em Definições › Lojas e contas.' : 'A carregar…'} />
             )}
             <div style={{ position: 'absolute', left: 80, right: 80, bottom: 140, display: 'flex', flexDirection: 'column', gap: 22 }}>
-              {recent.length > 0 && <span style={{ fontSize: 24, fontWeight: 700, paddingLeft: 4 }}>Continuar a jogar</span>}
+              {recent.length > 0 && <span style={{ fontSize: T(24), fontWeight: 700, paddingLeft: 4 }}>Continuar a jogar</span>}
               <div style={{ display: 'flex', gap: 40 }}>
                 {recent.map((c, i) => {
                   const on = contentOn && tab === 0 && cur === i
@@ -425,7 +506,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
                         <Art src={tileArt(c)} id={c.id} appId={c.steamAppId} />
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
                       </button>
-                      <span className="bp-fx" style={{ fontSize: 20, fontWeight: 600, textAlign: 'center', opacity: on ? 1 : 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                      <span className="bp-fx" style={{ fontSize: T(20), fontWeight: 600, textAlign: 'center', opacity: on ? 1 : 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                     </div>
                   )
                 })}
@@ -434,13 +515,13 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
           </>
         )}
 
-        {gameId === null && tab === 1 && (
+        {gameId === null && !palco && tab === 1 && (
           <div style={{ position: 'absolute', left: 96, right: 96, top: 150, bottom: 100, display: 'flex', flexDirection: 'column', gap: 28 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em', marginRight: 18 }}>Biblioteca</span>
-              <span style={{ padding: '10px 22px', borderRadius: 999, background: installedOnly ? 'transparent' : '#fff', color: installedOnly ? '#fff' : '#0B0C10', fontSize: 19, fontWeight: 600 }} className={installedOnly ? 'bp-glass' : undefined}>Todos · {allGames.length}</span>
-              <span style={{ padding: '10px 22px', borderRadius: 999, background: installedOnly ? '#fff' : 'transparent', color: installedOnly ? '#0B0C10' : '#fff', fontSize: 19, fontWeight: 600 }} className={installedOnly ? undefined : 'bp-glass'}>Instalados · {allGames.filter((x) => x.installed).length}</span>
-              {padConnected && <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 18, color: '#D5D8E0', marginLeft: 8 }}><PadGlyph g={g} which="option" size={28} />Mudar filtro</span>}
+              <span style={{ padding: '10px 22px', borderRadius: 999, background: installedOnly ? 'transparent' : '#fff', color: installedOnly ? '#fff' : '#0B0C10', fontSize: T(19), fontWeight: 600 }} className={installedOnly ? 'bp-glass' : undefined}>Todos · {allGames.length}</span>
+              <span style={{ padding: '10px 22px', borderRadius: 999, background: installedOnly ? '#fff' : 'transparent', color: installedOnly ? '#0B0C10' : '#fff', fontSize: T(19), fontWeight: 600 }} className={installedOnly ? undefined : 'bp-glass'}>Instalados · {allGames.filter((x) => x.installed).length}</span>
+              {padConnected && <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: T(18), color: '#D5D8E0', marginLeft: 8 }}><PadGlyph g={g} which="option" size={28} />Mudar filtro</span>}
               <label className="bp-glass" style={{ marginLeft: 'auto', width: 440, height: 56, boxSizing: 'border-box', padding: '0 22px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 14 }}>
                 {padConnected ? <PadGlyph g={g} which="search" size={28} /> : <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M15.5 15.5L21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>}
                 <input
@@ -448,7 +529,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
                   onChange={(e) => { setQuery(e.target.value); setCur(1, 0) }}
                   onClick={() => { if (deck) void api().openSteamKeyboard().catch(() => undefined) }}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); setZone('content') } }}
-                  style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 'none', color: '#fff', font: 'inherit', fontSize: 22, fontWeight: 600 }}
+                  style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 'none', color: '#fff', font: 'inherit', fontSize: T(22), fontWeight: 600 }}
                 />
               </label>
             </div>
@@ -464,10 +545,10 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
                         <div style={{ position: 'absolute', left: 20, right: 20, bottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                            <span style={{ fontSize: 22, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
-                            <span style={{ fontSize: 19, color: '#C9CED8' }}>{c.installed ? 'Instalado' : 'Não instalado'} · {fmtHours(c.hoursPlayed)}</span>
+                            <span style={{ fontSize: T(22), fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+                            <span style={{ fontSize: T(19), color: '#C9CED8' }}>{c.installed ? 'Instalado' : 'Não instalado'} · {fmtHours(c.hoursPlayed)}</span>
                           </div>
-                          {c.achievementsTotal > 0 && <span style={{ fontSize: 18, fontWeight: 700 }}>{pctOf(c)}%</span>}
+                          {c.achievementsTotal > 0 && <span style={{ fontSize: T(18), fontWeight: 700 }}>{pctOf(c)}%</span>}
                         </div>
                       </button>
                     )
@@ -488,11 +569,11 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
                 : <div aria-hidden="true" style={{ width: 168, height: 168, borderRadius: '50%', background: '#3B4458', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 72, fontWeight: 800 }}>{(profile?.name ?? '?').charAt(0).toUpperCase()}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <span style={{ fontSize: 64, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1 }}>{profile?.name ?? 'Jogador'}</span>
-                <span style={{ fontSize: 24, fontWeight: 600, color: '#C9D4FF' }}>Nível {profile?.level ?? 1}{profile?.title ? ` · ${profile.title}` : ''}</span>
-                {page.data?.bio && <span style={{ fontSize: 20, color: '#C9CED8' }}>{page.data.bio}</span>}
+                <span style={{ fontSize: T(24), fontWeight: 600, color: '#C9D4FF' }}>Nível {profile?.level ?? 1}{profile?.title ? ` · ${profile.title}` : ''}</span>
+                {page.data?.bio && <span style={{ fontSize: T(20), color: '#C9CED8' }}>{page.data.bio}</span>}
               </div>
               {profile && (
-                <button type="button" className="bp-btn bp-fx" {...itemProps(PROFILE_TAB, 0, () => setEditing(true))} style={{ marginLeft: 'auto', height: 72, padding: '0 34px', borderRadius: 999, fontSize: 24, fontWeight: 700, color: '#fff', background: 'rgba(255,255,255,0.16)', ...focusLook(contentOn && cur === 0) }}>
+                <button type="button" className="bp-btn bp-fx" {...itemProps(PROFILE_TAB, 0, () => setEditing(true))} style={{ marginLeft: 'auto', height: 72, padding: '0 34px', borderRadius: 999, fontSize: T(24), fontWeight: 700, color: '#fff', background: 'rgba(255,255,255,0.16)', ...focusLook(contentOn && cur === 0) }}>
                   Editar perfil
                 </button>
               )}
@@ -505,7 +586,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
             </div>
             {showcase.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-                <span style={{ fontSize: 24, fontWeight: 700 }}>Vitrine</span>
+                <span style={{ fontSize: T(24), fontWeight: 700 }}>Vitrine</span>
                 <div style={{ display: 'flex', gap: 48 }}>
                   {showcase.map((c, i) => {
                     const on = contentOn && cur === i + 1
@@ -514,7 +595,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
                         <Art src={tileArt(c)} id={c.id} appId={c.steamAppId} />
                         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.85) 0%, rgba(8,9,12,0) 55%)' }} />
                         <div className="bp-sheen" aria-hidden="true" style={{ position: 'absolute', inset: 0, opacity: on ? 1 : 0 }} />
-                        <span style={{ position: 'absolute', left: 24, right: 24, bottom: 20, fontSize: 24, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}{c.achievementsTotal > 0 ? ` · ${pctOf(c)}%` : ''}</span>
+                        <span style={{ position: 'absolute', left: 24, right: 24, bottom: 20, fontSize: T(24), fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}{c.achievementsTotal > 0 ? ` · ${pctOf(c)}%` : ''}</span>
                       </button>
                     )
                   })}
@@ -533,14 +614,16 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
 
         {gameId === null && tab === SETTINGS_TAB && <BpSettings rows={settingRows} on={(i) => contentOn && cur === i} item={(i) => itemProps(SETTINGS_TAB, i, () => undefined)} />}
 
+        {stores.open && <BpStores key={stores.open} start={stores.open} g={g} pad={padConnected} deck={deck} canLink={!!devices.view?.available && !devices.view.linked} actionRef={storesAction} onPc={() => { stores.close(); setLinking(true) }} onClose={stores.close} />}
         {linking && devices.view && <BpDevices view={devices.view} busy={devices.busy} run={devices.run} deck={deck} actionRef={linkAction} onClose={closeLinking} />}
 
-        {gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
+        {palco && gameId !== null && <PalcoBpGame kind={palco} h={h} card={allGames.find((x) => x.id === gameId) ?? recent.find((x) => x.id === gameId) ?? null} id={gameId} btn={cc ? -1 : gameBtn} onBtn={setGameBtn} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} list={achList} />}
+        {!palco && gameId !== null && <GamePage id={gameId} btn={cc ? -1 : gameBtn} onBtn={(b) => setGameBtn(b)} onPress={(b) => { setGameBtn(b); pressGameBtn(b) }} pointer={pointer} />}
 
         {behind && !cc && (
           <button
             type="button" className={`bp-btn ${themedHome ? 'bp-glass-dark' : 'bp-glass'}`} onClick={returnToGame}
-            style={{ position: 'absolute', left: 64, bottom: 28, height: 60, maxWidth: 760, padding: '0 28px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 14, fontSize: 20, fontWeight: 700, color: '#fff', zIndex: 4 }}
+            style={{ position: 'absolute', left: 64, bottom: 28, height: 60, maxWidth: 760, padding: '0 28px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 14, fontSize: T(20), fontWeight: 700, color: '#fff', zIndex: 4 }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="currentColor" /></svg>
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Voltar a {behind.name}</span>
@@ -548,20 +631,22 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
           </button>
         )}
         {stuck && (
-          <div className="bp-glass-dark" role="alert" style={{ position: 'absolute', left: '50%', top: 140, transform: 'translateX(-50%)', padding: '18px 30px', borderRadius: 999, fontSize: 20, fontWeight: 600, zIndex: 9 }}>
+          <div className="bp-glass-dark" role="alert" style={{ position: 'absolute', left: '50%', top: 140, transform: 'translateX(-50%)', padding: '18px 30px', borderRadius: 999, fontSize: T(20), fontWeight: 600, zIndex: 9 }}>
             Não deu para voltar ao jogo. Carrega no botão STEAM e escolhe-o lá.
           </div>
         )}
 
         {/* legenda do comando (sem comando ligado, as teclas dele não aparecem) */}
-        {padConnected && <div data-testid="bp-legend" style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: 18, color: themedHome ? theme.text : '#D5D8E0', zIndex: 4 }}>
+        {tab === 0 && gameId === null && !editing && !linking && <BpVersion style={{ position: 'absolute', left: 96, bottom: 40, zIndex: 4, fontSize: T(20), color: themedHome ? theme.text : '#D5D8E0' }} />}
+        {palco && padConnected && !cc && <PalcoLegend kind={palco} h={h} g={g} where={gameId !== null ? 'jogo' : keyboard !== null ? 'teclado' : editing || linking || stores.open ? 'outro' : tab === 0 ? 'inicio' : tab === 1 ? 'biblioteca' : 'outro'} />}
+        {!palco && padConnected && <div data-testid="bp-legend" style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: T(18), color: themedHome ? theme.text : '#D5D8E0', zIndex: 4 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="confirm" />Selecionar</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="back" />Voltar</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="menu" />Centro de controlo</span>
         </div>}
 
         {padGone && !cc && !deck && (
-          <div className="bp-glass-dark" role="alert" style={{ position: 'absolute', left: '50%', top: 140, transform: 'translateX(-50%)', padding: '12px 14px 12px 26px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 16, fontSize: 20, fontWeight: 600, zIndex: 9 }}>
+          <div className="bp-glass-dark" role="alert" style={{ position: 'absolute', left: '50%', top: 140, transform: 'translateX(-50%)', padding: '12px 14px 12px 26px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 16, fontSize: T(20), fontWeight: 600, zIndex: 9 }}>
             Comando desligado. Voltar ao modo normal?
             <button type="button" className="bp-btn" onClick={exit} style={{ padding: '10px 20px', borderRadius: 999, background: '#fff', color: '#0B0C10', fontWeight: 700 }}>Voltar</button>
             <button type="button" className="bp-btn" onClick={() => setPadGone(false)} style={{ padding: '10px 20px', borderRadius: 999, background: 'rgba(255,255,255,0.12)', fontWeight: 700 }}>Ficar</button>
@@ -575,14 +660,14 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
 }
 
 function Empty({ text, inline = false }: { text: string; inline?: boolean }): JSX.Element {
-  return <div style={inline ? { fontSize: 24, color: '#C9CED8', padding: 40 } : { position: 'absolute', left: 96, top: 300, width: 900, fontSize: 32, fontWeight: 600, color: '#D5D8E0', lineHeight: 1.4 }}>{text}</div>
+  return <div style={inline ? { fontSize: T(24), color: '#C9CED8', padding: 40 } : { position: 'absolute', left: 96, top: 300, width: 900, fontSize: 32, fontWeight: 600, color: '#D5D8E0', lineHeight: 1.4 }}>{text}</div>
 }
 
 function Stat({ value, label }: { value: string; label: string }): JSX.Element {
   return (
     <div className="bp-glass" style={{ borderRadius: 28, padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <span style={{ fontSize: 44, fontWeight: 800 }}>{value}</span>
-      <span style={{ fontSize: 19, color: '#C9CED8' }}>{label}</span>
+      <span style={{ fontSize: T(19), color: '#C9CED8' }}>{label}</span>
     </div>
   )
 }
@@ -597,18 +682,19 @@ function TopBar({ g, pad, deck, tab, showTabs, tabsFocused, onPick, media, avata
   const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 40, height: 64, padding: '0 64px', display: 'flex', alignItems: 'center', zIndex: 5 }}>
-      <div style={{ width: 460, display: 'flex', alignItems: 'center', gap: 22 }}>
-        <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.01em' }}>Ourox</span>
+      {/* na Deck não há botão de sair nem lugar para o nome: os separadores começam à esquerda */}
+      {!deck && <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: 22 }}>
+        <span style={{ fontSize: T(24), fontWeight: 700, letterSpacing: '-0.01em' }}>Ourox</span>
         {/* saída sempre à vista, para quem está com o rato ou o teclado */}
-        {!deck && <button
+        <button
           type="button" className="bp-btn bp-glass" onClick={onExit} aria-label="Sair do Big Picture" title="Sair do Big Picture (Esc)"
-          style={{ height: 52, padding: '0 10px 0 20px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 12, fontSize: 18, fontWeight: 600, color: '#F2F3F7' }}
+          style={{ height: 52, padding: '0 10px 0 20px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 12, fontSize: T(18), fontWeight: 600, color: '#F2F3F7' }}
         >
           Sair
-          <kbd aria-hidden="true" style={{ fontFamily: 'inherit', fontSize: 14, fontWeight: 700, padding: '6px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)' }}>Esc</kbd>
-        </button>}
-      </div>
-      <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+          <kbd aria-hidden="true" style={{ fontFamily: 'inherit', fontSize: T(14), fontWeight: 700, padding: '6px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.16)' }}>Esc</kbd>
+        </button>
+      </div>}
+      <div style={{ flex: '0 0 auto', display: 'flex' }}>
         {showTabs && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             {pad && <Shoulder label={g.lb} />}
@@ -620,7 +706,7 @@ function TopBar({ g, pad, deck, tab, showTabs, tabsFocused, onPick, media, avata
                 return (
                   <button
                     key={label} type="button" className="bp-btn bp-fx" aria-current={sel ? 'page' : undefined} onClick={() => onPick(i)}
-                    style={{ position: 'relative', padding: '12px 30px', borderRadius: 999, fontSize: 24, fontWeight: 600, color: foc ? '#0B0C10' : sel ? '#fff' : 'rgba(255,255,255,0.72)' }}
+                    style={{ position: 'relative', padding: '12px 30px', borderRadius: 999, fontSize: T(24), fontWeight: 600, color: foc ? '#0B0C10' : sel ? '#fff' : 'rgba(255,255,255,0.72)' }}
                   >{label}</button>
                 )
               })}
@@ -629,16 +715,16 @@ function TopBar({ g, pad, deck, tab, showTabs, tabsFocused, onPick, media, avata
           </div>
         )}
       </div>
-      <div style={{ width: 460, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 18 }}>
+      <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 18, paddingLeft: 24 }}>
         {media && (
-          <div className={`bp-glass${media.playing ? '' : ' ag-paused'}`} style={{ height: 52, maxWidth: 280, borderRadius: 999, padding: '0 18px 0 6px', display: 'flex', alignItems: 'center', gap: 12, ['--ag-eq' as string]: '#fff' }}>
+          <div className={`bp-glass${media.playing ? '' : ' ag-paused'}`} style={{ height: 52, flex: '0 1 auto', minWidth: 0, maxWidth: 280, boxSizing: 'border-box', borderRadius: 999, padding: '0 18px 0 6px', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 12, ['--ag-eq' as string]: '#fff' }}>
             <span style={{ width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', flex: '0 0 auto' }}><Cover src={media.cover} size={40} radius={20} /></span>
-            <span style={{ fontSize: 19, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{media.title}</span>
+            <span style={{ minWidth: 0, fontSize: T(19), fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{media.title}</span>
             <Eq height={16} />
           </div>
         )}
         {battery && (
-          <span aria-label={`Bateria: ${battery.pct}%${battery.charging ? ', a carregar' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 22, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: battery.pct <= 15 && !battery.charging ? '#FFB4A8' : '#F2F3F7' }}>
+          <span aria-label={`Bateria: ${battery.pct}%${battery.charging ? ', a carregar' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: T(22), fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: battery.pct <= 15 && !battery.charging ? '#FFB4A8' : '#F2F3F7' }}>
             <svg width="38" height="20" viewBox="0 0 38 20" aria-hidden="true">
               <rect x="1" y="1" width="32" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
               <rect x="35" y="6" width="3" height="8" rx="1.5" fill="currentColor" />
@@ -647,10 +733,10 @@ function TopBar({ g, pad, deck, tab, showTabs, tabsFocused, onPick, media, avata
             {battery.pct}%
           </span>
         )}
-        <span style={{ fontSize: 26, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
+        <span style={{ fontSize: T(26), fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
         {avatar
-          ? <img src={avatar} alt="" style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', boxShadow: '0 0 0 3px rgba(255,255,255,0.8)' }} />
-          : <div aria-hidden="true" style={{ width: 52, height: 52, borderRadius: '50%', background: '#3B4458', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 700 }}>{(name ?? '?').charAt(0).toUpperCase()}</div>}
+          ? <img src={avatar} alt="" style={{ flex: '0 0 auto', width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', boxShadow: '0 0 0 3px rgba(255,255,255,0.8)' }} />
+          : <div aria-hidden="true" style={{ flex: '0 0 auto', width: 52, height: 52, borderRadius: '50%', background: '#3B4458', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: T(22), fontWeight: 700 }}>{(name ?? '?').charAt(0).toUpperCase()}</div>}
       </div>
     </div>
   )
@@ -691,9 +777,9 @@ function AchievementsTab({ profile, games, unlocks, on, item }: {
               <Ring r={86} pct={full} color="#7EE0A8" />
             </g>
             <text x="170" y="166" textAnchor="middle" fill="#fff" fontFamily="Inter, sans-serif" fontSize="44" fontWeight="800">{fmtNum(done)}</text>
-            <text x="170" y="196" textAnchor="middle" fill="#C9CED8" fontFamily="Inter, sans-serif" fontSize="17">conquistas</text>
+            <text x="170" y="196" textAnchor="middle" fill="#C9CED8" fontFamily="Inter, sans-serif" fontSize="20">conquistas</text>
           </svg>
-          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 12, fontSize: 19 }}>
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 12, fontSize: T(19) }}>
             <Legend color="#8CA9FF" label="Conclusão" value={fmtPct(Math.round(completion * 1000) / 10)} />
             <Legend color="#F2B3E6" label={`Nível ${profile?.level ?? 1}`} value={`${Math.round(level * 100)}%`} />
             <Legend color="#7EE0A8" label="Jogos a 100%" value={`${complete} de ${withList.length}`} />
@@ -701,22 +787,22 @@ function AchievementsTab({ profile, games, unlocks, on, item }: {
         </div>
       </div>
       <div style={{ position: 'absolute', left: 736, top: 248, width: 1092, display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <span style={{ fontSize: 24, fontWeight: 700 }}>Desbloqueadas recentemente</span>
+        <span style={{ fontSize: T(24), fontWeight: 700 }}>Desbloqueadas recentemente</span>
         {unlocks.length === 0 ? <Empty text="Ainda não há conquistas desbloqueadas." inline /> : (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${ACH_COLS}, minmax(0, 1fr))`, gap: 36 }}>
             {unlocks.map((a, i) => {
               const r = RARITY[a.rarityTier]
               return (
-                <button key={a.id} type="button" className="bp-btn bp-fx bp-glass" aria-label={`${a.name}, ${a.gameName}`} {...item(i, a)} style={{ height: 250, padding: 24, borderRadius: 28, display: 'flex', flexDirection: 'column', gap: 12, color: '#fff', boxSizing: 'border-box', ...focusLook(on(i)) }}>
+                <button key={a.id} type="button" className="bp-btn bp-fx bp-glass" aria-label={`${a.name}, ${a.gameName}`} {...item(i, a)} style={{ minHeight: 250, padding: 24, borderRadius: 28, display: 'flex', flexDirection: 'column', gap: 12, color: '#fff', boxSizing: 'border-box', ...focusLook(on(i)) }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
                     {a.iconUrl
                       ? <img src={a.iconUrl} alt="" style={{ width: 76, height: 76, borderRadius: 20, objectFit: 'cover', display: 'block' }} />
                       : <div aria-hidden="true" style={{ width: 76, height: 76, borderRadius: 20, background: solidFor(a.gameId) }} />}
-                    <span style={{ padding: '6px 14px', borderRadius: 999, fontSize: 15, fontWeight: 700, background: 'rgba(255,255,255,0.16)' }}>{r.label}</span>
+                    <span style={{ padding: '6px 14px', borderRadius: 999, fontSize: T(15), fontWeight: 700, background: 'rgba(255,255,255,0.16)' }}>{r.label}</span>
                   </div>
-                  <span style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.name}</span>
-                  <span style={{ fontSize: 19, color: '#C9CED8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.gameName}</span>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: 19, marginTop: 'auto' }}>
+                  <span style={{ fontSize: T(24), fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.name}</span>
+                  <span style={{ fontSize: T(19), color: '#C9CED8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.gameName}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: T(19), marginTop: 'auto' }}>
                     <span style={{ color: '#C9CED8' }}>{a.rarityPct !== null ? `${fmtPct(a.rarityPct)} dos jogadores` : ''}</span>
                     <span style={{ fontWeight: 700 }}>+{a.xp} XP</span>
                   </div>
@@ -751,9 +837,9 @@ function GamePage({ id, btn, onBtn, onPress, pointer }: { id: number; btn: numbe
   return (
     <>
       <div style={{ position: 'absolute', left: 96, top: 210, width: 1000, display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#C9D4FF' }}>{[plat ? PLATFORM_NAMES[plat] : null, gm.installed ? 'Instalado' : 'Não instalado'].filter(Boolean).join(' · ')}</span>
+        <span style={{ fontSize: T(18), fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#C9D4FF' }}>{[plat ? PLATFORM_NAMES[plat] : null, gm.installed ? 'Instalado' : 'Não instalado'].filter(Boolean).join(' · ')}</span>
         <h1 style={{ margin: 0, fontSize: 108, lineHeight: 0.95, fontWeight: 800, letterSpacing: '-0.04em', textShadow: '0 6px 30px rgba(0,0,0,0.45)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{gm.name}</h1>
-        <span style={{ fontSize: 24, color: '#D5D8E0' }}>
+        <span style={{ fontSize: T(24), color: '#D5D8E0' }}>
           {fmtHours(gm.hoursPlayed)} jogadas{gm.achievementsTotal > 0 ? ` · ${gm.achievementsUnlocked} de ${gm.achievementsTotal} conquistas · ${pctOf(gm)}%` : ''}
           {gm.lastPlayedAt ? ` · jogado ${fmtAgo(gm.lastPlayedAt)}` : ''}
         </span>
@@ -764,7 +850,7 @@ function GamePage({ id, btn, onBtn, onPress, pointer }: { id: number; btn: numbe
               <button
                 key={label} type="button" className={`bp-btn bp-fx${on ? '' : ' bp-glass'}`}
                 onMouseEnter={() => { if (pointer) onBtn(i) }} onClick={() => onPress(i)}
-                style={{ height: 76, padding: '0 40px', borderRadius: 999, fontSize: 24, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 14, background: on ? '#fff' : 'rgba(255,255,255,0.12)', color: on ? '#0B0C10' : '#fff', transform: on ? 'scale(1.08)' : 'none', boxShadow: on ? '0 20px 44px rgba(0,0,0,0.5)' : 'none' }}
+                style={{ height: 76, padding: '0 40px', borderRadius: 999, fontSize: T(24), fontWeight: 700, display: 'flex', alignItems: 'center', gap: 14, background: on ? '#fff' : 'rgba(255,255,255,0.12)', color: on ? '#0B0C10' : '#fff', transform: on ? 'scale(1.08)' : 'none', boxShadow: on ? '0 20px 44px rgba(0,0,0,0.5)' : 'none' }}
               >
                 {i === 0 && labels[0] === 'Jogar' && <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="currentColor" /></svg>}
                 {label}
@@ -775,12 +861,12 @@ function GamePage({ id, btn, onBtn, onPress, pointer }: { id: number; btn: numbe
       </div>
       {next.length > 0 && (
         <div style={{ position: 'absolute', left: 96, right: 96, bottom: 120, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <span style={{ fontSize: 22, fontWeight: 700 }}>Próximas conquistas</span>
+          <span style={{ fontSize: T(22), fontWeight: 700 }}>Próximas conquistas</span>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 28 }}>
             {next.map((a) => (
               <div key={a.id} className="bp-glass" style={{ borderRadius: 24, padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <span style={{ fontSize: 21, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</span>
-                <span style={{ fontSize: 19, color: '#C9CED8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ fontSize: T(21), fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</span>
+                <span style={{ fontSize: T(19), color: '#C9CED8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {a.progress ? `${a.progress.current} de ${a.progress.total}` : a.rarityPct !== null ? `${RARITY[a.rarityTier].label} · ${fmtPct(a.rarityPct)} dos jogadores` : a.description ?? ''}
                 </span>
                 <div style={{ height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.15)' }}>
@@ -827,7 +913,7 @@ function ControlCenter({ actions, idx, setIdx, media, session: s, deck, onClose 
         {at('voltar') >= 0 && s?.game && (
           <CcCard {...card('voltar')} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="currentColor" /></svg>
-            <span style={{ fontSize: 24, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Voltar a {s.game.name}</span>
+            <span style={{ fontSize: T(24), fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Voltar a {s.game.name}</span>
           </CcCard>
         )}
         <CcCard {...card('musica')} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -835,8 +921,8 @@ function ControlCenter({ actions, idx, setIdx, media, session: s, deck, onClose 
             <div className={m.playing ? '' : 'ag-paused'} style={{ display: 'flex', gap: 18, alignItems: 'center', width: '100%' }}>
               <Cover src={m.cover} size={96} radius={18} />
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 24, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</span>
-                <span style={{ fontSize: 18, color: '#C9CED8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.artist}</span>
+                <span style={{ fontSize: T(24), fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</span>
+                <span style={{ fontSize: T(18), color: '#C9CED8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.artist}</span>
               </div>
               <span aria-label={m.playing ? 'Pausa' : 'Tocar'} style={{ width: 56, height: 56, borderRadius: '50%', background: '#fff', color: '#0B0C10', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {m.playing
@@ -844,14 +930,14 @@ function ControlCenter({ actions, idx, setIdx, media, session: s, deck, onClose 
                   : <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor" /></svg>}
               </span>
             </div>
-          ) : <span style={{ fontSize: 20, color: '#C9CED8' }}>Sem música a tocar</span>}
+          ) : <span style={{ fontSize: T(20), color: '#C9CED8' }}>Sem música a tocar</span>}
         </CcCard>
         <CcCard {...card('amigos')} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <span style={{ fontSize: 20, fontWeight: 700 }}>{discord.data?.status === 'ligado' ? `Amigos online · ${friends.length}` : 'Amigos'}</span>
-          {discord.data?.status !== 'ligado' ? <span style={{ fontSize: 19, color: '#C9CED8' }}>{deck ? 'O Discord ainda não está ligado.' : 'Liga o Discord no modo normal, em Amigos.'}</span>
-            : friends.length === 0 ? <span style={{ fontSize: 19, color: '#C9CED8' }}>Ninguém online agora.</span>
+          <span style={{ fontSize: T(20), fontWeight: 700 }}>{discord.data?.status === 'ligado' ? `Amigos online · ${friends.length}` : 'Amigos'}</span>
+          {discord.data?.status !== 'ligado' ? <span style={{ fontSize: T(19), color: '#C9CED8' }}>{deck ? 'O Discord ainda não está ligado.' : 'Liga o Discord no modo normal, em Amigos.'}</span>
+            : friends.length === 0 ? <span style={{ fontSize: T(19), color: '#C9CED8' }}>Ninguém online agora.</span>
               : friends.map((f) => (
-                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', fontSize: 18 }}>
+                <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', fontSize: T(18) }}>
                   {f.avatarUrl ? <img src={f.avatarUrl} alt="" style={{ width: 40, height: 40, borderRadius: '50%' }} /> : <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: '50%', background: solidFor(f.name.length), display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>{f.name.charAt(0).toUpperCase()}</span>}
                   <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
                   <span style={{ color: f.playing ? '#7EE0A8' : '#C9CED8' }}>{f.playing?.name ?? 'Online'}</span>
@@ -859,7 +945,7 @@ function ControlCenter({ actions, idx, setIdx, media, session: s, deck, onClose 
               ))}
         </CcCard>
         {s?.game && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 6px', fontSize: 19, color: '#C9CED8', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 6px', fontSize: T(19), color: '#C9CED8', gap: 12 }}>
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{elapsed ? `Esta sessão: ${elapsed}` : `Último: ${s.game.name}`}</span>
             <span style={{ whiteSpace: 'nowrap' }}>{s.sessionUnlocks} conquistas · +{s.sessionXp} XP</span>
           </div>
@@ -867,7 +953,7 @@ function ControlCenter({ actions, idx, setIdx, media, session: s, deck, onClose 
         <div style={{ flex: 1 }} />
         <button
           type="button" className="bp-btn bp-fx" onMouseEnter={leave.onHover} onClick={leave.onClick}
-          style={{ height: 72, borderRadius: 999, fontSize: 22, fontWeight: 700, textAlign: 'center', background: leave.on ? '#fff' : 'rgba(255,255,255,0.10)', color: leave.on ? '#0B0C10' : '#fff', transform: leave.on ? 'scale(1.03)' : 'none', boxShadow: leave.on ? '0 20px 40px rgba(0,0,0,0.45)' : 'none' }}
+          style={{ height: 72, borderRadius: 999, fontSize: T(22), fontWeight: 700, textAlign: 'center', background: leave.on ? '#fff' : 'rgba(255,255,255,0.10)', color: leave.on ? '#0B0C10' : '#fff', transform: leave.on ? 'scale(1.03)' : 'none', boxShadow: leave.on ? '0 20px 40px rgba(0,0,0,0.45)' : 'none' }}
         >{deck ? 'Fechar o Ourox' : 'Sair do Big Picture'}</button>
       </aside>
     </>

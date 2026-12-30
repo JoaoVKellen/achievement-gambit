@@ -104,7 +104,7 @@ export const settings: SettingsView = {
   priceKeys: { ggdeals: false },
   imageKey: false,
   steamFamily: { status: 'desligado', name: null, gameCount: null, members: null },
-  bigPicture: { onController: 'perguntar', switchConfirm: 'direita', theme: 'ourox', tint: null, sounds: true },
+  bigPicture: { onController: 'perguntar', switchConfirm: 'direita', theme: 'ourox', tint: null, color: 0, sounds: true, bigText: false },
   closeToTray: true,
   openAtLogin: false
 }
@@ -269,6 +269,9 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
     markTagsSeen: vi.fn(async () => undefined),
     getUpdateState: vi.fn(async () => null),
     getWhatsNew: vi.fn(async () => null),
+    getReleaseNotes: vi.fn(async () => null),
+    getLastStore: vi.fn(async () => null),
+    loginPad: vi.fn(async () => undefined),
     dismissWhatsNew: vi.fn(async () => undefined),
     installUpdate: vi.fn(async () => undefined),
     checkForUpdates: vi.fn(async () => ({ status: 'latest' as const })),
