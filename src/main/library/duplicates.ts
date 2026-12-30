@@ -2,6 +2,7 @@ import { backupDb } from '../db/backup'
 import type { Db } from '../db/database'
 import type { Platform } from '../db/repo'
 import * as repo from '../db/repo'
+import { moveNote } from '../notes'
 import { isCustomCover } from './customCovers'
 import { PLATFORM_ORDER } from './merge'
 import { normalizeName } from './normalize'
@@ -21,7 +22,7 @@ export interface DuplicatePair {
 const SAME_SESSION_S = 60
 
 /** dados de cada jogo em sync_state que passam para o jogo que fica, se ele não os tiver */
-const MOVED_KEYS = ['fallback_appid_', 'art_tall_', 'art_logo_']
+const MOVED_KEYS = ['fallback_appid_', 'art_tall_', 'art_logo_', 'save_dir_']
 /** marcas "já procurei" de cada jogo: saem com o repetido */
 const DROPPED_KEYS = ['cover_checked_', 'art_checked_', 'fallback_checked_']
 
@@ -254,6 +255,7 @@ function mergePair(db: Db, { keep, drop }: DuplicatePair): void {
   db.prepare('UPDATE game_platforms SET game_id = ? WHERE game_id = ?').run(keep, drop)
   db.prepare('UPDATE OR IGNORE game_prices SET game_id = ? WHERE game_id = ?').run(keep, drop)
   rewriteReferences(db, keep, drop, achievements)
+  moveNote(db, keep, drop)
   repo.deleteGame(db, drop)
 }
 

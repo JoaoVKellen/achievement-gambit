@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.34.1',
+    items: [
+      'Ao fechar um jogo, o resumo da sessão pergunta-te onde ficaste. Escreves uma frase e ela aparece quando voltas: no Início, na página do jogo, no Big Picture e enquanto o jogo abre.',
+      'Podes escrever, mudar ou apagar a nota na página do jogo. Ela passa entre o teu PC e a tua Steam Deck, se os tiveres ligados, e os teus amigos não a veem.',
+      'Se não quiseres a pergunta, desliga-a nas Definições, em "Perguntar onde fiquei ao fechar um jogo". As notas que já escreveste ficam guardadas.',
+      'O Ourox pode guardar uma cópia do save quando fechas um jogo, e repô-la no separador Saves da página do jogo. Vem desligado: liga-o em Definições › Geral › Saves, onde também escolhes a pasta e o espaço para as cópias.'
+    ]
+  },
+  {
     version: '0.34.0',
     items: [
       'O Big Picture tem três temas novos: Cristal, com cartões altos de vidro, Cinema, com a arte do jogo a encher o ecrã, e Convés, com o jogo escolhido maior e quatro números por baixo. Escolhem-se em Definições › Big Picture, com a cor de que gostares.',

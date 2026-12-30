@@ -1,3 +1,4 @@
+import { NoteLine } from '../components/GameNote'
 import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import type { ElsewhereView, GameCard } from '../../../shared/api'
 import type { PalcoKey } from '../../../shared/appStyle'
@@ -100,6 +101,7 @@ export function PalcoBpHome({ kind, h, items, at, on, item, elsewhere, empty }: 
             <span>{[away, g.hoursPlayed > 0 ? fmtHours(g.hoursPlayed) : 'Por jogar', g.achievementsTotal > 0 ? `${g.achievementsUnlocked} de ${g.achievementsTotal} conquistas` : null, g.lastPlayedAt === null ? null : fmtAgo(g.lastPlayedAt)].filter(Boolean).join(' · ')}</span>
           </div>
         )}
+        {items.length > 0 && <NoteLine gameId={g?.id ?? null} size="calc(18px*var(--bp-t,1))" lines={1} />}
         {items.length > 0 && (
           <Row kind={kind} app={false} items={items} at={at} width={stageWidth(h)} item={(i) => {
             const { ref: _ref, ...p } = item(i)
@@ -198,6 +200,7 @@ export function PalcoBpGame({ kind, h, card, id, btn, onBtn, onPress, pointer, l
         <div className="pc-dentro">
           <Logo g={g} />
           {about && <p>{about}</p>}
+          <NoteLine gameId={g.id} size="calc(18px*var(--bp-t,1))" />
           <div className="pc-linha">
             {[actionLabel(g), 'Voltar'].map((label, i) => (
               <button key={i} type="button" className={i === 0 ? 'pc-go' : 'pc-sec'} data-foco={btn === i ? '' : undefined} onMouseEnter={() => { if (pointer) onBtn(i) }} onClick={() => onPress(i)}>{label}</button>

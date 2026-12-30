@@ -4,6 +4,7 @@ import type { AchievementView, GameView, Platform } from '../../../shared/api'
 import { AchievementRow } from '../components/AchievementRow'
 import { AboutTab, GalleryTab, RequirementsTab } from '../components/GameDetails'
 import { BuyTab } from '../components/BuyTab'
+import { SavesTab } from '../components/SavesTab'
 import { IconBack } from '../components/Icons'
 import { PlayButton } from '../components/PlayButton'
 import { useGrowing } from '../components/growing'
@@ -12,6 +13,7 @@ import { NativeOptions } from '../components/NativeOptions'
 import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { PlatformLabel, emulationText } from '../components/PlatformLabel'
+import { NotePanel } from '../components/GameNote'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
@@ -26,7 +28,7 @@ import { PLATFORM_NAMES, solidFor, useTheme } from '../theme'
 
 type Filter = 'todas' | 'desbloqueadas' | 'por-fazer'
 const FILTERS: { value: Filter; label: string }[] = [{ value: 'todas', label: 'Todas' }, { value: 'desbloqueadas', label: 'Desbloqueadas' }, { value: 'por-fazer', label: 'Por fazer' }]
-type Tab = 'conquistas' | 'acerca' | 'galeria' | 'requisitos' | 'comprar'
+type Tab = 'conquistas' | 'saves' | 'acerca' | 'galeria' | 'requisitos' | 'comprar'
 
 const steamImg = (appId: number, file: string): string =>
   `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -115,13 +117,18 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
   const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id], `details:${id}`, GENERAL_ONLY)
   const details = store.data?.d ?? null
+  const saves = useData((a) => a.getSaves(id), [id], `saves:${id}`, GENERAL_ONLY)
+  const hasSaves = !!saves.data?.on && saves.data.status !== 'sem-suporte'
   useEffect(() => setTab('conquistas'), [id])
+  // desligado nas Definições com o separador aberto
+  useEffect(() => { if (saves.data && !hasSaves) setTab((v) => (v === 'saves' ? 'conquistas' : v)) }, [saves.data, hasSaves])
   const launch = useLauncher()
   useAmbientArt(game ? (game.steamAppId !== null ? steamImg(game.steamAppId, 'header.jpg') : game.coverUrl) : null)
 
   if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
   if (!game) return <Screen>{null}</Screen>
 
+  const storeTab = tab === 'acerca' || tab === 'galeria' || tab === 'requisitos'
   const keep = (unlocked: boolean): boolean => filter === 'todas' || (filter === 'desbloqueadas') === unlocked
   const official = game.official.filter((a) => keep(a.unlockedAt !== null))
   const xp = [...game.official, ...game.app].reduce((n, a) => n + (a.unlockedAt !== null ? a.xp : 0), 0)
@@ -221,6 +228,8 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
       {game.native && showOptions && <NativeOptions game={game} onRemoved={onBack} />}
       {!game.native && game.emulation && showOptions && <EmulationOptions game={game} />}
 
+      <NotePanel key={game.id} gameId={game.id} />
+
       {palco ? <div className={`pc pc-${palco}`} style={palcoVars(palco, optsOf(style)[0])}><Numbers g={game} official={game.official} /></div> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />
         <StatTile label="Última sessão" value={game.lastPlayedAt === null ? 'Nunca' : capitalize(fmtDay(game.lastPlayedAt))} />
@@ -235,13 +244,15 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
           { value: 'acerca', label: 'Acerca de' },
           { value: 'galeria', label: details ? `Galeria (${details.movies.length + details.screenshots.length})` : 'Galeria' },
           { value: 'requisitos', label: 'Requisitos' },
+          ...(hasSaves ? [{ value: 'saves' as const, label: 'Saves' }] : []),
           { value: 'comprar', label: 'Comprar' }
         ]}
       />
 
+      {tab === 'saves' && saves.data && <SavesTab gameId={game.id} view={saves.data} reload={saves.reload} />}
       {tab === 'comprar' && <BuyTab gameId={game.id} onOpenSettings={onOpenSettings} />}
-      {tab !== 'conquistas' && tab !== 'comprar' && store.data === null && !store.error && <Panel><Empty>A carregar a página da loja…</Empty></Panel>}
-      {tab !== 'conquistas' && tab !== 'comprar' && store.data === null && store.error && <Panel><Empty>Não foi possível ler a página da loja. Tenta mais tarde.</Empty></Panel>}
+      {storeTab && store.data === null && !store.error && <Panel><Empty>A carregar a página da loja…</Empty></Panel>}
+      {storeTab && store.data === null && store.error && <Panel><Empty>Não foi possível ler a página da loja. Tenta mais tarde.</Empty></Panel>}
       {tab === 'acerca' && store.data !== null && <AboutTab details={details} />}
       {tab === 'galeria' && store.data !== null && <GalleryTab details={details} />}
       {tab === 'requisitos' && store.data !== null && <RequirementsTab details={details} />}

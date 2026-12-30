@@ -4,6 +4,7 @@ import type { ElsewhereView, GameCard, ProfileView } from '../../../shared/api'
 import type { ConsoleKey, MenuKey } from '../../../shared/appStyle'
 import { useAmbientArt } from '../ambient'
 import { useMotion } from '../components/Cosmetics'
+import { NoteLine } from '../components/GameNote'
 import { PlayButton } from '../components/PlayButton'
 import { ProgressBar } from '../components/ProgressBar'
 import { Cover } from '../components/GameArt'
@@ -101,7 +102,7 @@ function Torres(p: Part): JSX.Element {
         <LiveCanvas draw={front} />
       </div>
       <div className="cs-pe">
-        <div key={g.id} className="cs-desliza" style={{ '--dir': from.dir } as CSSProperties}><h2>{g.name}</h2><p>{gameLine(g, p.elsewhere)}</p></div>
+        <div key={g.id} className="cs-desliza" style={{ '--dir': from.dir } as CSSProperties}><h2>{g.name}</h2><p>{gameLine(g, p.elsewhere)}</p><NoteLine gameId={g.id} lines={1} style={{ marginTop: 6 }} /></div>
         {n > 1 && <button type="button" className="cs-det" onClick={() => p.onCur((at + 1) % n)}>Trocar o disco</button>}
         <Actions {...p} />
       </div>
@@ -127,6 +128,7 @@ function Onda(p: Part): JSX.Element {
         <div className="cs-grande-img" key={g.id} data-game-art={g.id} style={{ background: solidFor(g.id) }}>{big && <Picture src={big} />}<Sharper appId={g.steamAppId} kind="hero" /></div>
         <h2>{g.name}</h2>
         {pct !== null && <div className="cs-pct"><ProgressBar value={g.achievementsUnlocked} max={g.achievementsTotal} /><span>{pct}%</span></div>}
+        <NoteLine gameId={g.id} lines={1} style={{ maxWidth: 620 }} />
         <Actions {...p} />
       </div>
     </>
@@ -152,7 +154,7 @@ function Encaixe(p: Part): JSX.Element {
         ))}
         {onNavigate && <button type="button" className="todos" onClick={() => onNavigate('library')}><i aria-hidden="true" />Todos os jogos</button>}
       </div>
-      <div className="cs-pe"><p>{gameLine(g, p.elsewhere)}</p><Actions {...p} /></div>
+      <div className="cs-pe"><div><p>{gameLine(g, p.elsewhere)}</p><NoteLine gameId={g.id} lines={1} style={{ marginTop: 6 }} /></div><Actions {...p} /></div>
     </>
   )
 }

@@ -84,6 +84,8 @@ import { DeviceService } from './devices/service'
 import { createDeviceClient, withTimeout } from './devices/client'
 import { FRESH_UNLOCK_S } from './devices/merge'
 import { backupDb } from './db/backup'
+import { SaveCopies } from './copies/service'
+import { SaveIndex } from './copies/places'
 import { createMobileClient } from './mobile/client'
 import { buildSnapshot } from './mobile/snapshot'
 import { ambientFromPixels, isArtUrl, type AmbientPalette } from '../shared/ambient'
@@ -102,7 +104,7 @@ import { watchPadCombo } from './deck/pad'
 import { openRootProps, xid } from './deck/x11'
 import { listLinuxProcesses } from './deck/processes'
 import { createLinuxRegistry } from './deck/steamRoot'
-import { createHeroicEpic, createHeroicGog, hasHeroic, hasHeroicFlatpak, linuxStoreTarget } from './deck/heroic'
+import { createHeroicEpic, createHeroicGog, hasHeroic, hasHeroicFlatpak, heroicRoots, linuxStoreTarget } from './deck/heroic'
 import { ensureShortcut } from './deck/shortcut'
 
 // Steam Deck: em Linux há a Steam e, pelo Heroic, a Epic e a GOG; no Modo de Jogo a app abre no Big Picture e o overlay vive
@@ -680,6 +682,41 @@ const recap = new RecapHolder(() => Math.floor(Date.now() / 1000))
 
 /** Recolhas ao fechar um jogo ainda a decorrer (a app não sai antes de acabarem). */
 let pendingCloseSyncs = 0
+let saves: SaveCopies | null = null
+
+/** Cópias dos saves: ao fechar cada jogo, e Repor na página dele. */
+function startSaves(): SaveCopies {
+  const { env } = savesConfig()
+  return new SaveCopies({
+    db,
+    index: () => SaveIndex.read(app.isPackaged ? join(process.resourcesPath, 'lugares.json.gz') : join(process.cwd(), 'build', 'saves', 'lugares.json.gz')),
+    machine: {
+      linux: LINUX,
+      home: LINUX ? homedir() : env.USERPROFILE,
+      documents: app.getPath('documents'),
+      appData: env.APPDATA,
+      localAppData: env.LOCALAPPDATA,
+      programData: env.PROGRAMDATA ?? 'C:\\ProgramData',
+      publicDir: process.env['PUBLIC'] ?? 'C:\\Users\\Public',
+      winDir: LINUX ? '' : process.env['WINDIR'] ?? 'C:\\Windows',
+      steam: async () => {
+        const path = await steamPath(winRegistry).catch(() => null)
+        return path ? { path, steamId: await detectSteamId(nodeFileSystem, path) } : null
+      },
+      ubisoftDir: async () => (await winRegistry.values('HKLM\\SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher').catch(() => ({}) as Record<string, string>)).InstallDir || null,
+      heroicRoots: LINUX ? heroicRoots(homedir()) : []
+    },
+    dataDir: join(app.getPath('userData'), 'saves'),
+    isOpen: async (gameId) => {
+      // o vigia só procura jogos novos de 30 em 30 s: aqui vê-se já
+      await watcher.tick({ scan: true })
+      return watcher.status(gameId) !== null
+    },
+    now: Date.now,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log: console.warn
+  })
+}
 
 function quitIfIdle(): void {
   if (BrowserWindow.getAllWindows().length > 0) return
@@ -712,6 +749,15 @@ function startBackground(): void {
       discordPlaying(gameId)
     },
     onGameClosed: (gameId) => {
+      // à parte da recolha: esperar que o save pare de mudar não atrasa os avisos nem o outro aparelho
+      if (saves) {
+        pendingCloseSyncs++
+        void saves.afterClose(gameId).finally(() => {
+          pendingCloseSyncs--
+          notifyDataChanged()
+          quitIfIdle()
+        })
+      }
       const still = watcher.runningGames().find((id) => id !== gameId)
       discordPlaying(still ?? null)
       pendingCloseSyncs++
@@ -974,10 +1020,14 @@ if (!data) {
       forgetItadKey(store)
       mobile = startMobile(store)
       devices = startDevices(store)
+      saves = startSaves()
+      // saves de uma reposição que ficou a meio: voltam antes de se poder abrir o jogo
+      void saves.recoverAll().catch((e) => console.warn('Saves: não foi possível acabar uma troca interrompida', e))
       registerIpc(
         (handlers = createHandlers((ipcDeps = {
           mobile,
           devices,
+          saves,
           runningGames: () => watcher.runningGames().length,
           db,
           opener,
