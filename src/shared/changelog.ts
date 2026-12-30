@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.34.0',
+    items: [
+      'O Big Picture tem três temas novos: Cristal, com cartões altos de vidro, Cinema, com a arte do jogo a encher o ecrã, e Convés, com o jogo escolhido maior e quatro números por baixo. Escolhem-se em Definições › Big Picture, com a cor de que gostares.',
+      'Os mesmos três temas existem na janela normal, com Início, menu, Biblioteca e página do jogo próprios. Estão em Definições › Aparência.',
+      'O Big Picture usa-se todo com o comando: as novidades, a escolha do emulador, o resumo da sessão e os avisos já respondem aos botões.',
+      'Podes ligar as tuas lojas sem sair do Big Picture. A página da loja abre lá dentro e o comando mexe o cursor. No Windows, para escrever nela ainda precisas do teclado.',
+      'Há uma opção de letra grande no Big Picture, e a barra de cima deixou de se atropelar no ecrã da Steam Deck.',
+      'O overlay segue conquistas: mostra a que está mais perto e a mais fácil, e podes escolher até cinco por jogo com a estrela.'
+    ]
+  },
+  {
     version: '0.33.0',
     items: [
       'Os temas foram refeitos: Néon, BD, Fanzine, Terminal, Torres, Onda, Encaixe, Secretária antiga, Grimório, Novela 98 e Aero. O fundo de vários deles mexe, e para quando abres um jogo.',
