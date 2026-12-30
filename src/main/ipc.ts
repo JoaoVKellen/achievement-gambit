@@ -1,6 +1,7 @@
 import { asLoginFrame, asLoginPad } from './accounts/loginView'
 import type { Db } from './db/database'
 import type { RecapHolder } from './launch/recap'
+import { ASK_NOTE_KEY, readAskNote, readNotes, setNote } from './notes'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
 import { battleNetExe, isEaOfferId, PC_STORES, xboxAppId } from './launch/storeLaunch'
@@ -170,7 +171,7 @@ export interface IpcDeps {
   /** quantos jogos estão abertos (as animações do perfil param) */
   runningGames?(): number
   /** Ourox no telemóvel: telemóveis ligados e envio do resumo */
-  devices?: Pick<DeviceService, 'view' | 'sync' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom' | 'names'>
+  devices?: Pick<DeviceService, 'view' | 'sync' | 'soon' | 'startPairing' | 'cancelPairing' | 'enterCode' | 'confirm' | 'cancelLink' | 'unlink' | 'remove' | 'setSameLook' | 'steamFrom' | 'names'>
   mobile?: Pick<MobileService, 'view' | 'refresh' | 'startPairing' | 'cancelPairing' | 'unlink'>
   /** cópias dos saves */
   saves?: Pick<SaveCopies, 'view' | 'copyNow' | 'restore' | 'chooseFolder' | 'usage' | 'set' | 'setFolder' | 'readyToPlay'>
@@ -1434,10 +1435,30 @@ export function createHandlers(deps: IpcDeps): Handlers {
       deps.activities?.dismiss(requireId(id))
     },
 
-    getSessionRecap: async () => deps.recap?.get() ?? null,
+    async getSessionRecap() {
+      const r = deps.recap?.get() ?? null
+      return r && { ...r, askNote: readAskNote(db) }
+    },
 
     async dismissSessionRecap() {
       deps.recap?.clear()
+    },
+
+    getGameNotes: async () => readNotes(db),
+
+    async setGameNote(gameId, text) {
+      const id = requireId(gameId)
+      if (typeof text !== 'string') throw new Error('Texto inválido')
+      if (!db.prepare('SELECT 1 FROM games WHERE id = ?').get(id)) throw new Error('Esse jogo já não existe')
+      setNote(db, id, text, nowSec())
+      deps.onChanged?.('notas')
+      void deps.devices?.soon().catch((e) => console.warn('Aparelhos: troca falhou', e))
+    },
+
+    async setAskNote(on) {
+      if (typeof on !== 'boolean') throw new Error('Valor inválido')
+      repo.setSyncState(db, ASK_NOTE_KEY, on ? '1' : '0')
+      deps.onChanged?.()
     },
 
     async openGameInApp(gameId) {
@@ -1488,6 +1509,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         steamFamily: familyView(db),
         bigPicture: readBigPicture(db, !!deps.deck),
         closeToTray: readCloseToTray(db),
+        askNote: readAskNote(db),
         openAtLogin: deps.loginItem ? deps.loginItem.get() : null
       }
     },

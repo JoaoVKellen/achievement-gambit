@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS achievement_progress (
   total REAL NOT NULL
 );
 
+-- nota "Onde fiquei" de cada jogo (notes.ts): '' = apagada; own_* = a deste aparelho, se a que vale veio de outro
+CREATE TABLE IF NOT EXISTS game_notes (
+  game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  device TEXT,
+  own_text TEXT,
+  own_at INTEGER
+);
+
 -- conquistas que o jogador segue no overlay
 CREATE TABLE IF NOT EXISTS followed_achievements (
   achievement_id INTEGER PRIMARY KEY REFERENCES achievements(id) ON DELETE CASCADE,

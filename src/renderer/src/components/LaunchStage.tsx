@@ -10,6 +10,7 @@ import { rgb } from '../cenas/cor'
 import { towers } from '../cenas/torres'
 import { STAGE_CSS } from '../consolas/cssPartida'
 import { useSkin } from '../appStyle'
+import { NoteLine } from './GameNote'
 import { Sharper } from './Sharper'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
@@ -87,6 +88,7 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
       <div className="ag-stage-text" style={{ position: 'absolute', left: 'clamp(28px,5vw,96px)', right: 'clamp(28px,5vw,96px)', bottom: 'clamp(32px,8vh,96px)', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span role="status" style={{ fontSize: 16, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{title}</span>
         <span style={{ fontSize: 'clamp(32px,5vw,72px)', lineHeight: 1.05, fontWeight: 700, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{activity.gameName}</span>
+        <NoteLine gameId={gameId} size={20} lines={3} style={{ maxWidth: 760 }} />
         <div className="ag-stage-line" aria-hidden="true" style={{ width: 'min(320px, 60%)', height: 4, borderRadius: 4 }} />
         <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>Esc para voltar ao Ourox. O jogo continua a abrir.</span>
       </div>

@@ -78,7 +78,12 @@ export const PALCO_CSS = `
 .pc-fim .m{max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .pc-av{flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover;background:#3B4458;display:grid!important;place-items:center;font-weight:700;font-size:15px}
 .pc button.pc-sair{height:36px;padding:0 14px;border-radius:18px;background:#0000004d;font-weight:600}
-.pc-cab{padding:20px 16px 12px;font-size:24px;font-weight:600}
+.pc-cab{display:flex;align-items:center;gap:28px;padding:20px 16px 12px}
+.pc-cab h2{flex:none;font-size:24px;font-weight:600}
+.pc :is(.pc-home,.pc-cab)>.ag-nota{padding:7px 14px 8px!important;border-radius:3px 10px 10px 3px;background:var(--pn2)}
+.pc-bp .pc-home>.ag-nota{flex:none;align-self:flex-start;margin:0 30px 18px;max-width:900px!important}
+.pc-bp:is(.pc-prisma,.pc-conves) .pc-home>.ag-nota{margin:0 76px 26px}
+.pc-dentro .ag-nota{margin-bottom:18px;max-width:600px!important}
 .pc-topo{position:absolute;left:28px;right:28px;top:14px;z-index:5;height:44px;display:flex;align-items:center;font-size:${L(18)};text-shadow:0 1px 5px #000a}
 .pc-topo>div{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:12px;white-space:nowrap}
 .pc-topo>div:last-child{justify-content:flex-end}
