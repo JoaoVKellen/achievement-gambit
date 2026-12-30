@@ -2,7 +2,7 @@
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
-import type { AppStyle, MyTheme } from './appStyle'
+import type { AppStyle, ConsoleKey, MyTheme } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
@@ -376,6 +376,8 @@ export interface OverlayView {
   hotkey: string
   /** Steam Deck: os botões do comando que o abrem e fecham ("View + Menu") */
   padCombo?: string
+  /** tema de consola ativo: os painéis do overlay ficam com a forma dele */
+  skin?: ConsoleKey
 }
 
 /**
@@ -675,6 +677,9 @@ export type ToastPayload =
       rarityPct: number | null
       dark: boolean
       test?: boolean
+      /** para os avisos dos temas de consola: o objeto do género e a imagem do jogo */
+      genre?: GenreKey
+      imageUrl?: string
     }
   | { kind: 'summary'; count: number; xp: number; dark: boolean }
   | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }

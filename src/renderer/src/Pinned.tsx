@@ -7,6 +7,7 @@ import { hotkeyLabel } from '../../shared/hotkey'
 import { NEWS_MS, OVERLAY_WIDGETS, WIDGET_LABELS, type OverlayLayout, type OverlayWidgetId } from '../../shared/overlayLayout'
 import { SCENE_PINNED_MS } from '../../shared/sceneLight'
 import { api } from './data'
+import { PANEL_CSS } from './consolas/cssOverlay'
 import { fmtLongDate, fmtNum } from './format'
 import { Avatar } from './look'
 import { SCENE_CSS, useSceneLook } from './sceneLook'
@@ -336,7 +337,7 @@ export function PinnedView(): JSX.Element {
 
   // o vidro segue a luz do jogo; aos fixos basta ler de vez em quando, e logo que algo abre ou chega
   const root = useRef<HTMLDivElement>(null)
-  const { lit } = useSceneLook(root, palette, { enabled: layout.followLight, every: SCENE_PINNED_MS, opacity: layout.opacity, trigger: `${open}|${toast?.at ?? 0}|${chatting}|${showPinned}|${islandNews?.id ?? 0}` })
+  const { lit } = useSceneLook(root, palette, { enabled: layout.followLight && !view?.skin, every: SCENE_PINNED_MS, opacity: layout.opacity, trigger: `${open}|${toast?.at ?? 0}|${chatting}|${showPinned}|${islandNews?.id ?? 0}` })
   // com a luz do jogo, a opacidade escolhida fica no vidro e o texto mantém-se inteiro
   const fade = (id: string): number => (lit(id)['data-lit'] ? 1 : layout.opacity / 100)
 
@@ -374,8 +375,8 @@ export function PinnedView(): JSX.Element {
     </div>
   )
   return (
-    <div ref={root} data-testid="pinned" style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
-      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS + NEWS_CSS}</style>
+    <div ref={root} data-testid="pinned" data-tema={view?.skin} style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
+      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS + NEWS_CSS + PANEL_CSS}</style>
       <div style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {island}
         {/* com uma mensagem à vista, ela ocupa o lugar da pílula do chat */}

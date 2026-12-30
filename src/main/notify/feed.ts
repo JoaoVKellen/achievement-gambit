@@ -1,8 +1,9 @@
 import { isConsole, type ToastShape } from '../../shared/appStyle'
 import type { Db } from '../db/database'
+import { mainGenre } from '../genres'
 import * as repo from '../db/repo'
 import { rarityTier } from '../xp/rules'
-import { TOAST_POSITIONS, type NotificationSettings, type RarityTier, type ToastPayload, type ToastPosition } from '../../shared/api'
+import { TOAST_POSITIONS, type GenreKey, type NotificationSettings, type RarityTier, type ToastPayload, type ToastPosition } from '../../shared/api'
 import { SOUND_CHOICES, type SoundChoice } from '../../shared/sounds'
 
 export interface NewUnlock {
@@ -13,6 +14,8 @@ export interface NewUnlock {
   xp: number
   rarityTier: RarityTier
   rarityPct: number | null
+  genre?: GenreKey
+  imageUrl?: string
 }
 
 /** Desbloqueios mais antigos do que isto não dão pop-up (históricos vindos de uma recolha). */
@@ -30,7 +33,8 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
   const rows = db
     .prepare(
       `SELECT f.id AS feedId, g.name AS gameName, a.name, a.description, a.icon_url AS iconUrl, a.xp,
-              a.rarity_pct AS rarityPct, u.unlocked_at AS unlockedAt
+              a.rarity_pct AS rarityPct, u.unlocked_at AS unlockedAt, g.cover_url AS coverUrl,
+              (SELECT p.platform_game_id FROM game_platforms p WHERE p.game_id = g.id AND p.platform = 'steam' LIMIT 1) AS appId
        FROM unlock_feed f
        JOIN achievements a ON a.id = f.achievement_id
        JOIN games g ON g.id = a.game_id
@@ -46,6 +50,8 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
     xp: number
     rarityPct: number | null
     unlockedAt: number
+    coverUrl: string | null
+    appId: string | null
   }[]
   const top = db.prepare('SELECT MAX(id) AS m FROM unlock_feed').get() as { m: number | null }
   const max = Math.max(last, top.m ?? 0)
@@ -55,6 +61,7 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
   const primed = repo.getSyncState(db, 'notif_primed') === '1'
   if (opts.prime && !primed) repo.setSyncState(db, 'notif_primed', '1')
   if (!primed) return []
+  const genreOf = mainGenre(db)
   return rows
     .filter((r) => r.unlockedAt >= nowSec - MAX_AGE_SEC)
     .map((r) => ({
@@ -64,7 +71,9 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
       iconUrl: r.iconUrl,
       xp: r.xp,
       rarityTier: rarityTier(r.rarityPct),
-      rarityPct: r.rarityPct
+      rarityPct: r.rarityPct,
+      genre: genreOf(r.appId === null ? null : Number(r.appId)),
+      imageUrl: r.appId !== null ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${r.appId}/header.jpg` : r.coverUrl ?? undefined
     }))
 }
 

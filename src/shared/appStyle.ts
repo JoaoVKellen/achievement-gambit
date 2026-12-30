@@ -219,6 +219,12 @@ export function activePalette(a: Appearance): Palette | null {
   return p.mode === a.mode ? p : p.alt?.mode === a.mode ? p.alt : null
 }
 
+/** O arranque a mostrar quando a janela abre; null sem um tema de consola ou com o arranque desligado. */
+export function bootSkin(a: Appearance): ConsoleKey | null {
+  const k = activeSkin(a)
+  return isConsole(k) && styleOf(a).boot ? k : null
+}
+
 /** Os temas de consola trazem o seu aviso, e levam-no ao sair; um aviso escolhido à mão fica. */
 const toastWith = (now: ToastStyle, palette: PaletteKey): ToastStyle => (now === 'ilha' || now === 'tema' ? (isConsole(palette) ? 'tema' : 'ilha') : now)
 

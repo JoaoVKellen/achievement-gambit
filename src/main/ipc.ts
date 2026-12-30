@@ -137,7 +137,7 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
-import { APP_ICONS, activeSkin, checkAppStyle, parseAppStyle, parseMyThemes, type AppStyle, type MyTheme } from '../shared/appStyle'
+import { APP_ICONS, activeSkin, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -873,7 +873,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
-      return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
+      const skin = activeSkin(readAppearance(db))
+      return { ...v, ...(isConsole(skin) ? { skin } : {}), hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
     },
     async setPadCombo(raw) {
       const combo = normalizePadCombo(raw)

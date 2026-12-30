@@ -4,6 +4,10 @@ import { solidFor } from '../theme'
 import { clipFrom, type OriginRect } from '../origin'
 import type { PadEvent } from '../gamepad'
 import { calm } from './motion'
+import { isConsole } from '../../../shared/appStyle'
+import { art as themeArt } from '../consolas/art'
+import { STAGE_CSS } from '../consolas/cssPartida'
+import { useSkin } from '../appStyle'
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
 
@@ -26,9 +30,12 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
   const list = [...(steamAppId !== null ? [steamArt(steamAppId, 'library_hero.jpg'), steamArt(steamAppId, 'header.jpg')] : []), ...(coverUrl ? [coverUrl] : [])]
   const [bad, setBad] = useState(0)
   const art = list[bad] ?? null
+  // nos temas de consola o jogo abre à maneira de cada um; na Onda é a imagem a crescer, como sempre
+  const skin = useSkin()
+  const kind = isConsole(skin) && skin !== 'onda' ? skin : null
 
   useLayoutEffect(() => {
-    if (!origin || calm()) return
+    if (!origin || calm() || (kind && kind !== 'canais')) return
     box.current?.animate?.(
       [{ clipPath: clipFrom(origin) }, { clipPath: 'inset(0% 0% 0% 0% round 0px)' }],
       { duration: 420, easing: 'cubic-bezier(.22,.8,.24,1)' }
@@ -62,11 +69,14 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
   return (
     <div
       ref={box} role="dialog" aria-modal="true" aria-label={`${title} ${activity.gameName}`} data-testid="launch-stage" onClick={onClose}
-      className={`ag-stage${origin ? '' : ' ag-stage-fade'}${leaving ? ' ag-stage-out' : ''}`}
+      className={`ag-stage${kind ? ` st-${kind}` : ''}${origin && (!kind || kind === 'canais') ? '' : ' ag-stage-fade'}${leaving ? ' ag-stage-out' : ''}`}
       style={{ position: 'fixed', inset: 0, zIndex: 90, overflow: 'hidden', background: solidFor(gameId), color: '#FFFFFF', cursor: 'default' }}
     >
-      {art && <img key={art} src={art} alt="" onError={() => setBad((n) => n + 1)} className="ag-stage-art" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0.15) 100%)' }} />
+      {kind && <style>{STAGE_CSS}</style>}
+      {kind === 'torres' && <div className="st-cidade" aria-hidden="true" style={{ backgroundImage: `url("${themeArt('fd-torres')}")` }} />}
+      {art && kind === 'encaixe' && <img src={art} alt="" className="st-desfocado" />}
+      {art && <img key={art} src={art} alt="" onError={() => setBad((n) => n + 1)} className={kind ? 'st-arte' : 'ag-stage-art'} style={kind ? undefined : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      {(!kind || kind === 'canais') && <div aria-hidden="true" className="st-veu" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(8,9,12,0.88) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0.15) 100%)' }} />}
       <div className="ag-stage-text" style={{ position: 'absolute', left: 'clamp(28px,5vw,96px)', right: 'clamp(28px,5vw,96px)', bottom: 'clamp(32px,8vh,96px)', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span role="status" style={{ fontSize: 16, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{title}</span>
         <span style={{ fontSize: 'clamp(32px,5vw,72px)', lineHeight: 1.05, fontWeight: 700, letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>{activity.gameName}</span>

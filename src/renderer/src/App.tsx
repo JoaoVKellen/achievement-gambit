@@ -31,6 +31,7 @@ import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
 import { stagePad } from './components/LaunchStage'
+import { Boot, bootOf, bootPad } from './consolas/Boot'
 import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
 import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
@@ -59,6 +60,8 @@ export function App(): JSX.Element {
   const scrollMemo = useRef<Partial<Record<ScreenName, number>>>({})
   const restoreTo = useRef<number | null>(null)
   const [override, setOverride] = useState<Appearance | null>(null)
+  /** o arranque do tema, por cima de tudo enquanto a app lê os dados */
+  const [boot, setBoot] = useState(() => bootOf(window.location.search))
 
   const settings = useData((a) => a.getSettings(), [], 'settings')
   const profile = useData((a) => a.getProfile(), [], 'profile')
@@ -128,6 +131,7 @@ export function App(): JSX.Element {
     // "Agora não" vale até o comando ser desligado
     onDisconnect: () => { asked.current = false; setPrompt(null) },
     onAction: (a) => {
+      if (bootPad.current) { bootPad.current(); return }
       if (stagePad.current) { stagePad.current(a); return }
       const st = bpRef.current
       if (st.bigPicture) { bpAction.current?.(a); return }
@@ -337,6 +341,7 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
+        {boot && <Boot kind={boot} name={profile.data?.name ?? null} onDone={() => setBoot(null)} />}
       </div>
       </PlatformLabelContext.Provider>
     </LookProvider>

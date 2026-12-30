@@ -8,7 +8,11 @@ import { Slider, canMove, useFade } from '../components/motion'
 import { clipFrom, type OriginRect } from '../origin'
 import { actionLabel, mainPlatform, useLauncherOptional } from '../launch'
 import { Cover, Eq, useMedia } from '../components/MusicIsland'
-import { PLATFORM_NAMES, RARITY, solidFor } from '../theme'
+import { PLATFORM_NAMES, RARITY, solidFor, useTheme } from '../theme'
+import { useAppStyle, useSkin } from '../appStyle'
+import { isConsole } from '../../../shared/appStyle'
+import { Backdrop as ThemeBackdrop } from '../components/Backdrop'
+import { ConsoleHome } from '../consolas/ConsoleHome'
 import { withElsewhere } from '../elsewhere'
 import type { PadEvent } from '../gamepad'
 import { BpProfileEditor } from './BpProfileEditor'
@@ -36,6 +40,10 @@ const BP_WAIT_MS = 120
 export const BP_IN_MS = 640
 export const BP_OUT_MS = 300
 const ACH_COLS = 3
+/** faixa dos separadores, faixa da legenda e escala do Início dos temas de consola (feito para uma janela de 1280) */
+const BP_TOP = 136
+const BP_FOOT = 96
+const BP_ZOOM = 1.45
 
 const steamArt = (appId: number, file: string): string => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${file}`
 const heroArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | null => (g.steamAppId !== null ? steamArt(g.steamAppId, 'library_hero.jpg') : g.coverUrl)
@@ -246,7 +254,14 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
   // no Perfil o primeiro lugar é o botão de editar e os outros são a vitrine
   const counts = [recent.length, libList.length, unlocks.length, showcase.length + 1, settingRows.length]
-  const cols = [Math.max(1, recent.length), LIB_COLS, ACH_COLS, Math.max(1, showcase.length), 1]
+  // nos temas de consola o Início daqui é o mesmo da app, com o comando
+  const skin = useSkin()
+  const themed = isConsole(skin) ? skin : null
+  const theme = useTheme()
+  const style = useAppStyle()
+  // cada um arruma os jogos à sua maneira: lista, grelha de quatro ou fila
+  const homeCols = themed === 'onda' ? 1 : themed === 'canais' ? 4 : Math.max(1, recent.length)
+  const cols = [homeCols, LIB_COLS, ACH_COLS, Math.max(1, showcase.length), 1]
   const cur = Math.min(idx[tab], Math.max(0, counts[tab] - 1))
 
   const gameAt = (t: number, i: number): number | null => {
@@ -427,6 +442,8 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
   const bgSrc = bgGame ? heroArt(bgGame) : null
   const sharp = gameId !== null || tab === 0
 
+  const themedHome = themed !== null && gameId === null && tab === 0 && !editing && recent.length > 0
+
   const hero = tab === 0 ? recent[cur] ?? null : recent[0] ?? null
   const profile = home.data?.profile ?? null
   const elsewhere = hero && home.data?.elsewhere?.game.id === hero.id ? home.data.elsewhere : null
@@ -435,7 +452,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
     <div
       ref={root} data-testid="big-picture" className={`${leaving ? 'bp-leaving ' : ''}${solid ? 'bp-solid ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
       onMouseMove={onMouseMove} onContextMenu={(e) => { e.preventDefault(); back() }}
-      style={{ position: 'fixed', inset: 0, background: '#050506', overflow: 'hidden', zIndex: 50, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F3F7' }}
+      style={{ position: 'fixed', inset: 0, background: '#050506', overflow: 'hidden', zIndex: 50, fontFamily: themed ? 'var(--ag-body)' : 'Inter, system-ui, sans-serif', color: '#F2F3F7' }}
     >
       <style>{BP_CSS}</style>
       <div
@@ -446,6 +463,13 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -2 }}>
           <Backdrop src={bgSrc} id={bgGame?.id ?? null} sharp={sharp} />
         </div>
+        {themedHome && <div data-testid="bp-tema" style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate', background: theme.wall, color: theme.text }}>
+          <ThemeBackdrop kind={style.backdrop} skin={themed} />
+          <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: BP_TOP, background: theme.dark ? 'linear-gradient(rgba(4,6,12,.75),transparent)' : '#3B4A55', borderBottom: theme.dark ? undefined : `4px solid ${theme.accentBright}` }} />
+          <div className="bp-inicio" style={{ position: 'absolute', left: 48, right: 48, top: BP_TOP + 16, zoom: BP_ZOOM }}>
+            <ConsoleHome kind={themed} games={recent} elsewhere={home.data?.elsewhere ?? null} cur={cur} onCur={(i) => { setZone('content'); setCur(0, i) }} onOpen={openGame} onPlay={(x) => { if (launcher) void launcher.start(x, x.installed ? 'play' : 'install', mainPlatform(x) ?? undefined) }} height={`${Math.round((h - BP_TOP - 16 - BP_FOOT) / BP_ZOOM)}px`} />
+          </div>
+        </div>}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: gameId !== null ? 'linear-gradient(90deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.7) 40%, rgba(8,9,12,0.1) 75%)' : tab === 0 ? 'linear-gradient(90deg, rgba(8,9,12,0.78) 0%, rgba(8,9,12,0.35) 45%, rgba(8,9,12,0) 70%)' : 'rgba(8,9,12,0.5)' }} />
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, background: 'linear-gradient(0deg, rgba(8,9,12,0.92) 0%, rgba(8,9,12,0.55) 26%, rgba(8,9,12,0) 52%)' }} />
 
@@ -456,7 +480,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
           onExit={exit}
         />
 
-        {gameId === null && tab === 0 && (
+        {gameId === null && tab === 0 && !themedHome && (
           <>
             {hero ? (
               <div style={{ position: 'absolute', left: 96, top: 250, width: 900, display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -599,7 +623,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
 
         {behind && !cc && (
           <button
-            type="button" className="bp-btn bp-glass" onClick={returnToGame}
+            type="button" className={`bp-btn ${themedHome ? 'bp-glass-dark' : 'bp-glass'}`} onClick={returnToGame}
             style={{ position: 'absolute', left: 64, bottom: 28, height: 60, maxWidth: 760, padding: '0 28px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 14, fontSize: 20, fontWeight: 700, color: '#fff', zIndex: 4 }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z" fill="currentColor" /></svg>
@@ -614,7 +638,7 @@ export function BigPicture({ actionRef, padKind, padConnected, switchConfirm, so
         )}
 
         {/* legenda do comando (sem comando ligado, as teclas dele não aparecem) */}
-        {padConnected && <div data-testid="bp-legend" style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: 18, color: '#D5D8E0', zIndex: 4 }}>
+        {padConnected && <div data-testid="bp-legend" style={{ position: 'absolute', right: 64, bottom: 40, display: 'flex', gap: 30, fontSize: 18, color: themedHome ? theme.text : '#D5D8E0', zIndex: 4 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="confirm" />Selecionar</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="back" />Voltar</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><PadGlyph g={g} which="menu" />Centro de controlo</span>
