@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { OverlayView, isOverlay, isViewOnly, overlayMode } from '../../src/renderer/src/Overlay'
 import { discordView, installFakeApi, settings } from './fakeApi'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
-import type { OverlayEvent } from '../../src/shared/api'
+import type { OverlayEvent, TrackerItem, TrackerView } from '../../src/shared/api'
 import { PinnedView } from '../../src/renderer/src/Pinned'
 
 describe('quick overlay', () => {
@@ -27,8 +27,8 @@ describe('quick overlay', () => {
     expect(session.textContent).toContain('2 conquistas')
     expect(session.textContent).toContain('+150 XP')
     expect(session.textContent).toContain('Dark Souls')
-    expect((await screen.findByRole('region', { name: 'Próxima conquista' })).textContent).toContain('Lenda nórdica')
-    expect((await screen.findByRole('region', { name: 'Próxima conquista' })).textContent).toContain('12 de 40 feitas')
+    expect((await screen.findByRole('region', { name: 'Conquistas' })).textContent).toContain('Lenda nórdica')
+    expect((await screen.findByRole('region', { name: 'Conquistas' })).textContent).toContain('12 de 40')
     expect(await screen.findByRole('group', { name: 'Música: Midnight Drive, Neon Coast' })).toBeTruthy()
     // chat do Discord: amigos online para escolher e a caixa de escrever
     const chat = await screen.findByRole('region', { name: 'Chat do Discord' })
@@ -56,7 +56,7 @@ describe('quick overlay', () => {
     const slot = (await screen.findByRole('region', { name: 'Esta sessão' })).closest('[data-widget]') as HTMLElement
     expect(slot.style.left).toContain('12%')
     expect(slot.style.top).toContain('30%')
-    expect(screen.queryByRole('region', { name: 'Próxima conquista' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Conquistas' })).toBeNull()
   })
 
   it('a ilha abre ao passar o rato, fecha quando o rato sai e controla a música', async () => {
@@ -79,10 +79,10 @@ describe('quick overlay', () => {
   })
 
   it('próxima conquista: sem lista não diz que já tens todas', async () => {
-    const base = { game: { id: 1, name: 'Child of Light', steamAppId: null, coverUrl: null }, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, hotkey: 'Ctrl+Shift+G' }
+    const base = { game: { id: 1, name: 'Child of Light', steamAppId: null, coverUrl: null }, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, tracker: { followed: [], suggestions: [], staleAt: null }, hotkey: 'Ctrl+Shift+G' }
     installFakeApi({ getOverlay: async () => ({ ...base, achievements: { total: 0, unlocked: 0 } }) })
     const { unmount } = render(<OverlayView />)
-    const next = await screen.findByRole('region', { name: 'Próxima conquista' })
+    const next = await screen.findByRole('region', { name: 'Conquistas' })
     await screen.findByText('Ainda não há lista de conquistas para este jogo.')
     expect(next.textContent).not.toContain('Já tens')
     expect(screen.getByRole('region', { name: 'Esta sessão' }).textContent).toContain('A mostrar o último que jogaste')
@@ -106,7 +106,7 @@ describe('quick overlay', () => {
   it('sem nada a tocar e sem jogo aberto', async () => {
     const api = installFakeApi({
       getMedia: async () => null,
-      getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' })
+      getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, tracker: { followed: [], suggestions: [], staleAt: null }, achievements: { total: 0, unlocked: 0 }, hotkey: 'Ctrl+Shift+G' })
     })
     render(<OverlayView />)
     // sem música: só a nota; ao passar o rato convida a pôr música e clicar abre o Spotify
@@ -153,7 +153,7 @@ describe('atalho do quick overlay em Definições', () => {
   })
 
   it('o overlay mostra o atalho escolhido', async () => {
-    installFakeApi({ getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: 'Alt+O' }) })
+    installFakeApi({ getOverlay: async () => ({ game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, tracker: { followed: [], suggestions: [], staleAt: null }, achievements: { total: 0, unlocked: 0 }, hotkey: 'Alt+O' }) })
     render(<OverlayView />)
     expect(await screen.findByRole('button', { name: 'Fechar · Alt+O' })).toBeTruthy()
   })
@@ -689,5 +689,89 @@ describe('ilha no jogo', () => {
     expect(screen.queryByRole('region', { name: 'Amigos online' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Arrumar widgets' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Abrir no Ourox' })).toBeNull()
+  })
+})
+
+const item = (o: Partial<TrackerItem> & { id: number; name: string }): TrackerItem => ({ description: null, iconUrl: null, rarityPct: null, progress: null, hidden: false, followed: false, ...o })
+const LIST = [
+  item({ id: 1, name: 'Descanso', rarityPct: 64, progress: { current: 2, total: 4 }, followed: true }),
+  item({ id: 2, name: 'Livros', rarityPct: 38, progress: { current: 15, total: 100 } }),
+  item({ id: 3, name: 'O traidor', description: 'Segredo do fim', rarityPct: 12, hidden: true })
+]
+const baseOverlay = installFakeApi().getOverlay
+const withTracker = (tracker: Partial<TrackerView>) => ({
+  getOverlay: async () => ({ ...(await baseOverlay()), tracker: { followed: [], suggestions: [], staleAt: null, ...tracker } }),
+  getTrackerList: async () => LIST
+})
+
+describe('overlay: seguidor de conquistas', () => {
+  it('diz porque sugere e mostra o progresso das seguidas', async () => {
+    installFakeApi(withTracker({ followed: [LIST[0]], suggestions: [{ why: 'perto', item: LIST[1] }] }))
+    render(<OverlayView />)
+    const w = await screen.findByRole('region', { name: 'Conquistas' })
+    await waitFor(() => expect(w.textContent).toContain('Mais perto: 15% feita'))
+    expect(within(w).getByRole('progressbar', { name: 'Descanso' }).getAttribute('aria-valuenow')).toBe('2')
+    expect(within(w).getByRole('button', { name: 'Deixar de seguir Descanso' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('a lista tapa as escondidas, também na procura, e a estrela segue', async () => {
+    const api = installFakeApi({ ...withTracker({}), setFollowed: vi.fn(async () => ({ ok: false as const, error: 'limite' as const })) })
+    render(<OverlayView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Escolher entre as 28 que faltam' }))
+    const list = await screen.findByRole('group', { name: 'Conquistas que faltam' })
+    await within(list).findByText('Livros')
+    expect(list.textContent).toContain('Conquista escondida')
+    expect(list.textContent).not.toContain('O traidor')
+    const search = screen.getByRole('textbox', { name: 'Procurar conquista' })
+    fireEvent.change(search, { target: { value: 'traidor' } })
+    expect(screen.getByText('Nenhuma conquista com esse nome.')).toBeTruthy()
+    fireEvent.change(search, { target: { value: '' } })
+    fireEvent.click(within(list).getByRole('button', { name: 'Mostrar (pode ter spoilers)' }))
+    expect(list.textContent).toContain('O traidor')
+    fireEvent.click(within(list).getByRole('button', { name: 'Seguir Livros' }))
+    expect(api.setFollowed).toHaveBeenCalledWith(2, true)
+    expect((await screen.findByText(/Já segues 5 neste jogo/))).toBeTruthy()
+  })
+
+  it('"Fixar no jogo" guarda a escolha', async () => {
+    const api = installFakeApi()
+    render(<OverlayView />)
+    const pin = await screen.findByRole('button', { name: /Fix(o|ar) no jogo/ })
+    const was = pin.getAttribute('aria-pressed') === 'true'
+    fireEvent.click(pin)
+    await waitFor(() => expect(api.setOverlayLayout).toHaveBeenCalledWith(expect.objectContaining({ widgets: expect.objectContaining({ conquista: expect.objectContaining({ pinned: !was }) }) })))
+  })
+
+  it('na Steam Deck só se vê: sem estrelas, sem lista, sem fixar', async () => {
+    installFakeApi(withTracker({ followed: [LIST[0]] }))
+    render(<OverlayView viewOnly />)
+    const w = await screen.findByRole('region', { name: 'Conquistas' })
+    await waitFor(() => expect(w.textContent).toContain('Descanso'))
+    expect(within(w).queryAllByRole('button')).toEqual([])
+  })
+
+  const pinnedLayout = (trackerLines: boolean): OverlayLayout => {
+    const l = defaultOverlayLayout()
+    return { ...l, trackerLines, widgets: { ...l.widgets, conquista: { ...l.widgets.conquista, pinned: true } } }
+  }
+  it('fixo: 3 linhas e "e mais N"; encolhido fica uma bolha', async () => {
+    const followed = [1, 2, 3, 4].map((n) => item({ id: n, name: `C${n}`, followed: true, progress: { current: n, total: 9 } }))
+    installFakeApi({ ...withTracker({ followed }), getOverlayLayout: async () => pinnedLayout(true) })
+    const { unmount } = render(<PinnedView />)
+    const lines = await screen.findByRole('group', { name: 'Conquistas a seguir' })
+    expect(lines.textContent).toBe('C11 / 9C22 / 9C33 / 9e mais 1')
+    unmount()
+    installFakeApi({ ...withTracker({ followed }), getOverlayLayout: async () => pinnedLayout(false) })
+    render(<PinnedView />)
+    expect((await screen.findByRole('group', { name: 'Conquistas' })).textContent).toBe('1 / 9')
+  })
+
+  it('a ilha diz quando uma seguida avança', async () => {
+    const ev = withEvents()
+    installFakeApi(ev.over)
+    render(<PinnedView />)
+    await screen.findByRole('group', { name: 'Música: Midnight Drive' })
+    ev.emit({ kind: 'progress', name: 'Descanso', iconUrl: null, current: 3, total: 4 })
+    expect(await screen.findByText('3 de 4')).toBeTruthy()
   })
 })

@@ -10,9 +10,10 @@ import { SCENE_CSS, useSceneLook, type LitProps } from './sceneLook'
 import { fmtLongDate } from './format'
 import { Cover, Eq, ISLAND_CSS, IdleIsland, IslandPanel, ON_DARK, useMedia } from './components/MusicIsland'
 import { IslandNewsFace, NEWS_CSS, NEWS_SIZE, islandSide, useIslandNews } from './components/IslandNews'
+import { TRACKER_CSS, TrackerWidget } from './components/TrackerWidget'
 import { PlaylistBrowser, canBrowse, useMusicLibrary } from './components/Playlists'
 import {
-  ChatWidget, FriendsWidget, NextAchievementWidget, SessionWidget, TimeWidget, WIDGET_CSS, rgba, slotStyle,
+  ChatWidget, FriendsWidget, SessionWidget, TimeWidget, WIDGET_CSS, rgba, slotStyle,
   useDiscordChat, useNow, useOverlayData, useOverlayEvents, useOverlayLayout
 } from './components/OverlayWidgets'
 
@@ -106,7 +107,7 @@ function Slot({ id, layout, arranging, onMove, onMoved, delay, lit, children }: 
 
 /** Quick overlay por cima do jogo: cada widget no sítio escolhido, e "Arrumar widgets" para os mudar. */
 export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: { viewOnly?: boolean } = {}): JSX.Element {
-  const { view, vars, palette } = useOverlayData()
+  const { view, vars, palette, reload } = useOverlayData()
   const [layout, setLayout] = useOverlayLayout()
   const chat = useDiscordChat()
   const now = useNow()
@@ -153,6 +154,7 @@ export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: {
     else if (e.kind === 'message') chat.reload()
     else if (e.kind === 'closing') { setOut(true); setOpen(false); setLists(false) }
     else if (e.kind === 'opening') setOut(false)
+    else if (e.kind === 'progress') push(e)
     else if (e.kind === 'news') for (const toast of e.items) push({ kind: 'toast', toast })
   })
 
@@ -193,8 +195,8 @@ export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: {
     </div>
   )
 
-  const music = news && news.kind === 'toast' ? (
-    <div className="ov-w is-box" onClick={stop} style={{ width: NEWS_SIZE.toast.w, height: NEWS_SIZE.toast.h, borderRadius: 28, flex: '0 0 auto' }}>
+  const music = news && (news.kind === 'toast' || news.kind === 'progress') ? (
+    <div className="ov-w is-box" onClick={stop} style={{ width: NEWS_SIZE[news.kind].w, height: NEWS_SIZE[news.kind].h, borderRadius: 28, flex: '0 0 auto' }}>
       <IslandNewsFace news={news} view={view} friend={null} hint="" onDone={done} />
     </div>
   ) : !media ? (
@@ -235,7 +237,15 @@ export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: {
     hora: () => <TimeWidget now={now} date={fmtLongDate(now)} />,
     musica: () => <div style={{ display: 'flex', justifyContent: islandSide(layout.widgets.musica.x) }}>{music}</div>,
     sessao: () => <SessionWidget view={view} now={now} />,
-    conquista: () => <NextAchievementWidget view={view} />,
+    conquista: () => (
+      <TrackerWidget view={view} viewOnly={viewOnly} onChanged={reload} pinned={layout.widgets.conquista.pinned}
+        onPin={(pinned) => {
+          const cur = layoutRef.current
+          const next = { ...cur, widgets: { ...cur.widgets, conquista: { ...cur.widgets.conquista, pinned } } }
+          setLayout(next)
+          save(next)
+        }} />
+    ),
     chat: () => <ChatWidget chat={chat} inputRef={chatInput} />,
     amigos: () => <FriendsWidget chat={chat} onPick={(id) => { chat.pick(id); setChatNow(true); setTimeout(() => chatInput.current?.focus(), 0) }} />
   }
@@ -279,7 +289,7 @@ export function OverlayView({ viewOnly = isViewOnly(window.location.search) }: {
       style={{ ...vars, position: 'fixed', inset: 0, fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}
     >
       <div className="ov-veil" aria-hidden="true" style={{ background: light ? 'transparent' : `radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.42) 100%), linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 55%, ${rgba(palette?.button ?? '#10121A', 0.35)} 100%)` }} />
-      <style>{WIDGET_CSS + SCENE_CSS + CSS + ISLAND_CSS + NEWS_CSS + PANEL_CSS}</style>
+      <style>{WIDGET_CSS + SCENE_CSS + CSS + ISLAND_CSS + NEWS_CSS + PANEL_CSS + TRACKER_CSS}</style>
 
       <div data-testid="overlay-widgets" style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {OVERLAY_WIDGETS.filter(shown).map((id, i) => (

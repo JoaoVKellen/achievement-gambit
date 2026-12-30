@@ -76,7 +76,8 @@ async function syncApp(
             description: s.description || null,
             iconUrl: s.icon || null,
             rarityPct: rarity,
-            xp: xpFor(rarity)
+            xp: xpFor(rarity),
+            hidden: s.hidden
           })
         )
       }

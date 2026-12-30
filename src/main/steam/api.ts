@@ -35,6 +35,8 @@ export interface SchemaAchievement {
   name: string
   description: string
   icon: string
+  /** a Steam esconde-a até ser feita (pode ter spoilers) */
+  hidden?: boolean
 }
 export interface PlayerAchievement {
   apiName: string
@@ -47,6 +49,8 @@ export interface SteamApi {
   schema(appId: number, lang?: string): Promise<SchemaAchievement[]>
   playerAchievements(steamId: string, appId: number): Promise<PlayerAchievement[]>
   globalPercentages(appId: number): Promise<Record<string, number>>
+  /** estatísticas do jogador neste jogo (os valores das barras); null = a Steam não as deu */
+  userStats?(steamId: string, appId: number): Promise<Record<string, number> | null>
   playerSummary(steamId: string): Promise<{ name: string; avatarUrl: string }>
   /** appids da lista de desejos (Descobrir); lista privada dá SteamPrivateProfileError */
   wishlist?(steamId: string): Promise<{ appId: number; addedAt: number }[]>
@@ -131,7 +135,8 @@ export function createSteamApi(key: string, fetchFn: typeof fetch, timeoutMs = 1
         apiName: String(a.name),
         name: String(a.displayName ?? a.name),
         description: String(a.description ?? ''),
-        icon: String(a.icon ?? '')
+        icon: String(a.icon ?? ''),
+        ...(Number(a.hidden) === 1 ? { hidden: true } : {})
       }))
     },
 
@@ -153,6 +158,15 @@ export function createSteamApi(key: string, fetchFn: typeof fetch, timeoutMs = 1
         achieved: Number(a.achieved) === 1,
         unlockTime: Number(a.unlocktime ?? 0)
       }))
+    },
+
+    async userStats(steamId, appId) {
+      // jogo sem estatísticas ou perfil privado: 4xx, que aqui só quer dizer "não há valores"
+      const { status, json } = await call('ISteamUserStats/GetUserStatsForGame/v2/', { steamid: steamId, appid: String(appId) })
+      if (status !== 200 || json === null || !json.playerstats) return null
+      const out: Record<string, number> = {}
+      for (const s of arr(obj(json.playerstats).stats)) if (typeof s.value === 'number') out[String(s.name)] = s.value
+      return out
     },
 
     async globalPercentages(appId) {

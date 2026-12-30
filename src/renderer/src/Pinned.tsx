@@ -14,6 +14,7 @@ import { SCENE_CSS, useSceneLook } from './sceneLook'
 import { IconChat, IconTrophy } from './components/Icons'
 import { IslandNewsFace, NEWS_CSS, NEWS_SIZE, islandSide, useIslandNews } from './components/IslandNews'
 import { Cover, Eq, ISLAND_CSS, IslandPanel, NoteIcon, useMedia } from './components/MusicIsland'
+import { Progress, TRACKER_CSS, TrackerLines, pinnedItems, trackerValue } from './components/TrackerWidget'
 import {
   ChatWidget, LABEL, Pill, WIDGET_CSS, clock, duration, slotStyle, useDiscordChat, useNow, useOverlayData, useOverlayEvents, useOverlayLayout
 } from './components/OverlayWidgets'
@@ -117,6 +118,9 @@ export function PinnedView(): JSX.Element {
       if (nextFriend.current) { chat.pick(nextFriend.current); nextFriend.current = null }
     } else if (e.kind === 'news') {
       for (const t of e.items) push({ kind: 'toast', toast: t })
+    } else if (e.kind === 'progress') {
+      setNewsUntil(Date.now() + NEWS_MS)
+      if (islandOn.current) push(e)
     } else if (e.kind === 'seen') {
       seen.current.set(e.friendId, (seen.current.get(e.friendId) ?? 0) + 1)
       setUnreadBy((all) => ({ ...all, [e.friendId]: 0 }))
@@ -177,6 +181,8 @@ export function PinnedView(): JSX.Element {
   const friendsOnline = (chat.discord?.status === 'ligado' ? chat.discord.friends : []).filter((f) => f.status !== 'offline')
   const toastFriend = toast ? chat.discord?.friends.find((f) => f.id === toast.friendId) ?? null : null
 
+  const tracked = pinnedItems(view?.tracker)
+
   const pills: Record<OverlayWidgetId, () => ReactNode> = {
     hora: () => (
       <div role="group" aria-label="Hora" style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em', textShadow: 'var(--halo, 0 2px 14px rgba(0,0,0,0.5))' }}>{clock(now)}</div>
@@ -196,13 +202,13 @@ export function PinnedView(): JSX.Element {
         <span style={{ color: 'var(--acc)' }}>+{fmtNum(view.sessionXp)} XP</span>
       </Pill>
     ),
-    conquista: () => view?.next && (
-      <Pill label="Próxima conquista">
+    conquista: () => tracked.length > 0 && (layout.trackerLines ? <TrackerLines items={tracked} /> : (
+      <Pill label="Conquistas">
         <IconTrophy size={16} />
-        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{view.next.name}</span>
-        {view.next.progress && <span style={{ color: 'var(--acc)' }}>{Math.min(100, Math.round((view.next.progress.current / view.next.progress.total) * 100))}%</span>}
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{tracked[0].name}</span>
+        <span style={{ color: 'var(--acc)' }}>{trackerValue(tracked[0])}</span>
       </Pill>
-    ),
+    )),
     chat: () => chat.discord?.status === 'ligado' && (
       <Pill label="Chat do Discord">
         <IconChat size={16} />
@@ -235,12 +241,12 @@ export function PinnedView(): JSX.Element {
         {duration(Math.max(0, Math.floor(now.getTime() / 1000) - view.sessionStartedAt))}
       </div>
     ),
-    conquista: () => view?.next && (
-      <div className="ov-w pn-bub" role="group" aria-label="Próxima conquista">
+    conquista: () => tracked.length > 0 && (layout.trackerLines ? <TrackerLines items={tracked} /> : (
+      <div className="ov-w pn-bub" role="group" aria-label="Conquistas">
         <IconTrophy size={16} />
-        {view.next.progress && <span style={{ color: 'var(--acc)' }}>{Math.round((view.next.progress.current / view.next.progress.total) * 100)}%</span>}
+        <span style={{ color: 'var(--acc)' }}>{trackerValue(tracked[0])}</span>
       </div>
-    ),
+    )),
     chat: () => chat.discord?.status === 'ligado' && (
       <div className="ov-w pn-bub" role="group" aria-label="Chat do Discord">
         <IconChat size={16} />
@@ -290,18 +296,18 @@ export function PinnedView(): JSX.Element {
         </div>
       </div>
     )),
-    conquista: () => card('conquista', view?.next && (
-      <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{view.next.name}</div>
-        {view.next.description && <div style={{ fontSize: 13, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.4 }}>{view.next.description}</div>}
-        {view.next.progress && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-            <div style={{ flex: 1, height: 4, borderRadius: 4, background: 'var(--track, rgba(255,255,255,0.15))' }}>
-              <div style={{ width: `${Math.min(100, (view.next.progress.current / view.next.progress.total) * 100)}%`, height: '100%', borderRadius: 4, background: 'var(--acc)' }} />
-            </div>
-            <span>{fmtNum(view.next.progress.current)} / {fmtNum(view.next.progress.total)}</span>
+    conquista: () => card('conquista', (
+      <div style={{ padding: '4px 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {tracked.map((a) => (
+          <div key={a.id}>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>{a.name}</div>
+            {a.description && <div style={{ fontSize: 12, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.4 }}>{a.description}</div>}
+            {a.progress ? <Progress a={a} /> : a.rarityPct !== null && <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.75))' }}>{trackerValue(a)} dos jogadores têm</div>}
           </div>
-        )}
+        ))}
+        <button type="button" className="ov-btn tk-pill" onClick={() => saveLayout({ ...layout, trackerLines: !layout.trackerLines })} style={{ alignSelf: 'flex-start' }}>
+          {layout.trackerLines ? 'Encolher para uma bolha' : 'Mostrar em linhas'}
+        </button>
       </div>
     )),
     chat: () => card('chat', (
@@ -376,7 +382,7 @@ export function PinnedView(): JSX.Element {
   )
   return (
     <div ref={root} data-testid="pinned" data-tema={view?.skin} style={{ ...vars, position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif', color: '#F2F4F8', userSelect: 'none' }}>
-      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS + NEWS_CSS + PANEL_CSS}</style>
+      <style>{WIDGET_CSS + CSS + ISLAND_CSS + SCENE_CSS + NEWS_CSS + PANEL_CSS + TRACKER_CSS}</style>
       <div style={{ position: 'absolute', inset: 'clamp(20px,4vh,44px) clamp(24px,3.2vw,56px)' }}>
         {island}
         {/* com uma mensagem à vista, ela ocupa o lugar da pílula do chat */}

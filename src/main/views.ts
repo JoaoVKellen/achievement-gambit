@@ -83,14 +83,19 @@ interface AchRow {
   fallback: number
   saveState: string | null
   hardcore: number | null
+  barCurrent: number | null
+  barTotal: number | null
+  followed: number | null
 }
 
 const ACH_SELECT = `SELECT a.id, a.game_id AS gameId, g.name AS gameName, a.origin, a.platform,
     a.api_name AS apiName, a.name, a.description, a.icon_url AS iconUrl, a.rarity_pct AS rarityPct,
     a.xp, a.fallback, a.save_state AS saveState, u.unlocked_at AS unlockedAt, u.progress_current AS progressCurrent,
-    u.progress_total AS progressTotal, u.hardcore
+    u.progress_total AS progressTotal, u.hardcore, p.current AS barCurrent, p.total AS barTotal, f.achievement_id AS followed
   FROM achievements a JOIN games g ON g.id = a.game_id
-  LEFT JOIN unlocks u ON u.achievement_id = a.id`
+  LEFT JOIN unlocks u ON u.achievement_id = a.id
+  LEFT JOIN achievement_progress p ON p.achievement_id = a.id
+  LEFT JOIN followed_achievements f ON f.achievement_id = a.id`
 
 const BULK_AFTER = 8
 
@@ -122,6 +127,8 @@ function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
       } else {
         progress = lockedProgress(r.gameId, r.apiName)
       }
+    } else if (r.unlockedAt === null && r.barCurrent !== null && r.barTotal !== null) {
+      progress = { current: r.barCurrent, total: r.barTotal }
     }
     return {
       id: r.id,
@@ -139,7 +146,8 @@ function makeAchievementMapper(db: Db): (r: AchRow) => AchievementView {
       progress,
       pending: r.fallback === 1 && r.unlockedAt === null,
       saveState: r.saveState === 'confirmed' || r.saveState === 'unverifiable' ? r.saveState : null,
-      ...(r.hardcore === 1 ? { hardcore: true } : {})
+      ...(r.hardcore === 1 ? { hardcore: true } : {}),
+      ...(r.followed !== null && r.unlockedAt === null ? { followed: true } : {})
     }
   }
 }

@@ -37,6 +37,8 @@ export interface AchievementRow {
   xp: number
   /** veio do plano de recurso (lista de outra loja): fica "por confirmar" até desbloquear */
   fallback?: boolean
+  /** a loja esconde-a até ser feita; sem dizer, fica como estava */
+  hidden?: boolean
 }
 
 export interface AchievementWithUnlock extends AchievementRow {
@@ -184,14 +186,15 @@ export function totalSeconds(db: Db, gameId: number): number {
 export function upsertAchievement(db: Db, a: AchievementRow): number {
   db.prepare(
     `INSERT INTO achievements
-       (game_id, origin, platform, api_name, name, description, icon_url, rarity_pct, xp, fallback)
-     VALUES (@gameId, @origin, @platform, @apiName, @name, @description, @iconUrl, @rarityPct, @xp, @fallback)
+       (game_id, origin, platform, api_name, name, description, icon_url, rarity_pct, xp, fallback, hidden)
+     VALUES (@gameId, @origin, @platform, @apiName, @name, @description, @iconUrl, @rarityPct, @xp, @fallback, COALESCE(@hidden, 0))
      ON CONFLICT(game_id, origin, api_name) DO UPDATE SET
        platform=excluded.platform, name=excluded.name, description=excluded.description,
        icon_url=excluded.icon_url, rarity_pct=excluded.rarity_pct, xp=excluded.xp, fallback=excluded.fallback,
+       hidden=COALESCE(@hidden, hidden),
        -- a loja deste aparelho também a tem: deixa de ser só do outro (as da app recalculam-se)
        device = CASE WHEN excluded.origin = 'app' THEN device END`
-  ).run({ ...a, fallback: a.fallback ? 1 : 0 })
+  ).run({ ...a, fallback: a.fallback ? 1 : 0, hidden: a.hidden === undefined ? null : a.hidden ? 1 : 0 })
   const row = db
     .prepare('SELECT id FROM achievements WHERE game_id=? AND origin=? AND api_name=?')
     .get(a.gameId, a.origin, a.apiName) as { id: number }

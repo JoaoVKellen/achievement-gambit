@@ -1,11 +1,12 @@
 import type { Db } from '../db/database'
 import type { OverlayView } from '../../shared/api'
+import { EMPTY_TRACKER, trackerView } from './tracker'
 
 interface GameRow { id: number; name: string; steamAppId: number | null; coverUrl: string | null }
 
 /**
- * Dados do quick overlay: o jogo aberto (ou o último jogado), o que se ganhou nesta sessão e a
- * conquista que falta mais fácil (o atalho é preenchido pela ipc). `runningIds`: jogos com sessão
+ * Dados do quick overlay: o jogo aberto (ou o último jogado), o que se ganhou nesta sessão e as
+ * conquistas a seguir (o atalho é preenchido pela ipc). `runningIds`: jogos com sessão
  * aberta segundo o vigia de processos (lançados pelo Ourox ou encontrados abertos).
  */
 export function overlayView(db: Db, runningIds: number[]): OverlayView {
@@ -17,7 +18,7 @@ export function overlayView(db: Db, runningIds: number[]): OverlayView {
   const gameId = live?.gameId ?? (db.prepare(
     `SELECT game_id AS gameId FROM sessions ORDER BY COALESCE(ended_at, started_at) DESC LIMIT 1`
   ).get() as { gameId: number } | undefined)?.gameId ?? null
-  const empty: OverlayView = { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
+  const empty: OverlayView = { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, tracker: EMPTY_TRACKER, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
   if (gameId === null) return empty
   const game = gameRow(db, gameId)
   if (!game) return empty
@@ -32,27 +33,13 @@ export function overlayView(db: Db, runningIds: number[]): OverlayView {
     sessionXp = r.xp
   }
 
-  const locked = db.prepare(
-    `SELECT a.name, a.description, a.icon_url AS iconUrl, a.rarity_pct AS rarityPct,
-            u.progress_current AS cur, u.progress_total AS tot
-     FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
-     WHERE a.game_id = ? AND a.origin <> 'app' AND u.unlocked_at IS NULL`
-  ).all(gameId) as { name: string; description: string | null; iconUrl: string | null; rarityPct: number | null; cur: number | null; tot: number | null }[]
-  const withProgress = locked.filter((a) => a.tot && a.tot > 0 && a.cur !== null && a.cur < a.tot)
-  const pick = withProgress.length
-    ? withProgress.sort((x, y) => (y.cur! / y.tot!) - (x.cur! / x.tot!))[0]
-    : locked.sort((x, y) => (y.rarityPct ?? -1) - (x.rarityPct ?? -1))[0]
-  const next = pick
-    ? { name: pick.name, description: pick.description, iconUrl: pick.iconUrl, rarityPct: pick.rarityPct, progress: pick.tot && pick.cur !== null ? { current: pick.cur, total: pick.tot } : null }
-    : null
-
   const counts = db.prepare(
     `SELECT COUNT(*) AS total, COUNT(u.achievement_id) AS unlocked
      FROM achievements a LEFT JOIN unlocks u ON u.achievement_id = a.id
      WHERE a.game_id = ? AND a.origin <> 'app'`
   ).get(gameId) as { total: number; unlocked: number }
 
-  return { game, running: !!live, sessionStartedAt: live?.startedAt ?? null, sessionUnlocks, sessionXp, next, achievements: counts, hotkey: '' }
+  return { game, running: !!live, sessionStartedAt: live?.startedAt ?? null, sessionUnlocks, sessionXp, tracker: trackerView(db, gameId), achievements: counts, hotkey: '' }
 }
 
 function gameRow(db: Db, id: number): GameRow | null {

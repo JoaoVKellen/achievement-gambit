@@ -1,4 +1,5 @@
 import type { Db } from './db/database'
+import { progressKey, syncSteamProgress, type ProgressStep } from './steam/progress'
 import * as repo from './db/repo'
 import { findExtraArt } from './library/extraArt'
 import { refreshLibrary } from './library/refresh'
@@ -20,6 +21,8 @@ import { loadUserPacks, mergePacks } from './saves/userPacks'
 export interface SteamAccess {
   api: SteamApi
   steamId: string
+  /** pasta da Steam neste PC (para o progresso das conquistas) */
+  path?: string
 }
 
 export interface CycleDeps {
@@ -89,6 +92,23 @@ function step(deps: CycleDeps): void {
   }
 }
 
+function steamProgress(d: { db: Db; fs: FileSystem; log(m: string): void }, steam: SteamAccess, now: number, gameId: number, appId: number): Promise<ProgressStep[]> {
+  if (!steam.path) return Promise.resolve([])
+  return syncSteamProgress({ ...d, path: steam.path, steamId: steam.steamId, api: steam.api, now }, gameId, appId)
+}
+
+/** quantos jogos recentes recebem a primeira leitura do progresso em cada ciclo */
+const FIRST_PROGRESS = 10
+
+/** Jogos jogados há pouco que ainda não têm o progresso lido (os outros leem-se ao jogar). */
+async function firstProgress(deps: CycleDeps, steam: SteamAccess, now: number): Promise<void> {
+  const recent = deps.db.prepare('SELECT game_id AS id FROM sessions GROUP BY game_id ORDER BY MAX(started_at) DESC LIMIT ?').all(FIRST_PROGRESS) as { id: number }[]
+  for (const { id } of recent) {
+    const appId = repo.steamAppIdOf(deps.db, id)
+    if (appId !== null && repo.getSyncState(deps.db, progressKey(appId)) === null) await steamProgress(deps, steam, now, id, appId)
+  }
+}
+
 /** Refresh da biblioteca + recolha Steam + recálculo. Nunca lança. */
 export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] }> {
   const { db } = deps
@@ -106,6 +126,7 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
     } catch (e) {
       deps.log(`Recolha Steam falhou: ${String(e)}`)
     }
+    await firstProgress(deps, deps.steam, nowSec)
   } else {
     repo.setSyncState(db, 'steam_status', deps.noSteamStatus ?? 'sem-chave')
   }
@@ -163,12 +184,13 @@ export async function runSyncCycle(deps: CycleDeps): Promise<{ errors: string[] 
 export async function syncAfterClose(
   deps: Pick<CycleDeps, 'db' | 'now' | 'steam'> & Partial<Pick<CycleDeps, 'fs' | 'log' | 'saves' | 'retro'>>,
   gameId: number
-): Promise<void> {
+): Promise<ProgressStep[]> {
   const nowSec = Math.floor(deps.now() / 1000)
   const appId = repo.steamAppIdOf(deps.db, gameId)
   if (deps.steam && appId !== null) {
     await syncSteam(deps.db, deps.steam.api, deps.steam.steamId, { appIds: [appId], now: nowSec })
   }
+  const steps = deps.steam && deps.fs && appId !== null ? await steamProgress({ db: deps.db, fs: deps.fs, log: deps.log ?? (() => undefined) }, deps.steam, nowSec, gameId, appId) : []
   // jogo de emulação com conquistas do RetroAchievements: relê as dele
   if (deps.retro) {
     const creds = deps.retro.creds()
@@ -178,4 +200,5 @@ export async function syncAfterClose(
     await confirmBySaves({ db: deps.db, fs: deps.fs, log: deps.log ?? (() => undefined), saves: deps.saves }, nowSec, [gameId])
   }
   recomputeProgress(deps.db, nowSec)
+  return steps
 }

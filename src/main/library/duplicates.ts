@@ -107,6 +107,12 @@ function moveAchievements(db: Db, keep: number, drop: number): Map<number, numbe
   // basta um dos dois ser deste aparelho para o que fica não sair ao desfazer a ligação
   const claim = db.prepare('UPDATE achievements SET device = NULL WHERE (SELECT device FROM achievements WHERE id = ?) IS NULL AND id = ?')
   const replaced = new Map<number, number>()
+  // o que se segue no overlay e o progresso passam para a que fica
+  const carry = (from: number, to: number): void => {
+    for (const table of ['followed_achievements', 'achievement_progress']) {
+      db.prepare(`UPDATE OR IGNORE ${table} SET achievement_id = ? WHERE achievement_id = ?`).run(to, from)
+    }
+  }
   for (const a of read.all(drop) as A[]) {
     const twin = kept.get(`${a.origin}\u0000${a.code}`)
     if (!twin) {
@@ -115,6 +121,7 @@ function moveAchievements(db: Db, keep: number, drop: number): Map<number, numbe
     }
     // a da loja ganha à da lista "por confirmar", com o estado que a loja diz
     if (twin.fallback === 1 && a.fallback === 0) {
+      carry(twin.id, a.id)
       del.run(twin.id)
       move.run(keep, a.id)
       replaced.set(twin.id, a.id)
@@ -124,6 +131,7 @@ function moveAchievements(db: Db, keep: number, drop: number): Map<number, numbe
       mergeUnlock(db, twin.id, a.id)
       claim.run(a.id, twin.id)
     }
+    carry(a.id, twin.id)
     del.run(a.id)
     replaced.set(a.id, twin.id)
   }

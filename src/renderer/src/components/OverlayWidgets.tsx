@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { AmbientPalette, ChatMessage, DiscordView, FriendView, OverlayEvent, OverlayView, SendMessageResult } from '../../../shared/api'
 import { WIDGET_SIZE, defaultOverlayLayout, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
 import { api } from '../data'
-import { fmtNum, fmtPct } from '../format'
+import { fmtNum } from '../format'
 import { Avatar } from '../look'
 import { useSendQueue } from '../sendQueue'
-import { IconChat, IconTrophy } from './Icons'
+import { IconChat } from './Icons'
 
 /** Peças do quick overlay e dos widgets fixos por cima do jogo (proposta v13). */
 
@@ -314,7 +314,7 @@ export function FriendsWidget({ chat, onPick }: { chat: DiscordChat; onPick?: (i
   )
 }
 
-// ---------- sessão, conquista, hora ----------
+// ---------- sessão, hora ----------
 
 export function TimeWidget({ now, date }: { now: Date; date: string }): JSX.Element {
   return (
@@ -342,46 +342,6 @@ export function SessionWidget({ view, now }: { view: OverlayView | null; now: Da
         <div style={{ fontSize: 15, marginTop: 10, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.45 }}>Nenhum jogo aberto.{view?.game ? ' A mostrar o último que jogaste.' : ''}</div>
       )}
       {view?.game && <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.6))', marginTop: 10 }}>{view.game.name}</div>}
-    </section>
-  )
-}
-
-export function NextAchievementWidget({ view }: { view: OverlayView | null }): JSX.Element {
-  const ach = view?.achievements ?? { total: 0, unlocked: 0 }
-  const noNext = !view?.game
-    ? 'Sem jogo para mostrar.'
-    : ach.total === 0
-      ? 'Ainda não há lista de conquistas para este jogo.'
-      : ach.unlocked >= ach.total
-        ? `Já tens as ${fmtNum(ach.total)} conquistas deste jogo.`
-        : `Faltam ${fmtNum(ach.total - ach.unlocked)} conquistas.`
-  const next = view?.next
-  return (
-    <section className="ov-w" aria-label="Próxima conquista" style={BOX}>
-      <div style={LABEL}>Próxima conquista</div>
-      {next ? (
-        <>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 12 }}>
-            {next.iconUrl
-              ? <img src={next.iconUrl} alt="" width={52} height={52} style={{ borderRadius: 14, flex: '0 0 auto' }} />
-              : <div style={{ width: 52, height: 52, borderRadius: 14, background: 'linear-gradient(135deg, var(--btn), var(--cta, var(--acc)))', color: '#FFFFFF', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}><IconTrophy size={24} /></div>}
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 16, fontWeight: 700 }}>{next.name}</div>
-              {next.rarityPct !== null && <div style={{ fontSize: 12, color: 'var(--acc)', fontWeight: 600 }}>{fmtPct(next.rarityPct)} dos jogadores têm</div>}
-              {ach.total > 0 && <div style={{ fontSize: 12, color: 'var(--sub, rgba(255,255,255,0.6))' }}>{fmtNum(ach.unlocked)} de {fmtNum(ach.total)} feitas</div>}
-            </div>
-          </div>
-          {next.progress ? (
-            <div style={{ marginTop: 14, height: 6, borderRadius: 6, background: 'var(--track, rgba(255,255,255,0.15))' }}>
-              <div style={{ width: `${Math.min(100, Math.round((next.progress.current / next.progress.total) * 100))}%`, height: '100%', borderRadius: 6, background: 'var(--acc)' }} />
-            </div>
-          ) : next.description && (
-            <div style={{ fontSize: 13, color: 'var(--sub, rgba(255,255,255,0.75))', marginTop: 12, lineHeight: 1.45 }}>{next.description}</div>
-          )}
-        </>
-      ) : (
-        <div style={{ fontSize: 15, marginTop: 10, color: 'var(--ink, rgba(255,255,255,0.8))', lineHeight: 1.45 }}>{noNext}</div>
-      )}
     </section>
   )
 }

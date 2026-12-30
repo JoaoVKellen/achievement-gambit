@@ -35,7 +35,7 @@ describe('quick overlay: dados da sessão', () => {
     expect(v.sessionStartedAt).toBe(5000)
     expect(v.sessionUnlocks).toBe(2)
     expect(v.sessionXp).toBe(150)
-    expect(v.next?.name).toBe('rara')
+    expect(v.tracker.suggestions[0]?.item.name).toBe('rara')
     expect(v.achievements).toEqual({ total: 4, unlocked: 3 })
     expect(v.hotkey).toBe('')
   })
@@ -44,11 +44,11 @@ describe('quick overlay: dados da sessão', () => {
     repo.startSession(db, gameId, 10)
     repo.upsertAchievement(db, { gameId, origin: 'app', platform: null, apiName: 'app-1h', name: '1 hora', description: null, iconUrl: null, rarityPct: null, xp: 10 })
     let v = overlayView(db, [gameId])
-    expect(v.next).toBeNull()
+    expect(v.tracker.suggestions).toEqual([])
     expect(v.achievements).toEqual({ total: 0, unlocked: 0 })
     repo.unlock(db, ach('fim', 30), 20)
     v = overlayView(db, [gameId])
-    expect(v.next).toBeNull()
+    expect(v.tracker.suggestions).toEqual([])
     expect(v.achievements).toEqual({ total: 1, unlocked: 1 })
   })
 
@@ -56,7 +56,7 @@ describe('quick overlay: dados da sessão', () => {
     ach('dificil', 1.2)
     ach('facil', 63)
     repo.startSession(db, gameId, 10)
-    expect(overlayView(db, [gameId]).next?.name).toBe('facil')
+    expect(overlayView(db, [gameId]).tracker.suggestions[0]?.item.name).toBe('facil')
   })
 
   it('sem jogo aberto mostra o último jogado, sem sessão', () => {

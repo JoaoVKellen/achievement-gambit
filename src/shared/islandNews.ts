@@ -7,19 +7,20 @@ import type { ToastPayload } from './api'
 export type IslandItem =
   | { kind: 'toast'; toast: ToastPayload }
   | { kind: 'message'; friendId: string; text: string }
+  | { kind: 'progress'; name: string; iconUrl: string | null; current: number; total: number }
   | { kind: 'game'; name: string }
   | { kind: 'track' }
 export type IslandNews = IslandItem & { id: number; at: number }
 export interface IslandQueue { current: IslandNews | null; waiting: IslandNews[]; seq: number }
 
 export const EMPTY_QUEUE: IslandQueue = { current: null, waiting: [], seq: 0 }
-export const NEWS_FOR_MS: Record<IslandItem['kind'], number> = { toast: 4500, message: 9000, game: 2500, track: 6000 }
+export const NEWS_FOR_MS: Record<IslandItem['kind'], number> = { toast: 4500, message: 9000, progress: 4000, game: 2500, track: 6000 }
 /** mais conquistas do que isto à espera juntam-se numa só */
 export const MAX_WAITING_UNLOCKS = 3
 /** uma novidade que ficou à espera com a janela escondida deixa de o ser */
 export const NEWS_EXPIRES_MS = 10 * 60_000
 
-const PRIORITY: Record<IslandItem['kind'], number> = { toast: 3, message: 2, game: 1, track: 0 }
+const PRIORITY: Record<IslandItem['kind'], number> = { toast: 3, message: 2, progress: 1, game: 1, track: 0 }
 /** quem perde a vez volta à fila; o nome do jogo e a música nova não */
 const keeps = (n: IslandNews): boolean => n.kind === 'toast' || n.kind === 'message'
 

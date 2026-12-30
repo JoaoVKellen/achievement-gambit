@@ -187,7 +187,7 @@ describe('ilha da barra de título', () => {
     expect(screen.getByTestId('island-session').textContent).toContain('Dark Souls')
   })
   it('sem jogo aberto não há cápsula da sessão', async () => {
-    await app({ getOverlay: async () => ({ game: { id: 1, name: 'X', steamAppId: null, coverUrl: null }, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }) })
+    await app({ getOverlay: async () => ({ game: { id: 1, name: 'X', steamAppId: null, coverUrl: null }, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, tracker: { followed: [], suggestions: [], staleAt: null }, achievements: { total: 0, unlocked: 0 }, hotkey: '' }) })
     expect(screen.queryByTestId('island-session')).toBeNull()
   })
   it('conta uma conquista e fecha ao carregar', async () => {

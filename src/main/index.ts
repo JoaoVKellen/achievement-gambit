@@ -33,6 +33,7 @@ import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
 import { detectGog } from './platform/gog'
 import { nodeFileSystem } from './platform/nodeFileSystem'
+import type { ProgressStep } from './steam/progress'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
@@ -433,7 +434,7 @@ async function resolveSteam(): Promise<SteamResolution> {
     const path = await steamPath(winRegistry)
     const steamId = path ? await detectSteamId(nodeFileSystem, path) : null
     if (!steamId) return { access: null, status: 'sem-conta' }
-    return { access: { api: createSteamApi(key, fetch), steamId }, status: 'sem-conta' }
+    return { access: { api: createSteamApi(key, fetch), steamId, path: path ?? undefined }, status: 'sem-conta' }
   } catch (e) {
     console.warn('Steam: não foi possível preparar a recolha', e)
     return { access: null, status: 'sem-conta' }
@@ -538,6 +539,14 @@ function showUnlocks(items: ToastPayload[]): void {
   // a app está mesmo à frente do jogador: conta-as na ilha dela, sem pop-up por cima (o Big Picture não tem ilha)
   else if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isFullScreen()) mainWindow.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'news', items })
   else toaster.show(items)
+}
+
+/** Uma conquista seguida avançou: a ilha mostra a mais adiantada. Sem ilha à vista, fica só no widget. */
+function showProgress(steps: ProgressStep[]): void {
+  const l = readOverlayLayout(db)
+  const best = [...steps].sort((a, b) => b.current / b.total - a.current / a.total)[0]
+  if (overlay.isOpen()) { if (l.island && l.widgets.musica.overlay) overlay.send({ kind: 'progress', ...best }) }
+  else if (pinned.isVisible()) pinned.send({ kind: 'progress', ...best })
 }
 
 /**
@@ -705,9 +714,12 @@ function startBackground(): void {
       try {
         const steam = (await resolveSteam()).access
         for (const gameId of running) {
-          await syncAfterClose({ db, now: Date.now, steam, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess }, gameId)
+          const steps = await syncAfterClose({ db, now: Date.now, steam, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess }, gameId)
+          if (steps.length > 0) showProgress(steps)
         }
         flushNotifications()
+        // o progresso novo aparece logo no que está à vista
+        if (overlay.isOpen() || pinned.isVisible()) notifyDataChanged()
       } catch (e) {
         console.warn('Recolha durante o jogo falhou', e)
       } finally {
