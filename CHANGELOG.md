@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.34.3
+
+- Na lista de amigos, a tua linha tem agora 12 banners novos, todos a mexer: Tempestade, Vorago, Singularidade, Aurora, Cidade à chuva e outros. O Ouro e as Riscas também passaram a mexer.
+- Podes pôr nessa linha uma imagem ou um GIF teu (960 × 120 px). Se tiver outra medida, arrastas e escolhes a parte que fica, e o Ourox encolhe-a antes de a enviar. Está em Editar perfil, em "Na lista de amigos".
+- "O teu banner" usa agora também a imagem que puseste no teu perfil.
+- Os códigos usam-se também em Definições › Geral, em "Usar um código". Alguns abrem uma cena para o teu cartão de perfil.
+
 ## 0.34.2
 
 - Cada tema tem agora o seu arranque, sempre animado: o Eclipse tapa o sol, o livro do Grimório abre-se, a carta do Tarot vira-se, os canos da Secretária antiga enchem o ecrã, o Cinema conta 3, 2, 1. Também o tema de origem tem um, curto. Seguem a cor e as opções que escolheste, e um clique, uma tecla ou um botão do comando saltam-nos. Desligam-se em Definições › Aparência › Início e Biblioteca.

@@ -5,8 +5,7 @@ import {
   accentPalette, sectionLayout, type ProfileCustom
 } from '../../../shared/profileCustom'
 import {
-  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretKey, tintOf, type ArtColors, type SetLook
-} from '../../../shared/cosmetics'
+  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretKey, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
 import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
 import { EARNED_TAGS, isOpen, type Unlockable } from '../../../shared/profileTags'
 import { sceneSrc } from '../cosmeticArt'
@@ -18,8 +17,9 @@ import { api } from '../data'
 import type { PadEvent } from '../gamepad'
 import { T } from './pieces'
 import { pane, rad } from '../glass'
-import { emblemName, tagName } from '../look'
-import { Banner, bannerImage } from '../screens/Profile'
+import { bannerImage, emblemName, tagName } from '../look'
+import { useBannerStrip } from '../placas/faixa'
+import { Banner } from '../screens/Profile'
 import { ThemeContext, useTheme, withAccent } from '../theme'
 import { BpRows, cycle, onOff, type BpRow } from './BpSettings'
 
@@ -75,6 +75,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
 }): JSX.Element {
   const base = useTheme()
   const [d, setD] = useState<Draft>(() => draftOf(profile, page))
+  useBannerStrip(profile, d.custom)
   const [error, setError] = useState<string | null>(null)
   const [cur, setCur] = useState(0)
   // o que o jogador escreveu ou escolheu no modo normal continua na lista depois de se passar por cima
@@ -82,8 +83,11 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
 
   // os conjuntos que o jogador abriu com um código; escrever o código é no modo normal
   const [secrets, setSecrets] = useState<SecretInfo[]>([])
+  const [scenes, setScenes] = useState<{ key: CardSceneKey; name: string }[]>([])
   useEffect(() => {
     let live = true
+    void api().listCardScenes()
+      .then((list) => { if (live) setScenes([{ key: 'nenhuma', name: 'Nenhuma' }, ...CARD_SCENES.flatMap((s) => list.filter((x) => x.key === s.key).map((x) => ({ key: s.key, name: x.name })))]) }, () => undefined)
     void api().listSecretSets()
       .then((list) => Promise.all(list.filter((s) => s.open).map((s) => api().getSecretSet(s.key, null))))
       .then((got) => { if (live) setSecrets(got.filter((x): x is SecretInfo => x !== null)) }, () => undefined)
@@ -128,7 +132,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   const open = (x: Unlockable): boolean => isOpen(x, profile.level, profile.earnedTags)
   const row = (id: string, title: string, value: string, step: (dir: -1 | 1) => void, more: Partial<BpRow> = {}): BpRow => ({ id, title, value, step, press: () => step(1), ...more })
   /** uma lista de chaves de ProfileCustom; as ainda fechadas não aparecem */
-  const pick = <K extends 'background' | 'frame' | 'bannerFx' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardFx' | 'cardOver' | 'cardShine' | 'cardEntrance'>(
+  const pick = <K extends 'background' | 'frame' | 'bannerFx' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardFx' | 'cardOver' | 'cardScene' | 'cardShine' | 'cardEntrance'>(
     k: K, title: string, list: readonly { key: ProfileCustom[K]; name: string }[], more: Partial<BpRow> = {}
   ): BpRow => row(k, title, nameOf(list, c[k]), (dir) => custom((v) => ({ [k]: cycle(keys(list), v[k], dir) })), more)
   const slide = (k: 'blur' | 'bannerY' | 'bannerDark', title: string, max: number, unit: string): BpRow =>
@@ -180,7 +184,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     ...(c.scene === NO_SCENE ? [] : [row('sceneMoves', 'Banner a mexer', onOff(c.sceneMoves), () => custom((v) => ({ sceneMoves: !v.sceneMoves })))]),
     row('tint', 'Cor da arte', nameOf(TINTS, c.tint), stepTint),
     pick('outline', 'Moldura do perfil', [...OUTLINES, ...secretChoices((x) => (x.set.frame ? x.set.name : null))]),
-    pick('plate', 'Na lista de amigos', PLATES),
+    pick('plate', 'Na lista de amigos', PLATES.filter((x) => x.key !== 'minha' || profile.plateUrl !== null)),
 
     d.banner.kind === 'preset'
       ? row('banner', 'Banner', nameOf(BANNER_PRESETS, d.banner.key), (dir) => {
@@ -209,6 +213,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
       row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { group: 'Etiquetas', help: `Tens ${openTags.length} para escolher.` } : {})),
 
     pick('cardFx', 'O que cai', [...CARD_FX, ...secretChoices((x) => x.set.fx)], { group: 'Cartão', help: 'O cartão que os amigos veem ao passar o rato por ti.' }),
+    ...(scenes.length > 1 ? [pick('cardScene', 'Cena', scenes)] : []),
     pick('cardOver', 'Por cima', CARD_OVER),
     pick('cardShine', 'Brilho', CARD_SHINES),
     pick('cardEntrance', 'Como aparece', CARD_ENTRANCES),

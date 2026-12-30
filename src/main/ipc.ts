@@ -58,7 +58,7 @@ import { isOpen } from '../shared/profileTags'
 import { earnedTags, markTagsSeen } from './xp/tags'
 import { secretKey, secretSet } from '../shared/cosmetics'
 import { checkProfileCustom, cleanSong, parseProfileCustom, secretSetsOf, type ProfileCustom } from '../shared/profileCustom'
-import { MediaError, loadMedia, loadOwnPhoto, saveMedia, saveOwnPhoto } from './profileMedia'
+import { MediaError, loadMedia, loadOwnPhoto, mediaStamp, saveMedia, saveOwnPhoto } from './profileMedia'
 import { PROVIDERS } from './accounts'
 import { loadCredentials } from './accounts/credentials'
 import { accountView, completeLogin, disconnect } from './accounts/sync'
@@ -531,6 +531,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
       steamName: repo.getProfile(db).name,
       custom,
       backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
+      plateUrl: dir ? loadMedia(dir, 'placa') : null,
+      hasStrip: !!dir && mediaStamp(dir, 'faixa') !== '',
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
       title: p.title && !p.titleCustom && !titlesNow().includes(p.title) ? null : p.title,
       availableTitles: [...new Set(titlesNow())],
@@ -1401,6 +1403,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getFriendPage(friendId) {
       return deps.discord && typeof friendId === 'string' ? deps.discord.friendPage(friendId) : null
     },
+    async getFriendPlate(friendId) {
+      return deps.discord && typeof friendId === 'string' ? deps.discord.friendPlate(friendId) : null
+    },
     async setDiscordSettings(settings) {
       if (!settings || typeof settings !== 'object') throw new Error('Definições inválidas')
       if (!deps.discord) return NO_DISCORD.settings
@@ -1411,6 +1416,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     getSecretSet: async (key, owner) => (typeof key === 'string' && secretSet(secretKey(key)) ? deps.discord?.secretSet(key, typeof owner === 'string' ? owner : null) ?? null : null),
     listSecretSets: async () => deps.discord?.secretSets() ?? [],
+    listCardScenes: async () => deps.discord?.cardScenes() ?? [],
+    getCardScene: async (key, owner) => deps.discord?.cardScene(key, typeof owner === 'string' ? owner : null) ?? null,
     async useCode(code) {
       const r = (await deps.discord?.useCode(code)) ?? { ok: false as const, error: 'sem-sessao' as const }
       if (r.ok) deps.onChanged?.()
@@ -1952,8 +1959,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setProfileCustom(c) {
       // o que já lá estava pode ter vindo de outro aparelho, com o código usado lá: não impede de mudar o resto
-      const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(parseProfileCustom(repo.getSyncState(db, 'profile_custom')))]
-      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db), sets)))
+      const before = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+      const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(before)]
+      const scenes = [...(deps.discord?.openScenes() ?? []), before.cardScene]
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db), sets, scenes)))
       deps.onChanged?.()
     },
 
@@ -2039,6 +2048,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
         const custom = profileCustomOf(db)
         const background = file !== null ? 'imagem' : custom.background === 'imagem' ? 'jogo' : custom.background
         repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, background }))
+      }
+      if (kind === 'placa') {
+        const custom = profileCustomOf(db)
+        const plate = file !== null ? 'minha' : custom.plate === 'minha' ? 'nenhuma' : custom.plate
+        repo.setSyncState(db, 'profile_custom', JSON.stringify({ ...custom, plate }))
       }
       deps.onChanged?.()
     },

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { handle, friendKey, type Env } from '../../server/worker'
 import { ExtrasStore, MAX_REACTIONS_HOUR, REACTION_TTL_MS } from '../../server/extras'
 import { createExtrasServer, type ExtrasServer } from '../../src/main/discord/extrasServer'
+import { sha256Hex } from '../../src/shared/mobile/crypto'
 import { memObjects } from './memObject'
 
 const JOAO = '111111111111', PRIMO = '222222222222', OUTRO = '333333333333'
@@ -170,5 +171,88 @@ describe('reações', () => {
     expect(await app.reactions(joao)).toEqual([])
     await box.store.alarm()
     expect(box.data.size).toBe(0)
+  })
+})
+
+describe('cenas do cartão com código', () => {
+  // códigos e ficheiros de brincar: os verdadeiros só existem fora do repositório
+  const LIVRE = 'ABRE-ISTO', MINHA = '1234'
+  const FILES: Record<string, Uint8Array<ArrayBuffer>> = { 'aberta.webm': new Uint8Array([1, 2, 3]), 'minha.webm': new Uint8Array([4, 5]), 'minha-canto.webp': new Uint8Array([6]) }
+  let asked: string[]
+  beforeEach(async () => {
+    asked = []
+    const cenas = [
+      { key: 'tempestade', name: 'Tempestade', hash: await sha256Hex('ABREISTO'), dono: false, partes: { video: 'aberta.webm' } },
+      { key: 'pesca', name: 'Dia de pesca', hash: await sha256Hex('1234'), dono: true, partes: { video: 'minha.webm', canto: 'minha-canto.webp' } }
+    ]
+    env.FICHEIROS = {
+      fetch: async (req) => {
+        const name = new URL(req.url).pathname.replace('/v1/cenas/', '')
+        asked.push(name)
+        if (name === 'cenas.json') return new Response(JSON.stringify(cenas))
+        return FILES[name] ? new Response(FILES[name]) : new Response('', { status: 404 })
+      }
+    }
+  })
+
+  it('o código abre a cena a quem o escreve, e só a essa pessoa', async () => {
+    expect(await app.scenes(primo, null)).toEqual([])
+    expect(await app.scene(primo, 'tempestade', 'video', null)).toBeNull()
+    expect(await app.useCode(primo, LIVRE.toLowerCase())).toEqual({ ok: true, key: 'tempestade', name: 'Tempestade', scene: true })
+    expect(await app.scenes(primo, null)).toEqual([{ key: 'tempestade', name: 'Tempestade' }])
+    expect(await app.scene(primo, 'tempestade', 'video', null)).toEqual(FILES['aberta.webm'])
+    expect(await app.scene(outro, 'tempestade', 'video', null)).toBeNull()
+  })
+
+  it('a cena do dono não abre a mais ninguém, e o erro não o denuncia', async () => {
+    expect(await app.useCode(primo, MINHA)).toEqual({ ok: false, error: 'invalido' })
+    expect(await app.scenes(primo, null)).toEqual([])
+    expect(await app.useCode(joao, MINHA)).toMatchObject({ ok: true, key: 'pesca', scene: true })
+    expect(await app.scene(joao, 'pesca', 'canto', null)).toEqual(FILES['minha-canto.webp'])
+    env.DONO = ''
+    expect(await app.useCode(joao, MINHA)).toEqual({ ok: false, error: 'invalido' })
+  })
+
+  it('um amigo vê a cena no cartão de quem a abriu, sem ficar com ela', async () => {
+    await app.useCode(joao, MINHA)
+    expect(await app.scene(primo, 'pesca', 'video', JOAO)).toBeNull()
+    expect(await app.scenes(primo, JOAO)).toBeNull()
+    await befriend(JOAO, PRIMO)
+    expect(await app.scenes(primo, JOAO)).toEqual([{ key: 'pesca', name: 'Dia de pesca' }])
+    expect(await app.scene(primo, 'pesca', 'video', JOAO)).toEqual(FILES['minha.webm'])
+    expect(await app.scene(primo, 'pesca', 'video', null)).toBeNull()
+    expect(await app.scenes(primo, null)).toEqual([])
+  })
+
+  it('quem adivinha tem as mesmas cinco tentativas por hora', async () => {
+    for (let i = 0; i < 5; i++) expect(await app.useCode(primo, `999${i}`)).toEqual({ ok: false, error: 'invalido' })
+    expect(await app.useCode(primo, LIVRE)).toEqual({ ok: false, error: 'espera' })
+  })
+
+  it('a lista das cenas não se pede nem se inventa de fora', async () => {
+    const send = (path: string, init: RequestInit = {}): Promise<Response> =>
+      handle(new Request(`https://perfis.example${path}`, { ...init, headers: { authorization: 'Bearer token-do-primo-2', 'content-type': 'application/json' } }), env, {
+        now: () => now, fetch: async () => ({ ok: true, status: 200, json: async () => ({ id: PRIMO, username: 'p', global_name: null }) })
+      } as never)
+    expect((await send('/v1/cenas/cenas.json')).status).toBe(404)
+    expect((await send('/v1/cenas/aberta.webm')).status).toBe(404)
+    // um pedido que traz a sua própria lista não abre nada
+    const mine = [{ key: 'pesca', name: 'x', hash: await sha256Hex('XPTO1'), dono: false, partes: {} }]
+    expect((await send('/v1/codigo', { method: 'POST', body: JSON.stringify({ codigo: 'XPTO1', cenas: mine, dono: true }) })).status).toBe(404)
+    expect(await app.scenes(primo, null)).toEqual([])
+    // uma parte que não existe não vai buscar outro ficheiro
+    await app.useCode(primo, LIVRE)
+    asked = []
+    expect((await send('/v1/cena?chave=tempestade&parte=../cenas.json')).status).toBe(404)
+    expect((await send('/v1/cena?chave=tempestade&parte=constructor')).status).toBe(404)
+    expect(asked.filter((x) => x !== 'cenas.json')).toEqual([])
+  })
+
+  it('sem os ficheiros no servidor, os códigos dos conjuntos continuam a servir', async () => {
+    env.FICHEIROS = undefined
+    await app.uploadSet(joao, JSON.stringify(VEU))
+    const code = await app.createCode(joao, 'veu', 1)
+    expect(await app.useCode(primo, code)).toEqual({ ok: true, key: 'veu', name: 'O véu' })
+    expect(await app.scenes(primo, null)).toEqual([])
   })
 })

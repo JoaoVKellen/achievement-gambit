@@ -5,7 +5,7 @@ import { DEFAULT_APPEARANCE } from '../src/renderer/src/theme'
 import { OPT_IN_SECTIONS } from '../src/shared/profileCustom'
 import { openDatabase } from '../src/main/db/database'
 import * as repo from '../src/main/db/repo'
-import { buildFriendPage, profileLookKey } from '../src/main/discord/profilePayload'
+import { buildFriendPage, buildProfilePayload, profileLookKey } from '../src/main/discord/profilePayload'
 
 describe('profileLookKey', () => {
   it('muda com as escolhas do perfil e com as imagens, não com o resto', () => {
@@ -105,13 +105,35 @@ describe('buildFriendPage', () => {
     const db = openDatabase(':memory:')
     repo.setSyncState(db, 'profile_banner', 'file')
     repo.setSyncState(db, 'profile_custom', JSON.stringify({ background: 'imagem' }))
-    const v = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null }
+    const v = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null, placa: 'c'.repeat(32), faixa: 'd'.repeat(32) }
     const p = buildFriendPage(db, Date.now(), () => null, [], (k) => v[k])
     expect(p.images).toEqual({ banner: v.banner, fundo: v.fundo })
     expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))).toEqual(p)
     // um banner predefinido não leva a imagem que ficou guardada
     repo.setSyncState(db, 'profile_banner', 'aurora')
     expect(buildFriendPage(db, Date.now(), () => null, [], (k) => v[k]).images).toEqual({ fundo: v.fundo })
+  })
+
+  it('o banner da lista de amigos leva só a imagem que usa', () => {
+    const db = openDatabase(':memory:')
+    const v = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null, placa: 'c'.repeat(32), faixa: 'd'.repeat(32) }
+    const share = (custom: object, banner: string): { look: unknown; images: unknown } => {
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
+      repo.setSyncState(db, 'profile_banner', banner)
+      return {
+        look: buildProfilePayload(db, Date.now(), (k) => v[k]).look,
+        images: buildFriendPage(db, Date.now(), () => 'data:image/jpeg;base64,BBBB', [], (k) => v[k]).images
+      }
+    }
+    const look = { scene: 'nenhum', shape: 'circulo', tint: 'original' }
+    // a imagem dele
+    expect(share({ plate: 'minha' }, 'aurora')).toEqual({ look: { ...look, plate: 'minha', plateImage: v.placa }, images: { placa: v.placa } })
+    // o banner do perfil: a faixa cortada, um pré-definido ou o do tema
+    expect(share({ plate: 'cena' }, 'file')).toEqual({ look: { ...look, plate: 'cena', plateImage: v.faixa }, images: { faixa: v.faixa } })
+    expect(share({ plate: 'cena' }, 'aurora')).toEqual({ look: { ...look, plate: 'cena', banner: 'aurora' }, images: undefined })
+    expect(share({ plate: 'cena', scene: 'trono' }, 'file')).toEqual({ look: { ...look, plate: 'cena', scene: 'trono' }, images: undefined })
+    // os que se mexem não precisam de imagem
+    expect(share({ plate: 'aurora' }, 'file')).toEqual({ look: { ...look, plate: 'aurora' }, images: undefined })
   })
 
   it('toda a personalização chega igual ao amigo', () => {
@@ -123,7 +145,7 @@ describe('buildFriendPage', () => {
       header: 'cartaz', nameFont: 'brasao', material: 'holo', stickers: [{ key: 'coroa', x: 70, y: 30 }], entrance: 'portal',
       song: { title: 'A', artist: 'B', cover: null, uri: null }, topFive: { title: 'finais', items: ['Celeste'] }, shelf: [3, 1],
       scene: 'trono', sceneMoves: false, tint: 'roxo', shape: 'escudo', nameFx: 'cromado', outline: 'caveiras', plate: 'cena',
-      cardFx: 'x:segredo', cardOver: 'maos', cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma'
+      cardFx: 'x:segredo', cardOver: 'maos', cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca'
     }
     repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
     repo.setSyncState(db, 'profile_banner', 'aurora')

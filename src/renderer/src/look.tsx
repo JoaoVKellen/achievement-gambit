@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
 import { earnedTag } from '../../shared/profileTags'
 import { SHAPE_CLIP, type ShapeKey } from '../../shared/cosmetics'
+import type { BannerView } from '../../shared/api'
 import { useTheme } from './theme'
 
 const icons = import.meta.glob('./assets/perfil/icones/*.webp', { eager: true, import: 'default' }) as Record<string, string>
@@ -12,6 +13,8 @@ const banners = import.meta.glob('./assets/perfil/banners/*.webp', { eager: true
 export const emblemSrc = (key: string): string | undefined => icons[`./assets/perfil/icones/${key}.webp`]
 export const medalSrc = (key: string): string | undefined => medals[`./assets/perfil/medalhas/${key}.webp`]
 export const bannerSrc = (key: string): string | undefined => banners[`./assets/perfil/banners/${key}.webp`]
+/** Imagem do banner (ficheiro do jogador ou o pré-definido com imagem), ou null nos gradientes. */
+export const bannerImage = (banner: BannerView): string | null => (banner.kind === 'file' ? banner.url : bannerSrc(banner.key) ?? null)
 export const emblemName = (key: string): string => EMBLEMS.find((e) => e.key === key)?.name ?? key
 export const tagName = (key: string): string => TAGS.find((e) => e.key === key)?.name ?? earnedTag(key)?.name ?? key
 

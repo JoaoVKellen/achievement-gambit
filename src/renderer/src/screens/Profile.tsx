@@ -17,7 +17,8 @@ import { useAmbientArt, useProfileScene } from '../ambient'
 import { MAX_MEDIA_BYTES, MAX_TAGS } from '../../../shared/profileLook'
 import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey, type Sticker } from '../../../shared/profileCustom'
 import { pane, rad } from '../glass'
-import { Tag, bannerSrc } from '../look'
+import { Tag, bannerImage } from '../look'
+import { useBannerStrip } from '../placas/faixa'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { fmtNum } from '../format'
 import { useTheme } from '../theme'
@@ -41,12 +42,6 @@ export const GRID_CSS = `
 .pf-cell>*{flex:1 1 auto}
 @container pfgrid (max-width: 720px){.pf-cell{grid-column:span 6 !important;grid-row:auto !important}}
 `
-
-/** Imagem do banner (ficheiro do jogador ou o pré-definido com imagem), ou null nos gradientes. */
-export function bannerImage(banner: BannerView): string | null {
-  if (banner.kind === 'file') return banner.url
-  return bannerSrc(banner.key) ?? null
-}
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
   const t = useTheme()
@@ -78,6 +73,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const c = custom ?? data?.custom ?? null
   const bg = c?.background ?? 'jogo'
   const bannerArt = useBannerArt(data?.banner ?? null, c)
+  useBannerStrip(data, c)
   useProfileScene({
     // "Arte do jogo" é uma escolha do perfil: aparece mesmo com as cores "Da app" no resto da app
     art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerArt : data.backgroundUrl,
@@ -125,7 +121,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     pending.current = null
     await api().setProfileCustom(p.next)
   }
-  const mediaWhat = (kind: MediaKind): string => (kind === 'banner' ? 'o banner' : kind === 'fundo' ? 'o fundo' : 'o avatar')
+  const mediaWhat = (kind: MediaKind): string => (kind === 'banner' ? 'o banner' : kind === 'fundo' ? 'o fundo' : kind === 'avatar' ? 'o avatar' : 'a imagem da lista de amigos')
   const upload = (kind: MediaKind, f: File): void => {
     if (f.size > MAX_MEDIA_BYTES) { setMessage('O ficheiro tem mais de 8 MB.'); return }
     setMessage(null)

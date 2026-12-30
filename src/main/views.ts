@@ -329,6 +329,8 @@ export function profileView(db: Db): ProfileView {
     steamName: p.name,
     custom,
     backgroundUrl: null,
+    plateUrl: null,
+    hasStrip: false,
     stats: {
       games: games.length,
       hoursPlayed: Math.round((seconds / 3600) * 10) / 10,

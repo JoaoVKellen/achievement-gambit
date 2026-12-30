@@ -10,7 +10,7 @@ import { STATUS_LABEL, useFriendCard } from '../components/FriendCard'
 import { CHAT_LIMIT } from '../components/OverlayWidgets'
 import { useSendQueue } from '../sendQueue'
 import { FriendProfileScreen } from './FriendProfile'
-import { Plate } from '../components/Cosmetics'
+import { PLATE_CSS, Plate } from '../placas/Plate'
 
 const SEND_ERRORS = {
   vazio: 'Escreve uma mensagem.',
@@ -108,9 +108,10 @@ function Chat({ friend, onClose, initialText = '' }: { friend: FriendView; onClo
 function FriendRow({ f, now, hover, onChat, onProfile }: { f: FriendView; now: number; hover: ReturnType<ReturnType<typeof useFriendCard>['bind']>; onChat: () => void; onProfile: () => void }): JSX.Element {
   const t = useTheme()
   const dot = f.status === 'online' ? t.green : f.status === 'idle' ? t.gold : f.status === 'dnd' ? t.warn : t.sep
+  const plate = (f.look?.plate ?? 'nenhuma') !== 'nenhuma'
   const small = { height: 32, padding: '0 12px', borderRadius: rad(999), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 } as const
   return (
-    <li style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: f.look && f.look.plate !== 'nenhuma' ? '10px 12px' : '10px 0', borderBottom: `1px solid ${t.sep}` }}>
+    <li className={plate ? 'pl-row' : undefined} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: plate ? '10px 12px' : '10px 0', borderBottom: `1px solid ${t.sep}` }}>
       {f.look && <Plate look={f.look} owner={f.id} />}
       <div {...hover} style={{ position: 'relative', flex: 1, minWidth: 0 }}>
         <div data-friend-who="" style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'fit-content', maxWidth: '100%' }}>
@@ -127,8 +128,8 @@ function FriendRow({ f, now, hover, onChat, onProfile }: { f: FriendView; now: n
         </div>
       </div>
       <div data-friend-actions="" style={{ position: 'relative', display: 'flex', gap: 12 }}>
-        <button type="button" onClick={onChat} style={small} aria-label={`Conversar com ${f.name}`}><IconChat size={14} />Conversar</button>
-        <button type="button" onClick={onProfile} style={small} aria-label={`Ver perfil de ${f.name}`}><IconUser size={14} />Ver perfil</button>
+        <button type="button" onClick={onChat} style={small} aria-label={`Conversar com ${f.name}`}><IconChat size={14} /><span>Conversar</span></button>
+        <button type="button" onClick={onProfile} style={small} aria-label={`Ver perfil de ${f.name}`}><IconUser size={14} /><span>Ver perfil</span></button>
       </div>
     </li>
   )
@@ -175,6 +176,7 @@ export function Friends({ openId = null }: { openId?: string | null } = {}): JSX
   ]
   return (
     <Screen>
+      <style>{PLATE_CSS}</style>
       <PageTitle>Amigos</PageTitle>
       {view.status !== 'ligado' ? (
         <Panel style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>

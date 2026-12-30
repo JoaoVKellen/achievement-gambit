@@ -122,3 +122,5 @@ export const TAG_COLORS: Record<string, string> = {
 
 /** Ficheiros aceites para banner e avatar: até 8 MB. */
 export const MAX_MEDIA_BYTES = 8 * 1024 * 1024
+/** as imagens da lista de amigos são pequenas: pedem-se várias ao mesmo tempo */
+export const MAX_PLATE_BYTES = 1.5 * 1024 * 1024
