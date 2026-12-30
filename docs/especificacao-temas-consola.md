@@ -10,6 +10,7 @@ Aprovada pelo João a 30 de dezembro. Torres, Onda e Encaixe mudam todos os ecr�
 - Encaixe tem claro e escuro (`Palette.alt`); os outros dois têm um só modo.
 - O perfil de um amigo abre com o tema dele. Numa versão que não conheça o tema, abre com o aspeto de origem.
 - Arranque: logótipo do Ourox, no máximo 3 s; um clique, uma tecla ou um botão do comando saltam-no. Só ao abrir a janela, nunca quando o Ourox começa sozinho com o Windows: o processo principal põe `?arranque=<tema>` no endereço da janela (`bootSkin`). Desliga-se, e pode ver-se, em Definições › Aparência › Início e Biblioteca.
+- O arranque nunca usa uma imagem parada: é a cena do fundo do tema, desenhada em direto. Torres e Onda acabam no segundo e à velocidade do fundo da app (`sceneClock`), que só se começa a desenhar quando o arranque sai, e por isso a passagem não se nota. No Encaixe os dois lados batem e parte dali uma onda de luz pelos quadrados.
 - Aviso de conquista "Do tema": é o que os três temas trazem; nos outros temas é igual a "Ilha".
 - Torres e Onda têm a opção "Cor". Os ecrãs leem `--ag-duo`, `--ag-bright`, `--ag-acc` e `--ag-field`; o arranque, os avisos e o overlay abrem fora da janela principal e recebem a cor de `skinTint`. Nada de azul escrito à mão no CSS.
 - Os fundos param com um jogo aberto ou a janela escondida. Com movimento reduzido ficam parados, com o mesmo aspeto.
@@ -29,7 +30,7 @@ Aprovada pelo João a 30 de dezembro. Torres, Onda e Encaixe mudam todos os ecr�
 | Biblioteca e Conquistas | `consolas/ConsoleLibrary.tsx`, `consolas/ConsoleAchievements.tsx` |
 | Página do jogo | CSS em `consolas/cssEcras.ts`; a caixa aberta do Torres é `OpenCase`, em `consolas/art.tsx` |
 | Descobrir, Loja, Amigos, Perfil e Definições | só CSS, em `consolas/cssEcras.ts`, por `data-skin` e `data-screen` |
-| Arranque | `consolas/Boot.tsx` |
+| Arranque | `consolas/Boot.tsx`, com as cenas de `cenas/` (a do Encaixe só existe aqui: `cenas/encaixe.ts`) |
 | A abrir um jogo | `components/LaunchStage.tsx` e `consolas/cssPartida.ts`; a Onda usa o de sempre |
 | Avisos | `consolas/ConsoleToast.tsx` |
 | Overlay e widgets | `consolas/cssOverlay.ts`, por `data-tema`. Com estes temas os painéis não seguem a luz do jogo |

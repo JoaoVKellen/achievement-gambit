@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.34.1
+
+- O arranque do Torres, da Onda e do Encaixe já não usa imagens paradas. No Torres voas entre as torres, na Onda um fio de luz abre-se na seda, e no Encaixe os dois lados batem e acendem os quadrados. No fim, o movimento continua no fundo da app, sem corte.
+- No Torres, a cidade que aparece ao abrir um jogo também mexe, na cor que escolheste.
+
 ## 0.34.0
 
 - O Big Picture tem três temas novos: Cristal, com cartões altos de vidro, Cinema, com a arte do jogo a encher o ecrã, e Convés, com o jogo escolhido maior e quatro números por baixo. Escolhem-se em Definições › Big Picture, com a cor de que gostares.

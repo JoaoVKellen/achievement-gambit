@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.34.1',
+    items: [
+      'O arranque do Torres, da Onda e do Encaixe já não usa imagens paradas. No Torres voas entre as torres, na Onda um fio de luz abre-se na seda, e no Encaixe os dois lados batem e acendem os quadrados. No fim, o movimento continua no fundo da app, sem corte.',
+      'No Torres, a cidade que aparece ao abrir um jogo também mexe, na cor que escolheste.'
+    ]
+  },
+  {
     version: '0.34.0',
     items: [
       'O Big Picture tem três temas novos: Cristal, com cartões altos de vidro, Cinema, com a arte do jogo a encher o ecrã, e Convés, com o jogo escolhido maior e quatro números por baixo. Escolhem-se em Definições › Big Picture, com a cor de que gostares.',

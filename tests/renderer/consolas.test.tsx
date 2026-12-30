@@ -2,11 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { GameCard, ToastPayload } from '../../src/shared/api'
-import { CONSOLES, applyTheme, bootSkin, styleOf, type ConsoleKey } from '../../src/shared/appStyle'
+import { CONSOLES, PALETTES, applyTheme, bootSkin, styleOf, type ConsoleKey } from '../../src/shared/appStyle'
 import { App } from '../../src/renderer/src/App'
 import { ToastView, readToastStyling } from '../../src/renderer/src/Toast'
 import { countCups, cupOf } from '../../src/renderer/src/consolas/art'
-import { BOOT_MS, Boot, bootOf, bootPad, bootTint } from '../../src/renderer/src/consolas/Boot'
+import { sceneClock } from '../../src/renderer/src/cenas/LiveCanvas'
+import { BOOT_MS, Boot, bootOf, bootPad, bootTint, sceneOf } from '../../src/renderer/src/consolas/Boot'
 import { DEFAULT_APPEARANCE } from '../../src/renderer/src/theme'
 import { OverlayView } from '../../src/renderer/src/Overlay'
 import { PinnedView } from '../../src/renderer/src/Pinned'
@@ -133,6 +134,28 @@ describe('Arranque do tema', () => {
     expect(done).toHaveBeenCalledTimes(1)
   })
 
+  it.each(CONSOLES)('%s: a cena é desenhada em direto, sem imagens paradas', (k) => {
+    render(<Boot kind={k} name={null} onDone={() => undefined} />)
+    const boot = screen.getByTestId('arranque')
+    expect(boot.querySelector('canvas')).toBeTruthy()
+    expect(boot.querySelector('img')).toBeNull()
+    expect(boot.innerHTML).not.toMatch(/\.(webp|png|jpe?g)/)
+  })
+
+  it.each(['torres', 'onda'] as const)('%s: acaba à velocidade do fundo da app, que continua do mesmo segundo', (k) => {
+    const g = { addColorStop: () => undefined }
+    const c = new Proxy({}, { get: (_, key) => (String(key).startsWith('create') ? () => g : () => undefined), set: () => true }) as CanvasRenderingContext2D
+    const draw = sceneOf(k, PALETTES[k])
+    const at = (t: number): number => { draw(c, 320, 200, t); return sceneClock.current }
+    const seconds = [0, 0.5, 1, 1.5, 2, 2.5, 3].map(at)
+    expect(seconds).toEqual([...seconds].sort((a, b) => a - b))
+    expect(seconds[0]).toBe(6)
+    // no fim, um segundo da cena é quase um segundo a sério
+    expect((at(3) - at(2.65)) / 0.35).toBeLessThan(1.8)
+    expect(sceneClock.current).toBe(at(2.65))
+    sceneClock.current = 6
+  })
+
   it('uma tecla, um clique ou um botão do comando saltam-no, uma só vez e sem chegar à app', () => {
     const below = vi.fn()
     window.addEventListener('keydown', below)
@@ -159,7 +182,12 @@ describe('Arranque do tema', () => {
     window.history.replaceState(null, '', '/?arranque=encaixe')
     render(<App />)
     expect(screen.getByTestId('arranque').dataset.kind).toBe('encaixe')
+    // o fundo só se desenha quando o arranque começa a sair, ainda com ele à vista
+    await screen.findByRole('region', { name: 'Últimos jogos' })
+    expect(screen.queryByTestId('backdrop')).toBeNull()
     fireEvent.pointerDown(document.body)
+    expect(screen.getByTestId('backdrop')).toBeTruthy()
+    expect(screen.getByTestId('arranque')).toBeTruthy()
     await waitFor(() => expect(screen.queryByTestId('arranque')).toBeNull())
   })
 })

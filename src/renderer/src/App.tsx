@@ -68,6 +68,8 @@ export function App(): JSX.Element {
   const [override, setOverride] = useState<Appearance | null>(null)
   /** o arranque do tema, por cima de tudo enquanto a app lê os dados */
   const [boot, setBoot] = useState(() => bootOf(window.location.search))
+  /** enquanto o arranque tapa tudo, o fundo não se desenha; quando ele começa a sair, continua a cena dele */
+  const [covered, setCovered] = useState(boot !== null)
 
   const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
@@ -300,7 +302,7 @@ export function App(): JSX.Element {
       <div {...root} data-testid="app-root" data-bp={bigPicture ? '' : undefined} style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
         <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}{PAD_WINDOW_CSS}{PALCO_CSS}</style>
-        <LookLayers look={look} />
+        {!covered && <LookLayers look={look} />}
         <PadContext.Provider value={bigPicture && pads.connected ? glyphsFor(pads.kind ?? 'xbox', bp.switchConfirm, GAME_MODE) : null}>
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
@@ -347,7 +349,7 @@ export function App(): JSX.Element {
         <WhatsNew />
         </LaunchProvider>
         </PadContext.Provider>
-        {boot && <Boot kind={boot} name={profile.data?.name ?? null} tint={bootTint(window.location.search)} onDone={() => setBoot(null)} />}
+        {boot && <Boot kind={boot} name={profile.data?.name ?? null} tint={bootTint(window.location.search)} onLeave={() => setCovered(false)} onDone={() => setBoot(null)} />}
       </div>
       </PlatformLabelContext.Provider>
     </LookProvider>
