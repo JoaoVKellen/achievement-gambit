@@ -11,7 +11,8 @@ import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { useOverlayEdit, type OverlayEdit } from '../overlayEdit'
 import { SETTINGS_TABS, findSettings, prepareSetting, revealSetting, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
 import { AppStyleSettings } from './AppStyleSettings'
-import { useAppStyle } from '../appStyle'
+import { useAppStyle, useSkin } from '../appStyle'
+import { isConsole } from '../../../shared/appStyle'
 import { PRIVATE_PROFILE_MESSAGE, SteamKeyGuide } from './SteamKeyGuide'
 import { SteamFamilySection } from './SteamFamily'
 import { AccountRow, AutoDetectRow } from './Accounts'
@@ -208,6 +209,8 @@ function SearchResults({ query, data, onPick }: { query: string; data: SettingsV
 function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onChange: (k: SettingsTab) => void; attention: SettingsTab[] }): JSX.Element {
   const t = useTheme()
   const { font } = useAppStyle()
+  /** os temas de consola põem as partes ao lado ou em botões grandes (consolas/cssEcras.ts): cabem sempre */
+  const open = isConsole(useSkin())
   const box = useRef<HTMLDivElement>(null)
   /** largura de que a linha precisa; mede-se com ela à vista */
   const need = useRef(0)
@@ -216,7 +219,7 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
   useLayoutEffect(() => { need.current = 0; setCompact(false) }, [font])
   useLayoutEffect(() => {
     const el = box.current
-    if (!el) return
+    if (!el || open) return
     const fit = (): void => {
       const line = el.querySelector<HTMLElement>('[role=tablist]')
       if (line) need.current = line.offsetWidth
@@ -229,18 +232,18 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
     const line = el.querySelector('[role=tablist]')
     if (line) ro.observe(line)
     return () => ro.disconnect()
-  }, [compact, font])
+  }, [compact, font, open])
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const move = (e: KeyboardEvent<HTMLDivElement>): void => {
     const i = SETTINGS_TABS.findIndex((x) => x.key === value)
     const n = SETTINGS_TABS.length
-    const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    const to = e.key === 'ArrowRight' || (open && e.key === 'ArrowDown') ? (i + 1) % n : e.key === 'ArrowLeft' || (open && e.key === 'ArrowUp') ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
     if (to < 0) return
     e.preventDefault()
     onChange(SETTINGS_TABS[to].key)
     refs.current[to]?.focus()
   }
-  if (compact) {
+  if (compact && !open) {
     return (
       <div ref={box}>
         <Dropdown
@@ -253,7 +256,7 @@ function SettingsTabs({ value, onChange, attention }: { value: SettingsTab; onCh
     )
   }
   return (
-    <div ref={box} style={{ minWidth: 0 }}>
+    <div ref={box} className="ag-partes" style={{ minWidth: 0 }}>
     <div role="tablist" aria-label="Partes das definições" onKeyDown={move}
       style={{ position: 'relative', display: 'flex', width: 'max-content', gap: 4, padding: 4, borderRadius: rad(16), ...glass(t) }}>
       <Slider style={{ borderRadius: rad(12), background: t.accentBtn }} />

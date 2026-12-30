@@ -138,7 +138,7 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
-import { APP_ICONS, checkAppStyle, parseAppStyle, parseMyThemes, type AppStyle, type MyTheme } from '../shared/appStyle'
+import { APP_ICONS, activeSkin, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -707,10 +707,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
     void deps.discover.refresh(force).catch((e) => console.warn('Descobrir: atualização falhou', e))
   }
 
-  /** ADN de jogador: com a secção ligada, pede em segundo plano os géneros que faltam */
+  /** Pede em segundo plano os géneros que faltam (ADN de jogador e os objetos do tema Torres). */
   let lastGenres = 0
   function loadGenres(): void {
-    if (!deps.http || deps.now() - lastGenres < GENRES_GAP_MS || profileCustomOf(db).hidden.includes('adn')) return
+    if (!deps.http || deps.now() - lastGenres < GENRES_GAP_MS) return
     lastGenres = deps.now()
     const ids = cards(db).flatMap((g) => (g.steamAppId !== null ? [g.steamAppId] : []))
     void refreshGenres(db, deps.http, ids)
@@ -756,7 +756,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
   }
 
   return {
-    getHome: async () => homeView(db, undefined, deps.devices?.names()),
+    async getHome() {
+      if (activeSkin(readAppearance(db)) === 'torres') loadGenres()
+      return homeView(db, undefined, deps.devices?.names())
+    },
     async getDiscover() {
       kickDiscover(false)
       return discoverView(db, keysOn(), discoverRefreshing())
@@ -872,7 +875,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getNews: () => news(),
     async getOverlay() {
       const v = deps.overlay?.data() ?? { game: null, running: false, sessionStartedAt: null, sessionUnlocks: 0, sessionXp: 0, next: null, achievements: { total: 0, unlocked: 0 }, hotkey: '' }
-      return { ...v, hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
+      const skin = activeSkin(readAppearance(db))
+      return { ...v, ...(isConsole(skin) ? { skin } : {}), hotkey: hotkeyLabel(readOverlayHotkey(db)), ...(deps.hasPadCombo ? { padCombo: padComboLabel(readPadCombo(db)) } : {}) }
     },
     async setPadCombo(raw) {
       const combo = normalizePadCombo(raw)
@@ -1107,7 +1111,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getProfilePage() {
       const ov = deps.overlay?.data()
       const running = ov?.running && ov.game && ov.sessionStartedAt !== null ? { gameId: ov.game.id, startedAt: ov.sessionStartedAt } : null
-      loadGenres()
+      if (!profileCustomOf(db).hidden.includes('adn')) loadGenres()
       return profilePageView(db, { now: Math.floor(deps.now() / 1000), running })
     },
     async setProfileBio(bio) {

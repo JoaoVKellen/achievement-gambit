@@ -40,6 +40,19 @@ import '@fontsource/space-mono/400.css'
 import '@fontsource/space-mono/700.css'
 import '@fontsource/cormorant/500.css'
 import '@fontsource/cormorant/700.css'
+import '@fontsource/jura/400.css'
+import '@fontsource/jura/500.css'
+import '@fontsource/jura/700.css'
+import '@fontsource/titillium-web/300.css'
+import '@fontsource/titillium-web/400.css'
+import '@fontsource/titillium-web/600.css'
+import '@fontsource/titillium-web/700.css'
+import '@fontsource/m-plus-rounded-1c/latin-500.css'
+import '@fontsource/m-plus-rounded-1c/latin-700.css'
+import '@fontsource/m-plus-rounded-1c/latin-800.css'
+import '@fontsource/figtree/400.css'
+import '@fontsource/figtree/600.css'
+import '@fontsource/figtree/700.css'
 import { createContext, useContext, type CSSProperties } from 'react'
 import { DEFAULT_APP_STYLE, iconFile, type AppStyle, type CornersKey, type FontKey, type SkinKey } from '../../shared/appStyle'
 import gold from './assets/app-icon.webp'
@@ -73,7 +86,11 @@ export const FONT_STACKS: Record<FontKey, { body: string; title: string }> = {
   espectro: { body: `"Space Mono", ${INTER}`, title: `UnifrakturCook, ${INTER}` },
   tarot: { body: `Cormorant, ${INTER}`, title: `"Cinzel Decorative", ${INTER}` },
   novela: { body: `"IBM Plex Mono", ${INTER}`, title: `"Pixelify Sans", ${INTER}` },
-  aero: { body: `"Varela Round", ${INTER}`, title: `"Varela Round", ${INTER}` }
+  aero: { body: `"Varela Round", ${INTER}`, title: `"Varela Round", ${INTER}` },
+  torres: { body: `Jura, ${INTER}`, title: `Jura, ${INTER}` },
+  onda: { body: `"Titillium Web", ${INTER}`, title: `"Titillium Web", ${INTER}` },
+  canais: { body: `"M PLUS Rounded 1c", ${INTER}`, title: `"M PLUS Rounded 1c", ${INTER}` },
+  encaixe: { body: `Figtree, ${INTER}`, title: `Figtree, ${INTER}` }
 }
 /** Letras de olho pequeno: crescem até a altura das minúsculas ficar perto da de sempre, para o texto pequeno se ler. */
 const X_HEIGHT: Partial<Record<FontKey, number>> = { faianca: 0.5, gotica: 0.47, video: 0.58, tarot: 0.47, cripta: 0.47, vitral: 0.47 }

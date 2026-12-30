@@ -7,8 +7,9 @@ import type { Appearance } from '../../shared/api'
 import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
 import { SKIN_CSS } from './skins'
+import { CONSOLE_CSS } from './consolas/css'
 import { forgetGrown } from './components/growing'
-import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isTopMenu } from './components/SkinMenu'
+import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
 import type { SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
@@ -32,6 +33,7 @@ import { SessionRecap } from './components/SessionRecap'
 import { api } from './data'
 import { LaunchProvider } from './launch'
 import { stagePad } from './components/LaunchStage'
+import { Boot, bootOf, bootPad } from './consolas/Boot'
 import { BP_IN_MS, BP_OUT_MS, BigPicture, ControllerPrompt } from './bigpicture/BigPicture'
 import { heroOrigin, type OriginRect } from './origin'
 import { canMove } from './components/motion'
@@ -60,6 +62,8 @@ export function App(): JSX.Element {
   const scrollMemo = useRef<Partial<Record<ScreenName, number>>>({})
   const restoreTo = useRef<number | null>(null)
   const [override, setOverride] = useState<Appearance | null>(null)
+  /** o arranque do tema, por cima de tudo enquanto a app lê os dados */
+  const [boot, setBoot] = useState(() => bootOf(window.location.search))
 
   const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
@@ -129,6 +133,7 @@ export function App(): JSX.Element {
     // "Agora não" vale até o comando ser desligado
     onDisconnect: () => { asked.current = false; setPrompt(null) },
     onAction: (a) => {
+      if (bootPad.current) { bootPad.current(); return }
       if (stagePad.current) { stagePad.current(a); return }
       const st = bpRef.current
       if (st.bigPicture) { bpAction.current?.(a); return }
@@ -289,7 +294,7 @@ export function App(): JSX.Element {
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div {...root} data-testid="app-root" style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
-        <style>{SKIN_CSS}</style>
+        <style>{SKIN_CSS}{CONSOLE_CSS}</style>
         <LookLayers look={look} />
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
@@ -302,7 +307,7 @@ export function App(): JSX.Element {
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
         {skinMenu && isTopMenu(skinMenu) && <SkinMenu kind={skinMenu} active={screen} onNavigate={go} />}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: style.menu === 'recortes' ? 'row-reverse' : 'row' }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: isRightMenu(style.menu) ? 'row-reverse' : 'row' }}>
           {style.menu !== 'baixo' && !isTopMenu(style.menu) && !isLowMenu(style.menu) && (
             <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${rail ? 76 : SKIN_MENU_WIDTH[style.menu] ?? 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
               {skinMenu && !rail ? <SkinMenu kind={skinMenu} active={screen} onNavigate={go} /> : <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={rail} />}
@@ -334,6 +339,7 @@ export function App(): JSX.Element {
         <UpdateBanner />
         <WhatsNew />
         </LaunchProvider>
+        {boot && <Boot kind={boot} name={profile.data?.name ?? null} onDone={() => setBoot(null)} />}
       </div>
       </PlatformLabelContext.Provider>
     </LookProvider>

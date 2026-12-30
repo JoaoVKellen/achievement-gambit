@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENTS, ACCENT_NAMES, CODE_LISTS, DEFAULT_APP_STYLE, PALETTES, PALETTE_NAMES, SCENES, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, parseAppStyle, parseMyThemes, styleOf, themeCode, token
+  ACCENTS, ACCENT_NAMES, CODE_LISTS, CONSOLES, DEFAULT_APP_STYLE, PALETTES, PALETTE_NAMES, SCENES, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, parseAppStyle, parseMyThemes, styleOf, themeCode, toastLook, token
 } from '../src/shared/appStyle'
 import { DEFAULT_APPEARANCE, makeTheme } from '../src/renderer/src/theme'
 import { cleanFriendPage } from '../src/shared/friendPage'
@@ -80,6 +80,46 @@ describe('personalização da app', () => {
     }
   })
 
+  it('os temas de consola mandam na disposição, trazem o seu aviso e o código deles lê-se', () => {
+    for (const k of CONSOLES) {
+      const a = applyTheme(DEFAULT_APPEARANCE, k)
+      expect(activeSkin(a)).toBe(k)
+      expect(styleOf(a)).toMatchObject({ palette: k, font: k, toast: 'tema', border: 'nenhuma' })
+      expect(toastLook(a).style).toBe(k)
+      expect(cleanFriendPage({ theme: themeCode(a) })?.theme).toBe(themeCode(a))
+      // ao sair do tema, o aviso volta ao de sempre
+      expect(styleOf(applyTheme(a, 'neon')).toast).toBe('ilha')
+      expect(toastLook({ ...applyTheme(a, 'neon'), custom: { ...styleOf(applyTheme(a, 'neon')), toast: 'tema' } }).style).toBe('ilha')
+    }
+  })
+
+  it('um aviso escolhido à mão fica, com qualquer tema', () => {
+    const epic = { ...DEFAULT_APPEARANCE, custom: { ...DEFAULT_APP_STYLE, toast: 'epico' as const } }
+    expect(styleOf(applyTheme(epic, 'torres')).toast).toBe('epico')
+    expect(styleOf(applyThemeCode(epic, themeCode(applyTheme(DEFAULT_APPEARANCE, 'onda')))!).toast).toBe('epico')
+    expect(styleOf(applyThemeCode(DEFAULT_APPEARANCE, themeCode(applyTheme(DEFAULT_APPEARANCE, 'onda')))!).toast).toBe('tema')
+  })
+
+  it('o Encaixe tem claro e escuro: a lua/sol troca as cores e o tema fica', () => {
+    for (const mode of ['claro', 'escuro'] as const) {
+      const a = applyTheme({ ...DEFAULT_APPEARANCE, mode }, 'encaixe')
+      expect(a.mode).toBe(mode)
+      expect(activeSkin(a)).toBe('encaixe')
+      expect(makeTheme(a).dark).toBe(mode === 'escuro')
+      const got = applyThemeCode({ ...DEFAULT_APPEARANCE, mode: mode === 'claro' ? 'escuro' : 'claro' }, themeCode(a))!
+      expect(got.mode).toBe(mode)
+      expect(makeTheme(got)).toEqual(makeTheme(a))
+    }
+    expect(activeSkin({ ...applyTheme(DEFAULT_APPEARANCE, 'canais'), mode: 'escuro' })).toBeNull()
+  })
+
+  it('o arranque do tema vem ligado, também num aparelho com uma versão anterior', () => {
+    const { boot: _, ...old } = DEFAULT_APP_STYLE
+    expect(checkAppStyle(old)?.boot).toBe(true)
+    expect(parseAppStyle({ boot: false }).boot).toBe(false)
+    expect(parseAppStyle({ boot: 'x' }).boot).toBe(true)
+  })
+
   it('os meus temas: limpa nomes, tira repetidos e códigos que não existem', () => {
     const code = themeCode(applyTheme(DEFAULT_APPEARANCE, 'eclipse'))
     expect(parseMyThemes([{ name: '  A   b ', code: code.toLowerCase() }, { name: 'A b', code }, { name: 'x', code: 'OUROX-NADA' }, { name: ' ', code }, null], DEFAULT_APPEARANCE)).toEqual([{ name: 'A b', code }])
@@ -105,5 +145,6 @@ describe('personalização da app', () => {
     expect(styledBounds('epico', 'superior-esquerdo', work)).toMatchObject({ x: 0, width: 1920 })
     expect(styledBounds('minimo', 'inferior-direito', work).x).toBe(1600)
     expect(styledBounds('minimo', 'superior-esquerdo', work).x).toBe(0)
+    for (const k of CONSOLES) expect(styledBounds(k, 'inferior-direito', work)).toEqual({ x: 1920 - 460 - 16, y: 1040 - 128 - 16, width: 460, height: 128 })
   })
 })

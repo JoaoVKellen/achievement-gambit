@@ -32,6 +32,12 @@ function read(db: Db): Stored {
   }
 }
 
+/** O género principal de cada jogo da Steam, por appid. */
+export const mainGenre = (db: Db): ((appId: number | null) => GenreKey | undefined) => {
+  const stored = read(db)
+  return (appId) => (appId === null ? undefined : stored[appId]?.[0])
+}
+
 /** Resposta de GetItems → géneros por appid (lista vazia quando nenhuma etiqueta conta). */
 export function parseGenres(json: unknown): Stored {
   const items = (json as { response?: { store_items?: unknown } } | null)?.response?.store_items

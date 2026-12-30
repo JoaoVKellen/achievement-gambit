@@ -54,7 +54,8 @@ export function rootProps({ appearance: a, style: s, skin, theme }: Look, screen
     className: 'ag-root', 'data-theme': theme.dark ? 'dark' : 'light', 'data-look': a.look, 'data-layout': a.layout, 'data-palette': s.palette,
     'data-font': s.font, 'data-menu': s.menu, 'data-skin': skin ?? undefined, 'data-screen': screen, 'data-border': s.border,
     style: {
-      ...rootStyle(s), ...borderVars(s.border), ...({ '--ag-edge': theme.edge, '--ag-screen': JSON.stringify(label) } as CSSProperties),
+      ...rootStyle(s), ...borderVars(s.border), ...({ '--ag-edge': theme.edge, '--ag-bg': theme.bg, '--ag-text': theme.text, '--ag-sub': theme.sub, '--ag-surface': theme.surface, '--ag-field': theme.fill,
+        '--ag-acc': theme.accentText, '--ag-btn': theme.accentBtn, '--ag-on': theme.onAccent, '--ag-bright': theme.accentBright, '--ag-screen': JSON.stringify(label) } as CSSProperties),
       position: 'relative', isolation: 'isolate', background: theme.wall, color: theme.text
     }
   }

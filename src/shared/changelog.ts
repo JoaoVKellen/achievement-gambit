@@ -3,6 +3,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.32.0',
     items: [
+      'Há quatro temas novos inspirados em consolas, que mudam a app inteira: Torres, Onda, Canais e Encaixe. Cada um tem o seu menu, Início, Biblioteca, Conquistas, avisos, overlay e uma entrada com o logótipo do Ourox. Estão em Definições › Aparência › Temas, no filtro Consolas.',
       'As Definições estão mais arrumadas. Tudo o que te avisa está no separador Notificações, e as chaves da Steam, do GG.deals e da SteamGridDB estão juntas em Lojas e contas. Em cima há uma caixa para procurares uma opção pelo nome.',
       'A página do jogo mostra as conquistas oficiais em duas colunas, com as Conquistas Ourox em cima.',
       'O Início já não repete o jogo em destaque, e no Perfil deixou de haver um espaço vazio ao lado do cartão de jogador.',

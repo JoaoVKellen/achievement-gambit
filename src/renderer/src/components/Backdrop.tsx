@@ -1,5 +1,7 @@
 import { isScene, type BackdropKey, type SceneKey, type SkinKey } from '../../../shared/appStyle'
+import { art } from '../consolas/art'
 import { useTheme } from '../theme'
+import { useMotion } from './Cosmetics'
 
 /** Só transform e opacity mudam, para o movimento correr na placa gráfica sem voltar a desenhar a janela. */
 const CSS = `
@@ -18,6 +20,8 @@ const CSS = `
 .bd-ceu{position:absolute;inset:0}
 .bd-ceu.b{animation:bdPisca 6s ease-in-out infinite alternate}
 @keyframes bdPisca{from{opacity:.25}to{opacity:.8}}
+.bd-deriva{animation:bdDeriva 24s ease-in-out infinite alternate}
+@keyframes bdDeriva{from{transform:translate3d(-1.5%,1%,0) scale(1.01)}to{transform:translate3d(1.5%,-1%,0) scale(1.05)}}
 .bd-ruido{position:absolute;left:0;right:0;top:0;height:44px;opacity:.35;background:repeating-linear-gradient(0deg,rgba(255,255,255,.5) 0 2px,transparent 2px 5px,rgba(255,255,255,.22) 5px 6px,transparent 6px 11px);animation:bdRuido 9s linear infinite}
 @keyframes bdRuido{from{transform:translateY(-60px)}to{transform:translateY(105vh)}}
 @media (prefers-reduced-motion:reduce){.bd *{animation:none!important}}
@@ -54,10 +58,11 @@ function Book(): JSX.Element {
 /** Fundo vivo por trás de toda a janela (Definições › Aparência › Fundo), na cor da app. */
 export function Backdrop({ kind, skin = null }: { kind: BackdropKey; skin?: SkinKey | null }): JSX.Element | null {
   const t = useTheme()
+  const moves = useMotion()
   if (kind === 'nenhum') return null
   const c = t.dark ? t.accentBright : t.accentText
   return (
-    <div className="bd" aria-hidden="true" data-testid="backdrop" data-kind={kind}>
+    <div className="bd" aria-hidden="true" data-testid="backdrop" data-kind={kind} data-parado={moves ? undefined : ''}>
       <style>{CSS}</style>
       {isScene(kind) && <div className={`bd-ceu bd-${kind}`} style={{ background: `${VEIL[kind] ? `${VEIL[kind]}, ` : ''}${kind === 'horizonte' ? '0 50%/max(130cqw,178cqh) auto' : 'center/cover'} no-repeat url("${sceneUrl(kind)}")` }} />}
       {kind === 'dunas' && (
@@ -114,6 +119,23 @@ export function Backdrop({ kind, skin = null }: { kind: BackdropKey; skin?: Skin
           <g fill={t.bg} stroke={t.text} strokeWidth="7"><circle cx="420" cy="480" r="15" /><circle cx="560" cy="260" r="15" /><circle cx="1040" cy="480" r="15" /><circle cx="700" cy="560" r="15" /><circle cx="1180" cy="480" r="15" /></g>
         </svg>
       )}
+      {kind === 'torres' && (
+        <>
+          <div className="bd-ceu bd-deriva" style={{ inset: '-4%', opacity: 0.5, background: `center bottom/cover no-repeat url("${art('fd-torres')}")`, WebkitMaskImage: 'linear-gradient(transparent 30%,#000)', maskImage: 'linear-gradient(transparent 30%,#000)' }} />
+          <div className="bd-ceu" style={{ background: 'radial-gradient(60% 70% at 30% 45%,#1B3F9C88,transparent 70%),radial-gradient(50% 60% at 85% 85%,#2A1F7A77,transparent 70%),linear-gradient(rgba(3,6,18,.35),rgba(3,6,18,.62))' }} />
+        </>
+      )}
+      {kind === 'seda' && (
+        <>
+          <div className="bd-ceu bd-deriva" style={{ inset: '-4%', opacity: t.dark ? 0.8 : 0.25, background: `center/cover no-repeat url("${art('fd-fita')}")` }} />
+          <svg viewBox="0 0 1440 700" preserveAspectRatio="none">
+            <path className="bd-onda c" d={WAVE(420, 70)} fill={c} opacity=".07" /><path className="bd-onda b" d={WAVE(520, 60)} fill={c} opacity=".08" />
+          </svg>
+          <div className="bd-ceu" style={{ background: t.dark ? 'linear-gradient(rgba(4,20,58,.42),rgba(4,20,58,.6))' : 'none' }} />
+        </>
+      )}
+      {kind === 'canais' && <div className="bd-ceu" style={{ background: t.dark ? 'repeating-linear-gradient(rgba(255,255,255,.035) 0 3px,transparent 3px 6px)' : 'repeating-linear-gradient(#fff 0 3px,#EDF1F4 3px 6px)' }} />}
+      {kind === 'encaixe' && <div className="bd-ceu" style={{ background: 'linear-gradient(#2BA8DB,#2BA8DB) 0 0/10px 100% no-repeat,linear-gradient(#F2604C,#F2604C) 100% 0/10px 100% no-repeat' }} />}
       {kind === 'ecra' && (
         <div className="bd-ceu" style={{ background: `repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,${t.dark ? 0.3 : 0.07}) 3px 5px),radial-gradient(ellipse at 50% 40%,${t.accentSoft},transparent 65%)` }} />
       )}

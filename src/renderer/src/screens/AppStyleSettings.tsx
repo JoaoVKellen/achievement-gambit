@@ -1,17 +1,19 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
   ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, PALETTE_NAMES, SCENES,
-  activePalette, applyTheme, applyThemeCode, isScene, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
+  activePalette, activeSkin, applyTheme, applyThemeCode, isConsole, isScene, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { DARK_TONES, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
 import { FONT_STACKS, appIconUrl } from '../appStyle'
 import { Backdrop, sceneUrl } from '../components/Backdrop'
 import { MiniApp } from '../components/MiniApp'
+import { Boot } from '../consolas/Boot'
 import { PlatformLabel, PlatformLabelContext } from '../components/PlatformLabel'
 import { Dropdown, Row, Rows, Switch, rowButton } from '../components/SettingRows'
-import { isLowMenu, isTopMenu } from '../components/SkinMenu'
+import { isLowMenu, isRightMenu, isTopMenu } from '../components/SkinMenu'
 import { Chips, SectionTitle, Segmented } from '../components/ui'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { pane, rad } from '../glass'
@@ -32,9 +34,9 @@ const PLATFORM_LABEL_OPTIONS: { value: PlatformLabelChoice; label: string }[] = 
 const SHOTS = import.meta.glob<string>('../assets/temas/*.webp', { eager: true, import: 'default' })
 const shotOf = (k: PaletteKey): string => SHOTS[`../assets/temas/${k}.webp`]
 
-type Group = 'todos' | 'sombrios' | 'retro' | 'claros' | 'calmos'
+type Group = 'todos' | 'consolas' | 'sombrios' | 'retro' | 'claros' | 'calmos'
 const GROUPS: { value: Group; label: string }[] = [
-  { value: 'todos', label: 'Todos' }, { value: 'sombrios', label: 'Sombrios' }, { value: 'retro', label: 'Retro' }, { value: 'claros', label: 'Claros' }, { value: 'calmos', label: 'Só cor e fundo' }
+  { value: 'todos', label: 'Todos' }, { value: 'consolas', label: 'Consolas' }, { value: 'sombrios', label: 'Sombrios' }, { value: 'retro', label: 'Retro' }, { value: 'claros', label: 'Claros' }, { value: 'calmos', label: 'Só cor e fundo' }
 ]
 const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
   sempre: { groups: ['calmos'], text: 'A app de origem, em vidro, com a cor do jogo em destaque.' },
@@ -57,10 +59,15 @@ const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
   espectro: { groups: ['sombrios'], text: 'Fotocópia a preto e branco, com espinhos e ossos.' },
   tarot: { groups: ['sombrios'], text: 'Os jogos são cartas numeradas e o menu é a tua mão.' },
   novela: { groups: ['retro'], text: 'Um computador japonês dos anos 90, com caixa de diálogo.' },
-  aero: { groups: ['claros', 'retro'], text: 'Vidro brilhante, bolhas e erva, como em 2007.' }
+  aero: { groups: ['claros', 'retro'], text: 'Vidro brilhante, bolhas e erva, como em 2007.' },
+  torres: { groups: ['consolas', 'retro'], text: 'Um anel de cristal no escuro, os jogos de lombada na estante e as conquistas no cartão de memória.' },
+  onda: { groups: ['consolas'], text: 'Uma fita de luz sobre azul, ícones de vidro em linha e taças de bronze a platina.' },
+  canais: { groups: ['consolas', 'claros'], text: 'Cada jogo é um canal, com o relógio em baixo e as conquistas num mural.' },
+  encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos entre dois lados de cor. Tem claro e escuro.' }
 }
 /** os mais recentes primeiro */
-const GALLERY = [...PALETTE_NAMES.filter((p) => isScene(p.key)), ...PALETTE_NAMES.filter((p) => !isScene(p.key))]
+const age = (k: PaletteKey): number => (isConsole(k) ? 0 : isScene(k) ? 1 : 2)
+const GALLERY = [...PALETTE_NAMES].sort((a, b) => age(a.key) - age(b.key))
 
 /** O tema já não é o de origem: a fotografia dele não chega para mostrar o que está em uso. */
 function isTweaked(a: Appearance, palette: PaletteKey): boolean {
@@ -146,7 +153,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
               <img src={shotOf(p.key)} alt="" loading="lazy" decoding="async" className="ag-lift" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', background: t.fill, borderRadius: rad(12), outline: on ? `3px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 3 : 0 }} />
               <span style={{ alignSelf: 'stretch', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span>
-                {on ? <span style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Em uso</span> : (SCENES as readonly string[]).includes(p.key) && <span style={{ fontSize: 12, color: t.sub }}>Novo</span>}
+                {on ? <span style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Em uso</span> : isConsole(p.key) && <span style={{ fontSize: 12, color: t.sub }}>Novo</span>}
               </span>
             </button>
           )
@@ -268,7 +275,7 @@ function MenuSample({ menu }: { menu: MenuKey }): JSX.Element {
   const t = useTheme()
   const [bar, page] = isTopMenu(menu) ? [[4, 4, 64, 9], [4, 17, 64, 23]]
     : menu === 'baixo' || isLowMenu(menu) ? [[4, 31, 64, 9], [4, 4, 64, 23]]
-      : menu === 'recortes' ? [[46, 4, 22, 36], [4, 4, 38, 36]]
+      : isRightMenu(menu) ? [[46, 4, 22, 36], [4, 4, 38, 36]]
         : menu === 'icones' ? [[4, 4, 9, 36], [17, 4, 51, 36]] : [[4, 4, 22, 36], [30, 4, 38, 36]]
   const rect = ([x, y, width, height]: number[], fill: string, opacity: number): JSX.Element => <rect x={x} y={y} width={width} height={height} rx="3" fill={fill} opacity={opacity} />
   return <svg width="72" height="44" viewBox="0 0 72 44">{rect(page, t.sub, 0.35)}{rect(bar, t.accentText, 1)}</svg>
@@ -376,10 +383,21 @@ function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
   const set = setter({ appearance, change })
   const labels = appearance.platformLabels ?? 'nome'
   const [libView, setLibView] = useState(readLibraryView)
+  const skin = activeSkin(appearance)
+  const [boot, setBoot] = useState(false)
   return (
     <>
       <SectionTitle>O teu Início, por peças</SectionTitle>
       <Rows><HomeOrder value={s.home} onChange={(home) => set({ home })} /></Rows>
+      {boot && isConsole(skin) && createPortal(<Boot kind={skin} name={null} onDone={() => setBoot(false)} />, document.body)}
+      {isConsole(skin) && (
+        <Rows>
+          <Row title="Arranque do tema" help="Uma entrada curta com o logótipo quando abres a janela. Um clique ou um botão do comando salta-a.">
+            <button type="button" onClick={() => setBoot(true)} style={rowButton(t)}>Ver</button>
+            <Switch label="Arranque do tema" checked={s.boot} onChange={() => set({ boot: !s.boot })} />
+          </Row>
+        </Rows>
+      )}
       <SectionTitle>Biblioteca</SectionTitle>
       <Rows>
         <Row title="Jogos na Biblioteca" help="A imagem de cada jogo. Em Disco, as consolas de cartucho aparecem como cartucho.">

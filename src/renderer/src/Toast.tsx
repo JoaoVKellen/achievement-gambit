@@ -6,7 +6,8 @@ import '@fontsource/cinzel/400.css'
 import '@fontsource/cinzel/700.css'
 import '@fontsource/pixelify-sans/400.css'
 import type { ToastPayload } from '../../shared/api'
-import { ACCENTS, TOAST_STYLES, type ToastStyle } from '../../shared/appStyle'
+import { ACCENTS, TOAST_STYLES, isConsole, type ToastShape } from '../../shared/appStyle'
+import { ConsoleToast } from './consolas/ConsoleToast'
 import { IconFlag, IconTag, IconTrophy } from './components/Icons'
 import { fmtNum, fmtPrice } from './format'
 import { DEFAULT_APPEARANCE, RARITY, makeTheme, type Theme } from './theme'
@@ -27,14 +28,14 @@ export function readToast(search: string): ToastPayload | null {
 }
 
 /** Estilo, cor e lado do aviso, também no endereço; sem eles é o cartão de sempre. */
-export interface ToastStyling { style: ToastStyle; color: string; side: 'esquerdo' | 'centro' | 'direito' }
+export interface ToastStyling { style: ToastShape; color: string; side: 'esquerdo' | 'centro' | 'direito' }
 export function readToastStyling(search: string): ToastStyling {
   const q = new URLSearchParams(search)
   const style = q.get('estilo')
   const color = q.get('cor')
   const side = q.get('lado')
   return {
-    style: TOAST_STYLES.find((o) => o.key === style)?.key ?? 'ilha',
+    style: isConsole(style) ? style : TOAST_STYLES.map((o) => o.key).find((k): k is Exclude<typeof k, 'tema'> => k !== 'tema' && k === style) ?? 'ilha',
     color: color && /^[0-9a-f]{6}$/i.test(color) ? `#${color}` : ACCENTS.ouro.dark,
     side: side === 'esquerdo' || side === 'centro' ? side : 'direito'
   }
@@ -54,6 +55,7 @@ const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellip
 
 function StyledToast({ toast, look }: { toast: Exclude<ToastPayload, { kind: 'price' }>; look: ToastStyling }): JSX.Element {
   const { title, line, xp } = toastLines(toast)
+  if (isConsole(look.style)) return <><style>{TOAST_CSS}</style><ConsoleToast kind={look.style} toast={toast} title={title} line={line} /></>
   if (look.style === 'epico') {
     return (
       <div className="ag-toast-epico" role="status" data-style="epico" style={{ position: 'absolute', inset: '14px 0', boxSizing: 'border-box', padding: '0 14%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', color: '#F3E9D2', fontFamily: 'Cinzel, Georgia, serif', background: 'linear-gradient(90deg, rgba(12,9,5,0), rgba(12,9,5,0.92) 18% 82%, rgba(12,9,5,0))' }}>

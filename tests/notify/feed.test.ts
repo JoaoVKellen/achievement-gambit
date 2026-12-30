@@ -52,6 +52,14 @@ describe('takeNewUnlocks', () => {
     expect(takeNewUnlocks(db, NOW).map((u) => u.name)).toEqual(['Conquista 2'])
   })
 
+  it('leva o género e a imagem do jogo, para os avisos dos temas de consola', () => {
+    takeNewUnlocks(db, NOW, { prime: true })
+    db.prepare("INSERT INTO game_platforms (game_id, platform, platform_game_id) VALUES (?, 'steam', '1145360')").run(gameId)
+    repo.setSyncState(db, 'game_genres', JSON.stringify({ 1145360: ['roguelike', 'acao'] }))
+    repo.unlock(db, ach(), NOW)
+    expect(takeNewUnlocks(db, NOW)[0]).toMatchObject({ genre: 'roguelike', imageUrl: 'https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg' })
+  })
+
   it('limpa a fila depois de ler', () => {
     takeNewUnlocks(db, NOW, { prime: true })
     repo.unlock(db, ach(), NOW)

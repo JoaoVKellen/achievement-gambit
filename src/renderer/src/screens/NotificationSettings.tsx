@@ -24,7 +24,8 @@ const TOAST_HELP: Record<AppStyle['toast'], string> = {
   ilha: 'Na ilha do jogo quando está à vista; senão, num cartão no canto escolhido aqui em baixo.',
   epico: 'Atravessa o ecrã, como ao vencer um boss.',
   cartucho: 'Uma caixa de diálogo de 16 bits.',
-  minimo: 'Uma lingueta na borda do ecrã, sem distrair.'
+  minimo: 'Uma lingueta na borda do ecrã, sem distrair.',
+  tema: 'Desenhado como o resto do tema. Só nos temas de consola; com os outros é igual à Ilha.'
 }
 
 const DISCORD_ALERTS: DiscordToggle[] = [

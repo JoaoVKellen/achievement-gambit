@@ -1,8 +1,9 @@
-import type { ToastStyle } from '../../shared/appStyle'
+import { isConsole, type ToastShape } from '../../shared/appStyle'
 import type { Db } from '../db/database'
+import { mainGenre } from '../genres'
 import * as repo from '../db/repo'
 import { rarityTier } from '../xp/rules'
-import { TOAST_POSITIONS, type NotificationSettings, type RarityTier, type ToastPayload, type ToastPosition } from '../../shared/api'
+import { TOAST_POSITIONS, type GenreKey, type NotificationSettings, type RarityTier, type ToastPayload, type ToastPosition } from '../../shared/api'
 import { SOUND_CHOICES, type SoundChoice } from '../../shared/sounds'
 
 export interface NewUnlock {
@@ -13,6 +14,8 @@ export interface NewUnlock {
   xp: number
   rarityTier: RarityTier
   rarityPct: number | null
+  genre?: GenreKey
+  imageUrl?: string
 }
 
 /** Desbloqueios mais antigos do que isto não dão pop-up (históricos vindos de uma recolha). */
@@ -30,7 +33,8 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
   const rows = db
     .prepare(
       `SELECT f.id AS feedId, g.name AS gameName, a.name, a.description, a.icon_url AS iconUrl, a.xp,
-              a.rarity_pct AS rarityPct, u.unlocked_at AS unlockedAt
+              a.rarity_pct AS rarityPct, u.unlocked_at AS unlockedAt, g.cover_url AS coverUrl,
+              (SELECT p.platform_game_id FROM game_platforms p WHERE p.game_id = g.id AND p.platform = 'steam' LIMIT 1) AS appId
        FROM unlock_feed f
        JOIN achievements a ON a.id = f.achievement_id
        JOIN games g ON g.id = a.game_id
@@ -46,6 +50,8 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
     xp: number
     rarityPct: number | null
     unlockedAt: number
+    coverUrl: string | null
+    appId: string | null
   }[]
   const top = db.prepare('SELECT MAX(id) AS m FROM unlock_feed').get() as { m: number | null }
   const max = Math.max(last, top.m ?? 0)
@@ -55,6 +61,7 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
   const primed = repo.getSyncState(db, 'notif_primed') === '1'
   if (opts.prime && !primed) repo.setSyncState(db, 'notif_primed', '1')
   if (!primed) return []
+  const genreOf = mainGenre(db)
   return rows
     .filter((r) => r.unlockedAt >= nowSec - MAX_AGE_SEC)
     .map((r) => ({
@@ -64,7 +71,9 @@ export function takeNewUnlocks(db: Db, nowSec: number, opts: { prime?: boolean }
       iconUrl: r.iconUrl,
       xp: r.xp,
       rarityTier: rarityTier(r.rarityPct),
-      rarityPct: r.rarityPct
+      rarityPct: r.rarityPct,
+      genre: genreOf(r.appId === null ? null : Number(r.appId)),
+      imageUrl: r.appId !== null ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${r.appId}/header.jpg` : r.coverUrl ?? undefined
     }))
 }
 
@@ -127,10 +136,12 @@ export function toastBounds(position: ToastPosition, work: Rect, size: { width: 
 }
 
 const STYLE_SIZE = { ilha: { width: 400, height: 96 }, cartucho: { width: 440, height: 124 }, minimo: { width: 320, height: 64 } }
+/** os quatro temas de consola usam a mesma janela */
+const CONSOLE_SIZE = { width: 460, height: 128 }
 /** Janela de cada estilo de aviso: o Épico atravessa o ecrã, o Mínimo fica colado à borda, os outros no canto escolhido. */
-export function styledBounds(style: ToastStyle, position: ToastPosition, work: Rect): Rect {
+export function styledBounds(style: ToastShape, position: ToastPosition, work: Rect): Rect {
   if (style === 'epico') return { x: work.x, y: work.y + Math.round(work.height * 0.28), width: work.width, height: 170 }
-  const b = toastBounds(position, work, STYLE_SIZE[style])
+  const b = toastBounds(position, work, isConsole(style) ? CONSOLE_SIZE : STYLE_SIZE[style])
   if (style !== 'minimo') return b
   if (position.endsWith('esquerdo')) return { ...b, x: work.x }
   if (position.endsWith('direito')) return { ...b, x: work.x + work.width - b.width }
