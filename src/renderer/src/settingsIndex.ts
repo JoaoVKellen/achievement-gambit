@@ -138,14 +138,20 @@ export function prepareSetting(e: SettingEntry): void {
   if (e.fold) openFold(e.fold)
 }
 
+// a procura em curso: só há uma de cada vez
+let looking = 0
+/** Deixa de procurar a linha (outra escolhida, ou as Definições fecharam). */
+export function stopReveal(): void { window.clearTimeout(looking) }
+
 /** Vai até à definição e assinala-a. As linhas podem ainda estar a carregar: espera por elas até 2 segundos. */
 export function revealSetting(e: SettingEntry): void {
+  stopReveal()
   const name = e.at ?? e.title
   let tries = 0
   const find = (): void => {
     const el = [...document.querySelectorAll<HTMLElement>('#settings-panel [data-setting]')].find((x) => x.dataset.setting === name)
     if (!el) {
-      if (++tries < 40) window.setTimeout(find, 50)
+      if (++tries < 40) looking = window.setTimeout(find, 50)
       return
     }
     el.scrollIntoView?.({ block: 'center' })
@@ -155,5 +161,5 @@ export function revealSetting(e: SettingEntry): void {
     el.classList.add('ag-found')
     window.setTimeout(() => el.classList.remove('ag-found'), 2400)
   }
-  window.setTimeout(find, 50)
+  looking = window.setTimeout(find, 50)
 }
