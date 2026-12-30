@@ -21,7 +21,7 @@ export interface DuplicatePair {
 const SAME_SESSION_S = 60
 
 /** dados de cada jogo em sync_state que passam para o jogo que fica, se ele não os tiver */
-const MOVED_KEYS = ['fallback_appid_', 'art_tall_', 'art_logo_']
+const MOVED_KEYS = ['fallback_appid_', 'art_tall_', 'art_logo_', 'save_dir_']
 /** marcas "já procurei" de cada jogo: saem com o repetido */
 const DROPPED_KEYS = ['cover_checked_', 'art_checked_', 'fallback_checked_']
 
