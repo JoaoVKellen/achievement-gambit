@@ -4,6 +4,7 @@ import { REACTIONS } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { NO_SCENE } from '../../../shared/cosmetics'
 import { DEFAULT_PROFILE_CUSTOM, accentPalette, type ProfileCustom } from '../../../shared/profileCustom'
+import { CARD_SCENE_CSS, CardScene } from '../cartao/CardScene'
 import { fxSrc, useSecret } from '../cosmeticArt'
 import { fmtNum } from '../format'
 import { rad } from '../glass'
@@ -143,7 +144,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
 
   return (
     <ThemeContext.Provider value={t}>
-      <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS}</style>
+      <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS}</style>
       <div className="fc" data-lively={lively ? '1' : undefined} {...(lively ? followMouse : {})} style={{ width: CARD_WIDTH, ...colorVars(colors, t.text, t.dark) }}>
         <div className={entering && c.cardEntrance !== 'simples' ? `fc-in-${c.cardEntrance}` : undefined} data-entrance={c.cardEntrance}>
           <div className="fc-tilt">
@@ -199,6 +200,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
                   )}
                   {note && <span role="status" style={{ fontSize: 12, color: t.sub }}>{note}</span>}
                 </div>
+                <CardScene scene={c.cardScene} />
                 {c.cardShine !== 'nenhum' && <span aria-hidden="true" className={`fc-shine fc-${c.cardShine}`} />}
               </div>
               {hasBack && (

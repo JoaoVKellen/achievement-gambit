@@ -572,6 +572,7 @@ describe('conjuntos com código e reações', () => {
       sets: async () => (online ? [{ key: 'veu', name: 'O véu', blur: null, open: open.has('veu') }] : null),
       set: async (_t, key, owner) => (online && (owner || open.has(key)) ? VEU : null),
       useCode: async (_t, code) => { if (code !== 'CERTO') return { ok: false, error: 'invalido' }; open.add('veu'); return { ok: true, key: 'veu', name: 'O véu' } },
+      scenes: async () => null, scene: async () => null,
       react: async () => 'ok',
       reactions: async () => waiting.splice(0),
       owner: async () => null, createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined
@@ -626,5 +627,75 @@ describe('conjuntos com código e reações', () => {
     expect(d.takeReactions()).toEqual([])
     expect(await d.sendReaction('999999999999', 'raio')).toBe('falhou')
     expect(await d.sendReaction('222222222222', 'raio')).toBe('ok')
+  })
+})
+
+describe('cenas do cartão com código', () => {
+  const FRIEND = '222222222222'
+  const VIDEO = new Uint8Array([1, 2, 3]), CANTO = new Uint8Array([9])
+  let mine: string[]
+  let theirs: string[]
+  let online: boolean
+  let asked: string[]
+  let saved: Map<string, Uint8Array<ArrayBuffer>>
+  let d: DiscordService
+  const NAMES: Record<string, string> = { tempestade: 'Tempestade', pesca: 'Dia de pesca' }
+  beforeEach(async () => {
+    mine = []; theirs = []; asked = []; online = true; saved = new Map()
+    const extras = {
+      sets: async () => [], set: async () => null, react: async () => 'ok', reactions: async () => [], owner: async () => null,
+      createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined,
+      useCode: async (_t: string, code: string) => { if (code !== 'CENA') return { ok: true, key: 'veu', name: 'O véu' }; mine.push('pesca'); return { ok: true, key: 'pesca', name: NAMES.pesca, scene: true } },
+      scenes: async (_t: string, owner: string | null) => (online ? (owner ? theirs : mine).map((key) => ({ key, name: NAMES[key] })) : null),
+      scene: async (_t: string, key: string, part: string, owner: string | null) => {
+        asked.push(`${key}-${part}`)
+        return online && (owner ? theirs : mine).includes(key) ? (part === 'canto' ? CANTO : VIDEO) : null
+      }
+    } as unknown as ExtrasServer
+    d = new DiscordService({
+      db, social, server, extras, now: () => now, log: () => undefined, buildProfile: () => ({}) as ProfilePayload,
+      sceneFiles: { read: (n) => saved.get(n) ?? null, write: (n, b) => void saved.set(n, new Uint8Array(b)) }
+    })
+    await d.connect()
+  })
+
+  it('o código de uma cena abre a cena e não um conjunto', async () => {
+    expect(d.openScenes()).toEqual([])
+    expect(await d.useCode('CENA')).toMatchObject({ ok: true, scene: true })
+    expect(d.openScenes()).toEqual(['pesca'])
+    expect(d.openSets()).toEqual([])
+    await d.useCode('OUTRO')
+    expect(d.openScenes()).toEqual(['pesca'])
+  })
+
+  it('os ficheiros descem uma vez e ficam no PC, também sem rede', async () => {
+    expect(await d.cardScene('pesca', null)).toBeNull()
+    await d.useCode('CENA')
+    expect(await d.cardScene('pesca', null)).toEqual({ video: VIDEO, canto: CANTO })
+    asked = []
+    online = false
+    expect(await d.cardScene('pesca', null)).toEqual({ video: VIDEO, canto: CANTO })
+    expect(asked).toEqual([])
+    expect(await d.cardScenes()).toEqual([{ key: 'pesca', name: 'Dia de pesca' }])
+  })
+
+  it('aberta noutro aparelho, também se vê neste', async () => {
+    mine = ['tempestade']
+    expect(await d.cardScene('tempestade', null)).toEqual({ video: VIDEO })
+    expect(d.openScenes()).toEqual(['tempestade'])
+  })
+
+  it('no cartão de um amigo só passa a cena que ele abriu, mesmo com os ficheiros já no PC', async () => {
+    await d.useCode('CENA')
+    await d.cardScene('pesca', null)
+    expect(await d.cardScene('pesca', FRIEND)).toBeNull()
+    theirs = ['pesca']
+    expect(await d.cardScene('pesca', FRIEND)).toEqual({ video: VIDEO, canto: CANTO })
+    expect(await d.cardScene('pesca', '999999999999')).toBeNull()
+  })
+
+  it('uma chave que a app não conhece não vai ao servidor', async () => {
+    expect(await d.cardScene('../segredo', FRIEND)).toBeNull()
+    expect(asked).toEqual([])
   })
 })

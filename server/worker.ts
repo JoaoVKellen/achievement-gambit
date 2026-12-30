@@ -26,7 +26,7 @@
 import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, maxImageBytes, PAGE_IMAGES } from '../src/shared/friendPage'
 import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
 import { routeDevices } from './devices'
-import { routeExtras } from './extras'
+import { routeExtras, type PrivateFiles } from './extras'
 import { profileStorage, type ProfileStorage } from './profiles'
 import { cleanLook, type ShortLook } from '../src/shared/profileCustom'
 import { sniffImage } from '../src/shared/imageType'
@@ -52,6 +52,8 @@ export interface Env {
   LIMITE?: RateLimit
   /** conjuntos com código e reações (extras.ts) */
   EXTRAS?: MobileNamespace
+  /** os ficheiros das cenas do cartão, que só o Worker lê (extras.ts) */
+  FICHEIROS?: PrivateFiles
   /** ID do Discord de quem cria os códigos */
   DONO?: string
 }

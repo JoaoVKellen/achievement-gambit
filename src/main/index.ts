@@ -68,6 +68,7 @@ import { createRockstarPage } from './accounts/rockstarPage'
 import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type PageMediaKind, type ToastPayload } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createExtrasServer } from './discord/extrasServer'
+import { createSceneFiles } from './sceneFiles'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
 import { createProfileServer, imageVersion, type ProfileFetch } from './discord/profileServer'
@@ -233,6 +234,7 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     social,
     server: PROFILE_SERVER_URL ? createProfileServer(PROFILE_SERVER_URL, storeFetch) : null,
     extras: PROFILE_SERVER_URL ? createExtrasServer(PROFILE_SERVER_URL, storeFetch) : null,
+    sceneFiles: createSceneFiles(join(app.getPath('userData'), 'cenas')),
     now: Date.now,
     buildProfile: () => buildProfilePayload(db, Date.now(), profileImageVersion),
     buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion, themeCode(readAppearance(db))),

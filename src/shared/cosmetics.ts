@@ -210,6 +210,16 @@ export const CARD_ENTRANCES: Choice<CardEntranceKey>[] = [
 ]
 export const MAX_CARD_PHRASE = 60
 
+/** os ficheiros de uma cena do cartão, que vêm do servidor */
+export type ScenePart = 'video' | 'canto'
+export type CardSceneKey = 'nenhuma' | 'tempestade' | 'pesca'
+/** Cenas que passam no cartão quando ele abre. Estas só abrem com código; o nome delas vem do servidor. */
+export const CARD_SCENES: { key: CardSceneKey; parts: ScenePart[] }[] = [
+  { key: 'nenhuma', parts: [] },
+  { key: 'tempestade', parts: ['video'] },
+  { key: 'pesca', parts: ['video', 'canto'] }
+]
+
 export type OpeningKey =
   | 'trevas' | 'maos' | 'buraco' | 'portao' | 'invocacao' | 'morcegos' | 'gelo' | 'fogo' | 'corte' | 'televisao' | 'pixeis' | 'interferencia'
 /** Aberturas desenhadas por cima do perfil; `ms` é o tempo a abrir (a fechar é mais curto). */

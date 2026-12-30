@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import type { Appearance, ManualCheck, MusicSource, SettingsView, SteamStatus } from '../../../shared/api'
 import { RefreshButton } from '../components/RefreshButton'
+import { CodeSection } from '../components/CodeField'
 import { Dropdown, Fold, Row, Rows, Switch, SwitchRow, rowButton } from '../components/SettingRows'
 import { DevicesSection } from './DeviceSettings'
 import { MobileSection } from './MobileSettings'
@@ -94,6 +95,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         {tab === 'geral' && (
           <>
             <BackgroundSection value={data.closeToTray} atLogin={data.openAtLogin} />
+            <CodeSection />
             <UpdatesSection appVersion={data.appVersion} />
           </>
         )}

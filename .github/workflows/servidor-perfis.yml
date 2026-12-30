@@ -34,7 +34,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # "write" só para ler o rascunho das cenas do cartão: os rascunhos não se veem com "read"
+  contents: write
 
 jobs:
   publicar:
@@ -68,6 +69,16 @@ jobs:
           npm ci --ignore-scripts
           npm run build:movel
 
+      # Os vídeos das cenas com código e a lista delas não estão no repositório, que é público: vêm de um rascunho de
+      # release ("cenas-do-cartao"), que só vê quem pode escrever aqui. Nunca o tornar público.
+      - name: Juntar as cenas do cartão
+        if: steps.cfg.outputs.ok == '1'
+        run: |
+          gh release download cenas-do-cartao --dir server/publico/v1/cenas
+          test -s server/publico/v1/cenas/cenas.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Publicar
         if: steps.cfg.outputs.ok == '1'
         working-directory: server
@@ -97,3 +108,13 @@ jobs:
             sleep 6
           done
           exit 1
+
+      - name: Confirmar que as cenas com código não se abrem de fora
+        if: steps.cfg.outputs.ok == '1'
+        run: |
+          for host in ourox perfis-gambit; do
+            for f in cenas.json tempestade.webm; do
+              S=$(curl -sS -m 10 -o /dev/null -w '%{http_code}' "https://$host.jgvkrs.workers.dev/v1/cenas/$f"); echo "$host $f $S"
+              case "$S" in 401|403|404) ;; *) exit 1 ;; esac
+            done
+          done

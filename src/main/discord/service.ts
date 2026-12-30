@@ -2,11 +2,12 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type {
   ChatMessage, CodeResult, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, MediaKind, OwnerPanel, Reaction, ReactionKind, ReactionResult,
-  SecretInfo, SecretListItem, SendMessageResult
+  SecretInfo, SecretListItem, SendMessageResult, SceneFiles, SceneItem
 } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import type { ExtrasServer } from './extrasServer'
-import { cleanSecretSet } from '../../shared/cosmetics'
+import { CARD_SCENES, cleanSecretSet } from '../../shared/cosmetics'
+import type { SceneFileStore } from '../sceneFiles'
 import { REACTION_KINDS } from '../../shared/reactions'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
 import { PAGE_IMAGES, PAGE_MEDIA, type FriendPage } from '../../shared/friendPage'
@@ -41,6 +42,7 @@ const MAX_IMAGES = 6
 export const REACTIONS_EVERY_MS = 3 * 60_000
 /** conjuntos com código que já abri: { [ID do Discord]: chaves } */
 const SETS_KEY = 'secret_sets'
+const SCENES_KEY = 'card_scenes'
 /** o conjunto e as imagens dele, para o meu perfil não depender da rede */
 const setKey = (key: string): string => `secret_set:${key}`
 export const MAX_MESSAGE = 2000
@@ -52,6 +54,8 @@ export interface DiscordServiceDeps {
   server: ProfileServer | null
   /** conjuntos com código e reações (o mesmo servidor) */
   extras?: ExtrasServer | null
+  /** onde ficam os vídeos das cenas do cartão que já desceram */
+  sceneFiles?: SceneFileStore
   /** milissegundos */
   now(): number
   /** o perfil Ourox atual, para partilhar */
@@ -519,8 +523,64 @@ export class DiscordService {
     if (!x) return { ok: false, error: 'sem-sessao' }
     if (typeof code !== 'string' || !code.trim() || code.length > 60) return { ok: false, error: 'invalido' }
     const r = await x.server.useCode(x.token, code)
-    if (r.ok) this.saveSets(x.meId, [...new Set([...(this.savedSets()[x.meId] ?? []), r.key])])
+    if (r.ok && r.scene) this.saveScenes(x.meId, [...(this.savedScenes()[x.meId] ?? []).filter((s) => s.key !== r.key), { key: r.key, name: r.name }])
+    else if (r.ok) this.saveSets(x.meId, [...new Set([...(this.savedSets()[x.meId] ?? []), r.key])])
     return r
+  }
+
+  private savedScenes(): Record<string, SceneItem[]> {
+    try {
+      const v = JSON.parse(repo.getSyncState(this.deps.db, SCENES_KEY) ?? '{}') as unknown
+      return v && typeof v === 'object' ? (v as Record<string, SceneItem[]>) : {}
+    } catch {
+      return {}
+    }
+  }
+
+  private saveScenes(meId: string, list: SceneItem[]): void {
+    repo.setSyncState(this.deps.db, SCENES_KEY, JSON.stringify({ ...this.savedScenes(), [meId]: list }))
+  }
+
+  private myScenes(): SceneItem[] {
+    const all = this.savedScenes()
+    const meId = this.deps.social.me()?.id
+    return meId ? all[meId] ?? [] : Object.values(all).flat()
+  }
+
+  /** as cenas do cartão abertas neste PC; sem o Discord ligado valem as da última vez */
+  openScenes(): string[] {
+    return this.myScenes().map((s) => s.key)
+  }
+
+  async cardScenes(): Promise<SceneItem[]> {
+    const x = this.extrasAccess()
+    const list = x ? await x.server.scenes(x.token, null) : null
+    if (x && list) this.saveScenes(x.meId, list)
+    return this.myScenes()
+  }
+
+  /** os ficheiros de uma cena do cartão. Descem uma vez e ficam no PC; de quem a pode mostrar decide sempre o servidor. */
+  async cardScene(key: string, owner: string | null): Promise<SceneFiles | null> {
+    const parts = CARD_SCENES.find((s) => s.key === key)?.parts ?? []
+    if (parts.length === 0) return null
+    const x = this.extrasAccess()
+    const friend = owner && owner !== x?.meId ? owner : null
+    if (friend) {
+      const list = x && this.isFriend(friend) ? await x.server.scenes(x.token, friend) : null
+      if (!list?.some((s) => s.key === key)) return null
+    } else if (!this.openScenes().includes(key) && !(await this.cardScenes()).some((s) => s.key === key)) return null
+    const out: SceneFiles = {}
+    for (const part of parts) {
+      const name = `${key}-${part}`
+      let bytes = this.deps.sceneFiles?.read(name) ?? null
+      if (!bytes && x) {
+        bytes = await x.server.scene(x.token, key, part, friend)
+        if (bytes) this.deps.sceneFiles?.write(name, bytes)
+      }
+      if (!bytes) return null
+      out[part] = bytes
+    }
+    return out
   }
 
   async ownerPanel(): Promise<OwnerPanel | null> {

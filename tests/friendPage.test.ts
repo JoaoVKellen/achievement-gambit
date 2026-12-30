@@ -145,7 +145,7 @@ describe('buildFriendPage', () => {
       header: 'cartaz', nameFont: 'brasao', material: 'holo', stickers: [{ key: 'coroa', x: 70, y: 30 }], entrance: 'portal',
       song: { title: 'A', artist: 'B', cover: null, uri: null }, topFive: { title: 'finais', items: ['Celeste'] }, shelf: [3, 1],
       scene: 'trono', sceneMoves: false, tint: 'roxo', shape: 'escudo', nameFx: 'cromado', outline: 'caveiras', plate: 'cena',
-      cardFx: 'x:segredo', cardOver: 'maos', cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma'
+      cardFx: 'x:segredo', cardOver: 'maos', cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca'
     }
     repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
     repo.setSyncState(db, 'profile_banner', 'aurora')

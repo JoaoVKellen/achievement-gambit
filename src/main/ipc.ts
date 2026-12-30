@@ -1371,6 +1371,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     getSecretSet: async (key, owner) => (typeof key === 'string' && secretSet(secretKey(key)) ? deps.discord?.secretSet(key, typeof owner === 'string' ? owner : null) ?? null : null),
     listSecretSets: async () => deps.discord?.secretSets() ?? [],
+    listCardScenes: async () => deps.discord?.cardScenes() ?? [],
+    getCardScene: async (key, owner) => deps.discord?.cardScene(key, typeof owner === 'string' ? owner : null) ?? null,
     async useCode(code) {
       const r = (await deps.discord?.useCode(code)) ?? { ok: false as const, error: 'sem-sessao' as const }
       if (r.ok) deps.onChanged?.()
@@ -1891,8 +1893,10 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setProfileCustom(c) {
       // o que já lá estava pode ter vindo de outro aparelho, com o código usado lá: não impede de mudar o resto
-      const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(parseProfileCustom(repo.getSyncState(db, 'profile_custom')))]
-      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db), sets)))
+      const before = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
+      const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(before)]
+      const scenes = [...(deps.discord?.openScenes() ?? []), before.cardScene]
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db), sets, scenes)))
       deps.onChanged?.()
     },
 

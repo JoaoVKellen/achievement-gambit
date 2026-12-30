@@ -116,3 +116,17 @@ describe('perfil à medida', () => {
     expect(shelfOrder(items, [3, 99, 1]).map((x) => x.game.id)).toEqual([3, 1, 2, 4])
   })
 })
+
+describe('cena do cartão', () => {
+  it('uma chave desconhecida fica sem cena', () => {
+    expect(parseProfileCustom('{}').cardScene).toBe('nenhuma')
+    expect(parseProfileCustom(JSON.stringify({ cardScene: 'tempestade' })).cardScene).toBe('tempestade')
+    expect(parseProfileCustom(JSON.stringify({ cardScene: '../x' })).cardScene).toBe('nenhuma')
+  })
+  it('só se guarda uma cena já aberta com código', () => {
+    const c = { ...DEFAULT_PROFILE_CUSTOM, cardScene: 'pesca' as const }
+    expect(() => checkProfileCustom(c, 1)).toThrow('código')
+    expect(() => checkProfileCustom(c, 1, [], [], ['tempestade'])).toThrow('código')
+    expect(checkProfileCustom(c, 1, [], [], ['pesca']).cardScene).toBe('pesca')
+  })
+})
