@@ -10,6 +10,7 @@ As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atua
 - Podes ligar as tuas lojas sem sair do Big Picture. A página da loja abre lá dentro e o comando mexe o cursor. No Windows, para escrever nela ainda precisas do teclado.
 - Há uma opção de letra grande no Big Picture, e a barra de cima deixou de se atropelar no ecrã da Steam Deck.
 - O overlay segue conquistas: mostra a que está mais perto e a mais fácil, e podes escolher até cinco por jogo com a estrela.
+- Uma conquista que sai num aparelho aparece logo no outro, com aviso, se lá tiveres o Ourox aberto. As da Epic, da GOG, da EA e da Ubisoft são lidas enquanto jogas e ao fechar o jogo, em vez de só algumas horas depois.
 
 ## 0.33.0
 
