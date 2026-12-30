@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, shell, Tray } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
@@ -28,12 +29,13 @@ import { detectXbox } from './platform/xbox'
 import { electronOpener } from './launch/launcher'
 import { SessionWatcher, psListProcesses, closeProcessShell } from './launch/sessions'
 import { RecapHolder, sessionRecap } from './launch/recap'
+import { createLiveSync } from './launch/live'
 import { ExeIndex } from './launch/exeIndex'
 import { detectEa } from './platform/ea'
 import { detectEpic } from './platform/epic'
 import { detectGog } from './platform/gog'
 import { nodeFileSystem } from './platform/nodeFileSystem'
-import type { ProgressStep } from './steam/progress'
+import { playerFile, type ProgressStep } from './steam/progress'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
@@ -79,6 +81,7 @@ import { MobileService } from './mobile/service'
 import { mediaFiles } from './devices/media'
 import { DeviceService } from './devices/service'
 import { createDeviceClient, withTimeout } from './devices/client'
+import { FRESH_UNLOCK_S } from './devices/merge'
 import { backupDb } from './db/backup'
 import { createMobileClient } from './mobile/client'
 import { buildSnapshot } from './mobile/snapshot'
@@ -119,8 +122,10 @@ const WATCH_INTERVAL_MS = 5000
 /** ao acordar, o Wi-Fi demora uns segundos a voltar */
 const WAKE_NETWORK_MS = 10_000
 const ACTIVITY_INTERVAL_MS = 1500
-/** Durante o jogo, as conquistas da Steam (e as regras de save) são lidas de 2 em 2 minutos. */
+/** Durante o jogo, as conquistas dele (Steam, contas das lojas e regras de save) são lidas de 2 em 2 minutos. */
 const LIVE_SYNC_INTERVAL_MS = 2 * 60 * 1000
+/** e de 10 em 10 s vê-se se a Steam registou alguma coisa nova no disco */
+const LIVE_CHECK_MS = 10_000
 /** Jogos sem loja: D:\Games, E:\Jogos… e as pastas juntadas em Definições. */
 const detectNative = createNativeDetector({
   customRoots: () => (db ? readFolders(db, 'game_folders') : []),
@@ -304,6 +309,9 @@ function startDevices(store: SecretStore): DeviceService {
     changed: (look) => {
       if (look) applyAppearance(readAppearance(db))
       notifyDataChanged()
+      // uma conquista acabada de fazer no outro aparelho também se avisa neste
+      flushNotifications()
+      void readPlayedElsewhere().catch((e) => console.warn('Conquistas do outro aparelho por ler', e))
     }
   })
   const run = (): void => void svc.sync().catch((e) => console.warn('Aparelhos: troca falhou', e))
@@ -440,6 +448,55 @@ async function resolveSteam(): Promise<SteamResolution> {
     console.warn('Steam: não foi possível preparar a recolha', e)
     return { access: null, status: 'sem-conta' }
   }
+}
+
+/** A Steam deste aparelho, com ou sem chave; guardada 1 minuto, porque com um jogo aberto se vê de 10 em 10 s. */
+let localSteamCache: { at: number; value: { path: string; steamId: string } | null } | null = null
+async function localSteam(): Promise<{ path: string; steamId: string } | null> {
+  if (localSteamCache && Date.now() - localSteamCache.at < 60_000) return localSteamCache.value
+  const path = await steamPath(winRegistry).catch(() => null)
+  const steamId = path ? await detectSteamId(nodeFileSystem, path).catch(() => null) : null
+  localSteamCache = { at: Date.now(), value: path && steamId ? { path, steamId } : null }
+  return localSteamCache.value
+}
+
+/** Lê já as conquistas destes jogos, mostra os avisos e, se houver novas, passa-as logo aos outros aparelhos. */
+async function readGames(gameIds: number[], live: boolean): Promise<ProgressStep[]> {
+  const count = (): number => (db.prepare('SELECT COUNT(*) AS n FROM unlocks').get() as { n: number }).n
+  const before = count()
+  const steps: ProgressStep[] = []
+  try {
+    const steam = (await resolveSteam()).access
+    const local = await localSteam()
+    for (const gameId of gameIds) {
+      steps.push(...(await syncAfterClose({
+        db, now: Date.now, steam, live, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess,
+        // as percentagens são públicas: este pedido não leva chave
+        steamLocal: local && { ...local, rarity: (appId) => createSteamApi('', fetch).globalPercentages(appId) },
+        accounts: {
+          providers: Object.values(PROVIDERS),
+          deps: { store: fileSecretStore(app.getPath('userData')), cipher: electronCipher, http: withTimeout(storeFetch) }
+        }
+      }, gameId)))
+    }
+  } finally {
+    flushNotifications()
+    if (count() > before) void devices?.sync().catch((e) => console.warn('Aparelhos: troca falhou', e))
+  }
+  return steps
+}
+
+/** Sessões acabadas noutro aparelho já tratadas. */
+const readElsewhere = new Set<string>()
+/** Um jogo acabado de fechar no outro aparelho: a conta da loja pode só estar ligada neste, por isso lê-se já aqui. */
+async function readPlayedElsewhere(): Promise<void> {
+  const rows = db.prepare('SELECT game_id AS id, MAX(ended_at) AS at FROM sessions WHERE device IS NOT NULL AND ended_at >= ? GROUP BY game_id')
+    .all(Math.floor(Date.now() / 1000) - FRESH_UNLOCK_S) as { id: number; at: number }[]
+  const fresh = rows.filter((r) => !readElsewhere.has(`${r.id}:${r.at}`))
+  if (fresh.length === 0) return
+  for (const r of fresh) readElsewhere.add(`${r.id}:${r.at}`)
+  await readGames(fresh.map((r) => r.id), false)
+  notifyDataChanged()
 }
 
 async function cycle(): Promise<void> {
@@ -658,10 +715,7 @@ function startBackground(): void {
       pendingCloseSyncs++
       void (async () => {
         try {
-          await syncAfterClose(
-            { db, now: Date.now, steam: (await resolveSteam()).access, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess },
-            gameId
-          )
+          await readGames([gameId], false)
         } catch (e) {
           console.warn('Recolha ao fechar o jogo falhou', e)
         } finally {
@@ -705,29 +759,25 @@ function startBackground(): void {
     if (activities.hasActive()) void activities.tick()
   }, ACTIVITY_INTERVAL_MS)
 
-  // conquistas em direto: com um jogo aberto, lê as dele de 2 em 2 minutos e mostra o pop-up
-  let liveSyncing = false
-  setInterval(() => {
-    const running = watcher.runningGames()
-    if (liveSyncing || running.length === 0) return
-    liveSyncing = true
-    void (async () => {
-      try {
-        const steam = (await resolveSteam()).access
-        for (const gameId of running) {
-          const steps = await syncAfterClose({ db, now: Date.now, steam, fs: nodeFileSystem, log: console.warn, saves: savesConfig(), retro: retroAccess }, gameId)
-          if (steps.length > 0) showProgress(steps)
-        }
-        flushNotifications()
-        // o progresso novo aparece logo no que está à vista
-        if (overlay.isOpen() || pinned.isVisible()) notifyDataChanged()
-      } catch (e) {
-        console.warn('Recolha durante o jogo falhou', e)
-      } finally {
-        liveSyncing = false
-      }
-    })()
+  // conquistas em direto: com um jogo aberto, lê as dele de 2 em 2 minutos, ou logo que a Steam regista uma, e mostra o pop-up
+  const live = createLiveSync({
+    running: () => watcher.runningGames(),
+    stamp: async (gameId) => {
+      const appId = repo.steamAppIdOf(db, gameId)
+      const steam = appId === null ? null : await localSteam()
+      const file = steam && appId !== null ? await playerFile(nodeFileSystem, steam.path, steam.steamId, appId) : null
+      return file && createHash('sha256').update(file).digest('hex')
+    },
+    sync: async (gameIds) => {
+      const steps = await readGames(gameIds, true)
+      if (steps.length > 0) showProgress(steps)
+      // o progresso novo aparece logo no que está à vista
+      if (overlay.isOpen() || pinned.isVisible()) notifyDataChanged()
+    },
+    now: Date.now,
+    log: console.warn
   }, LIVE_SYNC_INTERVAL_MS)
+  setInterval(() => void live(), LIVE_CHECK_MS)
 
   setInterval(() => void watchTick(), WATCH_INTERVAL_MS)
   // suspender com o jogo aberto (o normal na Steam Deck) não é tempo de jogo

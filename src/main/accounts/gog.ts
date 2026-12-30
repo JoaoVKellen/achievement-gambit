@@ -45,6 +45,7 @@ interface FilteredProducts {
 export const gogProvider: AccountProvider = {
   id: 'gog',
   platform: 'gog',
+  readsOneGame: true,
   loginUrl:
     'https://auth.gog.com/auth?' +
     new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: REDIRECT, response_type: 'code', layout: 'client2' }).toString(),

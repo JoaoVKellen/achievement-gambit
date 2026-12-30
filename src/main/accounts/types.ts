@@ -92,6 +92,8 @@ export interface AccountProvider {
   userName(c: Credentials, http: Fetch): Promise<string>
   listGames(c: Credentials, http: Fetch, cache: ProviderCache): Promise<AccountGame[]>
   /** Conquistas oficiais por jogo (identificador da loja), quando a loja as dá. */
+  /** achievements() serve para ler só um jogo, sem passar por listGames: lê-se durante o jogo (as outras lojas, só ao fechá-lo) */
+  readsOneGame?: true
   achievements?(c: Credentials, http: Fetch, cache: ProviderCache, games: AccountGame[]): Promise<Map<string, AccountAchievement[]>>
 }
 

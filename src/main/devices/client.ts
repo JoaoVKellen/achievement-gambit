@@ -17,6 +17,8 @@ export interface DeviceClient {
   /** uma parte de um ficheiro cifrado: n de total */
   sendPart(a: Access, slot: MediaSlot, id: string, n: number, total: number, data: Uint8Array<ArrayBuffer>): Promise<Reply<null>>
   readPart(a: Access, slot: MediaSlot, id: string, n: number, total: number): Promise<Reply<Uint8Array<ArrayBuffer>>>
+  /** Fica à escuta: news a cada envio de outro aparelho, closed quando a ligação cai. */
+  listen?(a: Access, on: { news(): void; closed(): void }): { close(): void }
   invite(a: Access, hash: string): Promise<Reply<null>>
   remove(a: Access, device: string): Promise<Reply<null>>
   offer(pairingId: string, sealed: string): Promise<boolean>
@@ -28,7 +30,13 @@ export interface DeviceClient {
 /** Um pedido preso (a rede mudou, ou o aparelho suspendeu a meio) não pode segurar os que estão na fila atrás dele. */
 export const withTimeout = (http: ProfileFetch, ms = 30_000): ProfileFetch => (url, init) => http(url, { ...init, signal: AbortSignal.timeout(ms) })
 
-export function createDeviceClient(site: string, http: ProfileFetch): DeviceClient {
+/** O WebSocket do Node, que aceita cabeçalhos (o do browser não). */
+export type OpenSocket = (url: string, headers: Record<string, string>) => WebSocket
+const openSocket: OpenSocket = (url, headers) => new WebSocket(url, { headers } as unknown as string[])
+/** O servidor responde "pong" sem acordar. Sem resposta, a ligação morreu (o aparelho suspendeu ou mudou de rede). */
+const PING_MS = 60_000
+
+export function createDeviceClient(site: string, http: ProfileFetch, open: OpenSocket = openSocket): DeviceClient {
   const base = `${site.replace(/\/+$/, '')}/v1`
   type Got = Awaited<ReturnType<ProfileFetch>>
   async function ask<T>(a: Access, path: string, init: Parameters<ProfileFetch>[1], read: (r: Got) => Promise<T>): Promise<Reply<T>> {
@@ -63,6 +71,33 @@ export function createDeviceClient(site: string, http: ProfileFetch): DeviceClie
     sendPart: (a, slot, id, n, total, data) => ask(a, `/ficheiro/${slot}/${id}/${n}-${total}`, { method: 'PUT', body: data, headers: { 'content-type': 'application/octet-stream' } }, nothing),
     readPart: (a, slot, id, n, total) => ask(a, `/ficheiro/${slot}/${id}/${n}-${total}`, {}, bytes),
     send: (a, data) => ask(a, '', { method: 'PUT', body: data, headers: { 'content-type': 'application/octet-stream' } }, async (r) => ((await r.json()) as { versao: number }).versao),
+    listen(a, on) {
+      let over = false
+      let answered = true
+      let ws: WebSocket | null = null
+      const end = (tell: boolean): void => {
+        if (over) return
+        over = true
+        clearInterval(timer)
+        try { ws?.close() } catch { /* já estava fechada */ }
+        if (tell) on.closed()
+      }
+      const timer = setInterval(() => {
+        if (!answered || ws?.readyState !== 1) return end(true)
+        answered = false
+        ws.send('ping')
+      }, PING_MS)
+      timer.unref?.()
+      try {
+        ws = open(`${base.replace(/^http/, 'ws')}/aparelhos/${a.account}/ouvir`, { authorization: `Bearer ${a.token}`, [ME_HEADER]: a.device })
+        ws.addEventListener('message', (e) => { if (e.data === 'pong') answered = true; else if (!over) on.news() })
+        ws.addEventListener('close', () => end(true))
+        ws.addEventListener('error', () => end(true))
+      } catch {
+        queueMicrotask(() => end(true))
+      }
+      return { close: () => end(false) }
+    },
     invite: (a, hash) => ask(a, '/convite', { method: 'PUT', body: hash }, nothing),
     remove: (a, device) => ask(a, `/aparelho/${device}`, { method: 'DELETE' }, nothing),
     offer: (id, sealed) => link(id, { method: 'PUT', body: sealed, headers: { 'content-type': 'text/plain' } }),

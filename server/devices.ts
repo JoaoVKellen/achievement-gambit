@@ -7,6 +7,7 @@
  *   PUT    /<conta>                    escreve os dados de quem pede; o primeiro pedido cria a conta
  *   GET    /<conta>                    aparelhos da conta e a versão dos dados de cada um
  *   GET    /<conta>/dados/<aparelho>   dados de um aparelho
+ *   GET    /<conta>/ouvir              WebSocket: diz "novo" quando outro aparelho escreve, para a troca ser logo
  *   PUT    /<conta>/convite            guarda o acesso (sha256) de um aparelho novo, que o usa em 6 minutos
  *   PUT    /<conta>/ficheiro/<lugar>/<id>/<parte>-<total>   imagem do perfil ou som, cifrado, parte a parte e por ordem
  *   GET    /<conta>/ficheiro/<lugar>/<id>/<parte>-<total>
@@ -33,10 +34,42 @@ const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
 const fail = (status: number, erro: string): Response => json(status, { erro })
 
+/** O pedaço dos WebSockets da Cloudflare que se usa. Ficam abertos com o objeto a dormir, por isso esperar não gasta nada. */
+export interface ServerSocket { send(m: string): void; close(code?: number, why?: string): void }
+export interface Sockets {
+  acceptWebSocket(ws: ServerSocket, tags: string[]): void
+  getWebSockets(tag?: string): ServerSocket[]
+  setWebSocketAutoResponse?(pair: unknown): void
+}
+
+const hangUp = (ws: ServerSocket): void => {
+  try { ws.close(1000) } catch { /* já estava fechado */ }
+}
+
 export class DeviceStore {
   private readonly storage: ObjectStorage
-  constructor(state: { storage: ObjectStorage }, _env?: unknown, private readonly now: () => number = Date.now) {
+  private readonly sockets: Partial<Sockets>
+  constructor(state: { storage: ObjectStorage } & Partial<Sockets>, _env?: unknown, private readonly now: () => number = Date.now) {
     this.storage = state.storage
+    this.sockets = state
+    const Pair = (globalThis as { WebSocketRequestResponsePair?: new (a: string, b: string) => unknown }).WebSocketRequestResponsePair
+    if (Pair) state.setWebSocketAutoResponse?.(new Pair('ping', 'pong'))
+  }
+
+  /** nada do que os aparelhos dizem por aqui interessa: só ouvem */
+  webSocketMessage(): void {}
+  webSocketClose(ws: ServerSocket): void { hangUp(ws) }
+  webSocketError(ws: ServerSocket): void { hangUp(ws) }
+
+  /** Os dois lados de um WebSocket: um fica cá, o outro segue na resposta. */
+  protected openPair(): { mine: ServerSocket; reply: Response } {
+    const Pair = (globalThis as unknown as { WebSocketPair: new () => { 0: unknown; 1: ServerSocket } }).WebSocketPair
+    const pair = new Pair()
+    return { mine: pair[1], reply: new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit) }
+  }
+
+  private listeners(tag?: string): ServerSocket[] {
+    return this.sockets.getWebSockets?.(tag) ?? []
   }
 
   async alarm(): Promise<void> {
@@ -80,9 +113,19 @@ export class DeviceStore {
     if (req.method === 'DELETE') {
       acc.members = acc.members.filter((m) => m.id !== target)
       await this.storage.delete(`dados:${target}`)
+      this.listeners(target).forEach(hangUp)
       if (acc.members.length === 0) await this.storage.deleteAll()
       else await this.save(acc)
       return json(200, { ok: true })
+    }
+    if (kind === 'ouvir') {
+      if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return fail(426, 'websocket')
+      await this.save(acc)
+      // um por aparelho: o de antes ficou de uma ligação que caiu
+      this.listeners(id).forEach(hangUp)
+      const { mine, reply } = this.openPair()
+      this.sockets.acceptWebSocket?.(mine, [id])
+      return reply
     }
     if (kind === 'convite') {
       const invite = new TextDecoder().decode(body as ArrayBuffer)
@@ -116,6 +159,11 @@ export class DeviceStore {
       me.seen = acc.usedAt = now
       await this.storage.put(`dados:${id}`, body)
       await this.save(acc)
+      const own = new Set(this.listeners(id))
+      for (const ws of this.listeners()) {
+        if (own.has(ws)) continue
+        try { ws.send('novo') } catch { /* caiu: esse aparelho pergunta na troca de 5 em 5 minutos */ }
+      }
       return json(200, { versao: me.version })
     }
     if (touched) await this.save(acc)
@@ -132,8 +180,8 @@ export class DeviceStore {
   }
 }
 
-const ROUTE = /^\/v1\/aparelhos\/([0-9a-f]{32})(?:\/(?:(convite)|(dados|aparelho)\/[0-9a-f]{16}|(ficheiro)\/(?:banner|avatar|fundo|som)\/[0-9a-f]{32}\/\d-\d))?$/
-const METHODS: Record<string, string[]> = { conta: ['PUT', 'GET'], convite: ['PUT'], dados: ['GET'], aparelho: ['DELETE'], ficheiro: ['PUT', 'GET'] }
+const ROUTE = /^\/v1\/aparelhos\/([0-9a-f]{32})(?:\/(?:(convite|ouvir)|(dados|aparelho)\/[0-9a-f]{16}|(ficheiro)\/(?:banner|avatar|fundo|som)\/[0-9a-f]{32}\/\d-\d))?$/
+const METHODS: Record<string, string[]> = { conta: ['PUT', 'GET'], convite: ['PUT'], ouvir: ['GET'], dados: ['GET'], aparelho: ['DELETE'], ficheiro: ['PUT', 'GET'] }
 
 /** Os pedidos /v1/aparelhos/…: não usam a sessão do Discord, cada aparelho tem o seu acesso. */
 export async function routeDevices(req: Request, env: { APARELHOS?: MobileNamespace; LIMITE?: RateLimit }): Promise<Response> {
