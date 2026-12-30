@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AmbientPalette, ChatMessage, DiscordView, FriendView, OverlayEvent, OverlayView, SendMessageResult } from '../../../shared/api'
 import { WIDGET_SIZE, defaultOverlayLayout, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
 import { api } from '../data'
@@ -236,8 +236,9 @@ export function ChatWidget({ chat, inputRef, autoFocus }: {
   // a ler mensagens antigas, a que chega não puxa a conversa para baixo; as minhas e as de outro amigo, sim
   const atEnd = useRef(true)
   const last = chat.msgs[chat.msgs.length - 1]
-  useEffect(() => { atEnd.current = true }, [chat.friend?.id])
-  useEffect(() => {
+  useLayoutEffect(() => { atEnd.current = true }, [chat.friend?.id])
+  // antes de se pintar: a mensagem nova aparece já no sítio, sem um salto
+  useLayoutEffect(() => {
     if (!atEnd.current && !last?.mine) return
     atEnd.current = true
     list.current?.scrollTo?.({ top: list.current.scrollHeight })

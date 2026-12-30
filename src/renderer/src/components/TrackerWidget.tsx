@@ -82,8 +82,10 @@ export function TrackerWidget({ view, pinned, onPin, onChanged, viewOnly = false
   const [error, setError] = useState<string | null>(null)
   const current = useRef(gameId)
   current.current = gameId
-  // outro jogo: a lista e a procura eram do anterior
-  useEffect(() => { setOpen(false); setQuery(''); setError(null) }, [gameId])
+  // outro jogo: a lista e a procura eram do anterior. Com o desenho e não num efeito: num PC lento o efeito
+  // corria já com o botão no ecrã e fechava a lista a quem a tivesse acabado de abrir
+  const [shownGame, setShownGame] = useState(gameId)
+  if (shownGame !== gameId) { setShownGame(gameId); setOpen(false); setQuery(''); setError(null) }
   // volta a ler quando os dados do overlay mudam (progresso novo, seguida nova)
   useEffect(() => {
     if (!open || gameId === null) return

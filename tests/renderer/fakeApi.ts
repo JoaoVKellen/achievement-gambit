@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overlayLayout'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
 import type {
-  AchievementView, BacklogView, ChallengesView, DevicesView, DiscordView, DiscoverView, OuroxApi, GameCard, GameView, HomeView, MobileView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SettingsView
+  AchievementView, BacklogView, ChallengesView, DevicesView, DiscordView, DiscoverView, OuroxApi, GameCard, GameView, HomeView, MobileView, MusicLibrary, MusicSearch, MusicTrack, MusicTracks, PlayResult, ProfilePageView, ProfileView, SavesView, SettingsView
 } from '../../src/shared/api'
 
 export const profile: ProfileView = {
@@ -19,6 +19,14 @@ export function ach(p: Partial<AchievementView> & { id: number; name: string }):
     gameId: 1, gameName: 'Jogo', origin: 'platform', platform: 'steam', description: null, iconUrl: null,
     rarityPct: 12, rarityTier: 'rara', xp: 50, unlockedAt: null, progress: null, pending: false, saveState: null, ...p
   }
+}
+
+export const savesView: SavesView = {
+  status: 'ok', on: true, folders: ['C:\\Users\\j\\Saved Games\\Dark Souls'], chosen: false, cloud: true, problem: null,
+  copies: [
+    { id: 'c2', at: 1_766_000_000, kind: 'sessao', files: 3, bytes: 2_400_000 },
+    { id: 'c1', at: 1_765_900_000, kind: 'antes', files: 3, bytes: 2_300_000 }
+  ]
 }
 
 export const discover: DiscoverView = {
@@ -116,6 +124,13 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
   const home: HomeView = { recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }
   const api: OuroxApi = {
     getHome: vi.fn(async () => home),
+    getSaves: vi.fn(async () => savesView),
+    copySave: vi.fn(async () => 'ok' as const),
+    restoreSave: vi.fn(async () => ({ ok: true as const, same: false, undo: 'antes-1' })),
+    setSaveFolder: vi.fn(async () => ({ ok: true as const })),
+    getSaveSettings: vi.fn(async () => ({ on: true, maxGb: 5, choices: [1, 5, 10, 25, 50], folder: 'C:\\copias', missing: false, used: 120_000_000 })),
+    setSaveSettings: vi.fn(async () => undefined),
+    moveSaveCopies: vi.fn(async () => true),
     getDevices: vi.fn(async () => devices),
     setDeviceSameLook: vi.fn(async () => devices),
     syncDevices: vi.fn(async () => devices),
