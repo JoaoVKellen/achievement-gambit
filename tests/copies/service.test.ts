@@ -53,6 +53,7 @@ beforeEach(() => {
   sleeps = []
   a = add('Jogo A', 'steam', '1', join(dir, 'inst/A'))
   s = make()
+  s.set({ on: true })
 })
 afterEach(() => { db.close(); clean(dir) })
 
@@ -102,6 +103,22 @@ describe('cópias', () => {
     expect((await s.view(a)).copies).toHaveLength(10)
     const root = s.settings().folder
     expect(readdirSync(join(root, readdirSync(root)[0], 'ficheiros'))).toHaveLength(10)
+  })
+
+  it('vem desligado de origem: sem ninguém o ligar, não copia nada', async () => {
+    const other = openDatabase(':memory:')
+    try {
+      const mine = db
+      db = other
+      const fresh = make()
+      const id = add('Jogo A', 'steam', '1', join(dir, 'inst/A'))
+      db = mine
+      expect(fresh.settings().on).toBe(false)
+      save('um')
+      await fresh.afterClose(id)
+      expect(await fresh.view(id)).toMatchObject({ on: false, copies: [] })
+      expect(existsSync(fresh.settings().folder)).toBe(false)
+    } finally { other.close() }
   })
 
   it('desligado nas Definições não lê, não copia e não mostra; as cópias ficam', async () => {

@@ -12,7 +12,8 @@ import { TooBig, scan, stamp } from './scan'
 import { applySwap, pending, recover, type SwapInput } from './swap'
 import { Moving, Vault, VaultFull, sameFiles, type Copy, type CopyKind, type GameKey } from './vault'
 
-const OFF = 'saves_off'
+/** desligado de origem: só há cópias depois de alguém as ligar nas Definições */
+const ON = 'saves_on'
 const MAX_GB = 'saves_max_gb'
 const DIR = 'saves_dir'
 /** pasta escolhida pelo jogador; passa para o jogo que fica quando se juntam repetidos */
@@ -69,7 +70,7 @@ export class SaveCopies {
   settings(): SaveCopySettings {
     const gb = Number(repo.getSyncState(this.deps.db, MAX_GB))
     return {
-      on: repo.getSyncState(this.deps.db, OFF) !== '1',
+      on: repo.getSyncState(this.deps.db, ON) === '1',
       maxGb: (GB_CHOICES as readonly number[]).includes(gb) ? gb : DEFAULT_GB,
       choices: [...GB_CHOICES],
       folder: this.root,
@@ -84,7 +85,7 @@ export class SaveCopies {
   set(p: { on?: unknown; maxGb?: unknown }): void {
     if (p.on !== undefined) {
       if (typeof p.on !== 'boolean') throw new Error('Opção inválida')
-      repo.setSyncState(this.deps.db, OFF, p.on ? '' : '1')
+      repo.setSyncState(this.deps.db, ON, p.on ? '1' : '')
     }
     if (p.maxGb !== undefined) {
       if (!(GB_CHOICES as readonly unknown[]).includes(p.maxGb)) throw new Error('Espaço inválido')
