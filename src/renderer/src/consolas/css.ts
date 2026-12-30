@@ -1,5 +1,5 @@
 import type { ConsoleKey } from '../../../shared/appStyle'
-import { ACHIEVEMENTS_CSS, GAME_CSS, LIBRARY_CSS } from './cssEcras'
+import { ACHIEVEMENTS_CSS, GAME_CSS, LIBRARY_CSS, SCREENS_CSS } from './cssEcras'
 
 const S = (k: ConsoleKey): string => `:scope[data-skin=${k}]`
 
@@ -93,10 +93,11 @@ ${S('torres')} :is(.ag-pane,.ag-card){box-shadow:inset 0 0 34px #3F7BFF26!import
 ${S('onda')} .ag-main h1{font-weight:300!important;font-size:40px!important;letter-spacing:0!important}
 ${S('onda')} .ag-main h2{font-weight:400!important;letter-spacing:0!important}
 ${S('canais')} .ag-btn{border:3px solid #35BEEA!important;background:linear-gradient(#fff,#E4F3F9)!important;color:#0A5F80!important}
-${S('canais')} .ag-main :is(h1,h2):not(.cs-home *){color:var(--ag-acc)}
+${S('canais')}:not([data-screen=profile],[data-screen=friends]) .ag-main :is(h1,h2):not(.cs-home *,.ag-jogo *,[data-testid=discover-featured] *,.ag-hero *){color:var(--ag-acc)}
+${S('canais')}[data-screen=friends] .ag-main>:is(h1,section h2){color:var(--ag-acc)}
 `
 
-export const CONSOLE_CSS = `@scope (.ag-root) to (.ag-root){${HOME}${LIBRARY_CSS}${ACHIEVEMENTS_CSS}${GAME_CSS}${ALL}}
+export const CONSOLE_CSS = `@scope (.ag-root) to (.ag-root){${HOME}${LIBRARY_CSS}${ACHIEVEMENTS_CSS}${GAME_CSS}${SCREENS_CSS}${ALL}}
 @keyframes csPulso{from{opacity:.25}to{opacity:.95}}
 @keyframes csRoda{to{transform:rotate(1turn)}}
 @keyframes csGira{0%,100%{transform:translateY(4px) rotateY(-24deg)}50%{transform:translateY(-8px) rotateY(24deg)}}

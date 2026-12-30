@@ -134,3 +134,67 @@ ${S('canais')} .ag-jogo{border:5px solid #35BEEA;border-radius:34px!important}
 ${S('canais')} .ag-jogo .ag-btn{height:60px!important;padding:0 44px!important;font-size:21px!important}
 ${S('encaixe')} .ag-jogo{border-radius:18px!important}
 `
+
+/** Loja, Amigos, Perfil e Definições: o conteúdo é o de sempre, só a disposição muda. */
+const SIDE = ':scope:is([data-skin=torres],[data-skin=onda],[data-skin=encaixe])[data-screen=settings]'
+const PROMO = ':is([data-testid=promo-card],[data-testid=explore-card])'
+export const SCREENS_CSS = `
+${S('torres')} .ag-main :is(div:has(>${PROMO})){gap:30px 0!important}
+${S('torres')} ${PROMO}{border-radius:0!important;border:1px solid #05070F!important;box-shadow:0 11px 0 #26345C,0 22px 18px -6px rgba(0,0,0,.6)!important}
+${S('torres')} ${PROMO}:is(:hover,:focus-within){border-color:#BBD6FF!important;z-index:1}
+${S('onda')} .ag-main :is(div:has(>${PROMO})){grid-template-columns:repeat(auto-fill,minmax(184px,1fr))!important;gap:12px!important}
+${S('onda')} ${PROMO}{border-radius:4px!important}
+${S('onda')} ${PROMO}>button:first-child{aspect-ratio:1.18!important}
+${S('onda')} ${PROMO}:is(:hover,:focus-within){outline:3px solid #fff}
+${S('canais')} ${PROMO}{border:4px solid #C7D0D7!important;border-radius:24px!important;background:#fff!important}
+${S('canais')} ${PROMO}:is(:hover,:focus-within){border-color:#35BEEA!important}
+${S('canais')} [data-testid=discover-featured]{border:5px solid #35BEEA!important;border-radius:34px!important}
+${S('canais')} [data-testid=discover-featured] h2{color:#fff}
+${S('encaixe')} ${PROMO}{border-radius:10px!important}
+${S('encaixe')} ${PROMO}:is(:hover,:focus-within){animation:csAnel 1.3s ease-in-out infinite alternate;z-index:1}
+
+:scope[data-screen=friends] [data-friend-who]{zoom:1.25}
+${S('torres')}[data-screen=friends] li:has([data-friend-who]){margin:4px 0;padding:12px 16px!important;border:1px solid transparent!important;border-left:3px solid #6FA8FF!important;background:linear-gradient(90deg,#3F7BFF26,transparent 60%)}
+${S('torres')}[data-screen=friends] [data-friend-who]>span::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#DDEEFF99,#6FA8FF55 34%,#3F7BFF22 58%,transparent 70%);box-shadow:0 0 18px #6FA8FF66}
+${S('torres')}[data-screen=friends] [data-friend-who]{gap:18px!important;padding-left:8px}
+${S('onda')}[data-screen=friends] li:has([data-friend-who]){max-width:860px;box-sizing:border-box;padding:14px 18px!important}
+${S('onda')}[data-screen=friends] li:has([data-friend-who]):hover{background:var(--ag-field)}
+${CLEAR}[data-screen=friends] ul:has([data-friend-who]){display:grid;gap:20px;margin-top:10px!important}
+${S('canais')}[data-screen=friends] ul:has([data-friend-who]){grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+${S('canais')}[data-screen=friends] li:has([data-friend-who]){flex-direction:column;align-items:stretch!important;gap:16px!important;padding:18px!important;border:4px solid #C7D0D7!important;border-radius:24px;background:#fff;box-shadow:0 3px 8px rgba(60,80,95,.14);overflow:hidden}
+${S('canais')}[data-screen=friends] li:has([data-friend-who]):is(:hover,:focus-within){border-color:#35BEEA!important}
+${S('encaixe')}[data-screen=friends] ul:has([data-friend-who]){grid-template-columns:repeat(auto-fill,minmax(252px,1fr))}
+${S('encaixe')}[data-screen=friends] li:has([data-friend-who]){flex-direction:column;gap:16px!important;padding:24px 14px 18px!important;border:0!important;border-radius:14px;background:var(--ag-surface);overflow:hidden;text-align:center}
+${S('encaixe')}[data-screen=friends] li:has([data-friend-who])>div:has([data-friend-who]){flex:none!important}
+${S('encaixe')}[data-screen=friends] [data-friend-who]{flex-direction:column;width:auto!important}
+${S('encaixe')}[data-screen=friends] [data-friend-who]>span:first-child{zoom:1.9}
+${CLEAR}[data-screen=friends] [data-friend-actions]{justify-content:center;gap:8px!important;flex-wrap:wrap}
+
+${S('torres')} .pf-headbox{border:1px solid #6E9BEA!important;box-shadow:0 0 34px #3F7BFF55!important;clip-path:polygon(26px 0,100% 0,100% 100%,0 100%,0 26px)}
+${S('onda')} :is(.pf-headbox,.pf-cell>*){border-radius:0!important}
+${S('onda')} .pf-headbox{border-top:3px solid #fff!important}
+${S('canais')} .pf-headbox{position:relative;border:5px solid #35BEEA!important;border-radius:34px!important}
+${S('canais')} .pf-headbox::after{content:"";position:absolute;left:50%;top:14px;width:96px;height:15px;margin-left:-48px;border-radius:9px;background:#E9EDF0;box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+${S('encaixe')} .pf-headbox{border:0!important;border-left:10px solid #2BA8DB!important;border-right:10px solid #F2604C!important}
+
+:scope:is([data-skin=torres],[data-skin=onda],[data-skin=canais],[data-skin=encaixe]) .ag-partes>[role=tablist]{display:flex!important;width:auto!important;box-sizing:border-box;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+:scope:is([data-skin=torres],[data-skin=onda],[data-skin=canais],[data-skin=encaixe]) .ag-partes>[role=tablist]>span:first-child{display:none!important}
+@media (min-width:1180px){
+${SIDE} .ag-main{display:grid!important;grid-template-columns:230px minmax(0,1fr);column-gap:34px!important;align-items:start}
+${SIDE} .ag-main>:is(:first-child,.ag-partes~.ag-partes){grid-column:1/-1}
+${SIDE} .ag-partes{position:sticky;top:12px}
+${SIDE} .ag-partes>[role=tablist]{flex-direction:column;padding:0!important}
+${SIDE} .ag-partes [role=tab]{justify-content:flex-start;height:46px!important}
+}
+@media (max-width:1179px){${SIDE} .ag-partes>[role=tablist]{flex-wrap:wrap;padding:0!important}}
+${S('torres')} .ag-partes [role=tab]{border-radius:0!important;font-size:18px!important;font-weight:500!important;color:var(--ag-sub)!important}
+${S('torres')} .ag-partes [aria-selected=true]{color:#fff!important;text-shadow:0 0 14px #6FA8FF,0 0 26px #3F7BFF;background:linear-gradient(90deg,#3F7BFF55,transparent)!important}
+${S('onda')} .ag-partes [role=tab]{border-radius:0!important;font-size:19px!important;font-weight:400!important;color:var(--ag-sub)!important}
+${S('onda')} .ag-partes [aria-selected=true]{color:#fff!important;font-weight:600!important;background:linear-gradient(90deg,#ffffff38,transparent)!important;box-shadow:inset 3px 0 #fff}
+${S('encaixe')} .ag-partes [role=tab]{border-radius:6px!important;font-size:16px!important;color:var(--ag-text)!important}
+${S('encaixe')} .ag-partes [aria-selected=true]{color:var(--ag-acc)!important;background:var(--ag-field)!important;box-shadow:inset 4px 0 #12A9C9}
+${S('canais')} .ag-partes>[role=tablist]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px!important;padding:0!important}
+${S('canais')} .ag-partes [role=tab]{justify-content:center;height:60px!important;border:4px solid #C7D0D7!important;border-radius:30px!important;background:linear-gradient(#fff,#EEF3F6)!important;color:var(--ag-text)!important;font-size:17px!important}
+${S('canais')} .ag-partes [role=tab]:is(:hover,[aria-selected=true]){border-color:#35BEEA!important}
+${S('canais')} .ag-partes [aria-selected=true]{color:#0A7196!important;box-shadow:0 0 0 4px #35BEEA44}
+`
