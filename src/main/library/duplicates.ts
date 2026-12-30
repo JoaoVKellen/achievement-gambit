@@ -2,6 +2,7 @@ import { backupDb } from '../db/backup'
 import type { Db } from '../db/database'
 import type { Platform } from '../db/repo'
 import * as repo from '../db/repo'
+import { moveNote } from '../notes'
 import { isCustomCover } from './customCovers'
 import { PLATFORM_ORDER } from './merge'
 import { normalizeName } from './normalize'
@@ -254,6 +255,7 @@ function mergePair(db: Db, { keep, drop }: DuplicatePair): void {
   db.prepare('UPDATE game_platforms SET game_id = ? WHERE game_id = ?').run(keep, drop)
   db.prepare('UPDATE OR IGNORE game_prices SET game_id = ? WHERE game_id = ?').run(keep, drop)
   rewriteReferences(db, keep, drop, achievements)
+  moveNote(db, keep, drop)
   repo.deleteGame(db, drop)
 }
 

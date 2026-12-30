@@ -43,6 +43,7 @@ const onWindows = (d: SettingsView): boolean => !!d.windows
 export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'geral', title: 'Fechar a janela deixa o Ourox em segundo plano', words: 'minimizar tabuleiro relógio sair' },
   { tab: 'geral', title: 'Iniciar o Ourox com o Windows', words: 'arranque ligar o pc automático', when: (d) => d.openAtLogin !== null },
+  { tab: 'geral', title: 'Perguntar onde fiquei ao fechar um jogo', words: 'nota frase resumo sessão lembrar' },
   { tab: 'geral', title: 'Guardar cópias dos saves', words: 'progresso gravação jogo salvar repor backup segurança ligar desligar' },
   { tab: 'geral', title: 'Pasta das cópias', words: 'saves disco externo backup', at: 'Guardar cópias dos saves' },
   { tab: 'geral', title: 'Espaço para as cópias', words: 'saves gb disco limite', at: 'Guardar cópias dos saves' },
