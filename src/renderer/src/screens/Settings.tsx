@@ -3,6 +3,7 @@ import type { Appearance, ManualCheck, MusicSource, SettingsView, SteamStatus } 
 import { RefreshButton } from '../components/RefreshButton'
 import { Dropdown, Fold, Row, Rows, Switch, SwitchRow, rowButton } from '../components/SettingRows'
 import { DevicesSection } from './DeviceSettings'
+import { SaveCopiesSection } from './SaveCopySettings'
 import { MobileSection } from './MobileSettings'
 import { HotkeyField } from '../components/HotkeyField'
 import { Screen, SearchBox, Segmented, PageTitle, SectionTitle } from '../components/ui'
@@ -95,6 +96,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
           <>
             <BackgroundSection value={data.closeToTray} atLogin={data.openAtLogin} />
             <NoteSection value={data.askNote} />
+            <SaveCopiesSection />
             <UpdatesSection appVersion={data.appVersion} />
           </>
         )}

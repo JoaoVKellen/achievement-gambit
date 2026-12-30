@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ProfileView, SessionRecap as Recap } from '../../../shared/api'
 import { api, useData } from '../data'
 import { fmtDuration, fmtNum, fmtPct } from '../format'
@@ -121,8 +121,8 @@ function PadNote({ gameId, writing, onWriting }: { gameId: number; writing: bool
   const t = useTheme()
   const note = useNote(gameId)
   const button = useRef<HTMLButtonElement>(null)
-  // é o que o A faz; não é um campo, por isso nada do que se escreva vai lá parar
-  useEffect(() => { if (!writing) button.current?.focus({ preventScroll: true }) }, [writing])
+  // é o que o A faz, logo que o resumo aparece; não é um campo, por isso nada do que se escreva vai lá parar
+  useLayoutEffect(() => { if (!writing) button.current?.focus({ preventScroll: true }) }, [writing])
   const keyboard = (): void => { void api().openSteamKeyboard().catch(() => undefined) }
   if (writing) return <NoteField gameId={gameId} start={note?.text ?? ''} focus onPress={keyboard} onSaved={() => onWriting(false)} onCancel={() => onWriting(false)} />
   return (

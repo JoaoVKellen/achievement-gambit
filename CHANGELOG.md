@@ -7,6 +7,7 @@ As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atua
 - Ao fechar um jogo, o resumo da sessão pergunta-te onde ficaste. Escreves uma frase e ela aparece quando voltas: no Início, na página do jogo, no Big Picture e enquanto o jogo abre.
 - Podes escrever, mudar ou apagar a nota na página do jogo. Ela passa entre o teu PC e a tua Steam Deck, se os tiveres ligados, e os teus amigos não a veem.
 - Se não quiseres a pergunta, desliga-a nas Definições, em "Perguntar onde fiquei ao fechar um jogo". As notas que já escreveste ficam guardadas.
+- O Ourox pode guardar uma cópia do save quando fechas um jogo, e repô-la no separador Saves da página do jogo. Vem desligado: liga-o em Definições › Geral › Saves, onde também escolhes a pasta e o espaço para as cópias.
 
 ## 0.34.0
 

@@ -109,6 +109,7 @@ const LAUNCH_ERRORS: Record<NonNullable<LaunchResult['error']>, string> = {
   'sem-emulador': 'Não há nenhum emulador para este sistema. Junta um em Definições › Emulação.',
   'sem-heroic': 'Na Steam Deck, os jogos da Epic e da GOG abrem pelo Heroic. Instala-o na loja Discover, no Ambiente de Trabalho, e entra lá na tua conta.',
   'so-windows': 'Esta loja não tem app para a Steam Deck. O jogo só abre no teu PC.',
+  'save-em-troca': 'O save deste jogo ainda está a ser reposto. Tenta outra vez daqui a uns segundos.',
   'escolher-emulador': 'Escolhe o emulador para este jogo.',
   'sem-ficheiro': 'Este jogo não tem o ficheiro neste PC. Escolhe-o em Opções do jogo › Escolher ficheiro, ou vê as pastas em Definições › Emulação.'
 }
