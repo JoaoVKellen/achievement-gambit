@@ -3,6 +3,7 @@ import type { DevicesView } from '../../../shared/api'
 import { api } from '../data'
 import { codeProblem, DEVICE_PROBLEMS, previewLines } from '../devices'
 import type { PadEvent } from '../gamepad'
+import { T } from './pieces'
 
 interface Choice { label: string; press: () => void }
 
@@ -61,7 +62,7 @@ export function BpDevices({ view, busy, run, deck, actionRef, onClose }: {
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'rgba(5,5,6,0.6)', zIndex: 6 }}>
       {/* em cima, para o teclado da Steam não o tapar */}
-      <div className="bp-glass-dark" role="dialog" aria-label={title} style={{ position: 'absolute', left: '50%', top: 110, transform: 'translateX(-50%)', width: 1120, boxSizing: 'border-box', padding: '40px 48px', borderRadius: 36, display: 'flex', flexDirection: 'column', gap: 24, fontSize: 22, lineHeight: 1.4 }}>
+      <div className="bp-glass-dark" role="dialog" aria-label={title} style={{ position: 'absolute', left: '50%', top: 110, transform: 'translateX(-50%)', width: 1120, boxSizing: 'border-box', padding: '40px 48px', borderRadius: 36, display: 'flex', flexDirection: 'column', gap: 24, fontSize: T(22), lineHeight: 1.4 }}>
         <span style={{ fontSize: 36, fontWeight: 800, letterSpacing: '-0.02em' }}>{title}</span>
         {step === 'codigo' && (
           <>
@@ -75,7 +76,7 @@ export function BpDevices({ view, busy, run, deck, actionRef, onClose }: {
         )}
         {step === 'juntar' && (
           <>
-            <ul style={{ margin: 0, paddingLeft: 28, fontSize: 24 }}>{previewLines(view.preview!).map((l) => <li key={l}>{l}</li>)}</ul>
+            <ul style={{ margin: 0, paddingLeft: 28, fontSize: T(24) }}>{previewLines(view.preview!).map((l) => <li key={l}>{l}</li>)}</ul>
             <span style={{ color: '#D5D8E0' }}>O que já tens aqui fica, e passa também para o outro. Antes de juntar guarda-se uma cópia, e podes desfazer mais tarde.</span>
           </>
         )}
@@ -85,7 +86,7 @@ export function BpDevices({ view, busy, run, deck, actionRef, onClose }: {
           {choices.map((c, i) => (
             <button
               key={i} type="button" className="bp-btn bp-fx" disabled={busy} aria-current={i === cur || undefined} onClick={c.press}
-              style={{ height: 72, padding: '0 34px', borderRadius: 999, fontSize: 24, fontWeight: 700, color: i === cur ? '#0B0C10' : '#fff', background: i === cur ? '#fff' : 'rgba(255,255,255,0.16)' }}
+              style={{ height: 72, padding: '0 34px', borderRadius: 999, fontSize: T(24), fontWeight: 700, color: i === cur ? '#0B0C10' : '#fff', background: i === cur ? '#fff' : 'rgba(255,255,255,0.16)' }}
             >
               {c.label}
             </button>

@@ -8,6 +8,7 @@ import { bubbles, embers } from '../cenas/agua'
 import { rgb } from '../cenas/cor'
 import { phosphor } from '../cenas/fosforo'
 import { neon, type NeonScene } from '../cenas/neon'
+import { PalcoBackdrop, palcoVars } from '../palcos/parts'
 import { silk } from '../cenas/onda'
 import { COMIC_TONE, comic, zine, type ComicPattern } from '../cenas/papel'
 import { towers } from '../cenas/torres'
@@ -92,6 +93,7 @@ export function Backdrop({ kind, skin = null, opts = [], art = null }: {
   return (
     <div className="bd" aria-hidden="true" data-testid="backdrop" data-kind={kind} data-parado={moves ? undefined : ''}>
       <style>{CSS}</style>
+      {(kind === 'prisma' || kind === 'cena') && <div className="bd-ceu" style={palcoVars('prisma', kind === 'prisma' && skin === 'prisma' ? opts[0] : 'magenta')}><PalcoBackdrop kind={kind} color={skin === 'prisma' ? opts[0] : 'magenta'} art={art} /></div>}
       {isScene(kind) && <div className={`bd-ceu bd-${kind}`} style={{ background: `${VEIL[kind] ? `${VEIL[kind]}, ` : ''}center/cover no-repeat url("${sceneUrl(kind)}")` }} />}
       {kind === 'aero' && <LiveCanvas draw={bubbles} />}
       {kind === 'dunas' && (

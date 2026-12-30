@@ -14,11 +14,13 @@ import { canMove } from '../components/motion'
 import { useMedia } from '../components/MusicIsland'
 import { PLAY_ERRORS, useMusicLibrary } from '../components/Playlists'
 import type { PadEvent } from '../gamepad'
+import { openWindow } from './padWindow'
 import { clipFrom } from '../origin'
 import { PLATFORM_NAMES, PLATFORM_SHORT, RARITY } from '../theme'
 import { BpDevices } from './BpDevices'
+import { BpStores, useStoresScreen } from './BpStores'
 import { BpProfileEditor } from './BpProfileEditor'
-import { BP_THEME_NAMES, useBpSettings, type BpRow } from './BpSettings'
+import { BP_THEME_NAMES, BpVersion, useBpSettings, type BpRow } from './BpSettings'
 import { BOLSO_CSS } from './bolso/css'
 import { Icon, IconDefs, MEDALS, type BoIcon } from './bolso/icons'
 import { MONTHS, TINTS, sound, wave } from './bolso/wave'
@@ -161,7 +163,8 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   const [editing, setEditing] = useState(false)
   const closeLinking = useCallback(() => setLinking(false), [])
   const inner = useRef<((a: PadEvent) => void) | null>(null)
-  const rows = useBpSettings(onOpenSettings, { view: devices.view, run: devices.run, open: () => setLinking(true) })
+  const shops = useStoresScreen(devices.view)
+  const rows = useBpSettings(onOpenSettings, { view: devices.view, run: devices.run, open: () => setLinking(true) }, shops.show)
 
   // ---- estado: numa referência, para dois toques no mesmo fotograma partirem sempre do último
   const st = useRef<State>({ cat: GAMES, at: CATS.map((c) => (c.key === 'jogo' ? 1 : 0)), deep: [], filter: 0, panel: null, gauge: null, dialog: null, search: null, presses: 0 })
@@ -311,7 +314,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
           { id: 'procurar', title: 'Procurar jogo', detail: 'Em todas as lojas', icon: 'lupa', press: () => { play('open'); put({ search: { q: '', row: 0, col: 0, found: -1 } }) } },
           last
             ? { id: 'ultimo', title: last.name, detail: `${other ? `Último jogo em ${other}` : 'Último jogo'} · ${gameDetail(last)}`, icon: 'disc', art: last }
-            : { id: 'ultimo', title: library.data ? 'Ainda não há jogos' : 'A carregar…', detail: library.data ? 'Liga as tuas lojas no modo normal, em Definições.' : undefined, icon: 'disc' },
+            : { id: 'ultimo', title: library.data ? 'Ainda não há jogos' : 'A carregar…', detail: library.data ? 'Liga as tuas lojas em Definições › Lojas e contas.' : undefined, icon: 'disc' },
           { id: 'todos', title: 'Todos os jogos', detail: `${count(games.length, 'jogo', 'jogos')}, ${count(games.filter((x) => x.installed).length, 'instalado', 'instalados')}`, icon: 'all', folder: 'todos' },
           ...(family > 0 ? [{ id: 'familia', title: 'Partilhados pela família', detail: count(family, 'jogo', 'jogos'), icon: 'man' as const, folder: 'familia' }] : []),
           ...stores.map(([p, n]): Item => ({ id: `loja:${p}`, title: PLATFORM_NAMES[p], detail: count(n, 'jogo', 'jogos'), icon: 'card', letter: PLATFORM_SHORT[p].charAt(0), folder: `loja:${p}` }))
@@ -330,7 +333,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   // ---- o que cada escolha faz
   const panel = (options: string[], at: number, pick: (i: number) => void, more: Partial<Panel> = {}): void => { play('open'); put({ panel: { options, at, pick, ...more } }) }
   const enter = (key: string): void => { play('ok'); put({ deep: [...st.current.deep, { key, at: 0 }] }) }
-  const start = (x: GameCard, platform?: Platform): void => { if (launcher) void launcher.start(x, x.installed ? 'play' : 'install', platform ?? mainPlatform(x) ?? undefined) }
+  const start = (x: GameCard, platform?: Platform): void => { if (launcher) void launcher.start(x, x.installed ? 'play' : 'install', platform) }
   const setFilter = (n: number): void => {
     const v = st.current
     const kept = list()[index(list())]?.game?.id
@@ -421,7 +424,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   const act = (a: PadEvent): void => {
     const v = st.current
     v.presses++
-    if (linking || editing) { inner.current?.(a); return }
+    if (shops.open || linking || editing) { inner.current?.(a); return }
     if (v.dialog) {
       const d = v.dialog
       if (a === 'left' || a === 'right') { const n = d.at + (a === 'left' ? -1 : 1); if (d.options[n]) { play('move'); put({ dialog: { ...d, at: n } }) } } else if (a === 'confirm') { play('ok'); put({ dialog: null }); d.pick?.(d.at) } else if (a === 'back' || a === 'menu') { play('back'); put({ dialog: null }) }
@@ -470,7 +473,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   useEffect(() => {
     const map: Record<string, PadEvent> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'confirm', Backspace: 'back', PageUp: 'pageUp', PageDown: 'pageDown', t: 'option', p: 'search', f: 'nextTab' }
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey || openWindow()) return
       const el = document.activeElement
       if (el && el !== document.body && !root.current?.contains(el)) { if (e.key === 'Escape' && !e.repeat) latest.current('back'); return }
       const v = st.current
@@ -492,8 +495,9 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
       e.preventDefault()
       latest.current(a)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // na captura: antes de a janela aberta ouvir o Esc e desaparecer
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [deck])
 
   // o comando foi desligado a meio
@@ -541,7 +545,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
   return (
     <>
       <div
-        ref={root} data-testid="big-picture" role="application" aria-label="Big Picture" className={`bo ${leaving ? 'bp-leaving ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
+        ref={root} data-testid="big-picture" data-letra={look.bigText ? 'grande' : undefined} role="application" aria-label="Big Picture" className={`bo ${leaving ? 'bp-leaving ' : ''}${pointer ? '' : 'bp-hide-cursor'}`}
         onMouseMove={() => { if (!pointer) setPointer(true); window.clearTimeout(hide.current); hide.current = window.setTimeout(() => setPointer(false), 3000) }}
         onContextMenu={(e) => { e.preventDefault(); act('back') }}
         onWheel={(e) => { const n = Date.now(); if (n - lastWheel.current < 90 || Math.abs(e.deltaY) < 4) return; lastWheel.current = n; act(e.deltaY > 0 ? 'down' : 'up') }}
@@ -648,14 +652,16 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
 
           {modal
             ? <div className="bo-leg bo-t"><Hint g={g} pad={padConnected} which="confirm" keyName="Enter" label="Escolher" />{s.search && padConnected && <Hint g={g} pad which="search" keyName="" label="Apagar" />}<Hint g={g} pad={padConnected} which="back" keyName="Esc" label="Voltar" /></div>
-            : <div className="bo-leg menu bo-t" data-testid="bo-legenda" style={{ opacity: s.presses < HINT_PRESSES && !side && !gauge ? 1 : 0 }}><Hint g={g} pad={padConnected} which="option" keyName="T" label="Opções" /><Hint g={g} pad={padConnected} which="search" keyName="P" label="Procurar" /><Hint g={g} pad={padConnected} which="menu" keyName="Esc" label="Sair" /></div>}
+            : <><BpVersion style={{ position: 'absolute', left: 8, bottom: 6, zIndex: 9, fontSize: 11 }} /><div className="bo-leg menu bo-t" data-testid="bo-legenda" style={{ opacity: s.presses < HINT_PRESSES && !side && !gauge ? 1 : 0 }}><Hint g={g} pad={padConnected} which="option" keyName="T" label="Opções" /><Hint g={g} pad={padConnected} which="search" keyName="P" label="Procurar" /><Hint g={g} pad={padConnected} which="menu" keyName="Esc" label="Sair" /></div></>}
         </div>
       </div>
 
       {/* o editor do perfil e a ligação a outro aparelho são os mesmos do tema do Ourox, desenhados a 1920 */}
-      {((editing && profile) || (linking && devices.view)) && (
-        <div className="bo-grande"><div style={{ height: view.screen.h / big, transform: `translateX(${(view.screen.w - 1920 * big) / 2}px) scale(${big})` }}>
+      {(shops.open || (editing && profile) || (linking && devices.view)) && (
+        <div className="bo-grande" data-letra={look.bigText ? 'grande' : undefined}><div style={{ height: view.screen.h / big, transform: `translateX(${(view.screen.w - 1920 * big) / 2}px) scale(${big})` }}>
           {editing && profile && <BpProfileEditor profile={profile} page={page.data} actionRef={inner} groupHint={padConnected ? `${g.lb} e ${g.rb}` : null} onClose={() => setEditing(false)} onOpenProfile={onOpenProfile} />}
+          {shops.open && <div style={{ position: 'absolute', left: -2000, right: -2000, top: 0, bottom: 0, background: '#0C0D11' }} />}
+          {shops.open && <BpStores key={shops.open} start={shops.open} g={g} pad={padConnected} deck={deck} canLink={!!devices.view?.available && !devices.view.linked} actionRef={inner} onPc={() => { shops.close(); setLinking(true) }} onClose={shops.close} />}
           {linking && devices.view && <BpDevices view={devices.view} busy={devices.busy} run={devices.run} deck={deck} actionRef={inner} onClose={closeLinking} />}
         </div></div>
       )}

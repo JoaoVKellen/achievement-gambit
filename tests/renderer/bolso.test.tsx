@@ -131,7 +131,7 @@ describe('Big Picture, tema Bolso', () => {
 
   it('as Definições do Big Picture estão em pastas e os valores mudam com a cruz', async () => {
     const { api, press, now } = await setup()
-    press('left', 'left', 'left', 'left', 'down', 'down', 'down', 'down')
+    press('left', 'left', 'left', 'left', 'down', 'down', 'down', 'down', 'down')
     expect(now()).toBe('Conquistas')
     press('confirm', 'confirm', 'up')
     await waitFor(() => expect(api.setNotifications).toHaveBeenCalled())

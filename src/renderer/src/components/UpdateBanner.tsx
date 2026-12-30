@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { WhatsNew as Notes } from '../../../shared/api'
 import { api, useData } from '../data'
 import { glass, rad } from '../glass'
 import { useTheme } from '../theme'
+import { PadHints } from '../bigpicture/padWindow'
 import { usePop } from './motion'
 import { ProgressBar } from './ProgressBar'
 
@@ -54,10 +56,21 @@ export function UpdateBanner(): JSX.Element | null {
   )
 }
 
-/** Novidades da versão instalada, uma vez depois de atualizar. */
+const SHOW_NOTES = 'ourox:novidades'
+/** Volta a abrir as novidades da versão instalada (Definições do Big Picture). */
+export const showNotes = (): void => { window.dispatchEvent(new Event(SHOW_NOTES)) }
+
+/** Novidades da versão instalada, uma vez depois de atualizar, ou quando se pede. */
 export function WhatsNew(): JSX.Element | null {
   const wn = useData((a) => a.getWhatsNew(), [])
   const [closed, setClosed] = useState(false)
+  const [again, setAgain] = useState<Notes | null>(null)
+  useEffect(() => {
+    const on = (): void => { void api().getReleaseNotes().then(setAgain, () => undefined) }
+    window.addEventListener(SHOW_NOTES, on)
+    return () => window.removeEventListener(SHOW_NOTES, on)
+  }, [])
+  if (again) return <WhatsNewDialog version={again.version} items={again.items} onClose={() => setAgain(null)} />
   const n = wn.data
   if (!n || closed) return null
   const close = (): void => {
@@ -80,9 +93,10 @@ function WhatsNewDialog({ version, items, onClose }: { version: string; items: s
         <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
           {items.map((x) => <li key={x}>{x}</li>)}
         </ul>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16 }}>
+          <PadHints confirm="Fechar" />
           <button
-            type="button" autoFocus onClick={onClose}
+            type="button" autoFocus data-cancelar="" onClick={onClose}
             style={{ height: 36, padding: '0 18px', borderRadius: rad(999), border: 'none', background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
           >
             Fixe

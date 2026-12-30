@@ -13,7 +13,11 @@ export const heroArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | 
 export const tileArt = (g: Pick<GameCard, 'steamAppId' | 'coverUrl'>): string | null => (g.steamAppId !== null ? steamArt(g.steamAppId, 'header.jpg') : g.coverUrl)
 export const pctOf = (g: Pick<GameCard, 'achievementsUnlocked' | 'achievementsTotal'>): number => (g.achievementsTotal > 0 ? Math.round((g.achievementsUnlocked / g.achievementsTotal) * 100) : 0)
 
+/** Tamanho de letra no palco de 1920: cresce com "Letra grande", e aí nenhuma fica abaixo de 20 (9 px de altura num ecrã de 1280). */
+export const T = (n: number): string => `max(${n}px * var(--bp-t, 1), var(--bp-min, 0px))`
+
 export const BP_CSS = `
+[data-letra=grande]{--bp-t:1.12;--bp-min:20px;--bp-g:1.25}
 .bp-fx{transition:transform .28s cubic-bezier(.2,.9,.3,1.2),box-shadow .28s ease,opacity .28s ease,background .28s ease,color .28s ease}
 .bp-bg{transition:opacity .8s ease}
 .bp-leaving{opacity:0;transform:scale(1.03);pointer-events:none;transition:opacity .28s ease,transform .28s ease}
@@ -34,9 +38,10 @@ export const BP_CSS = `
 /** Símbolo de um botão do comando (letra, cruz ou círculo), cheio (confirmar) ou só contorno. */
 export function PadGlyph({ g, which, size = 32 }: { g: PadGlyphs; which: 'confirm' | 'back' | 'option' | 'search' | 'menu'; size?: number }): JSX.Element {
   const filled = which === 'confirm'
+  const k = (part: number): string => `calc(${size * part}px * var(--bp-g, 1))`
   const box: CSSProperties = {
-    width: size, height: size, borderRadius: '50%', boxSizing: 'border-box', flex: '0 0 auto',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: size * 0.5,
+    width: k(1), height: k(1), borderRadius: '50%', boxSizing: 'border-box', flex: '0 0 auto',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: k(0.5),
     background: filled ? '#fff' : 'transparent', color: filled ? '#0B0C10' : '#fff', border: filled ? 0 : '2px solid #fff'
   }
   const s = size * 0.42

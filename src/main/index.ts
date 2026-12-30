@@ -59,6 +59,7 @@ import { createSteamApi } from './steam/api'
 import { createDataNotice } from './dataNotice'
 import { checkNow, installUpdate, startUpdates, updateState } from './updates'
 import { PROVIDERS } from './accounts'
+import { loginPad } from './accounts/loginView'
 import { openLoginWindow } from './accounts/loginWindow'
 import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
@@ -1001,7 +1002,8 @@ if (!data) {
           http: storeFetch,
           readImage,
           artPixels,
-          openLogin: (provider) => openLoginWindow(provider, mainWindow ?? undefined),
+          openLogin: (provider, frame) => openLoginWindow(provider, mainWindow ?? undefined, frame),
+          loginPad,
           steamFamilyLogin: () => openLoginWindow(steamFamilyLogin, mainWindow ?? undefined),
           clearSession: async (partition) => {
             rockstarPage.close()

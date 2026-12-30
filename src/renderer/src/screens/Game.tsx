@@ -15,7 +15,9 @@ import { PlatformLabel, emulationText } from '../components/PlatformLabel'
 import { Empty, Panel, Screen, Segmented, StatTile } from '../components/ui'
 import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
-import { useSkin } from '../appStyle'
+import { isPalco, optsOf } from '../../../shared/appStyle'
+import { useAppStyle, useSkin } from '../appStyle'
+import { Logo, Numbers, palcoVars } from '../palcos/parts'
 import { OpenCase } from '../consolas/art'
 import { Sharper } from '../components/Sharper'
 import { actionLabel, isEmulatedOnly, launchChoices, mainPlatform, useLauncher } from '../launch'
@@ -102,6 +104,10 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   const t = useTheme()
   const { data: game, error } = useData((a) => a.getGame(id), [id], gameKey(id), GENERAL_ONLY)
   const skin = useSkin()
+  const style = useAppStyle()
+  const palco = isPalco(skin) ? skin : null
+  // com o fundo do tema, a arte do jogo já enche a janela
+  const open = palco !== null && (style.backdrop === 'cena' || style.backdrop === 'prisma')
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
   const [showOptions, setShowOptions] = useState(false)
@@ -131,14 +137,14 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         <IconBack />{backLabel}
       </button>
 
-      <section data-game-art={game.id} className="ag-jogo" style={{ position: 'relative', overflow: 'hidden', borderRadius: rad(20), padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
-        <Banner game={game} />
+      <section data-game-art={game.id} className="ag-jogo" data-aberto={open ? '' : undefined} style={{ position: 'relative', overflow: 'hidden', borderRadius: rad(20), padding: 32, boxSizing: 'border-box', minHeight: 320, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
+        {!open && <Banner game={game} />}
         {skin === 'torres' && <OpenCase game={game} />}
         <div style={{ position: 'relative', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {game.platforms.map((p) => <span key={p} className="ag-etiqueta" style={chip}><PlatformLabel p={p} label={p === 'emulacao' ? emulationText(game.emulation) : undefined} /></span>)}
           <span className="ag-etiqueta" style={chip}>{game.installed ? 'Instalado' : 'Não instalado'}</span>
         </div>
-        <h1 className="ag-onimg" style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>
+        {palco ? <div className={`pc pc-${palco}`} style={{ position: 'relative' }}><Logo g={game} /></div> : <h1 className="ag-onimg" style={{ position: 'relative', margin: 0, color: '#FFFFFF', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{game.name}</h1>}
         {details?.shortDescription && (
           <p style={{ position: 'relative', margin: 0, maxWidth: 720, color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {details.shortDescription}
@@ -215,12 +221,12 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
       {game.native && showOptions && <NativeOptions game={game} onRemoved={onBack} />}
       {!game.native && game.emulation && showOptions && <EmulationOptions game={game} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      {palco ? <div className={`pc pc-${palco}`} style={palcoVars(palco, optsOf(style)[0])}><Numbers g={game} official={game.official} /></div> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />
         <StatTile label="Última sessão" value={game.lastPlayedAt === null ? 'Nunca' : capitalize(fmtDay(game.lastPlayedAt))} />
         <StatTile label="Conquistas oficiais" value={`${fmtNum(game.achievementsUnlocked)} / ${fmtNum(game.achievementsTotal)}`} />
         <StatTile label="XP ganho neste jogo" value={fmtNum(xp)} color={t.accentText} />
-      </div>
+      </div>}
 
       <Segmented
         label="Secções do jogo" value={tab} onChange={setTab}
