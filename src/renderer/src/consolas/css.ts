@@ -34,7 +34,7 @@ const HOME = `
 .cs-cubo>span>:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--w)/2))}
 .cs-cubo>span>:nth-child(3){transform:rotateY(180deg) translateZ(calc(var(--w)/2))}
 .cs-cubo>span>:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--w)/2))}
-.cs-cubo>span>:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--w)/2));background:linear-gradient(135deg,#F4F8FF,#B9CFF6)}
+.cs-cubo>span>:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--w)/2));background:linear-gradient(135deg,#FAFAFD,color-mix(in srgb,var(--ag-bright) 82%,#C8CCD8))}
 .cs-cubo>span>:nth-child(6){transform:rotateX(-90deg) translateZ(calc(var(--w)/2));background:var(--ag-field)}
 @keyframes csCubo{from{transform:rotateY(-34deg)}to{transform:rotateY(326deg)}}
 .cs-pe{display:flex;align-items:center;gap:12px;min-width:0}
