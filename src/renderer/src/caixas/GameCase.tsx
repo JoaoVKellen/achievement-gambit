@@ -60,7 +60,14 @@ export function Spine({ g }: { g: GameCard }): JSX.Element {
  * Uma caixa de jogo a sério: plástico com dobradiça e película, faixa da loja, lombada e o disco lá dentro.
  * Com o rato parado em cima, a tampa abre-se (open: sempre aberta). As consolas de cartucho têm caixa de cartão, que não abre.
  */
-export function GameCase({ g, open: always = false, className, style }: { g: GameCard; open?: boolean; className?: string; style?: CSSProperties }): JSX.Element {
+export function GameCase({ g, open: always = false, turn, className, style }: {
+  g: GameCard
+  open?: boolean
+  /** numa grelha em que só a escolhida se mexe (cartão de memória): true roda sem parar, false fica quieta; nenhuma se abre */
+  turn?: boolean
+  className?: string
+  style?: CSSProperties
+}): JSX.Element {
   const [rest, setRest] = useState(false)
   const kind = shellOf(g, mainPlatform(g)).kind
   const open = kind === 'plastico' && (always || rest)
@@ -72,8 +79,9 @@ export function GameCase({ g, open: always = false, className, style }: { g: Gam
     return () => window.clearTimeout(t)
   }, [open])
   return (
-    <Scene className={className} testId="view-caixa" onRest={setRest} style={{ ...shellVars(g), ...style }}>
-      <div className="cx" data-tipo={kind} data-aberta={open ? '' : undefined} aria-hidden="true">
+    <Scene className={className} testId="view-caixa" onRest={turn === undefined ? setRest : undefined} style={{ ...shellVars(g), ...style }}>
+      <div className="cx" data-tipo={kind} data-aberta={open ? '' : undefined} data-roda={turn ? '' : undefined} aria-hidden="true">
+        {turn && <><i className="cx-verso" /><i className="cx-lado" /></>}
         {inside && <><i className="cx-tras" /><span className="cx-tabuleiro"><DiscFace g={g} /></span></>}
         <i className="cx-topo" />
         <Spine g={g} />

@@ -9,7 +9,7 @@ import { rgb } from '../cenas/cor'
 import { phosphor } from '../cenas/fosforo'
 import { neon, type NeonScene } from '../cenas/neon'
 import { silk } from '../cenas/onda'
-import { comic, zine, type ComicPattern } from '../cenas/papel'
+import { COMIC_TONE, comic, zine, type ComicPattern } from '../cenas/papel'
 import { towers } from '../cenas/torres'
 
 const SILK_DAY = silk('60,120,200', 0.7)
@@ -78,11 +78,11 @@ export function Backdrop({ kind, skin = null, opts = [], art = null }: {
   // o desenho em direto de cada fundo; só se refaz quando muda o tema ou uma opção
   const live = useMemo(() => {
     const [a, b] = [rgb(t.accentBright), rgb(t.duo)]
-    const [, o2, o3] = own.split(',')
+    const [o1, o2, o3] = own.split(',')
     if (kind === 'torres') return towers(0.42, 1, skin === 'torres' ? b : a)
     if (kind === 'seda') return t.dark ? silk(rgb(t.accentBright)) : SILK_DAY
     if (kind === 'grelha') return skin === 'neon' ? neon(o2 as NeonScene, rgb(t.accentText), b, POWER[o3] ?? 1, o3 === 'treme') : neon('sol', a, a, 0.5, false)
-    if (kind === 'pontos' && skin === 'bd') return comic(o2 as ComicPattern, rgb(t.text), b)
+    if (kind === 'pontos' && skin === 'bd') return comic(o2 as ComicPattern, rgb(t.text), rgb(COMIC_TONE[o1] ?? COMIC_TONE.amarelo))
     if (kind === 'colagem' && skin === 'fanzine') return zine(b)
     if (kind === 'ecra') return phosphor(a, skin === 'terminal' ? POWER[own] ?? 1 : 0.4)
     return null

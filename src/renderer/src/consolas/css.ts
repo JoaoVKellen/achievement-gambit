@@ -19,14 +19,15 @@ const HOME = `
 
 .cs-anel{flex:1;min-height:0;position:relative;container-type:size;--d:min(74cqh,46cqw)}
 .cs-anel>button{position:absolute;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;perspective:1100px}
-.cs-centro{--w:calc(var(--d)*.4);width:calc(var(--d)*.62);height:calc(var(--d)*.62);left:calc(50% - var(--d)*.31);top:calc(50% - var(--d)*.32);animation:csChega .45s cubic-bezier(.2,.9,.3,1.1)}
-.cs-vizinho{--w:calc(var(--d)*.17);width:calc(var(--d)*.3);height:calc(var(--d)*.3);top:calc(50% - var(--d)*.16);opacity:.5;transition:opacity .2s,transform .2s}
-.cs-vizinho:is(:hover,:focus-visible){opacity:1;transform:scale(1.08)}
-.cs-vizinho.e{left:calc(50% - var(--d)*1.06)}
-.cs-vizinho.d{left:calc(50% + var(--d)*.76)}
+:is(.cs-centro,.cs-vizinho,.cs-fora){--w:calc(var(--d)*.4);width:calc(var(--d)*.62);height:calc(var(--d)*.62);left:calc(50% - var(--d)*.31);top:calc(50% - var(--d)*.32);transform:translateX(calc(var(--casa)*var(--d)*.91)) scale(var(--e,1));transition:transform .62s cubic-bezier(.45,.05,.2,1),opacity .5s;will-change:transform}
+.cs-vizinho{--e:.425;opacity:.5}
+.cs-fora{--e:.25;opacity:0;pointer-events:none}
+.cs-vizinho:is(:hover,:focus-visible){--e:.47;opacity:1}
+.cs-desliza{animation:csDesliza .55s cubic-bezier(.2,.8,.2,1)}
 .cs-cubo{display:block;width:var(--w);height:var(--w);transform-style:preserve-3d;transform:rotateX(-20deg)}
 .cs-cubo>span{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(-34deg)}
-.cs-cubo[data-spin]>span{animation:csCubo 15s linear infinite}
+.cs-cubo>span{animation:csCubo 15s linear infinite paused}
+.cs-cubo[data-spin]>span{animation-play-state:running}
 .cs-cubo>span>*{position:absolute!important;inset:0;width:100%;height:100%;backface-visibility:hidden;box-shadow:inset 0 0 0 1px #ffffff66}
 .cs-cubo>span>:nth-child(1){transform:translateZ(calc(var(--w)/2))}
 .cs-cubo>span>:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--w)/2))}
@@ -87,10 +88,11 @@ ${S('onda')} .ag-main h2{font-weight:400!important;letter-spacing:0!important}
 `
 
 export const CONSOLE_CSS = `@scope (.ag-root) to (.ag-root){${HOME}${LIBRARY_CSS}${ACHIEVEMENTS_CSS}${GAME_CSS}${SCREENS_CSS}${ALL}}
+@property --esq{syntax:'<length>';inherits:false;initial-value:18px}
 @keyframes csPulso{from{opacity:.25}to{opacity:.95}}
 @keyframes csRoda{to{transform:rotate(1turn)}}
 @keyframes csGira{0%,100%{transform:translateY(4px) rotateY(-24deg)}50%{transform:translateY(-8px) rotateY(24deg)}}
-@keyframes csChega{from{opacity:0;transform:scale(.6)}}
+@keyframes csDesliza{from{opacity:0;transform:translateX(calc(var(--dir)*90px))}}
 @keyframes csSurge{from{opacity:0}}
 @keyframes csAnel{from{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}to{box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #6FE3F2}}
 @media (prefers-reduced-motion:reduce){:is(.cs-home,.cs-bib,.cs-conq) *{animation:none!important;transition:none!important}:is(.cs-fila button[aria-current],.cs-quadros button[aria-pressed=true]>:first-child){box-shadow:0 0 0 4px var(--ag-bg),0 0 0 9px #12A9C9}}

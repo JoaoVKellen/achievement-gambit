@@ -36,5 +36,5 @@ Aprovada pelo João a 30 de dezembro. Torres, Onda e Encaixe mudam todos os ecr�
 | Big Picture | o Início é o `ConsoleHome`; os outros separadores levam só a letra |
 | Fundos vivos | `cenas/torres.ts` e `cenas/onda.ts`, desenhados por `cenas/LiveCanvas.tsx` |
 | Telemóvel | `src/movel/fundo.ts`, o fundo parado |
-| Listas compridas | a Biblioteca passa aos temas só os jogos já à vista (`components/growing.tsx`), e o Encaixe faz o mesmo nas conquistas |
+| Listas compridas | nas grelhas da Biblioteca, os temas desenham só os jogos já à vista (`components/growing.tsx`); a fila da Onda desenha só os que estão à volta do escolhido, e o Encaixe faz o mesmo nas conquistas |
 | Fotos da galeria | `src/renderer/src/assets/temas/`, 720 × 450, com jogos inventados |

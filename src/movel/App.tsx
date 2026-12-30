@@ -4,7 +4,7 @@ import { EFFECTS_CSS } from '../renderer/src/components/ProfileEffects'
 import { GLASS_CSS } from '../renderer/src/glass'
 import { DEFAULT_APPEARANCE, makeTheme, ThemeContext } from '../renderer/src/theme'
 import { styleOf } from '../shared/appStyle'
-import { pageColor, wallFor } from './fundo'
+import { linkColor, pageColor, wallFor } from './fundo'
 import { codeFromLink } from '../shared/mobile/crypto'
 import { Connect, Install } from './Pair'
 import { Achievements, Game, Home, Library, Profile, type LibraryView } from './screens'
@@ -53,7 +53,7 @@ export function App({ session, installed }: { session: Session; installed: boole
       <ThemeContext.Provider value={theme}>
         <style>{GLASS_CSS + EFFECTS_CSS}</style>
         <div className="mv-wall" aria-hidden="true" style={wallFor(style, theme)} />
-        <div className="ag-root mv-root" data-font={style.font} data-theme={theme.dark ? 'dark' : 'light'} style={{ ...rootStyle(style), color: theme.text, ['--mv-bg' as string]: page }}>
+        <div className="ag-root mv-root" data-font={style.font} data-theme={theme.dark ? 'dark' : 'light'} style={{ ...rootStyle(style), color: theme.text, ['--mv-bg' as string]: page, ['--mv-link' as string]: linkColor(style, theme) }}>
           {state.phase === 'a-abrir' ? null
             : state.phase === 'por-ligar' ? (installed || skipped || state.removed ? <Connect session={session} removed={state.removed} first={first} /> : <Install onSkip={() => setSkipped(true)} />)
               : <Linked session={session} />}

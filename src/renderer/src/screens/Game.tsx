@@ -127,7 +127,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
 
   return (
     <Screen gap={24} top={28}>
-      <button type="button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>
+      <button type="button" className="ag-volta" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start', border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 14, fontWeight: 500, color: t.accentText, cursor: 'pointer' }}>
         <IconBack />{backLabel}
       </button>
 

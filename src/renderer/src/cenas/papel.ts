@@ -12,19 +12,22 @@ function halftone(c: CanvasRenderingContext2D, w: number, h: number, color: stri
   c.fill()
 }
 
+/** A cor da trama de cada cor da BD: o mesmo tom, mais claro ou mais escuro. Com a segunda cor do tema por cima, o amarelo e o vermelho acabavam os dois em laranja. */
+export const COMIC_TONE: Record<string, string> = { amarelo: '#FFF48F', vermelho: '#B8000C', azul: '#0A3FB8', rosa: '#FFA6D8', verde: '#067A2C', manga: '#9A9A96' }
+
 export type ComicPattern = 'raios' | 'pontos' | 'riscas' | 'velocidade'
-/** O fundo da BD: ink = tinta ("r,g,b"), duo = segunda cor. */
-export const comic = (kind: ComicPattern, ink: string, duo: string): Draw => (c, w, h, t) => {
+/** O fundo da BD: ink = tinta ("r,g,b"), tone = cor da trama (COMIC_TONE). */
+export const comic = (kind: ComicPattern, ink: string, tone: string): Draw => (c, w, h, t) => {
   if (kind === 'raios') {
     const cx = w * 0.72, cy = h * 0.3, R = Math.hypot(w, h), n = 22
-    c.fillStyle = `rgba(${duo},.3)`
+    c.fillStyle = `rgba(${tone},.5)`
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 0.025, b = a + Math.PI / n; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.lineTo(cx + Math.cos(b) * R, cy + Math.sin(b) * R); c.fill() }
     halftone(c, w, h, `rgba(${ink},.2)`, 15, (x, y) => Math.max(0, 1.05 * (y - 0.42) + 0.5 * (x - 0.5)) + 0.05 * Math.sin(t * 0.5 + x * 5))
   } else if (kind === 'pontos') {
-    halftone(c, w, h, `rgba(${duo},.42)`, 26, (x, y) => 0.32 + 0.3 * Math.sin(x * 4 + t * 0.35) * Math.cos(y * 3 - t * 0.28))
+    halftone(c, w, h, `rgba(${tone},.62)`, 26, (x, y) => 0.32 + 0.3 * Math.sin(x * 4 + t * 0.35) * Math.cos(y * 3 - t * 0.28))
     halftone(c, w, h, `rgba(${ink},.16)`, 13, (x, y) => Math.max(0, x + y - 1.05))
   } else if (kind === 'riscas') {
-    c.fillStyle = `rgba(${duo},.3)`
+    c.fillStyle = `rgba(${tone},.5)`
     const s = 92, o = (t * 7) % s
     for (let x = -h - s; x < w + s; x += s) { c.beginPath(); c.moveTo(x + o, h); c.lineTo(x + o + s / 2, h); c.lineTo(x + o + s / 2 + h, 0); c.lineTo(x + o + h, 0); c.fill() }
     halftone(c, w, h, `rgba(${ink},.18)`, 14, (x, y) => Math.max(0, y - 0.5) * 1.2)
@@ -32,7 +35,7 @@ export const comic = (kind: ComicPattern, ink: string, duo: string): Draw => (c,
     const cx = w * 0.58, cy = h * 0.46, R = Math.hypot(w, h), beat = Math.floor(t * 7)
     for (let i = 0; i < 110; i++) {
       const a = (i / 110) * Math.PI * 2 + rnd(i, beat % 5) * 0.05, r0 = Math.min(w, h) * (0.5 + 0.34 * rnd(i, beat % 7)), k = 0.004 + 0.012 * rnd(i, 3)
-      c.fillStyle = `rgba(${i % 6 ? ink : duo},${i % 6 ? 0.55 : 0.8})`
+      c.fillStyle = `rgba(${i % 6 ? ink : tone},${i % 6 ? 0.55 : 0.8})`
       c.beginPath(); c.moveTo(cx + Math.cos(a) * r0 * 1.3, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a - k) * R, cy + Math.sin(a - k) * R); c.lineTo(cx + Math.cos(a + k) * R, cy + Math.sin(a + k) * R); c.fill()
     }
   }

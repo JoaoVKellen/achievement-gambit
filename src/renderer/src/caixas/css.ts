@@ -39,6 +39,11 @@ export const CASE_CSS = `
 .cx[data-aberta] .cx-tampa{transform:translateZ(calc(var(--d)*.5)) rotateY(-118deg)}
 .cx[data-aberta] .cx-rotulo{animation:cxGira 5s linear infinite}
 
+.cx[data-roda]{animation:cxVolta 9s linear infinite}
+.cx-verso{inset:0;border-radius:3.5% 2.5% 2.5% 3.5%/2.2% 1.6% 1.6% 2.2%;transform:rotateY(180deg) translateZ(calc(var(--d)*.5));background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)) 12% 14%/54% 2% no-repeat,repeating-linear-gradient(rgba(255,255,255,.3) 0 1.2%,transparent 1.2% 3.4%) 14% 26%/62% 17% no-repeat,linear-gradient(#fff,#fff) 86% 93%/26% 8% no-repeat,linear-gradient(rgba(8,9,14,.9) 30%,rgba(8,9,14,.55) 62%,rgba(8,9,14,.8)),var(--cx-arte) 50% 92%/150% auto,var(--cx-cor);box-shadow:inset 0 0 0 calc(var(--w)*.03) var(--cx-corpo),inset 0 0 0 calc(var(--w)*.036) rgba(255,255,255,.28)}
+.cx-lado{right:calc(var(--d)*-.5);top:0;width:var(--d);height:100%;transform:rotateY(90deg);background:linear-gradient(90deg,rgba(255,255,255,.3),rgba(255,255,255,.08) 44%,rgba(0,0,0,.55) 47% 53%,rgba(255,255,255,.12) 56%,rgba(0,0,0,.3)),var(--cx-corpo)}
+@keyframes cxVolta{from{transform:rotateX(-7deg) rotateY(32deg) scale3d(var(--e),var(--e),var(--e))}to{transform:rotateX(-7deg) rotateY(392deg) scale3d(var(--e),var(--e),var(--e))}}
+
 .cx[data-tipo=cartao] :is(.cx-frente,.cx-tras){border-radius:.6%}
 .cx[data-tipo=cartao]{--d:calc(var(--w)*.22)}
 .cx[data-tipo=cartao] .cx-frente{background:var(--cx-corpo);box-shadow:inset 0 0 0 calc(var(--w)*.008) rgba(255,255,255,.5)}

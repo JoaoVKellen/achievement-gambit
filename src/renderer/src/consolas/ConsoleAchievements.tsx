@@ -7,7 +7,8 @@ import { ProgressBar } from '../components/ProgressBar'
 import { libraryKey, useData } from '../data'
 import { fmtDay, fmtNum } from '../format'
 import { Thumb } from './ConsoleHome'
-import { CUPS, GameObject, art, countCups, type Cup } from './art'
+import { CUPS, GameObject, countCups } from './art'
+import { CupIcon } from './ondaIcons'
 
 interface Shelf { g: GameCard; list: AchievementView[]; done: AchievementView[]; last: number }
 type Part = { shelves: Shelf[]; list: AchievementView[]; profile: ProfileView | null; onOpenGame: (id: number) => void }
@@ -68,9 +69,6 @@ function Card({ shelves, onOpenGame }: Part): JSX.Element {
   )
 }
 
-function CupImage({ cup, size }: { cup: Cup; size: number }): JSX.Element {
-  return <img src={art(`tc-${cup}`) ?? ''} alt="" width={size} height={size} style={{ objectFit: 'contain' }} />
-}
 /** O nível, as taças e uma linha por jogo. */
 function Cups({ shelves, list, profile, onOpenGame }: Part): JSX.Element {
   const [all, setAll] = useState(false)
@@ -79,10 +77,10 @@ function Cups({ shelves, list, profile, onOpenGame }: Part): JSX.Element {
   return (
     <>
       <div className="cs-nivel">
-        <CupImage cup="ouro" size={92} />
+        <CupIcon cup="ouro" size={92} />
         <div><span>Nível</span><strong>{profile?.level ?? 1}</strong></div>
         <div className="cs-xp"><ProgressBar value={profile?.xpIntoLevel ?? 0} max={profile?.xpForNext ?? 100} height={8} /><span>Faltam {fmtNum(Math.max(0, (profile?.xpForNext ?? 100) - (profile?.xpIntoLevel ?? 0)))} XP para o nível {(profile?.level ?? 1) + 1}</span></div>
-        <ul aria-label="Taças">{CUPS.map((c) => <li key={c.key} title={c.name}><CupImage cup={c.key} size={44} /><strong>{fmtNum(cups[c.key])}</strong><span>{c.name}</span></li>)}</ul>
+        <ul aria-label="Taças">{CUPS.map((c) => <li key={c.key} title={c.name}><CupIcon cup={c.key} size={44} /><strong>{fmtNum(cups[c.key])}</strong><span>{c.name}</span></li>)}</ul>
       </div>
       <div className="cs-porjogo">
         {shown.map((s) => {
@@ -91,7 +89,7 @@ function Cups({ shelves, list, profile, onOpenGame }: Part): JSX.Element {
             <button key={s.g.id} type="button" className="cs-foco" onClick={() => onOpenGame(s.g.id)}>
               <Thumb g={s.g} />
               <div><strong>{s.g.name}</strong><span className="cs-pct"><ProgressBar value={s.done.length} max={s.list.length} /><span>{Math.round((s.done.length / s.list.length) * 100)}%</span></span></div>
-              <ul>{CUPS.map((c) => <li key={c.key} title={c.name} data-zero={n[c.key] === 0 ? '' : undefined}><CupImage cup={c.key} size={26} />{n[c.key]}</li>)}</ul>
+              <ul>{CUPS.map((c) => <li key={c.key} title={c.name} data-zero={n[c.key] === 0 ? '' : undefined}><CupIcon cup={c.key} size={26} />{n[c.key]}</li>)}</ul>
             </button>
           )
         })}

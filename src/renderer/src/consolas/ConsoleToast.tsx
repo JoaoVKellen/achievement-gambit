@@ -5,6 +5,7 @@ import { FONT_STACKS } from '../appStyle'
 import { IconTrophy } from '../components/Icons'
 import { fmtNum } from '../format'
 import { art, cupOf } from './art'
+import { CupIcon } from './ondaIcons'
 
 type Unlock = Extract<ToastPayload, { kind: 'unlock' }>
 
@@ -21,7 +22,7 @@ export function unlockLine(kind: ConsoleKey, u: Unlock): string {
 /** O aviso com a forma do tema de consola (460 × 128, notify/feed.ts). title e line: o texto dos avisos que não são de uma conquista. */
 export function ConsoleToast({ kind, tint, toast, title, line }: { kind: ConsoleKey; tint: string; toast: Exclude<ToastPayload, { kind: 'price' }>; title: string; line: string }): JSX.Element {
   const u = toast.kind === 'unlock' ? toast : null
-  const object = kind === 'torres' && u?.genre ? art(`ob-${u.genre}`) : kind === 'onda' ? art(`tc-${u ? cupOf(u.rarityTier) : 'ouro'}`) : null
+  const object = kind === 'torres' && u?.genre ? art(`ob-${u.genre}`) : null
   // a imagem do jogo ou, se não carregar, o ícone da conquista
   const photos = [u?.imageUrl, u?.iconUrl].filter((x): x is string => !!x)
   const [bad, setBad] = useState(0)
@@ -29,7 +30,7 @@ export function ConsoleToast({ kind, tint, toast, title, line }: { kind: Console
   return (
     <div className={`ag-toast ct ct-${kind}`} role="status" data-style={kind} style={{ fontFamily: FONT_STACKS[kind].body, '--ct': tint } as CSSProperties}>
       <style>{CSS}</style>
-      {object
+      {kind === 'onda' ? <span className="ct-obj" aria-hidden="true"><CupIcon cup={u ? cupOf(u.rarityTier) : 'ouro'} size={66} /></span> : object
         ? <span className="ct-obj" aria-hidden="true"><img src={object} alt="" /></span>
         : <span className="ct-img" aria-hidden="true">{photo ? <img src={photo} alt="" onError={() => setBad((n) => n + 1)} /> : <IconTrophy size={30} />}</span>}
       <div><small>{u ? unlockLine(kind, u) : `${line.charAt(0).toUpperCase()}${line.slice(1)}`}</small><strong>{title}</strong></div>

@@ -45,10 +45,20 @@ Pedido do João a 30 de dezembro: "as capas de jogos parecem só retângulos 3D"
 - **Tipo de caixa** (`tipos.ts`): preta para as lojas do PC, azul, verde ou clara para as consolas de disco, e de cartão, sem abrir, para as de cartucho.
 - **Disco e cartucho** (`GameDisc`): o disco roda com o rato em cima e a luz fica parada. O rótulo usa a capa ampliada, para não repetir o título, com o logótipo por cima.
 - **Placa** (`LogoView` em `GameArt.tsx`): a arte ao fundo, o aro de metal e o logótipo à frente.
-- **Tema Torres**: a estante mostra as lombadas, o jogo escolhido é a caixa, e a página do jogo mostra-a aberta. Nas Conquistas, um jogo sem género conhecido aparece como caixa.
+- **Tema Torres**: a página do jogo mostra a caixa aberta. Nas Conquistas, um jogo sem género conhecido aparece como caixa. A Biblioteca está na secção seguinte.
 - A loja já vem na faixa da caixa, por isso a etiqueta da loja não se repete nessa vista. As outras (Não instalado, Família) ficam em baixo, para não taparem o título.
 - As peças são desenhadas ao dobro e encolhidas (`--s`), porque o Chromium desenha as faces inclinadas ao tamanho do ecrã e o texto da lombada ficava aos quadrados.
 - Com "menos movimento" no Windows, nada se inclina, abre nem roda.
+
+## Acertos de 30 de dezembro à noite
+
+Pedidos do João depois de experimentar a proposta.
+
+- **Torres, Biblioteca** ("usa o modo que a PS2 tinha para se ver o que estava guardado nos cartões de memória"): `Memory` em `consolas/ConsoleLibrary.tsx`. Fundo cinzento de estúdio, nome do cartão e total à esquerda, nome do jogo escolhido à direita, caixas em grelha e só a escolhida a rodar (`GameCase turn`). O topo e os botões ficam à vista ao descer. A estante de lombadas saiu.
+- **Torres, Início** ("a troca de disco tem que ser um slide"): os cubos são sempre os mesmos elementos, com a casa em `--casa` (-2 a 2), e a transição do CSS desliza-os. Do último para o primeiro continuam para o mesmo lado (`useCarousel`).
+- **Onda, ícones**: em vetor, em `consolas/ondaIcons.tsx` (menu e taças). As imagens `ic-*` e `tc-*` saíram.
+- **Onda, Biblioteca** ("a barra de andar para o lado tem que estar seamless"): `Strip`. O jogo escolhido fica no lugar e a fila passa por ele, com a roda, as setas, Início e Fim, a arrastar ou nas pontas. Só desenha os quadrados à volta do escolhido. Nas pontas, a roda volta a mexer a página. "Grelha" mostra os jogos em quadrados, e a escolha fica guardada no PC.
+- **BD, cores** ("o vermelho não é vermelho de todo"): a parede (`wall`) tem a cor forte e a trama é do mesmo tom (`COMIC_TONE`), porque com a segunda cor por cima o amarelo e o vermelho davam os dois laranja. `bg` é a versão clara, usada onde há texto por cima. Texto solto na parede vai para uma caixa de papel ou leva contorno de tinta. `tests/appStyle.test.ts` garante a distância entre as cores.
 
 ## Movimento
 

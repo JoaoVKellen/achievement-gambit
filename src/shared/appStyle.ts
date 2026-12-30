@@ -85,7 +85,7 @@ export interface Palette {
 export const PALETTES: Record<Exclude<PaletteKey, 'sempre'>, Palette> = {
   neon: { mode: 'escuro', bg: '#150B2A', side: '#0E071E', surface: '#1F1438', field: '#2C1E4C', text: '#F8F0FF', sub: '#C0AFE2', edge: 'rgba(255,123,208,0.42)', line: 1, accent: { text: '#FF7BD0', btn: '#FF4FBF', bright: '#FF9ADB' }, duo: '#3FE8FF' },
   terminal: { mode: 'escuro', bg: '#050B07', side: '#030704', surface: '#08140C', field: '#0F2115', text: '#C9FFD6', sub: '#7FC493', edge: 'rgba(98,255,145,0.38)', line: 1, accent: { text: '#6BFF97', btn: '#4DF07E', bright: '#8CFFB0' } },
-  bd: { mode: 'claro', bg: '#F6CF3C', side: '#EDC02A', surface: '#FFFDF4', field: '#FFF3CC', text: '#17130A', sub: '#3D3524', edge: '#17130A', line: 3, hard: true, accent: { text: '#B02410', btn: '#DC2E17', bright: '#FFD23F' }, duo: '#E3331C' },
+  bd: { mode: 'claro', bg: '#FFD91F', side: '#F7C600', surface: '#FFFDF4', field: '#FFF3CC', text: '#17130A', sub: '#3D3524', edge: '#17130A', line: 3, hard: true, accent: { text: '#B20A14', btn: '#E0141E', bright: '#FFE14D' }, duo: '#E0141E' },
   cartucho: { mode: 'escuro', bg: '#30344F', side: '#262A42', surface: '#3E4364', field: '#4A5075', text: '#FFF6DF', sub: '#C6C8DE', edge: 'rgba(255,246,223,0.24)', line: 2 },
   abismo: { mode: 'escuro', bg: '#06262F', side: '#041C24', surface: '#0C3641', field: '#134552', text: '#E6FBFA', sub: '#94C3C6', edge: 'rgba(160,240,235,0.18)', line: 1 },
   fanzine: { mode: 'escuro', bg: '#B20C18', side: '#930812', surface: '#121212', field: '#262626', text: '#FFFFFF', sub: '#DADADA', edge: '#FFFFFF', line: 2, accent: { text: '#FF6A6E', btn: '#E5131F', bright: '#FFFFFF' }, duo: '#7E0610' },
@@ -141,10 +141,10 @@ const TINTS: Partial<Record<PaletteKey, Record<string, Partial<Palette>>>> = {
     rubro: { bg: '#180609', side: '#0F0305', surface: '#260C11', field: '#36141A', sub: '#E2B3B0', edge: 'rgba(255,88,88,0.44)', accent: { text: '#FF7070', btn: '#FF4444', bright: '#FF9A95' }, duo: '#FFC24A' }
   },
   bd: {
-    vermelho: { sub: '#2A2312', bg: '#FF7757', side: '#EE6040', field: '#FFE9E2', accent: { text: '#7A1206', btn: '#FFCB1F', bright: '#FFD23F' }, duo: '#FFCB1F' },
-    azul: { sub: '#2A2312', bg: '#4DB0E8', side: '#3A9DD6', field: '#E2F2FB', accent: { text: '#0A4670', btn: '#FFCB1F', bright: '#FFD23F' }, duo: '#0F5FA8' },
-    rosa: { sub: '#2A2312', bg: '#FF92BC', side: '#F47EAC', field: '#FFE6F0', accent: { text: '#6A1FA8', btn: '#7A2BD6', bright: '#FFE066' }, duo: '#7A2BD6' },
-    verde: { sub: '#2A2312', bg: '#8AD35F', side: '#78C24D', field: '#EAF7E0', accent: { text: '#1C5E1E', btn: '#DC2E17', bright: '#FFD23F' }, duo: '#1C7A35' },
+    vermelho: { sub: '#1C1707', wall: '#FF1F1F', bg: '#FFD6D2', side: '#FFFDF4', field: '#FFE7E5', accent: { text: '#B20A14', btn: '#FFD60A', bright: '#FFE14D' }, duo: '#FFD60A' },
+    azul: { sub: '#1C1707', wall: '#2F7BFF', bg: '#CFE0FF', side: '#FFFDF4', field: '#E1ECFF', accent: { text: '#0B45B0', btn: '#E0141E', bright: '#FFE14D' }, duo: '#E0141E' },
+    rosa: { sub: '#1C1707', wall: '#FF4FAE', bg: '#FFD0E8', side: '#FFFDF4', field: '#FFE3F1', accent: { text: '#B0126A', btn: '#19D3F3', bright: '#A8F4FF' }, duo: '#19D3F3' },
+    verde: { sub: '#1C1707', wall: '#16B84E', bg: '#C6F0D4', side: '#FFFDF4', field: '#DDF6E5', accent: { text: '#5B1AA0', btn: '#6A1FB8', bright: '#FFE14D' }, duo: '#6A1FB8' },
     manga: { bg: '#F2F2EF', side: '#E2E2DE', surface: '#FFFFFF', field: '#EFEFEC', text: '#111111', sub: '#444444', edge: '#111111', accent: { text: '#111111', btn: '#111111', bright: '#FFFFFF' }, duo: '#111111' }
   },
   fanzine: {

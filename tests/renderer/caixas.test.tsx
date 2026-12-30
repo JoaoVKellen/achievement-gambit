@@ -8,7 +8,6 @@ import { shellOf } from '../../src/renderer/src/caixas/tipos'
 import { SYSTEM_IDS } from '../../src/shared/emulation'
 import { CARTRIDGE_SYSTEMS } from '../../src/shared/libraryView'
 import { GameCard as Card } from '../../src/renderer/src/components/GameCard'
-import { ConsoleLibrary } from '../../src/renderer/src/consolas/ConsoleLibrary'
 import { card } from './fakeApi'
 
 const steam = card({ id: 1, name: 'Valdoria', steamAppId: 570, platforms: ['steam'] })
@@ -83,11 +82,11 @@ describe('caixas dos jogos', () => {
     expect(screen.getAllByText('Steam')).toHaveLength(1)
   })
 
-  it('na estante do tema Torres só o jogo escolhido mostra a caixa; os outros mostram a lombada', () => {
-    const { container } = render(<ConsoleLibrary kind="torres" games={[steam, snes]} onOpen={() => undefined} onPlay={() => undefined} />)
-    expect(screen.getAllByTestId('view-caixa')).toHaveLength(1)
-    expect(container.querySelector('.cs-estante [aria-pressed=false] .cx-lombada b')!.textContent).toBe('Salta Zé')
-    fireEvent.click(screen.getByRole('button', { name: 'Salta Zé' }))
-    expect(box().closest('button')!.getAttribute('aria-label')).toBe('Abrir Salta Zé')
+  it('com turn, a caixa roda sempre e nunca abre com o rato', () => {
+    render(<GameCase g={steam} turn />)
+    expect(box().querySelector('.cx-verso')).toBeTruthy()
+    fireEvent.pointerEnter(box())
+    act(() => void vi.advanceTimersByTime(2000))
+    expect(open()).toBe(false)
   })
 })

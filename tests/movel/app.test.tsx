@@ -3,9 +3,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { CSSProperties } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from '../../src/movel/App'
-import { pageColor, wallFor } from '../../src/movel/fundo'
+import { contrast } from '../../src/shared/ambient'
+import { linkColor, pageColor, wallFor } from '../../src/movel/fundo'
 import { DEFAULT_APPEARANCE, makeTheme } from '../../src/renderer/src/theme'
-import { applyTheme, styleOf } from '../../src/shared/appStyle'
+import { OPTIONS, optsOf, applyTheme, styleOf } from '../../src/shared/appStyle'
 import type { Session, SessionState } from '../../src/movel/session'
 import { sampleSnapshot } from './fixture'
 
@@ -160,6 +161,14 @@ describe('temas de consola no telemóvel', () => {
       const a = applyTheme(DEFAULT_APPEARANCE, k), t = makeTheme(a, null), page = pageColor(styleOf(a), t)
       expect(page).toBe(k === 'fanzine' ? t.surface : t.bg)
       expect(wallFor(styleOf(a), t).background).toContain(page)
+    }
+  })
+  it('na BD, a página tem a cor da parede e as ligações leem-se em cima dela, em todas as cores', () => {
+    const base = applyTheme(DEFAULT_APPEARANCE, 'bd')
+    for (const c of OPTIONS.bd![0].options) {
+      const a = { ...base, custom: { ...styleOf(base), opts: optsOf(styleOf(base)).map((x, n) => (n === 0 ? c.key : x)) } }, t = makeTheme(a, null)
+      expect(pageColor(styleOf(a), t)).toBe(t.wall)
+      expect(contrast(linkColor(styleOf(a), t), t.wall), c.key).toBeGreaterThanOrEqual(3.9)
     }
   })
   it('um fundo HD aparece com um véu por cima; a fotografia do PC não chega cá', () => {

@@ -57,6 +57,41 @@ describe('Temas de consola: Início, Biblioteca e Conquistas', () => {
     expect(container.querySelectorAll('.cs-cubo[data-spin]')).toHaveLength(1)
   })
 
+  it('Torres: trocar o disco desliza os mesmos cubos uma casa, também do último para o primeiro', async () => {
+    withTheme('torres')
+    const { container } = render(<App />)
+    await screen.findByRole('region', { name: 'Últimos jogos' })
+    const places = (): string[] => [...container.querySelectorAll<HTMLElement>('.cs-anel>button')].map((b) => b.style.getPropertyValue('--casa'))
+    const centre = (): HTMLElement => container.querySelector<HTMLElement>('.cs-centro')!
+    expect(places()).toEqual(['-2', '-1', '0', '1', '2'])
+    for (const name of ['Celeste', 'Jogo sem género', 'Hades']) {
+      const next = container.querySelectorAll<HTMLElement>('.cs-vizinho')[1]
+      const now = centre()
+      fireEvent.click(screen.getByRole('button', { name: 'Trocar o disco' }))
+      // o vizinho da direita passa a ser o do meio, e o do meio vai para a esquerda: é o mesmo elemento, por isso desliza
+      expect(centre()).toBe(next)
+      expect(now.style.getPropertyValue('--casa')).toBe('-1')
+      expect(centre().getAttribute('aria-label')).toBe(`Abrir ${name}`)
+      expect(container.querySelector<HTMLElement>('.cs-desliza')!.style.getPropertyValue('--dir')).toBe('1')
+    }
+    // carregar no da esquerda anda para o outro lado
+    const left = container.querySelectorAll<HTMLElement>('.cs-vizinho')[0]
+    fireEvent.click(left)
+    expect(centre()).toBe(left)
+    expect(container.querySelector<HTMLElement>('.cs-desliza')!.style.getPropertyValue('--dir')).toBe('-1')
+  })
+
+  it('Torres: com dois jogos só aparece um vizinho, e com um não há disco para trocar', async () => {
+    for (const n of [2, 1]) {
+      withTheme('torres', { getHome: async () => ({ recentGames: games.slice(0, n), recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }), getLibrary: async () => games.slice(0, n) })
+      const { container } = render(<App />)
+      await screen.findByRole('region', { name: 'Últimos jogos' })
+      expect(container.querySelectorAll('.cs-vizinho')).toHaveLength(n - 1)
+      expect(screen.queryByRole('button', { name: 'Trocar o disco' }) === null).toBe(n === 1)
+      cleanup()
+    }
+  })
+
   it('sem jogos recentes, o Início de sempre explica como começar', async () => {
     withTheme('onda', { getHome: async () => ({ recentGames: [], recentUnlocks: [], badgesInProgress: [], closest: [], onThisDay: [], elsewhere: null, profile }), getLibrary: async () => [] })
     render(<App />)

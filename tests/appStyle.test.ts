@@ -8,6 +8,13 @@ import { cleanFriendPage } from '../src/shared/friendPage'
 import { styledBounds } from '../src/main/notify/feed'
 
 const over = (fg: string, bg: string): number => contrast(fg, bg)
+/** matiz (0 a 360) e saturação (0 a 1) de uma cor #RRGGBB */
+const hsl = (hex: string): { h: number; s: number } => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b), l = max - d / 2
+  const h = d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: h * 60, s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)) }
+}
 
 describe('personalização da app', () => {
   it('sem personalização, a app fica igual', () => {
@@ -238,6 +245,24 @@ describe('opções de cada tema e fundos', () => {
           }
         }
       }))
+    }
+  })
+
+  it('as cores da BD não se confundem, e o texto lê-se mesmo em cima da parede', () => {
+    const base = applyTheme(DEFAULT_APPEARANCE, 'bd')
+    const walls = OPTIONS.bd![0].options.map((c) => {
+      const t = makeTheme({ ...base, custom: { ...styleOf(base), opts: optsOf(styleOf(base)).map((x, n) => (n === 0 ? c.key : x)) } })
+      expect(over(t.text, t.wall), `texto na parede ${c.key}`).toBeGreaterThanOrEqual(4.5)
+      expect(over(t.sub, t.wall), `secundário na parede ${c.key}`).toBeGreaterThanOrEqual(4.5)
+      return { key: c.key, ...hsl(t.wall) }
+    })
+    expect(walls.find((w) => w.key === 'vermelho')!.h).toBeLessThan(6)
+    const strong = walls.filter((w) => w.key !== 'manga')
+    for (const a of strong) for (const b of strong) {
+      if (a === b) continue
+      const d = Math.abs(a.h - b.h)
+      expect(Math.min(d, 360 - d), `${a.key} e ${b.key}`).toBeGreaterThan(25)
+      expect(a.s, a.key).toBeGreaterThan(0.75)
     }
   })
 

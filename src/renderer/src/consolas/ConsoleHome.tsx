@@ -1,5 +1,5 @@
 import { rgb } from '../cenas/cor'
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import type { ElsewhereView, GameCard, ProfileView } from '../../../shared/api'
 import type { ConsoleKey, MenuKey } from '../../../shared/appStyle'
 import { useAmbientArt } from '../ambient'
@@ -63,25 +63,46 @@ function Actions({ g, onOpen, onPlay }: Part): JSX.Element {
   )
 }
 
-/** O anel de luzes, com o jogo ao centro e os vizinhos ao lado. */
+/** voltas dadas pelo carrossel: passar do último para o primeiro continua a andar para o mesmo lado, em vez de atravessar o palco todo */
+function useCarousel(at: number, n: number): number {
+  const [turn, setTurn] = useState(at)
+  let by = (((at - turn) % n) + n) % n
+  if (by > n / 2) by -= n
+  if (by !== 0) setTurn(turn + by)
+  return turn + by
+}
+
+/** O anel de luzes, com o jogo ao centro e os vizinhos ao lado; ao trocar de disco, deslizam todos uma casa. */
 function Torres(p: Part): JSX.Element {
   const duo = useTheme().duo
   const [back, front] = useMemo(() => [ring(false, rgb(duo)), ring(true, rgb(duo))], [duo])
   const { g, at, games } = p
   const n = games.length
-  const side = (by: number): number => (at + by + n) % n
+  const turn = useCarousel(at, n)
+  const [from, setFrom] = useState({ turn, dir: 1 })
+  if (from.turn !== turn) setFrom({ turn, dir: turn > from.turn ? 1 : -1 })
+  // duas casas para cada lado: as de fora não se veem e servem para entrar e sair a deslizar
+  const places = n === 1 ? [0] : [-2, -1, 0, 1, 2]
   return (
     <>
       <div className="cs-anel">
         <LiveCanvas draw={back} />
-        <button key={g.id} type="button" className="cs-centro" data-game-art={g.id} aria-label={`Abrir ${g.name}`} onClick={() => p.onOpen(g.id)}><GameCube g={g} /></button>
-        {n > 1 && <button type="button" className="cs-vizinho e" aria-label={nameFor(p, side(-1))} onClick={() => p.onCur(side(-1))}><GameCube g={games[side(-1)]} spin={false} /></button>}
-        {n > 2 && <button type="button" className="cs-vizinho d" aria-label={nameFor(p, side(1))} onClick={() => p.onCur(side(1))}><GameCube g={games[side(1)]} spin={false} /></button>}
+        {places.map((by) => {
+          const i = (((turn + by) % n) + n) % n
+          // com dois jogos, o outro só aparece de um lado
+          const out = Math.abs(by) > 1 || (n === 2 && by < 0)
+          return (
+            <button
+              key={turn + by} type="button" className={by === 0 ? 'cs-centro' : out ? 'cs-fora' : 'cs-vizinho'} style={{ '--casa': by } as CSSProperties} data-game-art={by === 0 ? g.id : undefined}
+              aria-hidden={out || undefined} tabIndex={out ? -1 : undefined} aria-label={out ? undefined : nameFor(p, i)} onClick={pickOrOpen(p, i)}
+            ><GameCube g={games[i]} spin={by === 0} /></button>
+          )
+        })}
         <LiveCanvas draw={front} />
       </div>
       <div className="cs-pe">
-        <div><h2>{g.name}</h2><p>{gameLine(g, p.elsewhere)}</p></div>
-        {n > 1 && <button type="button" className="cs-det" onClick={() => p.onCur(side(1))}>Trocar o disco</button>}
+        <div key={g.id} className="cs-desliza" style={{ '--dir': from.dir } as CSSProperties}><h2>{g.name}</h2><p>{gameLine(g, p.elsewhere)}</p></div>
+        {n > 1 && <button type="button" className="cs-det" onClick={() => p.onCur((at + 1) % n)}>Trocar o disco</button>}
         <Actions {...p} />
       </div>
     </>
