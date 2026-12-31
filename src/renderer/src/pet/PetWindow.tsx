@@ -12,10 +12,10 @@ export function petPage(search: string): PetPage | null {
 }
 
 /** Ajusta a tela ao tamanho da janela e devolve-a limpa, em pontos do ecrã. */
-function prepare(c: HTMLCanvasElement): CanvasRenderingContext2D | null {
+function prepare(c: HTMLCanvasElement, reads = false): CanvasRenderingContext2D | null {
   const r = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * r), h = Math.round(window.innerHeight * r)
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
-  const g = c.getContext('2d')
+  const g = c.getContext('2d', { willReadFrequently: reads })
   g?.setTransform(r, 0, 0, r, 0, 0)
   g?.clearRect(0, 0, window.innerWidth, window.innerHeight)
   return g
@@ -35,7 +35,7 @@ export function PetView(): JSX.Element {
         const id = (wanted = e.frame.pet)
         loadSheet(id).then((img) => { if (wanted === id) sheet = { id, img } }).catch(() => { if (wanted === id) wanted = null })
       }
-      const g = prepare(ref.current)
+      const g = prepare(ref.current, true)
       if (!g || !sheet) return
       drawPet(g, sheet.img, e.frame, e.ox, e.oy)
       const r = window.devicePixelRatio || 1
