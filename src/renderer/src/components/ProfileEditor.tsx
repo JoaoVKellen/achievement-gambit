@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MediaKind, ProfilePageView, ProfileView } from '../../../shared/api'
 import {
-  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, HEADER_LAYOUTS, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
+  ACCENT_SWATCHES, AVATAR_FRAMES, artFrameOf, BANNER_EFFECTS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, HEADER_LAYOUTS, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
   MAX_STICKERS, NAME_FONTS, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
   type AvatarFrame, type ProfileCustom, type SectionKey
 } from '../../../shared/profileCustom'
@@ -15,6 +15,7 @@ import { glass, rad } from '../glass'
 import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc } from '../look'
 import { BANNER_GRADIENTS, frameLook, levelMetal } from '../profileFrames'
 import { useTheme, type Theme } from '../theme'
+import { FrameSample } from './ArtFrame'
 import { IconImage, IconLock } from './Icons'
 import { Slider as SlidingPill } from './motion'
 import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
@@ -218,7 +219,7 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
           })}
         </div>
         <div id="pf-tabpanel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`} className="ag-scroll"
-          style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+          style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 22 }}>
           {tab === 'arte' && <ArtTab {...p} />}
           {tab === 'cartao' && <CardTab {...p} />}
           {tab === 'aspeto' && <LookTab {...p} />}
@@ -378,6 +379,7 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
             const on = custom.frame === f.key
             const look = frameLook(f.key, t, Math.max(data.level, f.level))
             const metal = f.key === 'metal' ? levelMetal(data.level) : null
+            const art = artFrameOf(f.key)
             return (
               <button
                 key={f.key} type="button" role="radio" aria-checked={on} disabled={locked}
@@ -386,8 +388,8 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
                 style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: rad(12), ...selected(t, on), color: locked ? t.sub : t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.55 : 1 }}
               >
                 <span aria-hidden="true" style={{ position: 'relative', width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', boxShadow: look.glow, border: f.key === 'nenhuma' ? `1px dashed ${t.sep}` : 0, boxSizing: 'border-box' }}>
-                  <FrameRing frame={f.key} look={look} size={34} />
-                  <span style={{ position: 'absolute', inset: 4, borderRadius: '50%', background: t.dark ? '#2A2E38' : '#C9CED8' }} />
+                  {art ? <FrameSample kind="foto" frame={art} height={34} /> : <FrameRing frame={f.key} look={look} size={34} />}
+                  {!art && <span style={{ position: 'absolute', inset: 4, borderRadius: '50%', background: t.dark ? '#2A2E38' : '#C9CED8' }} />}
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <span style={{ fontSize: 13, fontWeight: 600 }}>{f.name}</span>

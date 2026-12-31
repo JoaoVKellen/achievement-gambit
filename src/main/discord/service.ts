@@ -561,7 +561,7 @@ export class DiscordService {
 
   /** os ficheiros de uma cena do cartão. Descem uma vez e ficam no PC; de quem a pode mostrar decide sempre o servidor. */
   async cardScene(key: string, owner: string | null): Promise<SceneFiles | null> {
-    const parts = CARD_SCENES.find((s) => s.key === key)?.parts ?? []
+    const parts = CARD_SCENES.find((s) => s.key === key)?.code ?? []
     if (parts.length === 0) return null
     const x = this.extrasAccess()
     const friend = owner && owner !== x?.meId ? owner : null

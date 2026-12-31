@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ProfileView, SecretInfo } from '../../src/shared/api'
-import { CARD_OVER, OPENINGS, OUTLINES, SCENES, SHAPES, cleanSecretSet } from '../../src/shared/cosmetics'
+import { OPENINGS, OUTLINES, SCENES, SHAPES, cleanSecretSet } from '../../src/shared/cosmetics'
 import { DEFAULT_PROFILE_CUSTOM, type ProfileCustom } from '../../src/shared/profileCustom'
 import { cleanFriendPage } from '../../src/shared/friendPage'
 import { fxSrc, forgetSecrets, openingSrc, outlineSrc, overSrc, sceneSrc } from '../../src/renderer/src/cosmeticArt'
@@ -32,10 +32,7 @@ describe('cosmética do perfil', () => {
   it('todas as escolhas têm imagem', () => {
     for (const s of SCENES) for (const k of ['a', 'b', 't'] as const) expect(sceneSrc(s.key, k), `${k}-${s.key}`).toBeTruthy()
     for (const o of OUTLINES.slice(1)) expect(outlineSrc(o.key), o.key).toBeTruthy()
-    for (const o of CARD_OVER.slice(1)) for (const k of o.key === 'maos' ? ['maos-cav', 'maos-esq', 'maos-dir'] : [o.key]) {
-      expect(overSrc(k), k).toBeTruthy()
-      expect(overSrc(`${k}-fundo`), `${k}-fundo`).toBeTruthy()
-    }
+    for (const k of ['maos-cav', 'maos-esq', 'maos-dir']) expect(overSrc(k), k).toBeTruthy()
     for (const k of ['trevas', 'portao', 'circulo', 'gelo', 'buraco']) expect(openingSrc(k), k).toBeTruthy()
     for (const k of ['coracao', 'raio', 'moeda', 'fantasma', 'caveira', 'morcego']) expect(fxSrc(k), k).toBeTruthy()
     for (const o of OPENINGS) expect(PAINT[o.key], o.key).toBeTypeOf('function')
@@ -122,16 +119,16 @@ describe('cosmética do perfil', () => {
     })!
     const who = { name: 'Diogo', avatarUrl: null, status: 'Online', dot: 'online' as const, hasOurox: true }
     const react = vi.fn(async () => 'Enviado.')
-    const { rerender } = render(<ProfileCard who={who} profile={null} statsKnown page={page({ scene: 'eclipse', cardOver: 'maos', cardFx: 'corvo', cardPhrase: 'Boa noite' })} onReact={react} />)
+    const { rerender } = render(<ProfileCard who={who} profile={null} statsKnown page={page({ scene: 'eclipse', cardFrame: 'dragao', cardFx: 'corvo', cardPhrase: 'Boa noite' })} onReact={react} />)
     expect(screen.getByText(/Boa noite/)).toBeTruthy()
-    expect(screen.getByTestId('vidro').dataset.over).toBe('maos')
+    expect(screen.getByTestId('moldura-cartao').dataset.frame).toBe('dragao')
     expect(screen.getByTestId('chuva').dataset.fx).toBe('corvo')
     fireEvent.click(screen.getByRole('button', { name: 'Virar' }))
     expect(screen.getByTestId('friend-card-back').getAttribute('aria-hidden')).toBe('false')
     expect(within(screen.getByTestId('friend-card-back')).getByText('Peggle')).toBeTruthy()
     rerender(<ProfileCard who={who} profile={null} statsKnown page={page({ hidden: ['vitrine'] })} onReact={react} />)
     expect(screen.queryByTestId('friend-card-back')).toBeNull()
-    expect(screen.queryByTestId('vidro')).toBeNull()
+    expect(screen.queryByTestId('moldura-cartao')).toBeNull()
   })
 
   it('placa e forma da foto na lista de amigos', async () => {

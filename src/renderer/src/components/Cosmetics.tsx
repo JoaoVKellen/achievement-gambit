@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  CARD_FX, NO_SCENE, SHAPE_CLIP, sceneOf, secretSet, tintOf, type ArtColors, type CardOverKey, type NameFxKey, type ShapeKey, type TintKey
+  CARD_FX, NO_SCENE, SHAPE_CLIP, sceneOf, secretSet, tintOf, type ArtColors, type NameFxKey, type ShapeKey, type TintKey
 } from '../../../shared/cosmetics'
 import type { BannerView, FriendLook, SecretInfo } from '../../../shared/api'
 import type { ProfileCustom } from '../../../shared/profileCustom'
-import { fxSrc, outlineSrc, overSrc, sceneSrc, useSecret } from '../cosmeticArt'
+import { fxSrc, outlineSrc, sceneSrc, useSecret } from '../cosmeticArt'
 import { bannerSrc } from '../look'
 import { useTheme } from '../theme'
 import { calm, useWindowVisible } from './motion'
@@ -33,14 +33,7 @@ export const COSMETICS_CSS = `
 .cx-rain[data-rises="1"] i{top:auto;bottom:-46px;animation-name:cxRise}
 @keyframes cxRise{50%{transform:translate(14px,calc(-50cqh - 48px)) rotate(9deg)}to{transform:translate(-10px,calc(-100cqh - 96px)) rotate(-7deg)}}
 .cx-out .pf-headbox{padding:24px}
-.cx-over{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;opacity:.3;animation:cxSettle 2.2s ease-in-out}
-@keyframes cxSettle{0%,62%{opacity:1;z-index:5}100%{opacity:.3;z-index:2}}
-.cx-over span,.cx-over img{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:2/3}
-.cx-over>div{position:absolute;inset:0;transform:translate(calc(var(--mx,0)*var(--k)*1px),calc(var(--my,0)*var(--k)*1px));transition:transform .2s ease-out}
-.cx-over>div>div{position:absolute;inset:0;animation:cxBreathe 5s ease-in-out infinite alternate}
-.cx-over span{-webkit-mask:var(--src) 0 0/100% 100% no-repeat;mask:var(--src) 0 0/100% 100% no-repeat;background:var(--dots,#fff)}
-@keyframes cxBreathe{from{transform:none}to{transform:translateY(-1.2%) scale(1.012)}}
-@media (prefers-reduced-motion: reduce){.cx-scene,.cx-over>div{transition:none;transform:none}.cx-n-lava,.cx-over,.cx-over>div>div{animation:none}.cx-rain{display:none}}
+@media (prefers-reduced-motion: reduce){.cx-scene{transition:none;transform:none}.cx-n-lava{animation:none}.cx-rain{display:none}}
 `
 
 /* ───────────── pausa ───────────── */
@@ -193,27 +186,3 @@ export function CardRain({ fx, tint }: { fx: string; tint: TintKey }): JSX.Eleme
   )
 }
 
-/** Cada camada mexe-se de forma diferente com o rato (px para cada lado). */
-const OVER_LAYERS: Record<Exclude<CardOverKey, 'nenhum'>, { src: string; depth: number; seconds: number }[]> = {
-  maos: [{ src: 'maos-cav', depth: -14, seconds: 6 }, { src: 'maos-esq', depth: 10, seconds: 4.2 }, { src: 'maos-dir', depth: 12, seconds: 5.1 }],
-  eclipse: [{ src: 'eclipse', depth: -8, seconds: 7 }],
-  serpente: [{ src: 'serpente', depth: 9, seconds: 5.5 }],
-  gato: [{ src: 'gato', depth: 8, seconds: 4.6 }]
-}
-
-/** Desenho em pontos encostado ao vidro do cartão: chega por cima de tudo e depois recua para trás do texto, para se ler. */
-export function CardOver({ over, tint }: { over: CardOverKey; tint: TintKey }): JSX.Element | null {
-  if (over === 'nenhum') return null
-  return (
-    <div className="cx-over" data-testid="vidro" data-over={over} aria-hidden="true" style={{ ['--dots' as string]: tintOf(tint).colors?.acc ?? '#fff' }}>
-      {OVER_LAYERS[over].map((l) => (
-        <div key={l.src} style={{ ['--k' as string]: l.depth }}>
-          <div style={{ animationDuration: `${l.seconds}s` }}>
-            <img src={overSrc(`${l.src}-fundo`)} alt="" />
-            <span style={{ ['--src' as string]: `url(${JSON.stringify(overSrc(l.src))})` }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}

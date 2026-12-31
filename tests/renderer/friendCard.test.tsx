@@ -140,5 +140,9 @@ describe('Cartão de um amigo ao passar o rato', () => {
     expect(placeCard(a, 500, 300, view)).toEqual({ left: 100, top: 346 })
     expect(placeCard({ ...a, top: 600, bottom: 640 }, 500, 300, view)).toEqual({ left: 100, top: 294 })
     expect(placeCard({ left: 700, right: 940, top: 650, bottom: 690 }, 1000, 300, view)).toEqual({ left: 368, top: 388 })
+    // a moldura do cartão sai para fora dele: conta como parte do tamanho
+    const room = { x: 100, top: 90, bottom: 110 }
+    expect(placeCard({ ...a, top: 20, bottom: 60 }, 1000, 300, { width: 1000, height: 900 }, room)).toEqual({ left: 362, top: 102 })
+    expect(placeCard({ ...a, top: 800, bottom: 840 }, 1000, 300, { width: 1000, height: 900 }, room)).toEqual({ left: 362, top: 478 })
   })
 })
