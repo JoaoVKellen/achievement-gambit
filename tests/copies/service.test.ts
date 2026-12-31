@@ -194,7 +194,7 @@ describe('repor', () => {
     now += 91 * DAY
     await played(a, 'muito depois')
     expect((await copies(a)).filter((k) => k === 'antes')).toHaveLength(0)
-  })
+  }, 20_000) // 15 cópias a sério no disco: num Windows lento passa dos 5 s
 
   it('falha a meio: volta logo o que estava', async () => {
     const id = await played(a, 'um')

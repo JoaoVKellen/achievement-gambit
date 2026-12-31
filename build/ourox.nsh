@@ -51,3 +51,18 @@
     ${EndIf}
   !macroend
 !endif
+
+; Desinstalar tira também o que o Ourox pôs no Windows (Definições › Windows). Uma atualização corre com --updated e não mexe em nada.
+; Está tudo na conta de quem usa o PC, mesmo quando a app foi instalada para todos.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    SetShellVarContext current
+    RMDir /r "$SMPROGRAMS\Ourox"
+    DeleteRegKey HKCU "Software\Classes\ourox"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.Ourox"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.Ourox"
+    ${if} $installMode == "all"
+      SetShellVarContext all
+    ${endif}
+  ${endif}
+!macroend

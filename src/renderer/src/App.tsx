@@ -1,3 +1,4 @@
+import type { StoreGameOpen } from './screens/StoreGame'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
@@ -49,6 +50,8 @@ const BACK_LABELS: Record<ScreenName, string> = {
 }
 
 /** Steam Deck, Modo de Jogo (?deck=1 no endereço da janela) */
+/** o Windows abriu a app ao ligar o PC, com a opção de ir logo para o Big Picture (Definições › Windows) */
+const startsBig = (): boolean => new URLSearchParams(window.location.search).get('grande') === '1'
 const GAME_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('deck') === '1'
 
 export function App(): JSX.Element {
@@ -124,8 +127,8 @@ export function App(): JSX.Element {
   }, [enterBigPicture])
   const promptAlwaysRef = useRef(promptAlways)
   promptAlwaysRef.current = promptAlways
-  // Steam Deck, Modo de Jogo: a app abre logo no Big Picture
-  useEffect(() => { if (GAME_MODE) { asked.current = true; enterBigPicture() } }, [enterBigPicture])
+  // Steam Deck, Modo de Jogo, ou ao ligar o PC: a app abre logo no Big Picture
+  useEffect(() => { if (GAME_MODE || startsBig()) { asked.current = true; enterBigPicture() } }, [enterBigPicture])
   const pads = usePads({
     // com o jogo (ou outra janela) à frente, os botões são dele
     paused: () => !document.hasFocus() && !loginShown.current,
@@ -229,12 +232,6 @@ export function App(): JSX.Element {
     window.addEventListener('mouseup', onMouse)
     return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('mouseup', onMouse) }
   }, [screen, bigPicture, prompt, backFromGame])
-  // botão "Abrir no Ourox" do overlay
-  useEffect(() => api().onOverlayEvent((e) => {
-    if (e.kind !== 'open-game') return
-    if (bpRef.current.bigPicture) exitBigPicture()
-    openGame(e.gameId)
-  }), [openGame, exitBigPicture])
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
   // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
   const [lojaKey, setLojaKey] = useState(0)
@@ -246,14 +243,33 @@ export function App(): JSX.Element {
       if (s === 'discover' && screenRef.current === 'discover') setLojaKey((k) => k + 1)
       setSettingsTab(undefined)
       setFriendId(null)
+      setStoreGame(null)
       setScreen(s)
     })
   }, [show])
   // do cartão de um amigo, no Início, para o perfil dele
   const [friendId, setFriendId] = useState<string | null>(null)
+  // outro link com os Amigos já abertos começa de novo
+  const [friendKey, setFriendKey] = useState(0)
   const openFriend = useCallback((id: string) => {
     show('friends', () => { setFriendId(id); setScreen('friends') })
   }, [show])
+  /** o jogo de um link que não está na Biblioteca */
+  const [storeGame, setStoreGame] = useState<StoreGameOpen | null>(null)
+  const openStoreGame = useCallback(async (appId: number) => {
+    const unnamed = `Jogo ${appId}`
+    // a página da Loja procura os preços pelo nome: primeiro sabe-se qual é
+    const title = await api().getStoreGame({ appId, title: unnamed }).then((g) => g?.name ?? unnamed, () => unnamed)
+    show('discover', () => { setStoreGame({ appId, title }); setLojaKey((k) => k + 1); setScreen('discover') })
+  }, [show])
+  // botão "Abrir no Ourox" do overlay e links mandados por amigos
+  useEffect(() => api().onOverlayEvent((e) => {
+    if (e.kind !== 'open-game' && e.kind !== 'open-store' && e.kind !== 'open-friend') return
+    if (bpRef.current.bigPicture) exitBigPicture()
+    if (e.kind === 'open-game') openGame(e.gameId)
+    else if (e.kind === 'open-store') void openStoreGame(e.appId)
+    else void api().getDiscord().then((d) => d.me?.id === e.id, () => false).then((mine) => { if (mine) go('profile'); else { setFriendKey((k) => k + 1); openFriend(e.id) } })
+  }), [openGame, openStoreGame, openFriend, go, exitBigPicture])
   const openBacklog = useCallback(() => {
     achTabNow.current = 'backlog'
     show('achievements', () => { setAchTab('backlog'); setScreen('achievements') })
@@ -326,8 +342,8 @@ export function App(): JSX.Element {
           {screen === 'library' && <Library initial={libFilters} onFiltersChange={setLibFilters} onOpenGame={openGame} />}
           {screen === 'game' && gameId !== null && <Game id={gameId} onBack={backFromGame} backLabel={BACK_LABELS[gameFrom]} onOpenSettings={openPriceSettings} />}
           {screen === 'achievements' && <Achievements key={achTab} initialTab={achTab} onOpenGame={openGame} onTabChange={(t) => { achTabNow.current = t }} />}
-          {screen === 'discover' && <Discover key={lojaKey} onOpenGame={openGame} onOpenSettings={openPriceSettings} />}
-          {screen === 'friends' && <Friends openId={friendId} />}
+          {screen === 'discover' && <Discover key={lojaKey} start={storeGame} onOpenGame={openGame} onOpenSettings={openPriceSettings} />}
+          {screen === 'friends' && <Friends key={friendKey} openId={friendId} />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} />}
           </div>

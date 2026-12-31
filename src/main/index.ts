@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, shell, systemPreferences, Tray, type MenuItemConstructorOptions } from 'electron'
 import { readFile } from 'fs/promises'
 import { COVER_SCHEME, readCustomCover } from './library/customCovers'
 import { isDiscordFault } from './discord/koffiTypes'
@@ -65,7 +65,7 @@ import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
-import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type PageMediaKind, type ToastPayload } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type PageMediaKind, type ToastPayload, type OverlayEvent } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createExtrasServer } from './discord/extrasServer'
 import { createSceneFiles } from './sceneFiles'
@@ -94,6 +94,11 @@ import { cards } from './views'
 import { installLogFile } from './logFile'
 import { dropOldDownloads, openDataDir } from './dataDir'
 import { moveLoginItem } from './startup'
+import { createWindowsDesktop, type WindowsDesktop } from './windows/desktop'
+import { gameFromArgs } from './windows/games'
+import { createQuickWindow, quickHotkey } from './windows/quickWindow'
+import { APP_SCHEME, linkFromArgs, type AppLink } from '../shared/links'
+import { readSystemLook, readWindows, setSystemLook } from './windows/settings'
 import { isGameMode, isLinux } from './deck/env'
 import { createLinuxOpener } from './deck/opener'
 import { createDeckOverlay, spawnOverlay, type DeckOverlay } from './deck/overlayHost'
@@ -384,14 +389,15 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
   win.on('focus', syncDevicesSoon)
+  win.on('focus', () => desktop?.seen())
   win.webContents.on('will-navigate', (event, url) => {
     if (isOwnOrigin(url)) return
     event.preventDefault()
     if (isAllowedExternal(url)) void shell.openExternal(url)
   })
   // o arranque do tema só aparece quando se abre o Ourox, nunca quando ele começa sozinho com o Windows
-  const boot = process.argv.includes(STARTUP_FLAG) && !mainWindow ? null : bootQuery(look)
-  const search = [GAME_MODE && 'deck=1', boot].filter(Boolean).join('&')
+    const boot = (process.argv.includes(STARTUP_FLAG) || startGame !== null) && !mainWindow ? null : bootQuery(look)
+    const search = [GAME_MODE && 'deck=1', !mainWindow && opensBig() && 'grande=1', boot].filter(Boolean).join('&')
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}?${search}`)
   else win.loadFile(join(__dirname, '../renderer/index.html'), { search })
   return win
@@ -403,6 +409,8 @@ const sendDataNotice = createDataNotice((topics) => {
     if (!w.isDestroyed()) w.webContents.send(DATA_CHANGED_CHANNEL, topics)
   }
   deckOverlay?.dataChanged()
+  // preços, amigos e telemóveis não mexem nos atalhos dos jogos
+  if (!topics) desktop?.refresh()
   onPadComboChange?.()
 }, 200)
 /** Avisa as janelas de que os dados mudaram; com o assunto, os ecrãs que não o mostram não voltam a ler. */
@@ -593,6 +601,7 @@ const toaster: ReturnType<typeof createToaster> = deckOverlay
 
 /** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
 function showUnlocks(items: ToastPayload[]): void {
+  desktop?.news()
   const l = readOverlayLayout(db)
   // com um estilo próprio, o aviso é sempre o pop-up desse estilo
   if (toastLook(readAppearance(db)).style !== 'ilha') toaster.show(items)
@@ -805,6 +814,7 @@ function startBackground(): void {
   })
   setInterval(() => {
     if (activities.hasActive()) void activities.tick()
+    desktop?.progress(activities.list())
   }, ACTIVITY_INTERVAL_MS)
 
   // conquistas em direto: com um jogo aberto, lê as dele de 2 em 2 minutos, ou logo que a Steam regista uma, e mostra o pop-up
@@ -856,15 +866,35 @@ function watchTick(scan = false): Promise<void> {
   return watcher.tick({ scan }).finally(() => {
     ticking = false
     pinned.update({ game: watcher.runningGames().length > 0 })
+    // com um jogo aberto, as teclas da procura rápida são dele
+    quickKeys.update({ playing: watcher.runningGames().length > 0 })
     // vigia pendente que expirou sem janela aberta: nada mais a esperar
     quitIfIdle()
     if (scanAfter) { scanAfter = false; void watchTick(true) }
   })
 }
 
+/** Definições › Windows: ler o claro/escuro e a cor do Windows; true se mudaram. */
+function readWindowsLook(a: Appearance): boolean {
+  const w = readWindows(db)
+  if (LINUX || (!w.theme && !w.accent)) return false
+  // só sem uma escolha da app é que o Electron diz qual é o modo do Windows
+  if (followsWindows(a)) nativeTheme.themeSource = 'system'
+  const dark = followsWindows(a) ? nativeTheme.shouldUseDarkColors : readSystemLook(db)?.dark ?? a.mode === 'escuro'
+  return setSystemLook(db, { dark, accent: `#${systemPreferences.getAccentColor().slice(0, 6)}`.toUpperCase() })
+}
+/** com um tema completo, o modo é o do tema */
+const followsWindows = (a: Appearance): boolean => !LINUX && readWindows(db).theme && styleOf(a).palette === 'sempre'
+function windowsLookChanged(): void {
+  if (!readWindowsLook(readAppearance(db))) return
+  applyAppearance(readAppearance(db))
+  notifyDataChanged()
+}
+
 let shownIcon: string | null = null
-function applyAppearance(a: Appearance): void {
-  nativeTheme.themeSource = a.mode === 'claro' ? 'light' : 'dark'
+function applyAppearance(chosen: Appearance): void {
+  const a = readWindowsLook(chosen) ? readAppearance(db) : chosen
+  nativeTheme.themeSource = followsWindows(a) ? 'system' : a.mode === 'claro' ? 'light' : 'dark'
   for (const w of BrowserWindow.getAllWindows()) {
     if (w.isDestroyed()) continue
     try {
@@ -894,9 +924,45 @@ let quitting = false
 const STARTUP_FLAG = '--com-o-windows'
 // na versão portátil o process.execPath é uma cópia temporária: o Windows tem de abrir o .exe portátil
 const loginPath = process.env['PORTABLE_EXECUTABLE_FILE'] || process.execPath
+/** o nome que a entrada sempre teve; sem o dizer, o Electron usava o identificador da app na barra de tarefas */
+const LOGIN_NAME = 'electron.app.Ourox'
 const loginItem = {
-  get: (): boolean => app.getLoginItemSettings({ path: loginPath, args: [STARTUP_FLAG] }).openAtLogin,
-  set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, path: loginPath, args: [STARTUP_FLAG] })
+  get: (): boolean => (app.getLoginItemSettings({ path: loginPath }).launchItems ?? []).some((i) => i.name === LOGIN_NAME),
+  set: (on: boolean): void => app.setLoginItemSettings({ openAtLogin: on, name: LOGIN_NAME, path: loginPath, args: [STARTUP_FLAG] })
+}
+/** ícone da barra de tarefas, menu Iniciar e atalhos dos jogos; só na app instalada no Windows */
+let desktop: WindowsDesktop | null = null
+const quick = createQuickWindow(join(__dirname, '../preload/index.js'))
+const quickKeys = quickHotkey(() => quick.toggle())
+function applyQuickSearch(): void {
+  const w = readWindows(db)
+  if (!w.quick) quick.destroy()
+  quickKeys.update({ on: w.quick, accel: w.quickHotkey })
+}
+/** o Windows passa a abrir os links do Ourox com esta app, ou deixa de o fazer */
+function applyLinks(): void {
+  if (readWindows(db).links) app.setAsDefaultProtocolClient(APP_SCHEME, loginPath, [])
+  else app.removeAsDefaultProtocolClient(APP_SCHEME, loginPath, [])
+}
+/** Um link que um amigo mandou: só mostra a página do jogo ou do perfil. */
+function openLink(link: AppLink): void {
+  if (!readWindows(db).links) { showMainWindow(); return }
+  if (link.kind === 'perfil') { tellApp({ kind: 'open-friend', id: link.id }); return }
+  const appId = Number(link.id)
+  const mine = cards(db).find((g) => g.steamAppId === appId)
+  tellApp(mine ? { kind: 'open-game', gameId: mine.id } : { kind: 'open-store', appId })
+}
+/** o jogo de um atalho, quando foi ele que abriu o Ourox */
+const startGame = gameFromArgs(process.argv)
+/** aberto pelo Windows ao ligar o PC, com a opção de ir logo para o Big Picture */
+const opensBig = (): boolean => !LINUX && process.argv.includes(STARTUP_FLAG) && readWindows(db).bigPicture
+/** Jogar a partir do Windows: em segundo plano; se não der, a janela abre na página do jogo. */
+async function playFromWindows(gameId: number): Promise<void> {
+  if (!handlers) return
+  const r = await handlers.play(gameId).catch(() => null)
+  if (r?.ok) return
+  if (repo.listGames(db).some((g) => g.id === gameId)) openInApp(gameId)
+  else showMainWindow()
 }
 let tray: Tray | null = null
 let logFile: string | null = null
@@ -910,13 +976,14 @@ function showMainWindow(): void {
   mainWindow.focus()
 }
 /** Botão do overlay: a janela da app na página do jogo. */
-function openInApp(gameId: number): void {
+const openInApp = (gameId: number): void => tellApp({ kind: 'open-game', gameId })
+function tellApp(e: OverlayEvent): void {
   overlay.hide()
-  const fresh = !mainWindow || mainWindow.isDestroyed()
   showMainWindow()
   const w = mainWindow
   if (!w) return
-  const tell = (): void => { if (!w.isDestroyed()) w.webContents.send(OVERLAY_EVENT_CHANNEL, { kind: 'open-game', gameId }) }
+  const fresh = w.webContents.isLoading()
+  const tell = (): void => { if (!w.isDestroyed()) w.webContents.send(OVERLAY_EVENT_CHANNEL, e) }
   // uma janela acabada de criar ainda não está a ouvir
   if (fresh) w.webContents.once('did-finish-load', () => setTimeout(tell, 300))
   else tell()
@@ -925,12 +992,18 @@ function ensureTray(): void {
   if (tray) return
   tray = new Tray(appIcon(readAppearance(db)))
   tray.setToolTip('Ourox')
-  tray.setContextMenu(Menu.buildFromTemplate([
+  setTrayMenu([])
+  tray.on('click', showMainWindow)
+}
+/** os jogos recentes ficam por cima de Abrir e Sair */
+function setTrayMenu(games: MenuItemConstructorOptions[]): void {
+  tray?.setContextMenu(Menu.buildFromTemplate([
+    ...games,
+    ...(games.length > 0 ? [{ type: 'separator' as const }] : []),
     { label: 'Abrir o Ourox', click: showMainWindow },
     { type: 'separator' },
     { label: 'Sair', click: () => { quitting = true; app.quit() } }
   ]))
-  tray.on('click', showMainWindow)
 }
 
 /** Janela principal. A página escondida do Social Club e o overlay escondido não podem manter a app viva sem ela. */
@@ -953,6 +1026,7 @@ function openMainWindow(): BrowserWindow {
   })
   w.on('closed', () => {
     rockstarPage.close()
+    quick.destroy()
     releaseOverlay(overlay)
     if (!pinned.isVisible()) pinned.destroy()
     mediaBridge.stop()
@@ -983,7 +1057,11 @@ if (!data) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_e, argv) => {
+    const game = gameFromArgs(argv)
+    if (game !== null) { void playFromWindows(game); return }
+    const link = linkFromArgs(argv)
+    if (link && handlers) { openLink(link); return }
     if (needsWindow(mainWindow) || !mainWindow) {
       mainWindow = openMainWindow()
       return
@@ -991,6 +1069,9 @@ if (!data) {
     // escondida em segundo plano: volta a aparecer
     showMainWindow()
   })
+
+  // o mesmo identificador do atalho que o instalador cria: sem ele, a lista de jogos não aparecia no ícone afixado
+  if (!LINUX) app.setAppUserModelId('pt.ourox.app')
 
   app
     .whenReady()
@@ -1064,6 +1145,20 @@ if (!data) {
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
           loginItem: app.isPackaged ? loginItem : undefined,
+          windows: app.isPackaged && !LINUX
+            ? {
+                changed: () => { applyAppearance(readAppearance(db)); desktop?.refresh(); applyLinks(); applyQuickSearch() },
+                desktop: async (gameId) => (await desktop?.desktopShortcut(gameId)) ?? false,
+                setQuickHotkey: (accel) => quickKeys.change(accel),
+                quickTaken: () => quickKeys.taken(),
+                quickOpen: (gameId, how) => {
+                  quick.hide()
+                  if (how === 'jogar') void playFromWindows(gameId)
+                  else openInApp(gameId)
+                },
+                quickClose: () => quick.hide()
+              }
+            : undefined,
           pickExe: async (title?: string) => {
             const opts = {
               title: title ?? 'Escolher o executável do jogo',
@@ -1162,10 +1257,27 @@ if (!data) {
       try {
         if (!GAME_MODE) ensureTray()
         // aberto pelo Windows ao ligar o PC: fica em segundo plano
-        if (process.argv.includes(STARTUP_FLAG)) mainWindow.hide()
+        if ((process.argv.includes(STARTUP_FLAG) && !opensBig()) || startGame !== null) mainWindow.hide()
       } catch (err) {
         console.warn('Ícone de segundo plano falhou', err)
       }
+      if (app.isPackaged && !LINUX) {
+        desktop = createWindowsDesktop({
+          db, reg: winRegistry, exe: loginPath,
+          games: () => cards(db),
+          window: () => mainWindow,
+          play: (gameId) => void playFromWindows(gameId),
+          trayChanged: setTrayMenu
+        })
+        desktop.refresh()
+        applyLinks()
+        applyQuickSearch()
+        nativeTheme.on('updated', windowsLookChanged)
+        systemPreferences.on('accent-color-changed', windowsLookChanged)
+      }
+      if (startGame !== null) void playFromWindows(startGame)
+      const link = LINUX ? null : linkFromArgs(process.argv)
+      if (link) openLink(link)
       // o atalho do overlay fica ativo enquanto a app estiver aberta, mesmo com a janela fechada a meio de um jogo
       if (GAME_MODE) {
         // no Modo de Jogo não há atalhos globais nem widgets fixos: dois botões do comando abrem e fecham o overlay

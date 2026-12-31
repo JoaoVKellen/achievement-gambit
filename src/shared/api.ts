@@ -1,4 +1,5 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
+import type { InStartMenu, WindowsSettings } from './windows'
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
@@ -47,6 +48,8 @@ export interface Appearance {
   platformLabels: PlatformLabelChoice
   /** temas completos, cor, letra, menu, peças do Início…; ausente = a app como sempre foi */
   custom?: AppStyle
+  /** cor de destaque do Windows (#RRGGBB), quando manda ela (Definições › Windows); só de leitura */
+  windowsAccent?: string
 }
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
@@ -429,6 +432,9 @@ export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'cha
   | { kind: 'progress'; name: string; iconUrl: string | null; current: number; total: number }
   /** à janela da app: abre a página deste jogo (botão do overlay) */
   | { kind: 'open-game'; gameId: number }
+  /** à janela da app: um link que um amigo mandou */
+  | { kind: 'open-store'; appId: number }
+  | { kind: 'open-friend'; id: string }
 
 /** Botões da ilha, ou { volume } de 0 a 100 */
 export type MediaCommand = 'toggle' | 'next' | 'previous' | { volume: number }
@@ -655,6 +661,10 @@ export interface SettingsView {
   askNote: boolean
   /** iniciar com o Windows; null quando não dá (versão de desenvolvimento) */
   openAtLogin: boolean | null
+  /** o que o Ourox faz no Windows; não existe na Steam Deck */
+  windows?: WindowsSettings
+  /** outra app já usa as teclas da procura rápida */
+  quickTaken?: boolean
 }
 
 export type SteamFamilyStatus = 'desligado' | 'ligado' | 'sem-familia' | 'expirada' | 'erro'
@@ -1425,6 +1435,18 @@ export interface OuroxApi {
   /** fechar a janela deixa a app em segundo plano */
   setCloseToTray(on: boolean): Promise<void>
   setOpenAtLogin(on: boolean): Promise<void>
+  setWindows(patch: Partial<WindowsSettings>): Promise<void>
+  /** o jogo está no menu Iniciar? null onde não há (Steam Deck) */
+  getInStartMenu(gameId: number): Promise<InStartMenu | null>
+  setInStartMenu(gameId: number, on: boolean): Promise<void>
+  /** cria um atalho do jogo no ambiente de trabalho; false se o Windows não deixou */
+  createDesktopShortcut(gameId: number): Promise<boolean>
+  setQuickHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
+  /** procura rápida: joga (em segundo plano) ou abre a página do jogo, e fecha a caixa */
+  quickOpen(gameId: number, how: 'jogar' | 'pagina'): Promise<void>
+  quickClose(): Promise<void>
+  /** link para mandar a um amigo; null se o jogo não está na Steam ou não há Discord ligado */
+  getShareLink(what: { gameId: number } | { appId: number } | 'perfil'): Promise<string | null>
   /** mostra o registo da app (registo.txt) no Explorador, para o mandar quando algo falha */
   showLogFile(): Promise<void>
   /** Big Picture: ecrã inteiro ligado ou desligado */
@@ -1780,6 +1802,14 @@ export const INVOKE_METHODS = [
   'setNotifications',
   'setCloseToTray',
   'setOpenAtLogin',
+  'setWindows',
+  'getInStartMenu',
+  'setInStartMenu',
+  'createDesktopShortcut',
+  'setQuickHotkey',
+  'quickOpen',
+  'quickClose',
+  'getShareLink',
   'showLogFile',
   'setBigPicture',
   'returnToGame',

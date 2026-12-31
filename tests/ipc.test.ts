@@ -14,6 +14,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { readCustomCover } from '../src/main/library/customCovers'
 import { applyTheme } from '../src/shared/appStyle'
+import { setSystemLook } from '../src/main/windows/settings'
 
 const KEY = 'a'.repeat(32)
 
@@ -886,6 +887,100 @@ describe('segundo plano', () => {
     expect((await hh.getSettings()).openAtLogin).toBe(true)
     await expect(hh.setOpenAtLogin(1 as never)).rejects.toThrow()
     await expect(h.setOpenAtLogin(true)).rejects.toThrow()
+  })
+})
+
+describe('Definições › Windows', () => {
+  let login = false
+  const calls: unknown[] = []
+  const win = (): Handlers => createHandlers({
+    ...deps, loginItem: { get: () => login, set: (v) => { login = v } },
+    windows: { changed: () => void calls.push('mudou'), desktop: async (id) => { calls.push(id); return true } }
+  })
+  beforeEach(() => { login = false; calls.length = 0 })
+
+  it('na Steam Deck não existe', async () => {
+    expect((await h.getSettings()).windows).toBeUndefined()
+    expect(await h.getInStartMenu(gameId)).toBeNull()
+    await expect(h.setWindows({ recent: false })).rejects.toThrow()
+  })
+  it('guarda e aplica logo', async () => {
+    const hh = win()
+    await hh.setWindows({ recent: false })
+    expect((await hh.getSettings()).windows).toMatchObject({ recent: false, progress: true })
+    expect(calls).toEqual(['mudou'])
+  })
+  it('Big Picture ao ligar o PC precisa de iniciar com o Windows: liga-o, e ao desligar repõe', async () => {
+    const hh = win()
+    await hh.setWindows({ bigPicture: true })
+    expect(login).toBe(true)
+    await hh.setWindows({ bigPicture: false })
+    expect(login).toBe(false)
+    // já estava ligado antes: fica
+    login = true
+    await hh.setWindows({ bigPicture: true })
+    await hh.setWindows({ bigPicture: false })
+    expect(login).toBe(true)
+  })
+  it('deixar de iniciar com o Windows desliga também o Big Picture ao ligar', async () => {
+    const hh = win()
+    await hh.setWindows({ bigPicture: true })
+    await hh.setOpenAtLogin(false)
+    expect((await hh.getSettings()).windows?.bigPicture).toBe(false)
+  })
+  it('pôr um jogo no menu Iniciar passa a escolha para "os que eu escolher"', async () => {
+    const hh = win()
+    expect(await hh.getInStartMenu(gameId)).toBe('nao')
+    await hh.setInStartMenu(gameId, true)
+    expect(await hh.getInStartMenu(gameId)).toBe('sim')
+    expect((await hh.getSettings()).windows?.startMenu).toBe('escolhidos')
+    await hh.setWindows({ startMenu: 'todos' })
+    expect(await hh.getInStartMenu(gameId)).toBe('todos')
+    await expect(hh.setInStartMenu(9999, true)).rejects.toThrow()
+  })
+  it('as teclas da procura rápida não podem ser as do overlay nem as do chat, nem ao contrário', async () => {
+    let free = true
+    const hh = createHandlers({ ...deps, windows: { changed: () => undefined, desktop: async () => true, setQuickHotkey: () => free, quickTaken: () => !free } })
+    const s = await hh.getSettings()
+    const mine = s.windows!.quickHotkey
+    expect(await hh.setQuickHotkey(s.overlayHotkey)).toEqual({ ok: false, hotkey: mine })
+    expect(await hh.setQuickHotkey(s.overlayLayout.chatHotkey)).toEqual({ ok: false, hotkey: mine })
+    expect((await hh.setOverlayHotkey(mine)).ok).toBe(false)
+    expect((await hh.setChatHotkey(mine)).ok).toBe(false)
+    expect(await hh.setQuickHotkey('Alt+Q')).toEqual({ ok: true, hotkey: 'Alt+Q' })
+    free = false
+    expect(await hh.setQuickHotkey('Alt+W')).toEqual({ ok: false, hotkey: 'Alt+Q' })
+    expect((await hh.getSettings()).quickTaken).toBe(true)
+    await expect(hh.setQuickHotkey('A')).rejects.toThrow()
+  })
+  it('link para mandar: um jogo da Steam ou o meu perfil; sem número na Steam não há', async () => {
+    expect(await h.getShareLink({ gameId })).toBe('https://ourox.jgvkrs.workers.dev/abrir/#jogo/374320')
+    const other = repo.upsertGame(db, { name: 'Sem loja', coverUrl: null, preferredPlatform: 'native', exePath: null, installed: true })
+    expect(await h.getShareLink({ gameId: other })).toBeNull()
+    expect(await h.getShareLink('perfil')).toBeNull()
+    const hh = createHandlers({ ...deps, discord: { view: () => ({ me: { id: '123456789012345678' } }) } as never })
+    expect(await hh.getShareLink('perfil')).toBe('https://ourox.jgvkrs.workers.dev/abrir/#perfil/123456789012345678')
+  })
+  it('atalho no ambiente de trabalho', async () => {
+    expect(await win().createDesktopShortcut(gameId)).toBe(true)
+    expect(calls).toEqual([gameId])
+  })
+  it('escolher à mão o modo ou a cor deixa de seguir o Windows; mudar outra coisa não', async () => {
+    const hh = win()
+    setSystemLook(db, { dark: false, accent: '#D83B01' })
+    await hh.setWindows({ theme: true, accent: true })
+    const a = (await hh.getSettings()).appearance
+    expect(a.mode).toBe('claro')
+    await hh.setAppearance({ ...a, look: 'solido' })
+    expect((await hh.getSettings()).windows).toMatchObject({ theme: true, accent: true })
+    await hh.setAppearance({ ...a, colors: 'app' })
+    expect((await hh.getSettings()).windows).toMatchObject({ theme: true, accent: false })
+    await hh.setWindows({ theme: false })
+    expect((await hh.getSettings()).appearance.mode).toBe('escuro')
+    await hh.setWindows({ theme: true })
+    await hh.setAppearance({ ...a, mode: 'escuro' })
+    expect((await hh.getSettings()).windows?.theme).toBe(false)
+    expect((await hh.getSettings()).appearance.mode).toBe('escuro')
   })
 })
 

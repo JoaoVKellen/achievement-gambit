@@ -28,5 +28,6 @@ describe('atalho do quick overlay', () => {
   it('mostra o atalho de forma legível', () => {
     expect(hotkeyLabel('CommandOrControl+Shift+G')).toBe('Ctrl+Shift+G')
     expect(hotkeyLabel('Alt+num5')).toBe('Alt+Num 5')
+    expect(hotkeyLabel('CommandOrControl+Shift+Space')).toBe('Ctrl+Shift+Espaço')
   })
 })

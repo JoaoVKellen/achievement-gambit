@@ -426,12 +426,12 @@ const contentEl = (): HTMLElement | null => document.querySelector<HTMLElement>(
  * filtros), Jogos grátis (ofertas por tempo limitado) e Lista de desejos. Os jogos abrem numa página dentro da app, com o comparador de preços e
  * "Adicionar à biblioteca". A Loja fica montada por baixo, para voltar ao mesmo separador, filtros e sítio.
  */
-export function Discover({ onOpenGame, onOpenSettings }: { onOpenGame?: (id: number) => void; onOpenSettings?: () => void } = {}): JSX.Element {
+export function Discover({ onOpenGame, onOpenSettings, start }: { onOpenGame?: (id: number) => void; onOpenSettings?: () => void; /** abre logo na página deste jogo */ start?: StoreGameOpen | null } = {}): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getDiscover(), [], 'discover', ['loja'])
   const [tab, setTab] = useState<LojaTab>('destaques')
   const [q, setQ] = useState('')
-  const [opened, setOpened] = useState<{ game: StoreGameOpen; tab: StoreTab } | null>(null)
+  const [opened, setOpened] = useState<{ game: StoreGameOpen; tab: StoreTab } | null>(start ? { game: start, tab: 'acerca' } : null)
   const [catalogSeen, setCatalogSeen] = useState(false)
   const scrollAt = useRef(0)
   const term = useSearchTerm(q)

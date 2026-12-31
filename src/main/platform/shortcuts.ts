@@ -14,6 +14,8 @@ export interface ShortcutDeps {
 const MAX_DEPTH = 3
 /** atalhos lidos no máximo */
 const MAX_LINKS = 2000
+/** os atalhos que o Ourox cria para os jogos apontam para ele: não são jogos por descobrir */
+const OWN_EXE = /[\\/]ourox( portatil [^\\/]*)?\.exe$/i
 
 /** Menu Iniciar (do utilizador e de todos) e ambiente de trabalho (do utilizador e público). */
 export function shortcutDirs(env: NodeJS.ProcessEnv = process.env): string[] {
@@ -56,7 +58,7 @@ export async function readShortcuts(deps?: Partial<ShortcutDeps>): Promise<{ nam
       } else if (/\.lnk$/i.test(e.name)) {
         read++
         const t = await target(p)
-        if (t) out.push({ name: e.name.replace(/\.lnk$/i, ''), target: t })
+        if (t && !OWN_EXE.test(t)) out.push({ name: e.name.replace(/\.lnk$/i, ''), target: t })
       }
     }
   }

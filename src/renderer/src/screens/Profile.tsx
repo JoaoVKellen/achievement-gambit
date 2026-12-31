@@ -1,3 +1,4 @@
+import { CopyLink } from '../components/CopyLink'
 import { useEffect, useRef, useState } from 'react'
 import type { AccountId, BannerView, MediaKind, ProfilePageView, ProfileStatus, ProfileView, SettingsView } from '../../../shared/api'
 import { MAX_BIO } from '../../../shared/api'
@@ -285,6 +286,7 @@ function EditAndPlatforms({ editing, settings, onToggle }: { editing: boolean; s
       >
         {editing ? 'Concluir' : 'Editar perfil'}
       </button>
+      <CopyLink style={{ height: 36, padding: '0 16px', borderRadius: rad(12), border: `1px solid ${t.edge}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }} />
       <Platforms settings={settings} />
     </>
   )

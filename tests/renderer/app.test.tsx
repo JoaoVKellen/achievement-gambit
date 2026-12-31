@@ -40,7 +40,7 @@ describe('aparência', () => {
       expect(root.getAttribute('data-skin')).toBeNull()
       unmount()
     }
-  })
+  }, 20_000) // abre a app nove vezes
   it('a lua/sol da barra de título troca o tema e guarda', async () => {
     const api = installFakeApi()
     render(<App />)

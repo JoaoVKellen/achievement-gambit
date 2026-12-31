@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.34.4',
+    items: [
+      'No Windows, as Definições têm um separador novo, Windows, onde ligas e desligas cada uma destas novidades.',
+      'O botão direito no ícone do Ourox, na barra de tarefas ou junto ao relógio, mostra os últimos seis jogos, prontos a jogar. O ícone mostra também o progresso de uma instalação e um ponto dourado quando há conquistas novas.',
+      'Ctrl+Shift+Espaço abre a procura rápida por cima de tudo: escreves duas letras, Enter, e o jogo abre. Com um jogo aberto, as teclas ficam para ele.',
+      'Podes mandar um jogo ou o teu perfil a um amigo com "Copiar link". O link abre a página na app dele e nunca instala nem começa um jogo.',
+      'Cada jogo pode ter atalho no ambiente de trabalho e no menu Iniciar. Abre pelo Ourox, com as horas e as conquistas a contar.',
+      'Se quiseres, o Ourox segue o claro ou escuro e a cor do Windows, e abre logo em Big Picture ao ligar o PC. Estas opções vêm desligadas.'
+    ]
+  },
+  {
     version: '0.34.3',
     items: [
       'Na lista de amigos, a tua linha tem agora 12 banners novos, todos a mexer: Tempestade, Vorago, Singularidade, Aurora, Cidade à chuva e outros. O Ouro e as Riscas também passaram a mexer.',

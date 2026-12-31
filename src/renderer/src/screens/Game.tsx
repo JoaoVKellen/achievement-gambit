@@ -10,6 +10,8 @@ import { PlayButton } from '../components/PlayButton'
 import { useGrowing } from '../components/growing'
 import { Dropdown } from '../components/SettingRows'
 import { NativeOptions } from '../components/NativeOptions'
+import { CopyLink } from '../components/CopyLink'
+import { GameShortcuts } from '../components/GameShortcuts'
 import { EmulationOptions } from '../components/EmulationOptions'
 import { OriginBadge } from '../components/OriginBadge'
 import { PlatformLabel, emulationText } from '../components/PlatformLabel'
@@ -113,6 +115,9 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   const [filter, setFilter] = useState<Filter>('todas')
   const [tab, setTab] = useState<Tab>('conquistas')
   const [showOptions, setShowOptions] = useState(false)
+  const [showShortcuts, setShowShortcuts] = useState(false)
+  /** null onde não há menu Iniciar (Steam Deck) */
+  const { data: inStart } = useData((a) => a.getInStartMenu(id), [id], undefined, GENERAL_ONLY)
   const [coverNote, setCoverNote] = useState<string | null>(null)
   // { d } para distinguir "a carregar" (null) de "a loja não tem página" ({ d: null })
   const store = useData((a) => a.getGameDetails(id).then((d) => ({ d })), [id], `details:${id}`, GENERAL_ONLY)
@@ -187,6 +192,12 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               Opções
             </button>
           )}
+          {game.installed && inStart && (
+            <button type="button" aria-expanded={showShortcuts} onClick={() => setShowShortcuts((v) => !v)}
+              style={{ ...BANNER_BUTTON, background: showShortcuts ? 'rgba(255,255,255,0.16)' : 'transparent' }}>
+              Atalhos
+            </button>
+          )}
           {game.steamAppId === null && (
             <button type="button"
               onClick={() => {
@@ -210,6 +221,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
               Ver no SteamDB
             </a>
           )}
+          <CopyLink gameId={game.id} style={BANNER_BUTTON} />
         </div>
         {coverNote && <p role="alert" style={{ position: 'relative', margin: 0, fontSize: 13, color: '#FFFFFF' }}>{coverNote}</p>}
         {game.chosenPlatform && choices.length > 1 && (
@@ -225,6 +237,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
         )}
       </section>
 
+      {game.installed && inStart && showShortcuts && <GameShortcuts gameId={game.id} value={inStart} />}
       {game.native && showOptions && <NativeOptions game={game} onRemoved={onBack} />}
       {!game.native && game.emulation && showOptions && <EmulationOptions game={game} />}
 

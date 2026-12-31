@@ -128,6 +128,7 @@ import type { MobileService } from './mobile/service'
 import type { DeviceService } from './devices/service'
 import type { SaveCopies } from './copies/service'
 import { aksSearchUrl } from './store/allkeyshop'
+import { readStartGames, readSystemLook, readWindows, saveStartGame, saveWindows } from './windows/settings'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
 import { emuLinkId, emulatorInfo, isEmulatorId, isSystemId, parseEmuLinkId, systemInfo, type EmulatorId, type SystemId } from '../shared/emulation'
@@ -146,7 +147,9 @@ import {
 import { isBlockedFolder } from './emulation/roms'
 import { raProfile, validKey, validUser } from './retro/api'
 import { markRetroConnected, markRetroDisconnected, retroView } from './retro/sync'
-import { APP_ICONS, OPTIONS, isPalco, activeSkin, skinTint, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, upgradeAppearance, type AppStyle, type MyTheme } from '../shared/appStyle'
+import { appLink, parseAppLink, webLink } from '../shared/links'
+import { PROFILE_SERVER_URL } from './discord/config'
+import { APP_ICONS, OPTIONS, isPalco, activeSkin, skinTint, styleOf, checkAppStyle, isConsole, parseAppStyle, parseMyThemes, upgradeAppearance, type AppStyle, type MyTheme } from '../shared/appStyle'
 import { isRaPath } from '../shared/retro'
 import { AccountExpiredError } from './accounts/types'
 import type { RegistryReader } from './platform/types'
@@ -220,6 +223,18 @@ export interface IpcDeps {
   pickExe?(title?: string): Promise<string | null>
   /** arranque com o Windows (só na app instalada) */
   loginItem?: { get(): boolean; set(on: boolean): void }
+  /** Definições › Windows; não existe na Steam Deck */
+  windows?: {
+    /** aplica as opções ao Windows (ícone, atalhos, cores) */
+    changed(): void
+    /** cria o atalho de um jogo no ambiente de trabalho */
+    desktop(gameId: number): Promise<boolean>
+    /** muda as teclas da procura rápida; false se estiverem ocupadas */
+    setQuickHotkey?(accel: string): boolean
+    quickTaken?(): boolean
+    quickOpen?(gameId: number, how: 'jogar' | 'pagina'): void
+    quickClose?(): void
+  }
   /** janela do Windows para escolher um ficheiro com estas extensões (sem o ponto) */
   pickFile?(title: string, filterName: string, extensions: string[]): Promise<string | null>
   /** janela do Windows para escolher uma imagem (capa de um jogo); devolve os bytes */
@@ -356,6 +371,8 @@ function readAppStyle(db: Db): { custom?: AppStyle } {
 }
 
 /** fora de "appearance_": guardar um tema não muda o que os amigos veem */
+/** o início com o Windows foi ligado pelo "Abrir em Big Picture": sai com ele */
+const LOGIN_FOR_BP = 'windows_login_bp'
 export const MY_THEMES_KEY = 'my_themes'
 export function readMyThemes(db: Db): MyTheme[] {
   try {
@@ -373,7 +390,7 @@ export function readAppearance(db: Db): Appearance {
   }
   // a definição antiga "claro" passa a ser o claro suave novo; "sistema" e "escuro" ficam escuro
   const legacy = repo.getSyncState(db, 'theme') === 'claro' ? 'claro' : 'escuro'
-  return {
+  const saved: Appearance = {
     mode: pick('appearance_mode', MODES, legacy),
     colors: pick('appearance_colors', COLORS, 'jogo'),
     look: pick('appearance_look', LOOKS, 'vidro'),
@@ -382,6 +399,15 @@ export function readAppearance(db: Db): Appearance {
     lightTone: pick('appearance_light_tone', LIGHT_TONES.map((t) => t.key), DEFAULT_LIGHT_TONE),
     platformLabels: pick('appearance_platform_labels', PLATFORM_LABELS, 'nome'),
     ...readAppStyle(db)
+  }
+  // seguir o Windows: por cima do que está guardado, que volta quando se desliga; um tema completo tem as suas cores
+  const windows = readWindows(db)
+  const system = windows.theme || windows.accent ? readSystemLook(db) : null
+  if (!system || styleOf(saved).palette !== 'sempre') return saved
+  return {
+    ...saved,
+    ...(windows.theme ? { mode: system.dark ? 'escuro' : 'claro' } : {}),
+    ...(windows.accent && system.accent ? { windowsAccent: system.accent } : {})
   }
 }
 
@@ -652,6 +678,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     }
     return playTarget(link, game.exePath)
   }
+
+  const isQuickHotkey = (accel: string): boolean => !!deps.windows && readWindows(db).quick && accel === readWindows(db).quickHotkey
 
   async function runLaunch(
     gameId: unknown,
@@ -939,7 +967,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setOverlayHotkey(raw) {
       const accel = normalizeHotkey(raw)
       if (!accel) throw new Error('Atalho inválido')
-      if (accel === readOverlayLayout(db).chatHotkey) return { ok: false, hotkey: readOverlayHotkey(db) }
+      if (accel === readOverlayLayout(db).chatHotkey || isQuickHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
       if (deps.overlay?.setHotkey && !deps.overlay.setHotkey(accel)) return { ok: false, hotkey: readOverlayHotkey(db) }
       repo.setSyncState(db, 'overlay_hotkey', accel)
       deps.onChanged?.()
@@ -969,7 +997,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const accel = normalizeHotkey(raw)
       if (!accel) throw new Error('Atalho inválido')
       const cur = readOverlayLayout(db)
-      if (accel === readOverlayHotkey(db)) return { ok: false, hotkey: cur.chatHotkey }
+      if (accel === readOverlayHotkey(db) || isQuickHotkey(accel)) return { ok: false, hotkey: cur.chatHotkey }
       if (deps.overlay?.setChatHotkey && !deps.overlay.setChatHotkey(accel)) return { ok: false, hotkey: cur.chatHotkey }
       repo.setSyncState(db, OVERLAY_LAYOUT_KEY, JSON.stringify({ ...cur, chatHotkey: accel }))
       deps.onChanged?.()
@@ -1517,7 +1545,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
         bigPicture: readBigPicture(db, !!deps.deck),
         closeToTray: readCloseToTray(db),
         askNote: readAskNote(db),
-        openAtLogin: deps.loginItem ? deps.loginItem.get() : null
+        openAtLogin: deps.loginItem ? deps.loginItem.get() : null,
+        ...(deps.windows ? { windows: readWindows(db), quickTaken: deps.windows.quickTaken?.() ?? false } : {})
       }
     },
 
@@ -1760,7 +1789,73 @@ export function createHandlers(deps: IpcDeps): Handlers {
       if (typeof on !== 'boolean') throw new Error('Valor inválido')
       if (!deps.loginItem) throw new Error('Indisponível')
       deps.loginItem.set(on)
+      repo.setSyncState(db, LOGIN_FOR_BP, '0')
+      // sem iniciar com o Windows, o Big Picture ao ligar o PC não acontecia
+      if (!on && readWindows(db).bigPicture) saveWindows(db, { bigPicture: false })
       deps.onChanged?.()
+    },
+
+    async setWindows(patch) {
+      if (!deps.windows) throw new Error('Indisponível')
+      // as teclas têm de ser registadas primeiro: setQuickHotkey
+      if (patch && 'quickHotkey' in patch) throw new Error('Valor inválido')
+      const before = readWindows(db)
+      const { bigPicture } = saveWindows(db, patch)
+      if (deps.loginItem && bigPicture !== before.bigPicture) {
+        if (bigPicture && !deps.loginItem.get()) {
+          deps.loginItem.set(true)
+          repo.setSyncState(db, LOGIN_FOR_BP, '1')
+        } else if (!bigPicture && repo.getSyncState(db, LOGIN_FOR_BP) === '1') {
+          deps.loginItem.set(false)
+          repo.setSyncState(db, LOGIN_FOR_BP, '0')
+        }
+      }
+      deps.windows.changed()
+      deps.onChanged?.()
+    },
+
+    async setQuickHotkey(raw) {
+      const accel = normalizeHotkey(raw)
+      if (!accel || !deps.windows) throw new Error('Atalho inválido')
+      const now = readWindows(db).quickHotkey
+      if (accel === readOverlayHotkey(db) || accel === readOverlayLayout(db).chatHotkey || deps.windows.setQuickHotkey?.(accel) === false) return { ok: false, hotkey: now }
+      saveWindows(db, { quickHotkey: accel })
+      deps.onChanged?.()
+      return { ok: true, hotkey: accel }
+    },
+    async quickOpen(gameId, how) {
+      deps.windows?.quickOpen?.(requireId(gameId), how === 'jogar' ? 'jogar' : 'pagina')
+    },
+    async quickClose() {
+      deps.windows?.quickClose?.()
+    },
+    async getShareLink(what) {
+      const id = what === 'perfil' ? deps.discord?.view().me?.id : 'appId' in what ? what.appId : repo.steamAppIdOf(db, requireId(what.gameId))
+      const link = id ? parseAppLink(appLink({ kind: what === 'perfil' ? 'perfil' : 'jogo', id: String(id) })) : null
+      return link && PROFILE_SERVER_URL ? webLink(PROFILE_SERVER_URL, link) : null
+    },
+
+    async getInStartMenu(gameId) {
+      if (!deps.windows) return null
+      const id = requireId(gameId)
+      const { startMenu } = readWindows(db)
+      return startMenu === 'todos' ? 'todos' : startMenu === 'escolhidos' && readStartGames(db).includes(id) ? 'sim' : 'nao'
+    },
+
+    async setInStartMenu(gameId, on) {
+      const id = requireId(gameId)
+      if (!deps.windows || typeof on !== 'boolean') throw new Error('Valor inválido')
+      if (!repo.listGames(db).some((g) => g.id === id)) throw new Error('Jogo não encontrado')
+      // com "Nenhum", os escolhidos de antes não voltam por arrasto
+      if (on && readWindows(db).startMenu === 'nenhum') for (const old of readStartGames(db)) saveStartGame(db, old, false)
+      saveStartGame(db, id, on)
+      if (on && readWindows(db).startMenu === 'nenhum') saveWindows(db, { startMenu: 'escolhidos' })
+      deps.windows.changed()
+      deps.onChanged?.()
+    },
+
+    async createDesktopShortcut(gameId) {
+      return (await deps.windows?.desktop(requireId(gameId))) ?? false
     },
 
     async showLogFile() {
@@ -1981,7 +2076,14 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const icon = APP_ICONS.find((i) => i.key === custom?.icon)
       // um ícone já escolhido mantém-se, mesmo que o nível tenha descido
       if (icon && icon.level > level() && readAppearance(db).custom?.icon !== icon.key) throw new Error('Ícone não disponível')
-      repo.setSyncState(db, 'appearance_mode', a.mode)
+      // com um tema completo as opções do Windows estão em pausa; sem ele, escolher à mão o modo ou a cor desliga-as
+      const shown = readAppearance(db)
+      const windows = readWindows(db)
+      const following = styleOf(shown).palette === 'sempre' && styleOf({ ...a, custom: custom ?? shown.custom }).palette === 'sempre'
+      if (following && shown.windowsAccent && (a.colors !== shown.colors || (custom ?? styleOf(shown)).accent !== styleOf(shown).accent)) saveWindows(db, { accent: false })
+      const keepMode = following && windows.theme && a.mode === shown.mode
+      if (following && windows.theme && !keepMode) saveWindows(db, { theme: false })
+      if (!keepMode) repo.setSyncState(db, 'appearance_mode', a.mode)
       repo.setSyncState(db, 'appearance_colors', a.colors)
       repo.setSyncState(db, 'appearance_look', a.look)
       repo.setSyncState(db, 'appearance_layout', a.layout)
