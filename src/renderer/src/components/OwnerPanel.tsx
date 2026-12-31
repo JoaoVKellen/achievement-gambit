@@ -28,7 +28,7 @@ function CodeRow({ code, name, onCancel }: { code: OwnerCode; name: string; onCa
   )
 }
 
-/** Definições › Discord: criar e cancelar os códigos dos conjuntos fechados. O servidor só o mostra ao dono. */
+/** Definições › Discord: criar e cancelar os códigos dos temas fechados. O servidor só o mostra ao dono. */
 export function OwnerPanel({ connected }: { connected: boolean }): JSX.Element | null {
   const t = useTheme()
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -52,19 +52,19 @@ export function OwnerPanel({ connected }: { connected: boolean }): JSX.Element |
   }
   const create = (): Promise<void> => run(async () => { setMade({ code: await api().createCode(set.key, Math.min(max, limit)), copied: false }) }, 'O código não foi criado.')
   const upload = (f: File | undefined): void => {
-    if (f) void run(async () => { await api().uploadSecretSet(await f.text()); setNote({ ok: true, text: 'Conjunto carregado.' }) }, 'O conjunto não seguiu.')
+    if (f) void run(async () => { await api().uploadSecretSet(await f.text()); setNote({ ok: true, text: 'Tema carregado.' }) }, 'O tema não seguiu.')
   }
   return (
     <section id="codigos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Códigos</SectionTitle>
       <Rows>
-        <Row title="Conjuntos fechados" help={panel.sets.length === 0 ? 'Ainda não há nenhum. Carrega o ficheiro do conjunto para poderes criar códigos.' : panel.sets.map((s) => `${s.name}: ${people(s.people)}${s.max === null ? '' : ` de ${s.max}`}`).join(' · ')}>
-          <input ref={file} type="file" accept=".json,application/json" aria-label="Ficheiro do conjunto" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = '' }} />
-          <button type="button" className="ag-btn" disabled={busy} style={rowButton(t)} onClick={() => file.current?.click()}>Carregar conjunto</button>
+        <Row title="Temas fechados" help={panel.sets.length === 0 ? 'Ainda não há nenhum. Carrega o ficheiro do tema para poderes criar códigos.' : panel.sets.map((s) => `${s.name}: ${people(s.people)}${s.max === null ? '' : ` de ${s.max}`}`).join(' · ')}>
+          <input ref={file} type="file" accept=".json,application/json" aria-label="Ficheiro do tema" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = '' }} />
+          <button type="button" className="ag-btn" disabled={busy} style={rowButton(t)} onClick={() => file.current?.click()}>Carregar tema</button>
         </Row>
         {set && (
-          <Row title="Criar um código" help={set.max === null ? 'Escolhe o conjunto e quantas pessoas podem usar este código.' : `${set.name} só aceita ${people(set.max)} ao todo, seja qual for o código.`}>
-            <Dropdown label="Conjunto" value={set.key} options={panel.sets.map((s) => ({ value: s.key, label: s.name }))} onChange={setChosen} width={170} />
+          <Row title="Criar um código" help={set.max === null ? 'Escolhe o tema e quantas pessoas podem usar este código.' : `${set.name} só aceita ${people(set.max)} ao todo, seja qual for o código.`}>
+            <Dropdown label="Tema" value={set.key} options={panel.sets.map((s) => ({ value: s.key, label: s.name }))} onChange={setChosen} width={170} />
             <input type="number" aria-label="Quantas pessoas" min={1} max={limit} value={Math.min(max, limit)} disabled={limit === 1} onChange={(e) => setMax(Math.max(1, Math.min(limit, Math.floor(Number(e.target.value)) || 1)))}
               style={{ width: 64, height: 34, boxSizing: 'border-box', padding: '0 8px', borderRadius: rad(10), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
             <button type="button" className="ag-btn" disabled={busy} style={rowButton(t, 'principal')} onClick={() => void create()}>Criar</button>

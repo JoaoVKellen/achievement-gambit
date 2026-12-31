@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AccountId, FriendProfile, FriendView } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { accentPalette, sectionLayout, type SectionKey } from '../../../shared/profileCustom'
+import { sheetOf } from '../../../shared/profileSheet'
 import { Panel, Screen } from '../components/ui'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Rarest, RecentFeed, Showcase, StoreHours, artOf
@@ -196,11 +197,11 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
       {/* as aberturas desenhadas também fecham o perfil; as outras saem logo */}
       <button type="button" onClick={() => playOpening({ kind: c.entrance, banner: bannerArt, reverse: true, onDone: onBack })} style={{ ...btn(t), alignSelf: 'flex-start' }}>← Amigos</button>
       <EntranceFx key={friend.id} kind={c.entrance} banner={bannerArt} />
-      <Material kind={c.material}>
+      <Material kind={c.material} corner={c.corner}>
       <ProfileHead
         label={`Perfil de ${name}`} custom={c} name={name} title={profile.title} titleEffect={fp.titleEffect ?? profile.titleEffect ?? ''} level={level}
         xpIntoLevel={fp.xpIntoLevel} xpForNext={fp.xpForNext} avatarUrl={avatarUrl} emblem={fp.emblem} tags={fp.tags}
-        banner={<Banner banner={fp.banner} custom={c} />}
+        banner={<Banner banner={fp.banner} custom={c} />} sheet={sheetOf(pd, profile.stats.legendary, c.hidden)}
         actions={<ChatAndPlatforms name={friend.name} linked={linked} onChat={onChat} />}
       >
         <BioLine bio={pd.bio} status={statusText} dot={playing ? null : pd.status === 'ocupado' ? 'warn' : friend.status === 'offline' ? 'sub' : 'green'} />

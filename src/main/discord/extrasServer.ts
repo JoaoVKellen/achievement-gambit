@@ -106,7 +106,7 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
     },
     async uploadSet(token, json) {
       const r = await call(token, 'dono/conjunto', 'PUT', json)
-      if (!r.ok) throw new Error(r.status === 400 ? 'O ficheiro não é um conjunto do Ourox' : 'O conjunto não seguiu')
+      if (!r.ok) throw new Error(r.status === 400 ? 'O ficheiro não é um tema do Ourox' : 'O tema não seguiu')
     }
   }
 }

@@ -1,7 +1,7 @@
 import { rad } from './glass'
 import { useState, type CSSProperties } from 'react'
 import { EMBLEMS, TAGS, TAG_COLORS } from '../../shared/profileLook'
-import { earnedTag } from '../../shared/profileTags'
+import { earnedTag, type TagFxKey } from '../../shared/profileTags'
 import { SHAPE_CLIP, type ShapeKey } from '../../shared/cosmetics'
 import type { BannerView } from '../../shared/api'
 import { useTheme } from './theme'
@@ -18,14 +18,19 @@ export const bannerImage = (banner: BannerView): string | null => (banner.kind =
 export const emblemName = (key: string): string => EMBLEMS.find((e) => e.key === key)?.name ?? key
 export const tagName = (key: string): string => TAGS.find((e) => e.key === key)?.name ?? earnedTag(key)?.name ?? key
 
-/** Etiqueta pequena: cápsula de 24 px com contorno colorido e fundo transparente. As mais difíceis têm um brilho a passar (still: parada). */
-export function Tag({ k, still = false }: { k: string; still?: boolean }): JSX.Element {
+/**
+ * Etiqueta pequena: cápsula de 24 px com contorno colorido e fundo transparente, ou com um efeito (glass.ts, .ag-tag[data-e]).
+ * As mais difíceis têm um brilho a passar enquanto não se escolhe outro (still: parada).
+ */
+export function Tag({ k, fx = 'liso', still = false }: { k: string; fx?: TagFxKey; still?: boolean }): JSX.Element {
   const t = useTheme()
   const c = TAG_COLORS[k] ?? '#A3A8B5'
   // no tema claro o texto escurece para manter o contraste
-  const fg = t.dark ? c : `color-mix(in srgb, ${c} 45%, #1E2128)`
+  const fg = t.dark ? c : `color-mix(in srgb, ${c} 34%, #1E2128)`
+  const base: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: rad(999), boxSizing: 'border-box', fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }
+  if (fx !== 'liso') return <span data-tag={k} data-e={fx} className="ag-tag" style={{ ...base, ['--c' as string]: c }}>{tagName(k)}</span>
   return (
-    <span className={!still && earnedTag(k)?.hard ? 'ag-tag-hard' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 10px', borderRadius: rad(999), boxSizing: 'border-box', border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg, fontSize: 12, fontWeight: 600, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
+    <span data-tag={k} className={!still && earnedTag(k)?.hard ? 'ag-tag-hard' : undefined} style={{ ...base, border: `1px solid color-mix(in srgb, ${c} 50%, transparent)`, background: `color-mix(in srgb, ${c} 11%, transparent)`, color: fg }}>
       <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: c }} />
       {tagName(k)}
     </span>
@@ -34,7 +39,8 @@ export function Tag({ k, still = false }: { k: string; still?: boolean }): JSX.E
 
 /** Título do perfil com o efeito escolhido (as animações param com "reduzir movimento"). */
 export function TitleText({ text, effect, size = 17, align = 'flex-start' }: { text: string; effect: string; size?: number; align?: CSSProperties['alignSelf'] }): JSX.Element {
-  return <span className={`ag-fx ag-fx-${effect}`} style={{ fontSize: size, fontWeight: 700, letterSpacing: '0.01em', alignSelf: align }}>{text}</span>
+  // num cartão claro (tema claro, Papel, Mármore) as cores do efeito escurecem
+  return <span className={`ag-fx ag-fx-${effect}`} data-tone={useTheme().dark ? 'escuro' : 'claro'} style={{ fontSize: size, fontWeight: 700, letterSpacing: '0.01em', alignSelf: align }}>{text}</span>
 }
 
 /** Foto da Steam (ou inicial) com o emblema escolhido no canto. */
@@ -42,7 +48,8 @@ export function Avatar({ url, name, emblem, size, shape = 'circulo' }: { url: st
   const clip = SHAPE_CLIP[shape]
   // recortada, a borda ficava cortada aos bocados: sai
   const edge: CSSProperties = clip ? { clipPath: clip } : { borderRadius: '50%', border: '2px solid rgba(255,255,255,0.7)' }
-  const badge = Math.round(size * 0.42)
+  // os emblemas não têm fundo: precisam de ser maiores do que os quadrados que havia
+  const badge = Math.round(size * 0.5)
   // imagem que não carrega (sem internet, link antigo): mostra a inicial em vez do ícone partido
   const [broken, setBroken] = useState<string | null>(null)
   return (
@@ -55,7 +62,7 @@ export function Avatar({ url, name, emblem, size, shape = 'circulo' }: { url: st
         </span>
       )}
       {emblem && emblemSrc(emblem) && (
-        <img src={emblemSrc(emblem)} alt={`Emblema: ${emblemName(emblem)}`} style={{ position: 'absolute', zIndex: 2, right: -Math.round(badge / 5), bottom: -Math.round(badge / 5), width: badge, height: badge, borderRadius: Math.round(badge * 0.27), boxShadow: '0 6px 14px rgba(0,0,0,0.35)' }} />
+        <img src={emblemSrc(emblem)} alt={`Emblema: ${emblemName(emblem)}`} style={{ position: 'absolute', zIndex: 2, right: -Math.round(badge / 4), bottom: -Math.round(badge / 4), width: badge, height: badge, objectFit: 'contain', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.6)) drop-shadow(0 0 1px rgba(0,0,0,0.9))' }} />
       )}
     </span>
   )

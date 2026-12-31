@@ -4,12 +4,14 @@
  */
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import { isImageVersion } from './imageType'
-import { BANNER_PRESETS, EMBLEMS, type LookItem } from './profileLook'
-import { isOpen, needText } from './profileTags'
+import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, type LookItem } from './profileLook'
+import { EARNED_TAGS, TAG_FX, isOpen, needText, type TagFxKey } from './profileTags'
 import {
-  ART_FRAMES, CARD_ENTRANCES, CARD_FRAMES, CARD_FX, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, needsCode, secretSet,
-  type ArtFrameKey, type CardEntranceKey, type CardFrameKey, type CardSceneKey, type CardShineKey, type NameFxKey, type OpeningKey, type PlateKey, type ShapeKey, type TintKey
+  ART_FRAMES, CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, needsCode, secretSet,
+  type ArtFrameKey, type BannerEdge, type CardEntranceKey, type CardFrameKey, type CardMaterial, type CardSceneKey, type CardShineKey, type HeaderLayout, type NameFxKey, type OpeningKey, type PlateKey, type Scene, type ShapeKey, type TintKey
 } from './cosmetics'
+
+export type { BannerEdge, CardMaterial, HeaderLayout } from './cosmetics'
 
 export interface AccentSwatch { key: string; name: string; text: string; button: string }
 
@@ -48,24 +50,40 @@ export const AVATAR_FRAMES: (LookItem & { key: AvatarFrame })[] = [
 /** a moldura desenhada, se for uma dessas */
 export const artFrameOf = (frame: AvatarFrame): ArtFrameKey | null => ART_FRAMES.find((f) => `arte-${f.key}` === frame)?.key ?? null
 
-/** O que cai ou brilha por cima do banner. */
-export type BannerEffect = 'nada' | 'neve' | 'estrelas' | 'chuva' | 'brasas' | 'ouro'
-export const BANNER_EFFECTS: (LookItem & { key: BannerEffect })[] = [
-  { key: 'nada', name: 'Nenhum', level: 1 },
-  { key: 'neve', name: 'Neve', level: 1 },
-  { key: 'estrelas', name: 'Estrelas', level: 15 },
-  { key: 'chuva', name: 'Chuva', level: 1, tag: 'coruja' },
-  { key: 'brasas', name: 'Brasas', level: 1, tag: 'semana-cheia' },
-  { key: 'ouro', name: 'Chuva de ouro', level: 1, tag: 'coroado' }
+/** Onde as partículas aparecem. */
+export type ParticlesAt = 'cartao' | 'cabecalho' | 'ambos'
+export const PARTICLES_AT: { key: ParticlesAt; name: string }[] = [
+  { key: 'ambos', name: 'Nos dois' },
+  { key: 'cartao', name: 'No cartão' },
+  { key: 'cabecalho', name: 'No cabeçalho' }
 ]
+export type ParticlesTint = 'propria' | 'tema'
+export const PARTICLES_TINTS: { key: ParticlesTint; name: string }[] = [
+  { key: 'propria', name: 'A delas' },
+  { key: 'tema', name: 'A do perfil' }
+]
+/** quantidade e velocidade das partículas, em percentagem */
+export const PARTICLES_MIN = 30
+export const PARTICLES_MAX = 200
 
-/** Disposição do cabeçalho do perfil. */
-export type HeaderLayout = 'classico' | 'cartaz' | 'dividido'
 export const HEADER_LAYOUTS: { key: HeaderLayout; name: string; how: string }[] = [
   { key: 'classico', name: 'Clássico', how: 'O de sempre' },
   { key: 'cartaz', name: 'Cartaz', how: 'Nome por cima do banner' },
-  { key: 'dividido', name: 'Dividido', how: 'Banner ao lado do nome' }
+  { key: 'dividido', name: 'Dividido', how: 'Banner ao lado do nome' },
+  { key: 'centrado', name: 'Centrado', how: 'Tudo ao meio' },
+  { key: 'cinema', name: 'Cinema', how: 'Sem caixa, nome enorme' },
+  { key: 'faixa', name: 'Faixa', how: 'Banner a desaparecer para o nome' },
+  { key: 'ficha', name: 'Ficha de personagem', how: 'Com as tuas estatísticas' }
 ]
+export const BANNER_EDGES: { key: BannerEdge; name: string }[] = [
+  { key: 'reto', name: 'Reto' },
+  { key: 'dissolve', name: 'Dissolvido' },
+  { key: 'diagonal', name: 'Diagonal' },
+  { key: 'onda', name: 'Onda' },
+  { key: 'rasgado', name: 'Rasgado' }
+]
+export const MIN_BANNER_HEIGHT = 150
+export const MAX_BANNER_HEIGHT = 320
 
 export type NameFont = 'atual' | 'brasao' | 'marcador' | 'pixel' | 'tecnica'
 export const NAME_FONTS: { key: NameFont; name: string }[] = [
@@ -76,13 +94,27 @@ export const NAME_FONTS: { key: NameFont; name: string }[] = [
   { key: 'tecnica', name: 'Técnica' }
 ]
 
-/** Material dos cartões do perfil. */
-export type CardMaterial = 'atual' | 'metal' | 'papel' | 'holo'
 export const CARD_MATERIALS: { key: CardMaterial; name: string }[] = [
   { key: 'atual', name: 'Atual' },
   { key: 'metal', name: 'Metal' },
   { key: 'papel', name: 'Papel' },
-  { key: 'holo', name: 'Holograma' }
+  { key: 'holo', name: 'Holograma' },
+  { key: 'vidro', name: 'Vidro' },
+  { key: 'neon', name: 'Néon' },
+  { key: 'carbono', name: 'Carbono' },
+  { key: 'obsidiana', name: 'Obsidiana' },
+  { key: 'marmore', name: 'Mármore' },
+  { key: 'madeira', name: 'Madeira' },
+  { key: 'circuito', name: 'Circuito' },
+  { key: 'aurora', name: 'Aurora' }
+]
+export type CardCorner = 'normal' | 'redondo' | 'reto' | 'chanfro' | 'bilhete'
+export const CARD_CORNERS: { key: CardCorner; name: string }[] = [
+  { key: 'normal', name: 'Normal' },
+  { key: 'redondo', name: 'Redondo' },
+  { key: 'reto', name: 'Reto' },
+  { key: 'chanfro', name: 'Cortado' },
+  { key: 'bilhete', name: 'Bilhete' }
 ]
 
 /** O que se vê quando alguém abre o perfil: três simples e as aberturas desenhadas (cosmetics.ts). */
@@ -95,11 +127,14 @@ export const ENTRANCES: { key: Entrance; name: string }[] = [
   ...OPENINGS.map(({ key, name }) => ({ key, name }))
 ]
 
-/** Autocolante no banner: um emblema já ganho, com o centro em percentagem da largura e da altura. */
-export interface Sticker { key: string; x: number; y: number }
-export const MAX_STICKERS = 8
-/** Margem para um autocolante nunca sair do banner, em percentagem. */
-export const STICKER_EDGE = 6
+/** Autocolante no cabeçalho: um desenho ou um emblema já ganho, com o centro em percentagem do cabeçalho, o tamanho em px e a rotação em graus. */
+export interface Sticker { key: string; x: number; y: number; size: number; turn: number }
+export const MAX_STICKERS = 12
+/** Margem para um autocolante nunca sair do cabeçalho, em percentagem. */
+export const STICKER_EDGE = 3
+export const MIN_STICKER = 40
+export const MAX_STICKER = 160
+export const STICKER_SIZE = 84
 
 /** Banda sonora: a música que o jogador escolheu. uri vazio = não veio do Spotify (procura-se pelo nome). */
 export interface ProfileSong { title: string; artist: string; cover: string | null; uri: string | null }
@@ -152,7 +187,9 @@ export interface ProfileCustom {
   bannerY: number
   /** escurecer o banner, 0 a 70 % */
   bannerDark: number
-  bannerFx: BannerEffect
+  /** altura do banner em px; no Cartaz e no Dividido soma-se à deles */
+  bannerHeight: number
+  bannerEdge: BannerEdge
   /** vazio: usa o nome da Steam */
   displayName: string
   order: SectionKey[]
@@ -160,8 +197,11 @@ export interface ProfileCustom {
   /** secções opcionais que o jogador ligou; as outras opcionais ficam em hidden */
   optIn: SectionKey[]
   header: HeaderLayout
+  /** as medalhas e o nível no cabeçalho */
+  medals: boolean
   nameFont: NameFont
   material: CardMaterial
+  corner: CardCorner
   stickers: Sticker[]
   entrance: Entrance
   song: ProfileSong | null
@@ -179,10 +219,19 @@ export interface ProfileCustom {
   nameFx: NameFxKey
   /** moldura à volta do cabeçalho */
   outline: string
+  /** força das molduras que se desfazem, 20 a 100 % */
+  outlineForce: number
+  /** partículas do cartão e do cabeçalho; as de um tema com código são "x:<tema>" */
+  particles: string
+  particlesAt: ParticlesAt
+  particlesTint: ParticlesTint
+  particlesAmount: number
+  particlesSpeed: number
+  /** efeito de cada etiqueta; as que não estão aqui são lisas */
+  tagFx: Record<string, TagFxKey>
   /** fundo da minha linha na lista de amigos dos outros */
   plate: PlateKey
-  /** cartão de mouseover: o que cai, o brilho, como entra e a frase */
-  cardFx: string
+  /** cartão de mouseover: o brilho, como entra e a frase */
   cardShine: CardShineKey
   cardEntrance: CardEntranceKey
   cardPhrase: string
@@ -193,10 +242,11 @@ export interface ProfileCustom {
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
-  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: [],
-  header: 'classico', nameFont: 'atual', material: 'atual', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
-  scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', plate: 'nenhuma',
-  cardFx: 'nenhum', cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma'
+  accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerHeight: 170, bannerEdge: 'reto', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: [],
+  header: 'classico', medals: true, nameFont: 'atual', material: 'atual', corner: 'normal', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
+  scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', outlineForce: 100, plate: 'nenhuma',
+  particles: 'nenhuma', particlesAt: 'ambos', particlesTint: 'propria', particlesAmount: 100, particlesSpeed: 100, tagFx: {},
+  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma'
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -210,20 +260,54 @@ const line = (s: unknown, max: number): string =>
 export const cleanDisplayName = (s: unknown): string => line(s, MAX_DISPLAY_NAME)
 
 const keyOr = <T extends string>(list: { key: T }[], v: unknown, d: T): T => list.find((x) => x.key === v)?.key ?? d
-/** Uma escolha da lista, ou a de um conjunto com código ("x:<conjunto>"): se está aberto confirma-se ao guardar e no servidor. */
+/** Uma escolha da lista, ou a de um tema com código ("x:<tema>"): se está aberto confirma-se ao guardar e no servidor. */
 const keyOrSecret = (list: readonly { key: string }[], v: unknown, d: string): string =>
   typeof v === 'string' && (secretSet(v) !== null || list.some((x) => x.key === v)) ? v : d
 
-/** Autocolantes conhecidos, sem repetidos e dentro do banner. */
-function cleanStickers(v: unknown): Sticker[] {
+/** Até à 0.35 a posição era em percentagem do banner; em cada cabeçalho o banner ocupava uma parte diferente. */
+const OLD_BANNER: Partial<Record<HeaderLayout, { x: [number, number]; y: [number, number]; size: number }>> = {
+  classico: { x: [0, 1], y: [0, 0.5], size: 58 },
+  cartaz: { x: [0, 1], y: [0, 0.54], size: 76 },
+  dividido: { x: [50, 0.5], y: [0, 1], size: 76 }
+}
+/** Autocolantes conhecidos, sem repetidos e dentro do cabeçalho. */
+function cleanStickers(v: unknown, header: HeaderLayout): Sticker[] {
   const out: Sticker[] = []
+  const place = (n: unknown): number => clamp(n, STICKER_EDGE, 100 - STICKER_EDGE, 50)
   for (const raw of Array.isArray(v) ? v : []) {
     const s = (raw ?? {}) as Partial<Sticker>
     if (out.length === MAX_STICKERS) break
-    if (!EMBLEMS.some((e) => e.key === s.key) || out.some((o) => o.key === s.key)) continue
-    out.push({ key: s.key as string, x: clamp(s.x, STICKER_EDGE, 100 - STICKER_EDGE, 50), y: clamp(s.y, STICKER_EDGE, 100 - STICKER_EDGE, 50) })
+    if (![...EMBLEMS, ...STICKER_ART].some((e) => e.key === s.key) || out.some((o) => o.key === s.key)) continue
+    const old = s.size === undefined ? OLD_BANNER[header] : undefined
+    const from = (n: unknown, [start, part]: [number, number]): number => place(start + clamp(n, 0, 100, 50) * part)
+    out.push({
+      key: s.key as string, x: old ? from(s.x, old.x) : place(s.x), y: old ? from(s.y, old.y) : place(s.y),
+      size: clamp(s.size, MIN_STICKER, MAX_STICKER, old?.size ?? STICKER_SIZE), turn: clamp(s.turn, -180, 180, 0)
+    })
   }
   return out
+}
+
+const TAG_KEYS = new Set([...TAGS, ...EARNED_TAGS].map((t) => t.key))
+/** Só etiquetas e efeitos conhecidos; uma lisa não se guarda. */
+function cleanTagFx(v: unknown): Record<string, TagFxKey> {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : []
+  return Object.fromEntries(o.filter(([k, fx]) => TAG_KEYS.has(k) && fx !== 'liso' && TAG_FX.some((f) => f.key === fx))) as Record<string, TagFxKey>
+}
+
+/** Até à 0.35 havia "O que cai" (cardFx, no cartão) e o efeito do banner (bannerFx): cada um passa para as partículas mais parecidas. */
+const OLD_CARD_FX: Record<string, string> = {
+  petala: 'petalas', neve: 'neve', outono: 'folhas', folha: 'folhas', bolha: 'bolhas', chama: 'brasas', faisca: 'brasas', raio: 'arcos', estrela: 'cometas',
+  morcego: 'morcegos', moeda: 'poeira', gota: 'tempestade', pixel: 'desfazer'
+}
+const OLD_BANNER_FX: Record<string, string> = { neve: 'neve', estrelas: 'cometas', chuva: 'tempestade', brasas: 'brasas', ouro: 'poeira' }
+function cleanParticles(o: Record<string, unknown>): Pick<ProfileCustom, 'particles' | 'particlesAt'> {
+  const d = DEFAULT_PROFILE_CUSTOM
+  if (o.particles !== undefined) return { particles: keyOrSecret(PARTICLES, o.particles, d.particles), particlesAt: keyOr(PARTICLES_AT, o.particlesAt, d.particlesAt) }
+  const card = typeof o.cardFx === 'string' ? (secretSet(o.cardFx) !== null ? o.cardFx : OLD_CARD_FX[o.cardFx]) : undefined
+  const banner = typeof o.bannerFx === 'string' ? OLD_BANNER_FX[o.bannerFx] : undefined
+  if (!card && !banner) return { particles: d.particles, particlesAt: d.particlesAt }
+  return { particles: card ?? banner ?? d.particles, particlesAt: card && banner ? 'ambos' : card ? 'cartao' : 'cabecalho' }
 }
 
 const SONG_URI = /^spotify:track:[0-9A-Za-z]{22}$/
@@ -279,6 +363,7 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
   const optIn = Array.isArray(o.optIn)
     ? OPT_IN_SECTIONS.filter((k) => (o.optIn as unknown[]).includes(k))
     : OPT_IN_SECTIONS.filter((k) => had[k] === true && !(Array.isArray(o.hidden) && o.hidden.includes(k)))
+  const header = keyOr(HEADER_LAYOUTS, o.header, d.header)
   const hiddenSaved = Array.isArray(o.hidden) ? o.hidden.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey) && !isOptIn(k as SectionKey)) : []
   return {
     accent: isAccent(o.accent) ? (HEX.test(o.accent) ? o.accent.toUpperCase() : o.accent) : d.accent,
@@ -287,15 +372,18 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     frame: AVATAR_FRAMES.some((f) => f.key === o.frame) ? (o.frame as AvatarFrame) : d.frame,
     bannerY: clamp(o.bannerY, 0, 100, d.bannerY),
     bannerDark: clamp(o.bannerDark, 0, 70, d.bannerDark),
-    bannerFx: BANNER_EFFECTS.some((f) => f.key === o.bannerFx) ? (o.bannerFx as BannerEffect) : d.bannerFx,
+    bannerHeight: clamp(o.bannerHeight, MIN_BANNER_HEIGHT, MAX_BANNER_HEIGHT, d.bannerHeight),
+    bannerEdge: keyOr(BANNER_EDGES, o.bannerEdge, d.bannerEdge),
     displayName: cleanDisplayName(o.displayName),
     order: cleanOrder(o.order),
     hidden: [...new Set([...hiddenSaved, ...OPT_IN_SECTIONS.filter((k) => !optIn.includes(k))])],
     optIn,
-    header: keyOr(HEADER_LAYOUTS, o.header, d.header),
+    header,
+    medals: o.medals !== false,
     nameFont: keyOr(NAME_FONTS, o.nameFont, d.nameFont),
     material: keyOr(CARD_MATERIALS, o.material, d.material),
-    stickers: cleanStickers(o.stickers),
+    corner: keyOr(CARD_CORNERS, o.corner, d.corner),
+    stickers: cleanStickers(o.stickers, header),
     entrance: keyOr(ENTRANCES, o.entrance, d.entrance),
     song: cleanSong(o.song),
     topFive: cleanTopFive(o.topFive),
@@ -306,8 +394,13 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     shape: keyOr(SHAPES, o.shape, d.shape),
     nameFx: keyOr(NAME_FX, o.nameFx, d.nameFx),
     outline: keyOrSecret(OUTLINES, o.outline, d.outline),
+    outlineForce: clamp(o.outlineForce, 20, 100, d.outlineForce),
+    ...cleanParticles(o),
+    particlesTint: keyOr(PARTICLES_TINTS, o.particlesTint, d.particlesTint),
+    particlesAmount: clamp(o.particlesAmount, PARTICLES_MIN, PARTICLES_MAX, d.particlesAmount),
+    particlesSpeed: clamp(o.particlesSpeed, PARTICLES_MIN, PARTICLES_MAX, d.particlesSpeed),
+    tagFx: cleanTagFx(o.tagFx),
     plate: keyOr(PLATES, o.plate, d.plate),
-    cardFx: keyOrSecret(CARD_FX, o.cardFx, d.cardFx),
     // até à 0.34 o cartão podia ter um eclipse desenhado por cima: passa a ser a cena
     cardScene: keyOr(CARD_SCENES, o.cardScene ?? (o.cardOver === 'eclipse' ? 'eclipse' : undefined), d.cardScene),
     cardFrame: keyOr(CARD_FRAMES, o.cardFrame, d.cardFrame),
@@ -315,6 +408,12 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
     cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE)
   }
+}
+
+/** O que um tema muda no perfil. Uma cena do cartão que abriu com código fica: é da pessoa. */
+export const themePatch = (s: Scene, now?: Pick<ProfileCustom, 'cardScene'>): Partial<ProfileCustom> => {
+  const { cardScene, ...look } = s.look
+  return { scene: s.key, tint: 'original', accent: s.colors.acc.toUpperCase(), ...look, ...(now && needsCode(now.cardScene) ? {} : { cardScene }) }
 }
 
 /** O que se vê de uma pessoa na lista de amigos; segue com o perfil curto. */
@@ -339,11 +438,11 @@ export function cleanLook(v: unknown): ShortLook | null {
   }
 }
 
-/** Os conjuntos com código que esta personalização usa. */
-export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'cardFx'>): string[] =>
-  [...new Set([c.scene, c.outline, c.cardFx].flatMap((k) => secretSet(k) ?? []))]
+/** Os temas com código que esta personalização usa. */
+export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'particles'>): string[] =>
+  [...new Set([c.scene, c.outline, c.particles].flatMap((k) => secretSet(k) ?? []))]
 
-/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. `sets` e `scenes`: conjuntos e cenas do cartão abertos com código. */
+/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. `sets` e `scenes`: temas e cenas do cartão abertos com código. */
 export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = [], sets: readonly string[] = [], scenes: readonly string[] = []): ProfileCustom {
   if (!c || typeof c !== 'object') throw new Error('Personalização inválida')
   const o = c as Record<string, unknown>
@@ -352,16 +451,15 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   const frame = AVATAR_FRAMES.find((f) => f.key === o.frame)
   if (!frame) throw new Error('Moldura inválida')
   if (!isOpen(frame, level, earned)) throw new Error(frame.tag ? `A moldura ${frame.name} abre com: ${needText(frame)}` : `A moldura ${frame.name} abre no nível ${frame.level}`)
-  const fx = BANNER_EFFECTS.find((f) => f.key === (o.bannerFx ?? 'nada'))
-  if (!fx) throw new Error('Efeito do banner inválido')
-  if (!isOpen(fx, level, earned)) throw new Error(`O efeito ${fx.name} abre com: ${needText(fx)}`)
+  const fx = TAG_FX.find((f) => !isOpen(f, level, earned) && Object.values(cleanTagFx(o.tagFx)).includes(f.key))
+  if (fx) throw new Error(`O efeito ${fx.name} abre com: ${needText(fx)}`)
   if (typeof o.displayName === 'string' && o.displayName.trim().length > MAX_DISPLAY_NAME) throw new Error(`O nome tem no máximo ${MAX_DISPLAY_NAME} caracteres`)
-  const closed = cleanStickers(o.stickers).map((x) => EMBLEMS.find((e) => e.key === x.key)).find((e) => e && e.level > level)
+  const closed = cleanStickers(o.stickers, 'classico').map((x) => EMBLEMS.find((e) => e.key === x.key)).find((e) => e && e.level > level)
   if (closed) throw new Error(`O autocolante ${closed.name} abre no nível ${closed.level}`)
   // o ecrã liga e desliga as secções só por hidden: as opcionais que não estão lá ficam ligadas
   const hidden = Array.isArray(o.hidden) ? o.hidden : []
   const out = parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
-  if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este conjunto só abre com um código')
+  if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este tema só abre com um código')
   if (needsCode(out.cardScene) && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
   return out
 }

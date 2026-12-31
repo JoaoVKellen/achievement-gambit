@@ -93,3 +93,20 @@ export function needText(x: Unlockable): string {
   const t = earnedTag(x.tag)
   return !t || t.group === 'secretas' ? 'Etiqueta secreta' : `Etiqueta ${t.name}`
 }
+
+/** Efeitos das etiquetas: cada etiqueta do perfil tem o seu. */
+export type TagFxKey = 'liso' | 'brilho' | 'neon' | 'orbita' | 'holo' | 'fogo' | 'gelo' | 'falha' | 'liquido' | 'radar' | 'pixel' | 'galaxia'
+export const TAG_FX: (Unlockable & { key: TagFxKey })[] = [
+  { key: 'liso', name: 'Lisa', level: 1 },
+  { key: 'brilho', name: 'Brilho', level: 1 },
+  { key: 'neon', name: 'Néon', level: 1 },
+  { key: 'orbita', name: 'Órbita', level: 1 },
+  { key: 'holo', name: 'Holograma', level: 1 },
+  { key: 'gelo', name: 'Gelo', level: 1 },
+  { key: 'falha', name: 'Falha', level: 1 },
+  { key: 'radar', name: 'Radar', level: 1 },
+  { key: 'pixel', name: 'Píxeis', level: 1 },
+  { key: 'galaxia', name: 'Galáxia', level: 1, tag: 'coruja' },
+  { key: 'fogo', name: 'Fogo', level: 1, tag: 'semana-cheia' },
+  { key: 'liquido', name: 'Ouro líquido', level: 1, tag: 'coroado' }
+]

@@ -2,25 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MediaKind, ProfilePageView, ProfileView } from '../../../shared/api'
 import {
-  ACCENT_SWATCHES, AVATAR_FRAMES, artFrameOf, BANNER_EFFECTS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, HEADER_LAYOUTS, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
-  MAX_STICKERS, NAME_FONTS, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
+  ACCENT_SWATCHES, AVATAR_FRAMES, artFrameOf, BANNER_EDGES, CARD_CORNERS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, HEADER_LAYOUTS, MAX_BANNER_HEIGHT, MAX_DISPLAY_NAME, MAX_PAGE_BLUR,
+  MAX_STICKER, MAX_STICKERS, MIN_BANNER_HEIGHT, MIN_STICKER, NAME_FONTS, STICKER_SIZE, OPT_IN_SECTIONS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
   type AvatarFrame, type ProfileCustom, type SectionKey
 } from '../../../shared/profileCustom'
 import { NO_SCENE } from '../../../shared/cosmetics'
-import { BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
-import { EARNED_TAGS, TAG_GROUPS, isOpen, needText, type EarnedTag, type Unlockable } from '../../../shared/profileTags'
+import { BANNER_PRESETS, EMBLEMS, LEVEL_MILESTONES, MAX_CUSTOM_TITLE, MAX_TAGS, STICKER_ART, TAGS, TITLE_EFFECTS, TITLE_IDEAS, stickerName } from '../../../shared/profileLook'
+import { EARNED_TAGS, TAG_FX, TAG_GROUPS, isOpen, needText, type EarnedTag, type Unlockable } from '../../../shared/profileTags'
+import { stickerSrc } from '../cosmeticArt'
 import { api } from '../data'
 import { fmtNum } from '../format'
 import { glass, rad } from '../glass'
-import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc } from '../look'
+import { Avatar, Tag, TitleText, bannerSrc, emblemSrc, medalSrc, tagName } from '../look'
 import { BANNER_GRADIENTS, frameLook, levelMetal } from '../profileFrames'
 import { useTheme, type Theme } from '../theme'
 import { FrameSample } from './ArtFrame'
 import { IconImage, IconLock } from './Icons'
 import { Slider as SlidingPill } from './motion'
 import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
-import { ArtTab, CardTab } from './ProfileArtEditor'
-import { NAME_STYLE } from './ProfileHead'
+import { ArtTab, CardTab, Sample, Toggle } from './ProfileArtEditor'
+import { NAME_STYLE, materialTheme } from './ProfileHead'
 import { TITLE_BAR_HEIGHT } from './TitleBar'
 
 export { BANNER_GRADIENTS, frameLook, levelMetal } from '../profileFrames'
@@ -60,12 +61,13 @@ function Need({ x, locked, text }: { x: Unlockable; locked: boolean; text?: stri
 }
 
 /** Escolha única em botões, duas por linha. */
-export function Choices<T extends string>({ label, value, options, onPick }: {
-  label: string; value: T; options: { key: T; name: string; how?: string; style?: CSSProperties }[]; onPick: (v: T) => void
+export function Choices<T extends string>({ label, caption, value, options, onPick }: {
+  label: string; /** o nome da escolha à vista, quando está no meio de outras */ caption?: string; value: T; options: { key: T; name: string; how?: string; style?: CSSProperties }[]; onPick: (v: T) => void
 }): JSX.Element {
   const t = useTheme()
   return (
     <div role="radiogroup" aria-label={label} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      {caption && <span aria-hidden="true" style={{ gridColumn: '1 / -1', fontSize: 13, color: t.text }}>{caption}</span>}
       {options.map((o) => (
         <button key={o.key} type="button" role="radio" aria-checked={value === o.key} aria-label={o.name} onClick={() => onPick(o.key)}
           style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minHeight: 40, padding: '6px 12px', borderRadius: rad(12), ...selected(t, value === o.key), color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
@@ -77,32 +79,47 @@ export function Choices<T extends string>({ label, value, options, onPick }: {
   )
 }
 
-/** Emblemas já ganhos, para colar no banner: carregar cola ou tira. */
-function StickerPicker({ data, custom, onCustom }: Pick<EditorProps, 'data' | 'custom' | 'onCustom'>): JSX.Element {
+/** Os desenhos e os emblemas já ganhos: carregar cola ou tira; o escolhido muda de tamanho e roda. */
+function StickerPicker({ data, custom, onCustom, sticker, onSticker }: Pick<EditorProps, 'data' | 'custom' | 'onCustom' | 'sticker' | 'onSticker'>): JSX.Element {
   const t = useTheme()
   const full = custom.stickers.length >= MAX_STICKERS
-  const toggle = (key: string, i: number): void => onCustom({
-    ...custom,
-    stickers: custom.stickers.some((s) => s.key === key)
-      ? custom.stickers.filter((s) => s.key !== key)
-      // cada um nasce num sítio diferente, à direita, longe do nome
-      : [...custom.stickers, { key, x: 40 + ((i * 13) % 48), y: i % 2 ? 34 : 60 }]
-  })
+  const now = custom.stickers.find((s) => s.key === sticker)
+  const put = (stickers: ProfileCustom['stickers']): void => onCustom({ ...custom, stickers })
+  const remove = (key: string): void => { if (sticker === key) onSticker(null); put(custom.stickers.filter((s) => s.key !== key)) }
+  const toggle = (key: string): void => {
+    if (custom.stickers.some((s) => s.key === key)) { remove(key); return }
+    // cada um nasce num sítio diferente, à direita, longe do nome
+    const n = custom.stickers.length
+    onSticker(key)
+    put([...custom.stickers, { key, x: 56 + ((n * 13) % 38), y: [28, 62, 44][n % 3], size: STICKER_SIZE, turn: 0 }])
+  }
+  const change = (patch: { size?: number; turn?: number }): void => put(custom.stickers.map((s) => (s.key === sticker ? { ...s, ...patch } : s)))
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
-      {EMBLEMS.map((e, i) => {
-        const locked = e.level > data.level
-        const on = custom.stickers.some((s) => s.key === e.key)
-        const off = locked || (full && !on)
-        return (
-          <button key={e.key} type="button" aria-pressed={on} disabled={off} onClick={() => toggle(e.key, i)}
-            aria-label={locked ? `Autocolante ${e.name}: abre no nível ${e.level}` : `Autocolante ${e.name}`} title={locked ? `${e.name} · nível ${e.level}` : e.name}
-            style={{ aspectRatio: '1', padding: 0, border: 0, borderRadius: rad(12), background: 'none', cursor: off ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}` : 'none' }}>
-            <img src={emblemSrc(e.key)} alt="" style={{ width: '100%', height: '100%', borderRadius: rad(12), display: 'block', opacity: off ? 0.35 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+        {[...STICKER_ART.map((s) => ({ ...s, level: 1 })), ...EMBLEMS].map((e) => {
+          const locked = e.level > data.level
+          const on = custom.stickers.some((s) => s.key === e.key)
+          const off = locked || (full && !on)
+          return (
+            <button key={e.key} type="button" aria-pressed={on} disabled={off} onClick={() => toggle(e.key)}
+              aria-label={locked ? `Autocolante ${e.name}: abre no nível ${e.level}` : `Autocolante ${e.name}`} title={locked ? `${e.name} · nível ${e.level}` : e.name}
+              style={{ aspectRatio: '1', padding: 3, boxSizing: 'border-box', borderRadius: rad(12), ...selected(t, on), cursor: off ? 'not-allowed' : 'pointer' }}>
+              <img src={stickerSrc(e.key)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', opacity: off ? 0.35 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
+            </button>
+          )
+        })}
+      </div>
+      {now ? (
+        <>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{stickerName(now.key)}</span>
+          <Slider label="Tamanho" value={now.size} min={MIN_STICKER} max={MAX_STICKER} unit=" px" onChange={(size) => change({ size })} />
+          <Slider label="Rotação" value={now.turn} min={-180} max={180} unit="°" onChange={(turn) => change({ turn })} />
+          <button type="button" onClick={() => remove(now.key)}
+            style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>Tirar este</button>
+        </>
+      ) : custom.stickers.length > 0 && <span style={{ fontSize: 12, color: t.sub }}>Toca num autocolante do cabeçalho para lhe mudar o tamanho e rodar.</span>}
+    </>
   )
 }
 
@@ -136,7 +153,7 @@ export function FileButton({ label, onFile, onImage = false, ariaLabel }: { labe
   )
 }
 
-function Slider({ label, value, min, max, unit, disabled = false, onChange }: {
+export function Slider({ label, value, min, max, unit, disabled = false, onChange }: {
   label: string; value: number; min: number; max: number; unit: string; disabled?: boolean; onChange: (v: number) => void
 }): JSX.Element {
   const t = useTheme()
@@ -176,6 +193,9 @@ export interface EditorProps {
   gameArt: string | null
   /** separador com que abre */
   startTab?: EditorTab
+  /** o autocolante escolhido, aqui ou no cabeçalho */
+  sticker: string | null
+  onSticker: (key: string | null) => void
   onDone: () => void
 }
 
@@ -245,10 +265,11 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
 
 /* ───────────── Aspeto: cor, fundo, banner, foto, moldura ───────────── */
 
-function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: EditorProps): JSX.Element {
+function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt, sticker, onSticker }: EditorProps): JSX.Element {
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const isHex = custom.accent.startsWith('#')
+  const fades = custom.header === 'cinema' || custom.header === 'faixa'
   /** escolher um banner destes tira o desenhado, que ficava por cima */
   const pickPlain = (then: () => void): void => {
     if (custom.scene !== NO_SCENE) set({ scene: NO_SCENE })
@@ -278,10 +299,26 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
 
       <Block title="Cabeçalho">
         <Choices label="Cabeçalho" value={custom.header} options={HEADER_LAYOUTS} onPick={(header) => set({ header })} />
+        <Slider label="Altura do banner" value={custom.bannerHeight} min={MIN_BANNER_HEIGHT} max={MAX_BANNER_HEIGHT} unit=" px" onChange={(bannerHeight) => set({ bannerHeight })} />
+        <Toggle label="Medalhas de nível" on={custom.medals} onChange={(medals) => set({ medals })} />
+      </Block>
+
+      <Block title="Como o banner acaba" hint={fades ? 'Neste cabeçalho o banner já se desfaz sozinho.' : undefined}>
+        {!fades && <Choices label="Como o banner acaba" value={custom.bannerEdge} options={BANNER_EDGES} onPick={(bannerEdge) => set({ bannerEdge })} />}
       </Block>
 
       <Block title="Cartões" hint="O material do cabeçalho e das secções.">
-        <Choices label="Material dos cartões" value={custom.material} options={CARD_MATERIALS} onPick={(material) => set({ material })} />
+        <div role="radiogroup" aria-label="Material dos cartões" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+          {CARD_MATERIALS.map((m) => {
+            const look = materialTheme(t, m.key)
+            return (
+              <Sample key={m.key} name={m.name} on={custom.material === m.key} height={48} onClick={() => set({ material: m.key })}>
+                <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'inherit', background: look.glass, border: `1px solid ${look.edge}`, boxSizing: 'border-box', color: look.text, fontSize: 15, fontWeight: 700 }}>Aa</span>
+              </Sample>
+            )
+          })}
+        </div>
+        <Choices label="Cantos dos cartões" caption="Cantos" value={custom.corner} options={CARD_CORNERS} onPick={(corner) => set({ corner })} />
       </Block>
 
       <Block title="Fundo da página" hint="A imagem por trás do perfil, desfocada.">
@@ -342,24 +379,8 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt }: 
         <Slider label="Escurecer" value={custom.bannerDark} min={0} max={70} unit="%" onChange={(v) => set({ bannerDark: v })} />
       </Block>
 
-      <Block title="Efeito do banner">
-        <div role="radiogroup" aria-label="Efeito do banner" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          {BANNER_EFFECTS.map((f) => {
-            const locked = !isOpen(f, data.level, data.earnedTags)
-            const on = custom.bannerFx === f.key
-            return (
-              <button key={f.key} type="button" role="radio" aria-checked={on} disabled={locked} aria-label={locked ? `${f.name}: abre com ${needText(f)}` : f.name} onClick={() => set({ bannerFx: f.key })}
-                style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px', borderRadius: rad(12), ...selected(t, on), color: locked ? t.sub : t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.6 : 1 }}>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{f.name}</span>
-                <Need x={f} locked={locked} />
-              </button>
-            )
-          })}
-        </div>
-      </Block>
-
-      <Block title="Autocolantes" hint={`Os emblemas que já ganhaste, até ${MAX_STICKERS}. Depois arrasta-os no banner, ou usa as setas.`}>
-        <StickerPicker data={data} custom={custom} onCustom={onCustom} />
+      <Block title="Autocolantes" hint={`Cola até ${MAX_STICKERS}. Depois arrasta-os por todo o cabeçalho, ou usa as setas.`}>
+        <StickerPicker data={data} custom={custom} onCustom={onCustom} sticker={sticker} onSticker={onSticker} />
       </Block>
 
       <Block title="Foto">
@@ -412,6 +433,8 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
   useEffect(() => setName(custom.displayName), [custom.displayName])
   const [own, setOwn] = useState(data.titleCustom && data.title ? data.title : '')
   const shownTitle = data.title ?? ''
+  const [ideas, setIdeas] = useState(0)
+  const chip: CSSProperties = { height: 28, padding: '0 12px', borderRadius: rad(999), color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }
   const saveName = (): void => { if (name.trim() !== custom.displayName) onCustom({ ...custom, displayName: name.trim() }) }
   const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '0 10px', borderRadius: rad(12), font: 'inherit', fontSize: 13, textAlign: 'left' }
   return (
@@ -465,6 +488,18 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
         </form>
       </Block>
 
+      <Block title="Sugestões" hint="Não pedem nível: um toque põe-no no perfil.">
+        <div role="group" aria-label="Tipo de título" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {TITLE_IDEAS.map((g, i) => <button key={g.name} type="button" aria-pressed={ideas === i} onClick={() => setIdeas(i)} style={{ ...chip, ...selected(t, ideas === i), fontWeight: 600 }}>{g.name}</button>)}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {TITLE_IDEAS[ideas].titles.map((x) => {
+            const on = data.titleCustom && shownTitle === x
+            return <button key={x} type="button" aria-pressed={on} aria-label={`Usar o título ${x}`} onClick={() => { setOwn(x); run(api().setTitle(x, true), 'o título') }} style={{ ...chip, height: 32, ...selected(t, on), background: on ? t.accentSoft : t.fill }}>{x}</button>
+          })}
+        </div>
+      </Block>
+
       <Block title="Efeito do título">
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {TITLE_EFFECTS.map((e) => {
@@ -486,7 +521,7 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
       </Block>
 
       <Block title="Emblema" hint="Fica no canto da foto.">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
           {EMBLEMS.map((e) => {
             const locked = e.level > data.level
             const on = emblem === e.key
@@ -495,9 +530,9 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
                 key={e.key} type="button" className={locked ? undefined : 'ag-pop'} disabled={locked} aria-pressed={on}
                 aria-label={locked ? `${e.name}: abre no nível ${e.level}` : `Usar ${e.name} como emblema`} title={locked ? `${e.name} · nível ${e.level}` : e.name}
                 onClick={() => onLook(on ? null : e.key, tags)}
-                style={{ position: 'relative', width: '100%', aspectRatio: '1', padding: 0, border: 0, borderRadius: rad(12), background: 'none', cursor: locked ? 'not-allowed' : 'pointer', boxShadow: on ? `0 0 0 3px ${t.ring}` : 'none' }}
+                style={{ position: 'relative', width: '100%', aspectRatio: '1', padding: 4, boxSizing: 'border-box', borderRadius: rad(12), ...selected(t, on), cursor: locked ? 'not-allowed' : 'pointer' }}
               >
-                <img src={emblemSrc(e.key)} alt="" style={{ width: '100%', height: '100%', borderRadius: rad(12), display: 'block', opacity: locked ? 0.4 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
+                <img src={emblemSrc(e.key)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', opacity: locked ? 0.4 : 1, filter: locked ? 'grayscale(1)' : undefined }} />
                 {locked && <span aria-hidden="true" style={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: '50%', background: 'rgba(20,20,28,0.75)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconLock size={10} /></span>}
               </button>
             )
@@ -510,7 +545,46 @@ function TitleTab({ data, custom, onCustom, emblem, tags, onLook, run }: EditorP
 
 /* ───────────── Etiquetas: as do nível e as que se ganham a jogar ───────────── */
 
-function TagsTab({ data, emblem, tags, onLook }: EditorProps): JSX.Element {
+/** O efeito de cada etiqueta que está no perfil, uma de cada vez. */
+function TagEffects({ data, custom, onCustom, tags }: Pick<EditorProps, 'data' | 'custom' | 'onCustom' | 'tags'>): JSX.Element {
+  const t = useTheme()
+  const [picked, setPicked] = useState(tags[0])
+  const k = tags.includes(picked) ? picked : tags[tags.length - 1]
+  const now = custom.tagFx[k] ?? 'liso'
+  const pick = (fx: (typeof TAG_FX)[number]['key']): void => {
+    const { [k]: _old, ...others } = custom.tagFx
+    onCustom({ ...custom, tagFx: fx === 'liso' ? others : { ...others, [k]: fx } })
+  }
+  return (
+    <Block title="Efeito" hint="Cada etiqueta do teu perfil pode ter o seu.">
+      {tags.length > 1 && (
+        <div role="group" aria-label="Etiqueta a mudar" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {tags.map((x) => (
+            <button key={x} type="button" aria-pressed={x === k} aria-label={`Mudar o efeito de ${tagName(x)}`} onClick={() => setPicked(x)}
+              style={{ height: 28, padding: '0 12px', borderRadius: rad(999), ...selected(t, x === k), color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{tagName(x)}</button>
+          ))}
+        </div>
+      )}
+      <div role="radiogroup" aria-label={`Efeito da etiqueta ${tagName(k)}`} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        {TAG_FX.map((f) => {
+          const locked = !isOpen(f, data.level, data.earnedTags)
+          return (
+            <button key={f.key} type="button" role="radio" aria-checked={now === f.key} disabled={locked} aria-label={locked ? `${f.name}: abre com ${needText(f)}` : f.name} onClick={() => pick(f.key)}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, minWidth: 0, padding: '12px 12px 8px', borderRadius: rad(12), ...selected(t, now === f.key), color: t.text, font: 'inherit', textAlign: 'left', cursor: locked ? 'not-allowed' : 'pointer', opacity: locked ? 0.6 : 1 }}>
+              <span aria-hidden="true" style={{ maxWidth: '100%' }}><Tag k={k} fx={f.key} still={locked} /></span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>{f.name}</span>
+                {f.tag && <Need x={f} locked={locked} />}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </Block>
+  )
+}
+
+function TagsTab({ data, custom, onCustom, emblem, tags, onLook }: EditorProps): JSX.Element {
   const t = useTheme()
   const toggleTag = (k: string): void => {
     // com as três escolhidas, a nova entra e sai a mais antiga
@@ -542,6 +616,7 @@ function TagsTab({ data, emblem, tags, onLook }: EditorProps): JSX.Element {
   return (
     <>
       <p style={{ margin: 0, fontSize: 12, color: t.sub }}>{tags.length} de {MAX_TAGS} no perfil · {data.earnedTags.length} de {EARNED_TAGS.length} ganhas a jogar</p>
+      {tags.length > 0 && <TagEffects data={data} custom={custom} onCustom={onCustom} tags={tags} />}
       {TAG_GROUPS.map((group) => (
         <Block key={group.key} title={group.name}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{EARNED_TAGS.filter((g) => g.group === group.key).map(row)}</div>
