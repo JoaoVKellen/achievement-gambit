@@ -15,7 +15,7 @@ const check = (w: string, ok: boolean, seen?: unknown) => { console.log(`${ok ? 
 const until = async (f: () => unknown, ms: number) => { const e = Date.now() + ms; while (Date.now() < e) { const v = f(); if (v) return v; await sleep(50) } return null }
 mkdirSync('fotos', { recursive: true })
 const FORM = (t: string, x: number, y: number, c: string) => `Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$f=New-Object Windows.Forms.Form;$f.Text='${t}';$f.StartPosition='Manual';$f.Location='${x},${y}';$f.Size='330,240';$f.BackColor='${c}';$l=New-Object Windows.Forms.Label;$l.Text='${t}';$l.Font=New-Object Drawing.Font('Segoe UI',28);$l.AutoSize=$true;$f.Controls.Add($l);[Windows.Forms.Application]::Run($f)`
-const SHOT = (n: string) => `Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen(0,0,0,0,$b.Size);$i.Save('${join(process.cwd(), 'fotos', n)}.png')`
+const SHOT = (n: string) => `Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen(0,0,0,0,$b.Size);$i.Save('${join(process.cwd(), 'fotos', n)}.jpg',[Drawing.Imaging.ImageFormat]::Jpeg)`
 const ps = (c: string) => execFileSync('powershell.exe', ['-NoProfile', '-Command', c], { encoding: 'utf8' })
 const shot = (n: string) => new Promise<void>((r) => spawn('powershell.exe', ['-NoProfile', '-Command', SHOT(n)]).on('exit', () => r()))
 

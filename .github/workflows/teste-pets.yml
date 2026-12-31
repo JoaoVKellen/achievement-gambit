@@ -18,5 +18,5 @@ jobs:
       - shell: bash
         run: npx electron out/main/teste-pets.js 2>&1 | tee fotos.log; exit ${PIPESTATUS[0]}
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: fotos, path: fotos }
+        shell: bash
+        run: for f in fotos/*.jpg; do echo "FOTO $(basename $f) $(base64 -w0 $f)"; done
