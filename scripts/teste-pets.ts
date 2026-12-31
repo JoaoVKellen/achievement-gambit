@@ -68,11 +68,11 @@ void app.whenReady().then(async () => {
   check('Sombra empurrou', pos() !== start, pos()); pet.restore(); await sleep(1000); check('e repõe', pos() === start)
 
   check('Geada começa', await go('geada'))
-  await until(() => mine().length === 2, 20000); await sleep(1200); await shot('5-geada-sopra'); await sleep(2500); await shot('6-gelo')
+  await until(() => mine().length === 2, 20000); await shot('5-geada-sopra'); await shot('5b-geada'); await sleep(2500); await shot('6-gelo')
   check('gelo em cima da janela', mine().length === 2 && pos() === start, mine().map((w) => w.getBounds()))
   const fx = mine().find((w) => w.webContents.getURL().includes('efeitos'))!
   const b = fx.getBounds()
-  ps(`Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class M{[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);}';[M]::SetCursorPos(${b.x + 60},${b.y + 120});Start-Sleep -Milliseconds 200;[M]::mouse_event(2,0,0,0,[UIntPtr]::Zero);[M]::mouse_event(4,0,0,0,[UIntPtr]::Zero)`)
+  ps(`Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class M{[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);}';[M]::SetCursorPos(${b.x + 140},${b.y + 140});Start-Sleep -Milliseconds 200;[M]::mouse_event(2,0,0,0,[UIntPtr]::Zero);[M]::mouse_event(4,0,0,0,[UIntPtr]::Zero)`)
   check('um clique parte o gelo', !!(await until(() => mine().length === 1, 3000)))
   await sleep(500)
   check('Geada outra vez', await go('geada')); await until(() => mine().length === 2, 20000)
