@@ -12,6 +12,7 @@
  *   GET    /v1/conjuntos                lista: nome, amostra minúscula e se já o abri
  *   GET    /v1/conjunto?chave=&dono=    o conjunto e as imagens: é meu, ou é do amigo cujo perfil estou a ver
  *   POST   /v1/codigo                   usa um código (de um conjunto ou de uma cena do cartão)
+ *   GET    /v1/cenas/chave              a chave pública com que se cifram as cenas (sem sessão)
  *   GET    /v1/cenas?dono=              as cenas do cartão que já abri, ou as do amigo cujo cartão estou a ver
  *   GET    /v1/cena?chave=&parte=&dono= um ficheiro da cena: é minha, ou é do amigo cujo cartão estou a ver
  *   PUT    /v1/reacao?para=&tipo=       manda uma reação a um amigo
@@ -21,13 +22,14 @@
  *   POST   /v1/dono/codigo              cria um código
  *   DELETE /v1/dono/codigo?id=          cancela-o e tira o conjunto a quem o abriu com ele
  *
- * As cenas do cartão (0.34) trazem vídeo e não cabem no cofre. A lista delas, com o sha256 do código, e os ficheiros
- * são postos ao lado do Worker quando ele se publica (servidor-perfis.yml) e só ele os lê (FICHEIROS): um pedido
- * de fora a /v1/cenas/… passa sempre por aqui e dá 404. Uma cena marcada com "dono" só o dono a abre.
+ * As cenas do cartão (0.34) trazem vídeo e não cabem no cofre. A lista delas, com o sha256 do código, e os vídeos estão
+ * no repositório cifrados (server/cenas, cifra.ts) e só este servidor tem a chave. Vão ao lado do Worker (FICHEIROS), e
+ * um pedido de fora a /v1/cenas/… passa sempre por aqui e dá 404. Uma cena marcada com "dono" só o dono a abre.
  */
 import { sha256Hex } from '../src/shared/mobile/crypto'
 import { cleanSecretSet, SECRET_ART, type SecretArtKind, type SecretSet } from '../src/shared/cosmetics'
 import { REACTION_KINDS, type ReactionKind } from '../src/shared/reactions'
+import { KEY_FILE, newSceneKeys, openScene, sceneFileKey, sealedName, type SceneKeys } from './cifra'
 import type { MobileNamespace, ObjectStorage } from './mobile'
 
 export const REACTION_TTL_MS = 7 * 86_400_000
@@ -91,6 +93,7 @@ function newCode(): string {
 
 export class ExtrasStore {
   private readonly storage: ObjectStorage
+  private keys: Promise<SceneKeys> | null = null
   constructor(state: { storage: ObjectStorage }, _env?: unknown, private readonly now: () => number = Date.now) {
     this.storage = state.storage
   }
@@ -111,6 +114,9 @@ export class ExtrasStore {
       case 'GET /v1/reacoes': return this.takeReactions()
       case 'POST /v1/codigo': return this.useCode(me, plainCode(body.codigo), (body.cenas ?? []) as SceneFile[])
       case 'GET /v1/cenas': return json(200, { cenas: Object.entries(await this.scenes()).flatMap(([k, people]) => (people.includes(me) ? [k] : [])) })
+      case 'GET /v1/cenas/chave': return json(200, { chave: (await this.sceneKeys()).publica })
+      // só o Worker pede isto: de fora, o endereço não existe
+      case 'POST /interno/cenas': return json(200, { chave: await sceneFileKey(await this.sceneKeys(), String(body.uma)) })
       case 'PUT /v1/dono/conjunto': return this.putSet(body)
       case 'POST /v1/dono/codigo': return this.createCode(body)
     }
@@ -145,6 +151,20 @@ export class ExtrasStore {
 
   private async vault(): Promise<Vault> {
     return (await this.storage.get<Vault>('cofre')) ?? { sets: [], codes: [] }
+  }
+
+  /** o par de chaves das cenas, criado da primeira vez; se se perdesse, era preciso cifrar tudo outra vez */
+  private sceneKeys(): Promise<SceneKeys> {
+    return (this.keys ??= (async () => {
+      const kept = await this.storage.get<SceneKeys>('chave-cenas')
+      if (kept) return kept
+      const made = await newSceneKeys()
+      await this.storage.put('chave-cenas', made)
+      return made
+    })().catch((e: unknown) => {
+      this.keys = null
+      throw e
+    }))
   }
 
   /** quem abriu cada cena do cartão */
@@ -283,20 +303,50 @@ const PATHS: Record<string, string[]> = {
 }
 
 const FILE_TYPES: Record<string, string> = { webm: 'video/webm', webp: 'image/webp' }
-const privateFile = (files: PrivateFiles, name: string): Promise<Response> => files.fetch(new Request(`https://ficheiros/v1/cenas/${name}`))
-/** a lista das cenas; vazia se este servidor não as tiver */
-async function sceneList(files: PrivateFiles | undefined): Promise<SceneFile[]> {
+const STORE = 'conjuntos'
+interface ExtrasEnv { EXTRAS?: MobileNamespace; DONO?: string; FICHEIROS?: PrivateFiles }
+/** a chave de cada conjunto de ficheiros, para não a pedir em cada vídeo */
+const fileKeys = new Map<string, string>()
+
+/** Um ficheiro das cenas, já aberto; null se não estiver cá ou se não foi cifrado para este servidor. */
+async function privateFile(env: ExtrasEnv, name: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const { EXTRAS, FICHEIROS } = env
+  if (!EXTRAS || !FICHEIROS) return null
+  const read = (n: string): Promise<Response> => FICHEIROS.fetch(new Request(`https://ficheiros/v1/cenas/${n}`))
   try {
-    const r = files && (await privateFile(files, 'cenas.json'))
-    return r?.ok ? ((await r.json()) as SceneFile[]) : []
+    const [once, sealed] = await Promise.all([read(KEY_FILE), read(sealedName(name))])
+    if (!once.ok || !sealed.ok) return null
+    const uma = (await once.text()).trim()
+    let key = fileKeys.get(uma)
+    if (!key) {
+      const r = await EXTRAS.get(EXTRAS.idFromName(STORE)).fetch(new Request('https://ourox/interno/cenas', { method: 'POST', body: JSON.stringify({ uma }) }))
+      key = ((await r.json()) as { chave: string }).chave
+      fileKeys.set(uma, key)
+    }
+    return await openScene(key, name, new Uint8Array(await sealed.arrayBuffer()))
   } catch {
-    return []
+    return null
   }
+}
+/** a lista das cenas; vazia se este servidor não as tiver */
+async function sceneList(env: ExtrasEnv): Promise<SceneFile[]> {
+  const raw = await privateFile(env, 'cenas.json')
+  return raw ? (JSON.parse(new TextDecoder().decode(raw)) as SceneFile[]) : []
+}
+
+/** A chave pública das cenas (serve para cifrar, não para abrir, por isso não pede sessão) e quantas cenas este servidor consegue abrir. */
+export async function routeSceneKey(req: Request, env: ExtrasEnv): Promise<Response> {
+  if (!env.EXTRAS) return fail(404, 'nao-existe')
+  if (req.method !== 'GET') return fail(405, 'metodo')
+  const r = await env.EXTRAS.get(env.EXTRAS.idFromName(STORE)).fetch(new Request('https://ourox/v1/cenas/chave'))
+  const { chave } = (await r.json()) as { chave: string }
+  const whole = await Promise.all((await sceneList(env)).map(async (c) => (await Promise.all(Object.values(c.partes).map((f) => privateFile(env, f)))).every(Boolean)))
+  return json(200, { chave, cenas: whole.filter(Boolean).length })
 }
 
 /** Os pedidos deste ficheiro, já com a sessão do Discord confirmada; null se o endereço não for daqui. */
 export async function routeExtras(
-  req: Request, env: { EXTRAS?: MobileNamespace; DONO?: string; FICHEIROS?: PrivateFiles }, user: { id: string; name: string }, canRead: (owner: string, reader: string) => Promise<boolean>
+  req: Request, env: ExtrasEnv, user: { id: string; name: string }, canRead: (owner: string, reader: string) => Promise<boolean>
 ): Promise<Response | null> {
   const url = new URL(req.url)
   const methods = PATHS[url.pathname]
@@ -306,7 +356,7 @@ export async function routeExtras(
   const isOwner = (id: string): boolean => !!env.DONO && id === env.DONO.trim()
   if (url.pathname.startsWith('/v1/dono') && !isOwner(user.id)) return fail(403, 'dono')
   if (Number(req.headers.get('content-length') ?? 0) > (url.pathname === '/v1/dono/conjunto' ? MAX_PACKAGE_CHARS : 1000)) return fail(413, 'grande-demais')
-  let object = 'conjuntos'
+  let object = STORE
   if (url.pathname === '/v1/reacoes') object = `reacoes:${user.id}`
   if (url.pathname === '/v1/reacao') {
     const to = url.searchParams.get('para') ?? ''
@@ -325,17 +375,17 @@ export async function routeExtras(
     store.fetch(new Request(path, { method: req.method, headers: { [USER_HEADER]: id, [NAME_HEADER]: encodeURIComponent(user.name) }, body }))
   // do pedido só segue o código: a lista das cenas é sempre a do servidor
   if (url.pathname === '/v1/codigo') {
-    body = JSON.stringify({ codigo: parse(body ?? '').codigo, cenas: (await sceneList(env.FICHEIROS)).filter((c) => !c.dono || isOwner(user.id)) })
+    body = JSON.stringify({ codigo: parse(body ?? '').codigo, cenas: (await sceneList(env)).filter((c) => !c.dono || isOwner(user.id)) })
   }
   if (url.pathname !== '/v1/cena' && url.pathname !== '/v1/cenas') return ask(user.id)
-  const list = await sceneList(env.FICHEIROS)
+  const list = await sceneList(env)
   const whose = url.searchParams.get('dono') || user.id
   const open = ((await (await ask(whose, `${url.origin}/v1/cenas`)).json()) as { cenas: string[] }).cenas
   const theirs = list.filter((c) => open.includes(c.key) && (!c.dono || isOwner(whose)))
   if (url.pathname === '/v1/cenas') return json(200, { cenas: theirs.map((c) => ({ key: c.key, name: c.name })) })
   const parts = theirs.find((c) => c.key === url.searchParams.get('chave'))?.partes ?? {}
   const part = url.searchParams.get('parte') ?? ''
-  const file = env.FICHEIROS && Object.hasOwn(parts, part) ? await privateFile(env.FICHEIROS, parts[part]) : null
-  if (!file?.ok) return fail(404, 'nao-existe')
-  return new Response(file.body, { headers: { 'content-type': FILE_TYPES[parts[part].split('.').pop() ?? ''] ?? 'application/octet-stream', 'cache-control': 'no-store' } })
+  const file = Object.hasOwn(parts, part) ? await privateFile(env, parts[part]) : null
+  if (!file) return fail(404, 'nao-existe')
+  return new Response(file, { headers: { 'content-type': FILE_TYPES[parts[part].split('.').pop() ?? ''] ?? 'application/octet-stream', 'cache-control': 'no-store' } })
 }
