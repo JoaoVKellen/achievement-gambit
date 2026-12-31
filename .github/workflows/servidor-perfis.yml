@@ -119,7 +119,8 @@ jobs:
       - name: Confirmar que o servidor abre as cenas
         if: steps.cfg.outputs.ok == '1'
         run: |
-          WANT=0; if [ -s server/cenas/chave.txt ]; then WANT=1; fi
+          # uma cena por vídeo
+          WANT=$(find server/cenas -name '*.webm.cifra' 2>/dev/null | wc -l)
           for i in $(seq 10); do
             R=$(curl -sS -m 20 https://ourox.jgvkrs.workers.dev/v1/cenas/chave || true); echo "$R"
             N=$(echo "$R" | jq -r '.cenas // empty' 2>/dev/null || true)
