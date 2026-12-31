@@ -1,6 +1,6 @@
 {
   "name": "ourox",
-  "version": "0.34.2",
+  "version": "0.34.4",
   "description": "Ourox",
   "main": "./out/main/index.js",
   "private": true,

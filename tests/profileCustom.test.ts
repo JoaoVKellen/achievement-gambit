@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanOrder, parseProfileCustom, sectionLayout, shelfOrder, type SectionKey
+  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanLook, cleanOrder, parseProfileCustom, sectionLayout, shelfOrder, type SectionKey
 } from '../src/shared/profileCustom'
 
 describe('perfil à medida', () => {
@@ -16,6 +16,15 @@ describe('perfil à medida', () => {
     expect(c.order[0]).toBe('mapa')
     expect(c.order).toHaveLength(14)
     expect(c.hidden).toEqual(['rara', ...OPT_IN_SECTIONS])
+  })
+
+  it('banner da lista de amigos de outra pessoa: só versões de imagem e banners que existem', () => {
+    const v = 'a'.repeat(32)
+    expect(cleanLook({ plate: 'minha', plateImage: v })).toEqual({ plate: 'minha', scene: 'nenhum', shape: 'circulo', tint: 'original', plateImage: v })
+    expect(cleanLook({ plate: 'cena', banner: 'aurora' })).toMatchObject({ banner: 'aurora' })
+    expect(cleanLook({ plate: 'minha', plateImage: '../x', banner: 'mau' })).toEqual({ plate: 'minha', scene: 'nenhum', shape: 'circulo', tint: 'original' })
+    expect(cleanLook({ plate: 'desconhecido' })).toMatchObject({ plate: 'nenhuma' })
+    expect(cleanLook(null)).toBeNull()
   })
 
   it('recusa molduras acima do nível', () => {
@@ -105,5 +114,19 @@ describe('perfil à medida', () => {
   it('a estante põe primeiro os jogos com lugar escolhido', () => {
     const items = [1, 2, 3, 4].map((id) => ({ game: { id } }))
     expect(shelfOrder(items, [3, 99, 1]).map((x) => x.game.id)).toEqual([3, 1, 2, 4])
+  })
+})
+
+describe('cena do cartão', () => {
+  it('uma chave desconhecida fica sem cena', () => {
+    expect(parseProfileCustom('{}').cardScene).toBe('nenhuma')
+    expect(parseProfileCustom(JSON.stringify({ cardScene: 'tempestade' })).cardScene).toBe('tempestade')
+    expect(parseProfileCustom(JSON.stringify({ cardScene: '../x' })).cardScene).toBe('nenhuma')
+  })
+  it('só se guarda uma cena já aberta com código', () => {
+    const c = { ...DEFAULT_PROFILE_CUSTOM, cardScene: 'pesca' as const }
+    expect(() => checkProfileCustom(c, 1)).toThrow('código')
+    expect(() => checkProfileCustom(c, 1, [], [], ['tempestade'])).toThrow('código')
+    expect(checkProfileCustom(c, 1, [], [], ['pesca']).cardScene).toBe('pesca')
   })
 })

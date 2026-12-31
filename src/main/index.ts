@@ -65,9 +65,10 @@ import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
-import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type ToastPayload, type OverlayEvent } from '../shared/api'
+import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type PageMediaKind, type ToastPayload, type OverlayEvent } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createExtrasServer } from './discord/extrasServer'
+import { createSceneFiles } from './sceneFiles'
 import { createNativeSocial, sdkLibraryPath } from './discord/nativeSocial'
 import { unavailableSocial } from './discord/social'
 import { createProfileServer, imageVersion, type ProfileFetch } from './discord/profileServer'
@@ -182,9 +183,9 @@ async function artPixels(url: string): Promise<{ data: Uint8Array; order: 'bgra'
  * como estão se forem pequenos; senão vão inteiros à parte (page.images, /v1/imagem).
  */
 const THUMB_SIZE = { banner: { width: 1200, limit: FRIEND_PAGE_LIMITS.banner }, fundo: { width: 800, limit: FRIEND_PAGE_LIMITS.background }, avatar: { width: 192, limit: FRIEND_PAGE_LIMITS.avatar } } as const
-const thumbs = new Map<MediaKind, { stamp: string; url: string | null }>()
+const thumbs = new Map<PageMediaKind, { stamp: string; url: string | null }>()
 /** reduzir uma imagem é pesado: só se repete quando ela muda */
-function profileThumb(kind: MediaKind): string | null {
+function profileThumb(kind: PageMediaKind): string | null {
   const stamp = mediaStamp(join(app.getPath('userData'), 'perfil'), kind)
   const known = thumbs.get(kind)
   if (known?.stamp === stamp) return known.url
@@ -192,7 +193,7 @@ function profileThumb(kind: MediaKind): string | null {
   thumbs.set(kind, { stamp, url })
   return url
 }
-function makeThumb(kind: MediaKind): string | null {
+function makeThumb(kind: PageMediaKind): string | null {
   const url = loadMedia(join(app.getPath('userData'), 'perfil'), kind)
   if (!url) return null
   const { width, limit } = THUMB_SIZE[kind]
@@ -240,8 +241,9 @@ async function startDiscord(store: SecretStore, onReady: (svc: DiscordService) =
     social,
     server: PROFILE_SERVER_URL ? createProfileServer(PROFILE_SERVER_URL, storeFetch) : null,
     extras: PROFILE_SERVER_URL ? createExtrasServer(PROFILE_SERVER_URL, storeFetch) : null,
+    sceneFiles: createSceneFiles(join(app.getPath('userData'), 'cenas')),
     now: Date.now,
-    buildProfile: () => buildProfilePayload(db, Date.now()),
+    buildProfile: () => buildProfilePayload(db, Date.now(), profileImageVersion),
     buildPage: () => buildFriendPage(db, Date.now(), profileThumb, linkedStores(store), profileImageVersion, themeCode(readAppearance(db))),
     lookKey: () => profileLookKey(db, (kind) => mediaStamp(join(app.getPath('userData'), 'perfil'), kind)),
     readImage: profileImage,

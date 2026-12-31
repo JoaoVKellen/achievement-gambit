@@ -8,15 +8,18 @@
  */
 import { GENRE_NAMES } from './api'
 import type {
-  AchievementView, BannerView, GameCard, GenreKey, MediaKind, Origin, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry, LifeMark
+  AchievementView, BannerView, GameCard, GenreKey, MediaKind, Origin, PageMediaKind, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry, LifeMark
 } from './api'
 import { parseProfileCustom, type ProfileCustom } from './profileCustom'
-import { BANNER_PRESETS, EMBLEMS, isTag } from './profileLook'
+import { isImageVersion } from './imageType'
+import { BANNER_PRESETS, EMBLEMS, MAX_MEDIA_BYTES, MAX_PLATE_BYTES, isTag } from './profileLook'
 
+export { isImageVersion }
+/** As que aparecem na página do perfil. */
+export const PAGE_MEDIA: readonly PageMediaKind[] = ['banner', 'avatar', 'fundo']
 /** Imagens do perfil que se podem guardar inteiras no servidor (/v1/imagem). */
-export const PAGE_IMAGES: readonly MediaKind[] = ['banner', 'avatar', 'fundo']
-/** versão de uma imagem: os primeiros 32 caracteres do sha256 dos bytes */
-export const isImageVersion = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)
+export const PAGE_IMAGES: readonly MediaKind[] = [...PAGE_MEDIA, 'placa', 'faixa']
+export const maxImageBytes = (kind: MediaKind): number => (kind === 'placa' || kind === 'faixa' ? MAX_PLATE_BYTES : MAX_MEDIA_BYTES)
 
 /** OUROX, dez ou onze grupos e, se houver, os algarismos das opções; quais existem só a app de quem vê o sabe (applyThemeCode) */
 const THEME_CODE = /^OUROX(?:-[A-Z0-9]{2,3}){10,11}(?:-\d{2,5})?$/

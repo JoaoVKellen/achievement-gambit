@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { MAX_MEDIA_BYTES } from '../shared/profileLook'
+import { PAGE_IMAGES, maxImageBytes } from '../shared/friendPage'
 import type { MediaKind } from '../shared/api'
 import { IMAGE_EXTS, sniffImage } from '../shared/imageType'
 
@@ -13,21 +14,21 @@ function existing(dir: string, name: string): string[] {
   return readdirSync(dir).filter((f) => IMAGE_EXTS.some((ext) => f === `${name}.${ext}`))
 }
 
-/** Guarda a imagem/GIF do banner, do avatar ou do fundo do perfil na pasta da app (substitui a anterior). null apaga. */
+/** Guarda uma imagem ou GIF do perfil na pasta da app (substitui a anterior). null apaga. */
 export function saveMedia(dir: string, kind: MediaKind, base64: string | null): void {
-  if (kind !== 'banner' && kind !== 'avatar' && kind !== 'fundo') throw new MediaError('Tipo inválido')
-  saveImage(dir, kind, base64)
+  if (!PAGE_IMAGES.includes(kind)) throw new MediaError('Tipo inválido')
+  saveImage(dir, kind, base64, maxImageBytes(kind))
 }
 
 /** Guarda uma imagem com um nome fixo (substitui a anterior, com qualquer extensão). null apaga. */
-export function saveImage(dir: string, name: string, base64: string | null): void {
+export function saveImage(dir: string, name: string, base64: string | null, max = MAX_MEDIA_BYTES): void {
   let bytes: Buffer | null = null
   let ext = ''
   if (base64 !== null) {
     if (typeof base64 !== 'string') throw new MediaError('Ficheiro inválido')
     bytes = Buffer.from(base64, 'base64')
     if (bytes.length === 0) throw new MediaError('Ficheiro vazio')
-    if (bytes.length > MAX_MEDIA_BYTES) throw new MediaError('Ficheiro maior do que 8 MB')
+    if (bytes.length > max) throw new MediaError(`Ficheiro maior do que ${String(max / 1024 / 1024).replace('.', ',')} MB`)
     const type = sniffImage(bytes)
     if (!type) throw new MediaError('Só PNG, JPG, WebP ou GIF')
     ext = type.ext

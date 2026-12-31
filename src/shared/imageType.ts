@@ -8,6 +8,9 @@ const TYPES: (ImageType & { test: (b: Uint8Array) => boolean })[] = [
   { ext: 'gif', mime: 'image/gif', test: (b) => b.length > 6 && (ascii(b, 0, 6) === 'GIF87a' || ascii(b, 0, 6) === 'GIF89a') },
   { ext: 'webp', mime: 'image/webp', test: (b) => b.length > 12 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 12) === 'WEBP' }
 ]
+/** versão de uma imagem: os primeiros 32 caracteres do sha256 dos bytes */
+export const isImageVersion = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)
+
 export const IMAGE_EXTS = TYPES.map((t) => t.ext)
 
 /** Não confia na extensão: só PNG, JPG, GIF e WebP. */

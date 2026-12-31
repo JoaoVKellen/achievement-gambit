@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import type { CodeError, SecretListItem } from '../../../shared/api'
+import type { SceneItem, SecretListItem } from '../../../shared/api'
 import {
-  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, PLATES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
+  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
   openingOf, sceneOf, secretKey, secretSet, tintOf, type ArtColors, type SceneGroup, type SetLook, type TintKey
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
@@ -10,21 +10,15 @@ import { forgetSecrets, fxSrc, outlineSrc, overSrc, sceneSrc, useSecret } from '
 import { api } from '../data'
 import { rad } from '../glass'
 import { Avatar } from '../look'
+import { PlateBlock } from '../placas/PlateBlock'
 import { playOpening } from '../openings'
 import { useTheme } from '../theme'
+import { CodeField } from './CodeField'
 import { IconLock } from './Icons'
-import { COSMETICS_CSS, NameText, Plate, colorVars, useArtColors, useBannerArt } from './Cosmetics'
+import { COSMETICS_CSS, NameText, colorVars, useArtColors, useBannerArt } from './Cosmetics'
 import { ProfileCard } from './ProfileCard'
 import { Block, Choices, selected, type EditorProps } from './ProfileEditor'
 import { EntranceFx, NAME_STYLE } from './ProfileHead'
-
-const CODE_ERROR: Record<CodeError, string> = {
-  invalido: 'Este código não existe. Vê se está bem escrito.',
-  gasto: 'Este código já foi usado por todas as pessoas a que se destinava.',
-  espera: 'Tentaste muitos códigos errados. Espera uma hora.',
-  'sem-sessao': 'Liga o Discord primeiro: o conjunto fica guardado no teu perfil.',
-  falhou: 'Não foi possível confirmar o código. Vê a ligação à internet.'
-}
 
 /** sem conjunto: tudo o que ele muda volta ao de origem */
 export const NO_SET: Partial<ProfileCustom> = { scene: NO_SCENE, tint: 'original', accent: DEFAULT_PROFILE_CUSTOM.accent, shape: 'circulo', nameFx: 'simples', outline: 'nenhuma' }
@@ -65,6 +59,17 @@ function useSecretSets(): { sets: SecretListItem[]; reload: () => void } {
   return { sets, reload: () => { forgetSecrets(); setN((x) => x + 1) } }
 }
 
+/** As cenas do cartão que já abri com código; as outras não se mostram em lado nenhum. */
+function useCardScenes(): SceneItem[] {
+  const [scenes, setScenes] = useState<SceneItem[]>([])
+  useEffect(() => {
+    let live = true
+    api().listCardScenes().then((x) => { if (live) setScenes(x) }).catch(() => undefined)
+    return () => { live = false }
+  }, [])
+  return scenes
+}
+
 function SecretSample({ item, custom, onPick }: { item: SecretListItem; custom: ProfileCustom; onPick: (colors: ArtColors, look: SetLook) => void }): JSX.Element {
   const info = useSecret(item.open ? secretKey(item.key) : NO_SCENE, null)
   const src = info?.art.mini ?? item.blur
@@ -75,37 +80,9 @@ function SecretSample({ item, custom, onPick }: { item: SecretListItem; custom: 
   )
 }
 
-function CodeField({ onOpen }: { onOpen: () => void }): JSX.Element {
-  const t = useTheme()
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
-  const submit = async (): Promise<void> => {
-    if (busy || !code.trim()) return
-    setBusy(true)
-    setNote(null)
-    const r = await api().useCode(code).catch(() => ({ ok: false as const, error: 'falhou' as const }))
-    setBusy(false)
-    if (!r.ok) { setNote({ ok: false, text: CODE_ERROR[r.error] }); return }
-    setCode('')
-    setNote({ ok: true, text: `Abriste ${r.name}. Já o podes escolher.` })
-    onOpen()
-  }
-  return (
-    <Block title="Tens um código?" hint="Abre um conjunto que não está à vista de todos. Fica no teu perfil, em todos os teus aparelhos.">
-      <form onSubmit={(e) => { e.preventDefault(); void submit() }} style={{ display: 'flex', gap: 8 }}>
-        <input type="text" aria-label="Código" value={code} maxLength={40} spellCheck={false} autoComplete="off" onChange={(e) => setCode(e.target.value.toUpperCase())}
-          style={{ flex: 1, minWidth: 0, height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14, letterSpacing: '0.06em' }} />
-        <button type="submit" disabled={busy || !code.trim()} style={{ height: 38, padding: '0 16px', borderRadius: rad(12), border: 0, background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: busy || !code.trim() ? 0.6 : 1 }}>{busy ? 'A ver…' : 'Abrir'}</button>
-      </form>
-      {note && <p role={note.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 12, color: note.ok ? t.green : t.warn }}>{note.text}</p>}
-    </Block>
-  )
-}
-
 /* ───────────── Arte: conjuntos, cor, foto, nome, moldura e placa ───────────── */
 
-export function ArtTab({ data, custom, onCustom }: EditorProps): JSX.Element {
+export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorProps): JSX.Element {
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const [group, setGroup] = useState<SceneGroup>(sceneOf(custom.scene)?.groups[0] ?? 'sombrio')
@@ -147,7 +124,10 @@ export function ArtTab({ data, custom, onCustom }: EditorProps): JSX.Element {
         )}
       </Block>
 
-      <CodeField onOpen={() => { setGroup('sombrio'); reload() }} />
+      <Block title="Tens um código?" hint="Abre coisas que não estão à vista de todos. Ficam no teu perfil, em todos os teus aparelhos.">
+        <CodeField onOpen={(r) => { if (!r.scene) setGroup('sombrio'); reload() }}
+          opened={(r) => (r.scene ? `Abriste ${r.name}. Está em Cartão, Cena do cartão.` : `Abriste ${r.name}. Já o podes escolher.`)} />
+      </Block>
 
       <Block title="Cor da arte" hint="Pinta o banner, a moldura e o cartão de uma só cor.">
         <div role="radiogroup" aria-label="Cor da arte" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -197,22 +177,7 @@ export function ArtTab({ data, custom, onCustom }: EditorProps): JSX.Element {
         </div>
       </Block>
 
-      <Block title="Na lista de amigos" hint="O fundo da tua linha na lista de Amigos deles.">
-        <div role="radiogroup" aria-label="Fundo na lista de amigos" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {PLATES.map((x) => {
-            const off = x.key === 'cena' && custom.scene === NO_SCENE
-            return (
-              <button key={x.key} type="button" role="radio" aria-checked={custom.plate === x.key} aria-label={x.name} disabled={off} onClick={() => set({ plate: x.key })}
-                style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, height: 46, padding: '0 10px', overflow: 'hidden', borderRadius: rad(12), ...selected(t, custom.plate === x.key), color: t.text, font: 'inherit', cursor: off ? 'not-allowed' : 'pointer', opacity: off ? 0.55 : 1 }}>
-                <Plate look={{ plate: x.key, scene: custom.scene, tint: custom.tint }} owner={null} />
-                <span style={{ position: 'relative', display: 'flex' }}><Avatar url={avatar} name={name} emblem={null} size={28} shape={custom.shape} /></span>
-                <span style={{ position: 'relative', fontSize: 13, fontWeight: 600 }}>{x.name}</span>
-                {off && <span style={{ position: 'relative', marginLeft: 'auto', fontSize: 11, color: t.sub }}>Escolhe um conjunto</span>}
-              </button>
-            )
-          })}
-        </div>
-      </Block>
+      <PlateBlock data={data} custom={custom} onCustom={onCustom} upload={upload} removeMedia={removeMedia} />
     </>
   )
 }
@@ -230,6 +195,7 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const art = useBannerArt(data.banner, custom)
   const { sets } = useSecretSets()
+  const scenes = useCardScenes()
   const [turn, setTurn] = useState(0)
   const [legacy, setLegacy] = useState<{ kind: Entrance; n: number }>({ kind: 'nenhuma', n: 0 })
   const [phrase, setPhrase] = useState(custom.cardPhrase)
@@ -260,6 +226,13 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
           onKeyDown={(e) => { if (e.key === 'Enter') savePhrase() }}
           style={{ height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
       </Block>
+
+      {(scenes.length > 0 || custom.cardScene !== 'nenhuma') && (
+        <Block title="Cena do cartão" hint="Passa uma vez quando o cartão abre e depois acalma.">
+          <Choices label="Cena do cartão" value={custom.cardScene} onPick={(cardScene) => { set({ cardScene }); setTurn((n) => n + 1) }}
+            options={[{ key: 'nenhuma', name: 'Nenhuma' }, ...CARD_SCENES.flatMap((s) => scenes.filter((x) => x.key === s.key).map((x) => ({ key: s.key, name: x.name })))]} />
+        </Block>
+      )}
 
       <Block title="Por cima do cartão" hint="Um desenho em pontos, encostado ao vidro. A cor da arte também o pinta.">
         <div role="radiogroup" aria-label="Por cima do cartão" style={grid(3)}>

@@ -3,11 +3,12 @@
  * do banner, nome a mostrar e ordem das secções. Guardado no PC (sync_state profile_custom).
  */
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
-import { EMBLEMS, type LookItem } from './profileLook'
+import { isImageVersion } from './imageType'
+import { BANNER_PRESETS, EMBLEMS, type LookItem } from './profileLook'
 import { isOpen, needText } from './profileTags'
 import {
-  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretSet,
-  type CardEntranceKey, type CardOverKey, type CardShineKey, type NameFxKey, type OpeningKey, type PlateKey, type ShapeKey, type TintKey
+  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretSet,
+  type CardEntranceKey, type CardOverKey, type CardSceneKey, type CardShineKey, type NameFxKey, type OpeningKey, type PlateKey, type ShapeKey, type TintKey
 } from './cosmetics'
 
 export interface AccentSwatch { key: string; name: string; text: string; button: string }
@@ -183,13 +184,15 @@ export interface ProfileCustom {
   cardShine: CardShineKey
   cardEntrance: CardEntranceKey
   cardPhrase: string
+  /** a cena que passa no cartão quando ele abre */
+  cardScene: CardSceneKey
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: [],
   header: 'classico', nameFont: 'atual', material: 'atual', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
   scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', plate: 'nenhuma',
-  cardFx: 'nenhum', cardOver: 'nenhum', cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: ''
+  cardFx: 'nenhum', cardOver: 'nenhum', cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma'
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -302,6 +305,7 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     plate: keyOr(PLATES, o.plate, d.plate),
     cardFx: keyOrSecret(CARD_FX, o.cardFx, d.cardFx),
     cardOver: keyOr(CARD_OVER, o.cardOver, d.cardOver),
+    cardScene: keyOr(CARD_SCENES, o.cardScene, d.cardScene),
     cardShine: keyOr(CARD_SHINES, o.cardShine, d.cardShine),
     cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
     cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE)
@@ -309,18 +313,33 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
 }
 
 /** O que se vê de uma pessoa na lista de amigos; segue com o perfil curto. */
-export type ShortLook = Pick<ProfileCustom, 'plate' | 'scene' | 'shape' | 'tint'>
+export interface ShortLook extends Pick<ProfileCustom, 'plate' | 'scene' | 'shape' | 'tint'> {
+  /** versão da imagem da linha (a que a pessoa pôs, ou a faixa do banner do perfil) */
+  plateImage?: string
+  /** "O teu banner" com um banner pré-definido: qual */
+  banner?: string
+}
 export const shortLook = ({ plate, scene, shape, tint }: ShortLook): ShortLook => ({ plate, scene, shape, tint })
+/** A imagem que a linha de alguém usa na lista de amigos; null se for desenhada pela app. */
+export const plateImageOf = ({ plate, scene }: Pick<ShortLook, 'plate' | 'scene'>): 'placa' | 'faixa' | null =>
+  plate === 'minha' ? 'placa' : plate === 'cena' && scene === NO_SCENE ? 'faixa' : null
 /** O que veio de outra pessoa; null se a versão dela ainda não o mandava. */
-export const cleanLook = (v: unknown): ShortLook | null =>
-  v && typeof v === 'object' && !Array.isArray(v) ? shortLook(parseProfileCustom(JSON.stringify(v))) : null
+export function cleanLook(v: unknown): ShortLook | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const { plateImage, banner } = v as Record<string, unknown>
+  return {
+    ...shortLook(parseProfileCustom(JSON.stringify(v))),
+    ...(isImageVersion(plateImage) ? { plateImage } : {}),
+    ...(BANNER_PRESETS.some((b) => b.key === banner) ? { banner: banner as string } : {})
+  }
+}
 
 /** Os conjuntos com código que esta personalização usa. */
 export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'cardFx'>): string[] =>
   [...new Set([c.scene, c.outline, c.cardFx].flatMap((k) => secretSet(k) ?? []))]
 
-/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. `sets`: conjuntos abertos com código. */
-export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = [], sets: readonly string[] = []): ProfileCustom {
+/** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. `sets` e `scenes`: conjuntos e cenas do cartão abertos com código. */
+export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = [], sets: readonly string[] = [], scenes: readonly string[] = []): ProfileCustom {
   if (!c || typeof c !== 'object') throw new Error('Personalização inválida')
   const o = c as Record<string, unknown>
   if (!isAccent(o.accent)) throw new Error('Cor inválida')
@@ -338,6 +357,7 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   const hidden = Array.isArray(o.hidden) ? o.hidden : []
   const out = parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
   if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este conjunto só abre com um código')
+  if (out.cardScene !== 'nenhuma' && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
   return out
 }
 

@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { Fetch } from '../accounts/types'
 import type { FriendProfile, MediaKind } from '../../shared/api'
-import { cleanFriendPage, isImageVersion, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
+import { cleanFriendPage, isImageVersion, maxImageBytes, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
 import { cleanLook } from '../../shared/profileCustom'
-import { MAX_MEDIA_BYTES } from '../../shared/profileLook'
 
 /** O que se envia para o servidor; o nome e o avatar do Discord junta-os o servidor. */
 export type ProfilePayload = Omit<FriendProfile, 'discordId' | 'discordName' | 'discordAvatarUrl' | 'updatedAt' | 'pageAt'>
@@ -140,7 +139,7 @@ export function createProfileServer(baseUrl: string, http: ProfileFetch): Profil
         if (!r.ok || !r.arrayBuffer) return null
         const bytes = new Uint8Array(await r.arrayBuffer())
         // o dono pode já ter outra: só serve a que esta página pede
-        return bytes.length <= MAX_MEDIA_BYTES && imageVersion(bytes) === version ? bytes : null
+        return bytes.length <= maxImageBytes(kind) && imageVersion(bytes) === version ? bytes : null
       } catch {
         return null
       }

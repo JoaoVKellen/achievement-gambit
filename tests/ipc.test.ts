@@ -285,6 +285,32 @@ describe('perfil v2', () => {
     expect(pf.custom.background).toBe('jogo')
   })
 
+  it('imagem da lista de amigos: carregar escolhe-a, apagar volta a Nenhuma, e não passa de 1,5 MB', async () => {
+    const { mkdtempSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    h = createHandlers({ ...deps, mediaDir: join(mkdtempSync(join(tmpdir(), 'ag-')), 'perfil') })
+    const gif = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'binary').toString('base64')
+    await h.setProfileMedia('placa', { base64: gif })
+    let p = await h.getProfile()
+    expect(p.plateUrl).toMatch(/^data:image\/gif/)
+    expect(p.custom.plate).toBe('minha')
+    // quem entretanto escolheu outro banner fica com ele
+    await h.setProfileCustom({ ...p.custom, plate: 'aurora' })
+    await h.setProfileMedia('placa', null)
+    p = await h.getProfile()
+    expect([p.plateUrl, p.custom.plate]).toEqual([null, 'aurora'])
+    await h.setProfileMedia('placa', { base64: gif })
+    await h.setProfileMedia('placa', null)
+    expect((await h.getProfile()).custom.plate).toBe('nenhuma')
+    const grande = Buffer.concat([Buffer.from(gif, 'base64'), Buffer.alloc(1.5 * 1024 * 1024)]).toString('base64')
+    await expect(h.setProfileMedia('placa', { base64: grande })).rejects.toThrow('Ficheiro maior do que 1,5 MB')
+    // a faixa do banner não muda a escolha
+    await h.setProfileMedia('faixa', { base64: gif })
+    p = await h.getProfile()
+    expect([p.hasStrip, p.custom.plate]).toEqual([true, 'nenhuma'])
+  })
+
   it('perfil à medida: guarda a cor, o nome a mostrar e as secções; molduras abrem com o nível', async () => {
     const base = (await h.getProfile()).custom
     expect(base.accent).toBe('jogo')

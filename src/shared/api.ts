@@ -7,7 +7,7 @@ import type { AppStyle, ConsoleKey, MyTheme } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
-import type { SecretArtKind, SecretSet } from './cosmetics'
+import type { ScenePart, SecretArtKind, SecretSet } from './cosmetics'
 import type { ShortLook } from './profileCustom'
 import type { ReactionKind } from './reactions'
 import type { FriendPage } from './friendPage'
@@ -54,7 +54,9 @@ export interface Appearance {
 /** Banner do perfil: imagem pré-definida ou ficheiro do utilizador (imagem ou GIF). */
 export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: string }
 /** fundo: imagem ou GIF por trás da página do perfil */
-export type MediaKind = 'banner' | 'avatar' | 'fundo'
+export type PageMediaKind = 'banner' | 'avatar' | 'fundo'
+/** placa: a imagem própria da linha na lista de amigos; faixa: o banner do perfil cortado para essa linha */
+export type MediaKind = PageMediaKind | 'placa' | 'faixa'
 export type SteamStatus = 'ok' | 'offline' | 'perfil-privado' | 'chave' | 'erro' | 'sem-chave' | 'sem-conta'
 
 export interface AchievementView {
@@ -293,6 +295,10 @@ export interface ProfileView {
   custom: ProfileCustom
   /** imagem ou GIF do fundo da página do perfil */
   backgroundUrl: string | null
+  /** imagem ou GIF próprio para a linha na lista de amigos (960 × 120 px) */
+  plateUrl: string | null
+  /** já há uma faixa do banner cortada para a lista de amigos */
+  hasStrip: boolean
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
@@ -1346,6 +1352,8 @@ export interface OuroxApi {
   getFriendProfile(friendId: string): Promise<FriendProfile | null>
   /** o perfil inteiro de um amigo (personalização e secções); null se não tiver o Ourox ou não partilhar. Falha se o servidor não responder */
   getFriendPage(friendId: string): Promise<FriendPage | null>
+  /** a imagem que um amigo usa na linha dele (data: URL); null se não usar nenhuma ou ainda não tiver chegado */
+  getFriendPlate(friendId: string): Promise<string | null>
   setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
   setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
@@ -1393,6 +1401,10 @@ export interface OuroxApi {
   /** um conjunto com código; owner = id do amigo cujo perfil se está a ver, null = meu */
   getSecretSet(key: string, owner: string | null): Promise<SecretInfo | null>
   listSecretSets(): Promise<SecretListItem[]>
+  /** as cenas do cartão que já abri com código */
+  listCardScenes(): Promise<SceneItem[]>
+  /** os ficheiros de uma cena: minha (owner null) ou do amigo cujo cartão se vê */
+  getCardScene(key: string, owner: string | null): Promise<SceneFiles | null>
   useCode(code: string): Promise<CodeResult>
   sendReaction(friendId: string, kind: ReactionKind): Promise<ReactionResult>
   /** as reações só vêm uma vez */
@@ -1549,8 +1561,12 @@ export type FriendLook = ShortLook
 export interface SecretInfo { set: SecretSet; art: Partial<Record<SecretArtKind, string>> }
 /** Na lista do editor: os que ainda não abri só têm o nome e uma amostra desfocada. */
 export interface SecretListItem { key: string; name: string; blur: string | null; open: boolean }
+/** uma cena do cartão que já se abriu com código, e os ficheiros dela */
+export interface SceneItem { key: string; name: string }
+export type SceneFiles = Partial<Record<ScenePart, Uint8Array<ArrayBuffer>>>
 export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
-export type CodeResult = { ok: true; key: string; name: string } | { ok: false; error: CodeError }
+/** `scene`: o código abriu uma cena do cartão, e não um conjunto */
+export type CodeResult = { ok: true; key: string; name: string; scene?: true } | { ok: false; error: CodeError }
 
 export { REACTION_KINDS as REACTIONS, type ReactionKind } from './reactions'
 /** Uma reação que um amigo mandou no meu cartão. */
@@ -1734,6 +1750,7 @@ export const INVOKE_METHODS = [
   'sendDiscordMessage',
   'getFriendProfile',
   'getFriendPage',
+  'getFriendPlate',
   'refreshFriends',
   'setDiscordSettings',
   'setChosenPlatform',
@@ -1765,6 +1782,8 @@ export const INVOKE_METHODS = [
   'setProfileCustom',
   'getSecretSet',
   'listSecretSets',
+  'listCardScenes',
+  'getCardScene',
   'useCode',
   'sendReaction',
   'getPulse',

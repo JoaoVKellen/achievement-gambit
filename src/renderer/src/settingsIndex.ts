@@ -47,6 +47,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'geral', title: 'Guardar cópias dos saves', words: 'progresso gravação jogo salvar repor backup segurança ligar desligar' },
   { tab: 'geral', title: 'Pasta das cópias', words: 'saves disco externo backup', at: 'Guardar cópias dos saves' },
   { tab: 'geral', title: 'Espaço para as cópias', words: 'saves gb disco limite', at: 'Guardar cópias dos saves' },
+  { tab: 'geral', title: 'Usar um código', words: 'desbloquear segredo abrir cena cartão conjunto perfil' },
   { tab: 'geral', title: 'Registo da app', words: 'log erros problema ajuda' },
   { tab: 'geral', title: 'Procurar atualizações', words: 'versão nova atualizar update' },
 
