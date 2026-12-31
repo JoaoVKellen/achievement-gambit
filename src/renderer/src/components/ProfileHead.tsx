@@ -6,14 +6,15 @@ import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EMBLEMS, recentMedals } from '../../../shared/profileLook'
 import {
-  STICKER_EDGE, type CardMaterial, type Entrance, type HeaderLayout, type NameFont, type ProfileCustom, type Sticker
+  STICKER_EDGE, type CardMaterial, type Entrance, type HeaderLayout, type NameFont, type ProfileCustom, type Sticker,
+  artFrameOf
 } from '../../../shared/profileCustom'
 import { fmtNum } from '../format'
 import { pane, rad } from '../glass'
 import { Avatar, Tag, TitleText, emblemName, emblemSrc, medalSrc } from '../look'
 import { ThemeContext, themes, useTheme, type Theme } from '../theme'
 import { ProgressBar } from './ProgressBar'
-import { FrameRing } from './ProfileEffects'
+import { PhotoFrame, photoShape } from './ArtFrame'
 import { frameLook } from './ProfileEditor'
 import { COSMETICS_CSS, NameText, Outlined, colorVars, followMouse, useArtColors } from './Cosmetics'
 import { openingOf } from '../../../shared/cosmetics'
@@ -235,9 +236,9 @@ function HeadText({ custom: c, name, title, titleEffect, level, xpIntoLevel, xpF
   return (
     <div className="pf-id">
       <div style={{ position: 'relative', padding: '0 22px 16px', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-        <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: c.header === 'classico' ? -44 : 0, width: 102, height: 102, flex: '0 0 102px', padding: 3, boxSizing: 'border-box', ...frameGlow(c.shape, frame.glow) }}>
-          <FrameRing frame={c.frame} look={frame} size={102} shape={c.shape} />
-          <div style={{ position: 'relative' }}><Avatar url={avatarUrl} name={name} emblem={emblem} size={96} shape={c.shape} /></div>
+        <div data-testid="avatar-frame" data-frame={c.frame} style={{ position: 'relative', marginTop: c.header === 'classico' ? -44 : 0, width: 102, height: 102, flex: '0 0 102px', padding: 3, boxSizing: 'border-box', ...(artFrameOf(c.frame) ? { marginLeft: 8, marginRight: 10 } : {}), ...frameGlow(photoShape(c), frame.glow) }}>
+          <PhotoFrame frame={c.frame} look={frame} size={102} shape={photoShape(c)} />
+          <div style={{ position: 'relative' }}><Avatar url={avatarUrl} name={name} emblem={emblem} size={96} shape={photoShape(c)} /></div>
         </div>
         <div style={{ flex: `1 1 ${c.header === 'dividido' ? 220 : 320}px`, minWidth: 0, paddingTop: c.header === 'classico' ? 12 : 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {/* nome, título e nível na mesma linha de texto */}

@@ -207,6 +207,23 @@ describe('notícias da Steam', () => {
   })
 })
 
+describe('capturePart (retrato do cartão)', () => {
+  it('fotografa a parte pedida e recusa medidas que não fazem sentido', async () => {
+    const asked: unknown[] = []
+    h = createHandlers({ ...deps, capture: async (a) => { asked.push(a); return new Uint8Array([7]) } })
+    const area = { x: 10, y: 20, width: 320, height: 470 }
+    expect(await h.capturePart(area)).toEqual(new Uint8Array([7]))
+    for (const bad of [null, {}, { ...area, width: 0 }, { ...area, x: -1 }, { ...area, y: 1.5 }, { ...area, height: 99_999 }, { ...area, width: '320' }]) {
+      expect(await h.capturePart(bad as never)).toBeNull()
+    }
+    expect(asked).toEqual([area])
+  })
+
+  it('sem janela não há fotografia', async () => {
+    expect(await h.capturePart({ x: 0, y: 0, width: 10, height: 10 })).toBeNull()
+  })
+})
+
 describe('perfil v2', () => {
   it('títulos de nível ficam disponíveis com o nível; título livre até 24 caracteres', async () => {
     await h.setTitle('Novato')

@@ -1135,6 +1135,13 @@ if (!data) {
           http: storeFetch,
           readImage,
           artPixels,
+          capture: async (a) => {
+            const page = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null
+            if (!page) return null
+            const zoom = page.getZoomFactor()
+            const shot = await page.capturePage({ x: Math.round(a.x * zoom), y: Math.round(a.y * zoom), width: Math.round(a.width * zoom), height: Math.round(a.height * zoom) })
+            return shot.isEmpty() ? null : shot.toPNG()
+          },
           openLogin: (provider, frame) => openLoginWindow(provider, mainWindow ?? undefined, frame),
           loginPad,
           steamFamilyLogin: () => openLoginWindow(steamFamilyLogin, mainWindow ?? undefined),

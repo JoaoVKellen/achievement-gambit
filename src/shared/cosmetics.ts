@@ -182,16 +182,6 @@ export const CARD_FX: (Choice & { rises?: boolean; dark?: boolean })[] = [
   { key: 'gelado', name: 'Gelados' }
 ]
 
-/** Desenho em pontos por cima do cartão inteiro, como se estivesse encostado ao vidro. */
-export type CardOverKey = 'nenhum' | 'maos' | 'eclipse' | 'serpente' | 'gato'
-export const CARD_OVER: Choice<CardOverKey>[] = [
-  { key: 'nenhum', name: 'Nenhum' },
-  { key: 'maos', name: 'Mãos no vidro' },
-  { key: 'eclipse', name: 'Eclipse e corvos' },
-  { key: 'serpente', name: 'Serpente de ossos' },
-  { key: 'gato', name: 'Gato no vidro' }
-]
-
 export type CardShineKey = 'nenhum' | 'luz' | 'holo' | 'metal'
 export const CARD_SHINES: Choice<CardShineKey>[] = [
   { key: 'nenhum', name: 'Nenhum' },
@@ -212,13 +202,40 @@ export const MAX_CARD_PHRASE = 60
 
 /** os ficheiros de uma cena do cartão, que vêm do servidor */
 export type ScenePart = 'video' | 'canto'
-export type CardSceneKey = 'nenhuma' | 'tempestade' | 'pesca'
-/** Cenas que passam no cartão quando ele abre. Estas só abrem com código; o nome delas vem do servidor. */
-export const CARD_SCENES: { key: CardSceneKey; parts: ScenePart[] }[] = [
-  { key: 'nenhuma', parts: [] },
-  { key: 'tempestade', parts: ['video'] },
-  { key: 'pesca', parts: ['video', 'canto'] }
+export type CardSceneKey = 'nenhuma' | 'buraco' | 'eclipse' | 'selo' | 'abismo' | 'dragao' | 'asas' | 'cofre' | 'vapor' | 'tinta' | 'tempestade' | 'pesca'
+interface CardSceneInfo extends Choice<CardSceneKey> {
+  /** só abre com um código: os ficheiros e o nome vêm do servidor */
+  code?: ScenePart[]
+}
+/** Efeitos do cartão: uma cena que passa quando ele abre e depois acalma. */
+export const CARD_SCENES: CardSceneInfo[] = [
+  { key: 'nenhuma', name: 'Nenhum' },
+  { key: 'buraco', name: 'Singularidade' },
+  { key: 'eclipse', name: 'Totalidade' },
+  { key: 'selo', name: 'Invocação' },
+  { key: 'abismo', name: 'Abismo' },
+  { key: 'dragao', name: 'Sopro de dragão' },
+  { key: 'asas', name: 'Asas' },
+  { key: 'cofre', name: 'Cofre lendário' },
+  { key: 'vapor', name: 'Vidro embaciado' },
+  { key: 'tinta', name: 'Corte' },
+  { key: 'tempestade', name: 'Tempestade', code: ['video'] },
+  { key: 'pesca', name: 'Dia de pesca', code: ['video', 'canto'] }
 ]
+export const needsCode = (scene: CardSceneKey): boolean => CARD_SCENES.some((s) => s.key === scene && s.code)
+
+/** Molduras desenhadas que mexem: na foto (moldura "arte-<chave>") e à volta do cartão. */
+export type ArtFrameKey = 'chifres' | 'dragao' | 'tentaculos' | 'chamas' | 'gelo' | 'ramos'
+export const ART_FRAMES: Choice<ArtFrameKey>[] = [
+  { key: 'chifres', name: 'Chifres de ouro' },
+  { key: 'dragao', name: 'Dragão enrolado' },
+  { key: 'tentaculos', name: 'Tentáculos' },
+  { key: 'chamas', name: 'Chamas' },
+  { key: 'gelo', name: 'Gelo eterno' },
+  { key: 'ramos', name: 'Ramos' }
+]
+export type CardFrameKey = 'nenhuma' | ArtFrameKey
+export const CARD_FRAMES: Choice<CardFrameKey>[] = [{ key: 'nenhuma', name: 'Nenhuma' }, ...ART_FRAMES]
 
 export type OpeningKey =
   | 'trevas' | 'maos' | 'buraco' | 'portao' | 'invocacao' | 'morcegos' | 'gelo' | 'fogo' | 'corte' | 'televisao' | 'pixeis' | 'interferencia'

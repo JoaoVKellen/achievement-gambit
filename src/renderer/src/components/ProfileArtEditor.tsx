@@ -1,22 +1,24 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { SceneItem, SecretListItem } from '../../../shared/api'
 import {
-  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
+  CARD_ENTRANCES, CARD_FRAMES, CARD_FX, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
   openingOf, sceneOf, secretKey, secretSet, tintOf, type ArtColors, type SceneGroup, type SetLook, type TintKey
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
 import { DEFAULT_PROFILE_CUSTOM, ENTRANCES, type Entrance, type ProfileCustom } from '../../../shared/profileCustom'
-import { forgetSecrets, fxSrc, outlineSrc, overSrc, sceneSrc, useSecret } from '../cosmeticArt'
+import { cardArt, forgetSecrets, fxSrc, outlineSrc, sceneSrc, useSecret } from '../cosmeticArt'
 import { api } from '../data'
+import { frameRoom } from '../luz/molduras'
 import { rad } from '../glass'
 import { Avatar } from '../look'
 import { PlateBlock } from '../placas/PlateBlock'
 import { playOpening } from '../openings'
 import { useTheme } from '../theme'
+import { FrameSample } from './ArtFrame'
 import { CodeField } from './CodeField'
 import { IconLock } from './Icons'
 import { COSMETICS_CSS, NameText, colorVars, useArtColors, useBannerArt } from './Cosmetics'
-import { ProfileCard } from './ProfileCard'
+import { CARD_WIDTH, ProfileCard } from './ProfileCard'
 import { Block, Choices, selected, type EditorProps } from './ProfileEditor'
 import { EntranceFx, NAME_STYLE } from './ProfileHead'
 
@@ -126,7 +128,7 @@ export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorPr
 
       <Block title="Tens um código?" hint="Abre coisas que não estão à vista de todos. Ficam no teu perfil, em todos os teus aparelhos.">
         <CodeField onOpen={(r) => { if (!r.scene) setGroup('sombrio'); reload() }}
-          opened={(r) => (r.scene ? `Abriste ${r.name}. Está em Cartão, Cena do cartão.` : `Abriste ${r.name}. Já o podes escolher.`)} />
+          opened={(r) => (r.scene ? `Abriste ${r.name}. Está em Cartão, Efeitos do cartão.` : `Abriste ${r.name}. Já o podes escolher.`)} />
       </Block>
 
       <Block title="Cor da arte" hint="Pinta o banner, a moldura e o cartão de uma só cor.">
@@ -197,6 +199,8 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
   const { sets } = useSecretSets()
   const scenes = useCardScenes()
   const [turn, setTurn] = useState(0)
+  const card = useRef<HTMLDivElement>(null)
+  const room = custom.cardFrame === 'nenhuma' ? null : frameRoom(custom.cardFrame, CARD_WIDTH, 400)
   const [legacy, setLegacy] = useState<{ kind: Entrance; n: number }>({ kind: 'nenhuma', n: 0 })
   const [phrase, setPhrase] = useState(custom.cardPhrase)
   useEffect(() => setPhrase(custom.cardPhrase), [custom.cardPhrase])
@@ -206,6 +210,9 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
     name: data.name, avatarUrl, emblem, tags, titleEffect: data.titleEffect, xpIntoLevel: data.xpIntoLevel, xpForNext: data.xpForNext,
     banner: data.banner, backgroundUrl: null, custom, linked: [], page
   }
+  /** a cena só passa com o cartão à vista */
+  const show = (): void => card.current?.scrollIntoView?.({ block: 'nearest' })
+  const play = (cardScene: ProfileCustom['cardScene']): void => { set({ cardScene }); setTurn((n) => n + 1); show() }
   const open = (kind: Entrance, reverse = false): void => {
     if (openingOf(kind)) playOpening({ kind, banner: art, reverse })
     else setLegacy((p) => ({ kind, n: p.n + 1 }))
@@ -214,7 +221,8 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
     <>
       <style>{COSMETICS_CSS}</style>
       <Block title="O teu cartão" hint="É o que os amigos veem ao parar o rato no teu nome. Passa o rato por cima.">
-        <div style={{ zoom: 0.98, display: 'flex', justifyContent: 'center' }}>
+        {/* com moldura, encolhe até ela caber no painel */}
+        <div ref={card} style={{ zoom: room ? 0.7 : 0.98, display: 'flex', justifyContent: 'center', scrollMargin: 60, ...(room ? { padding: `${room.top}px 0 ${room.bottom}px` } : {}) }}>
           <ProfileCard key={turn} entering={turn > 0} statsKnown page={mine}
             who={{ name: data.name ?? 'Jogador', avatarUrl, status: 'Online', dot: 'online', hasOurox: true }}
             profile={{ level: data.level, title: data.title, titleEffect: data.titleEffect, discordAvatarUrl: null, stats: { games: data.stats.games, hours: data.stats.hoursPlayed, achievements: data.stats.achievements, legendary: data.stats.legendary } }} />
@@ -227,20 +235,21 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
           style={{ height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
       </Block>
 
-      {(scenes.length > 0 || custom.cardScene !== 'nenhuma') && (
-        <Block title="Cena do cartão" hint="Passa uma vez quando o cartão abre e depois acalma.">
-          <Choices label="Cena do cartão" value={custom.cardScene} onPick={(cardScene) => { set({ cardScene }); setTurn((n) => n + 1) }}
-            options={[{ key: 'nenhuma', name: 'Nenhuma' }, ...CARD_SCENES.flatMap((s) => scenes.filter((x) => x.key === s.key).map((x) => ({ key: s.key, name: x.name })))]} />
-        </Block>
-      )}
+      <Block title="Efeitos do cartão" hint="Passa uma vez quando o cartão abre e depois acalma. Carrega outra vez para repetir.">
+        <div role="radiogroup" aria-label="Efeitos do cartão" style={grid(3)}>
+          {CARD_SCENES.filter((s) => !s.code || s.key === custom.cardScene || scenes.some((x) => x.key === s.key)).map((s) => (
+            <Sample key={s.key} name={s.name} on={custom.cardScene === s.key} height={92} onClick={() => play(s.key)}>
+              {cardArt(`mini-${s.key}`) ? <img src={cardArt(`mini-${s.key}`)} alt="" loading="lazy" style={fill} /> : s.code && <span style={{ fontSize: 11, color: t.sub }}>Com código</span>}
+            </Sample>
+          ))}
+        </div>
+      </Block>
 
-      <Block title="Por cima do cartão" hint="Um desenho em pontos, encostado ao vidro. A cor da arte também o pinta.">
-        <div role="radiogroup" aria-label="Por cima do cartão" style={grid(3)}>
-          {CARD_OVER.map((o) => (
-            <Sample key={o.key} name={o.name} on={custom.cardOver === o.key} height={84} onClick={() => set({ cardOver: o.key })}>
-              {o.key !== 'nenhum' && <span style={{ position: 'absolute', inset: 0, background: '#17151B' }}>
-                {(o.key === 'maos' ? ['maos-cav', 'maos-esq', 'maos-dir'] : [o.key]).map((k) => <img key={k} src={overSrc(k)} alt="" loading="lazy" style={{ ...fill, position: 'absolute', inset: 0, objectPosition: 'center 75%' }} />)}
-              </span>}
+      <Block title="Moldura do cartão" hint="Mexe-se e sai um pouco para fora do cartão.">
+        <div role="radiogroup" aria-label="Moldura do cartão" style={grid(3)}>
+          {CARD_FRAMES.map((f) => (
+            <Sample key={f.key} name={f.name} on={custom.cardFrame === f.key} height={92} onClick={() => { set({ cardFrame: f.key }); show() }}>
+              {f.key !== 'nenhuma' && <FrameSample kind="cartao" frame={f.key} height={84} />}
             </Sample>
           ))}
         </div>

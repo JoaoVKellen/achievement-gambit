@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { FriendProfile, FriendStatus, FriendView, ReactionKind, ReactionResult } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { api } from '../data'
+import { frameRoom } from '../luz/molduras'
 import { ArtOwner } from './Cosmetics'
 import { CARD_WIDTH as WIDTH, ProfileCard } from './ProfileCard'
 
@@ -48,14 +49,18 @@ function CardFace({ friend, info, entering }: { friend: FriendView; info: CardIn
   )
 }
 
+const NO_ROOM = { x: 0, top: 0, bottom: 0 }
 /** Onde cabe: à direita do nome, à esquerda, ou por baixo (por cima, no fundo do ecrã). */
-export function placeCard(a: { left: number; right: number; top: number; bottom: number }, limit: number, height: number, view: { width: number; height: number }): { left: number; top: number } {
-  const clampY = (y: number): number => Math.max(GAP, Math.min(y, view.height - GAP - height))
-  if (a.right + GAP + WIDTH <= Math.min(limit, view.width) - GAP) return { left: a.right + GAP, top: clampY(a.top - GAP) }
-  if (a.left - GAP - WIDTH >= GAP) return { left: a.left - GAP - WIDTH, top: clampY(a.top - GAP) }
-  const left = Math.max(GAP, Math.min(a.left, view.width - GAP - WIDTH))
+export function placeCard(a: { left: number; right: number; top: number; bottom: number }, limit: number, height: number, view: { width: number; height: number }, room = NO_ROOM): { left: number; top: number } {
+  // com moldura, o que se arruma é o cartão com ela à volta
+  const wide = WIDTH + 2 * room.x, high = height + room.top + room.bottom
+  const at = (left: number, top: number): { left: number; top: number } => ({ left: left + room.x, top: top + room.top })
+  const clampY = (y: number): number => Math.max(GAP, Math.min(y, view.height - GAP - high))
+  if (a.right + GAP + wide <= Math.min(limit, view.width) - GAP) return at(a.right + GAP, clampY(a.top - GAP))
+  if (a.left - GAP - wide >= GAP) return at(a.left - GAP - wide, clampY(a.top - GAP))
+  const left = Math.max(GAP, Math.min(a.left, view.width - GAP - wide))
   const below = a.bottom + GAP / 2
-  return { left, top: below + height <= view.height - GAP ? below : Math.max(GAP, a.top - GAP / 2 - height) }
+  return at(left, below + high <= view.height - GAP ? below : Math.max(GAP, a.top - GAP / 2 - high))
 }
 
 /**
@@ -163,7 +168,10 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
     if (!open || !box.current || !open.anchor.isConnected) return
     const who = (open.anchor.querySelector('[data-friend-who]') ?? open.anchor).getBoundingClientRect()
     const actions = open.anchor.parentElement?.querySelector(':scope > [data-friend-actions]')
-    const next = placeCard(who, actions ? actions.getBoundingClientRect().left : window.innerWidth, box.current.offsetHeight, { width: window.innerWidth, height: window.innerHeight })
+    const frame = friend && seen.current.get(friend.id)?.page?.custom.cardFrame
+    const height = box.current.offsetHeight
+    const next = placeCard(who, actions ? actions.getBoundingClientRect().left : window.innerWidth, height, { width: window.innerWidth, height: window.innerHeight },
+      frame && frame !== 'nenhuma' ? frameRoom(frame, WIDTH, height) : NO_ROOM)
     if (next.left !== at?.left || next.top !== at?.top) setAt(next)
   })
 

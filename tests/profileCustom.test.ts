@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
+import { ART_FRAMES, CARD_SCENES } from '../src/shared/cosmetics'
 import {
-  ACCENT_SWATCHES, DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanLook, cleanOrder, parseProfileCustom, sectionLayout, shelfOrder, type SectionKey
+  ACCENT_SWATCHES, AVATAR_FRAMES, DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, PROFILE_SECTIONS, accentPalette, checkProfileCustom, cleanLook, cleanOrder, parseProfileCustom, sectionLayout, shelfOrder, type SectionKey
 } from '../src/shared/profileCustom'
 
 describe('perfil à medida', () => {
@@ -128,5 +129,33 @@ describe('cena do cartão', () => {
     expect(() => checkProfileCustom(c, 1)).toThrow('código')
     expect(() => checkProfileCustom(c, 1, [], [], ['tempestade'])).toThrow('código')
     expect(checkProfileCustom(c, 1, [], [], ['pesca']).cardScene).toBe('pesca')
+  })
+  it('as outras cenas são de todos, sem código', () => {
+    const open = CARD_SCENES.filter((x) => !x.code && x.key !== 'nenhuma').map((x) => x.key)
+    expect(open).toEqual(['buraco', 'eclipse', 'selo', 'abismo', 'dragao', 'asas', 'cofre', 'vapor', 'tinta'])
+    for (const cardScene of open) expect(checkProfileCustom({ ...DEFAULT_PROFILE_CUSTOM, cardScene }, 1).cardScene).toBe(cardScene)
+  })
+  it('quem tinha o eclipse por cima do cartão fica com a Totalidade; os outros desenhos saíram', () => {
+    const old = (o: object): string => parseProfileCustom(JSON.stringify(o)).cardScene
+    expect(old({ cardOver: 'eclipse' })).toBe('eclipse')
+    expect(old({ cardOver: 'eclipse', cardScene: 'tempestade' })).toBe('tempestade')
+    expect(old({ cardOver: 'eclipse', cardScene: 'nenhuma' })).toBe('nenhuma')
+    expect(old({ cardOver: 'gato' })).toBe('nenhuma')
+  })
+})
+
+describe('molduras que mexem', () => {
+  it('a da foto e a do cartão escolhem-se à parte e abrem no nível 1', () => {
+    const c = { ...DEFAULT_PROFILE_CUSTOM, frame: 'arte-dragao' as const, cardFrame: 'ramos' as const }
+    expect(checkProfileCustom(c, 1)).toMatchObject({ frame: 'arte-dragao', cardFrame: 'ramos' })
+    expect(ART_FRAMES.map((f) => f.key)).toEqual(['chifres', 'dragao', 'tentaculos', 'chamas', 'gelo', 'ramos'])
+    for (const f of ART_FRAMES) expect(AVATAR_FRAMES.some((x) => x.key === `arte-${f.key}` && x.level === 1 && !x.tag), f.key).toBe(true)
+  })
+  it('uma moldura do cartão desconhecida fica sem moldura', () => {
+    expect(parseProfileCustom('{}').cardFrame).toBe('nenhuma')
+    expect(parseProfileCustom(JSON.stringify({ cardFrame: '../x' })).cardFrame).toBe('nenhuma')
+  })
+  it('não há duas molduras da foto com o mesmo nome', () => {
+    expect(new Set(AVATAR_FRAMES.map((f) => f.name)).size).toBe(AVATAR_FRAMES.length)
   })
 })

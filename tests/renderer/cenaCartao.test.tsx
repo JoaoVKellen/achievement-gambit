@@ -8,6 +8,11 @@ import { CodeSection } from '../../src/renderer/src/components/CodeField'
 import { ProfileCard } from '../../src/renderer/src/components/ProfileCard'
 import { cover, shards } from '../../src/renderer/src/cartao/desenho'
 import { forgetScenes } from '../../src/renderer/src/cartao/ficheiros'
+import { ART_FRAMES, CARD_SCENES } from '../../src/shared/cosmetics'
+import { OPEN_SCENES } from '../../src/renderer/src/cartao/cenas'
+import { portraitArea } from '../../src/renderer/src/cartao/retrato'
+import { cardArt, frameArt } from '../../src/renderer/src/cosmeticArt'
+import { fitFrame } from '../../src/renderer/src/luz/molduras'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { installFakeApi, profile } from './fakeApi'
 
@@ -51,6 +56,75 @@ describe('cena no cartão', () => {
     render(card({ cardScene: 'pesca' }))
     await screen.findByTestId('cena-cartao')
     expect(api.getCardScene).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('cenas de todos', () => {
+  it('não pedem ficheiros ao servidor', () => {
+    const api = installFakeApi()
+    render(card({ cardScene: 'buraco' }, '222222222222'))
+    expect(screen.getByTestId('cena-cartao').dataset.scene).toBe('buraco')
+    expect(api.getCardScene).not.toHaveBeenCalled()
+  })
+
+  it('cada uma tem quem a desenhe e as imagens de que precisa', () => {
+    for (const { key, code } of CARD_SCENES) if (key !== 'nenhuma' && !code) {
+      expect(OPEN_SCENES[key], key).toBeTruthy()
+      for (const name of OPEN_SCENES[key]?.pictures ?? []) expect(cardArt(name), name).toBeTruthy()
+    }
+  })
+
+  it('a fotografia do cartão só se pede com ele todo à vista', () => {
+    const view = { width: 1000, height: 700 }
+    expect(portraitArea({ left: 100, top: 50, width: 320, height: 400 }, view)).toEqual({ x: 100, y: 50, width: 320, height: 400 })
+    expect(portraitArea({ left: 100, top: 400, width: 320, height: 400 }, view)).toBeNull()
+    expect(portraitArea({ left: -20, top: 50, width: 320, height: 400 }, view)).toBeNull()
+    expect(portraitArea({ left: 0, top: 0, width: 0, height: 0 }, view)).toBeNull()
+  })
+})
+
+describe('molduras que mexem', () => {
+  it('a do cartão e a da foto são independentes', () => {
+    installFakeApi()
+    render(card({ frame: 'arte-gelo', cardFrame: 'dragao', shape: 'escudo' }))
+    expect(screen.getByTestId('moldura-cartao').dataset.frame).toBe('dragao')
+    expect(screen.getByTestId('moldura-foto').dataset.frame).toBe('gelo')
+  })
+
+  it('sem escolher nada não há nenhuma', () => {
+    installFakeApi()
+    render(card({}))
+    expect(screen.queryByTestId('moldura-cartao')).toBeNull()
+    expect(screen.queryByTestId('moldura-foto')).toBeNull()
+  })
+
+  it('têm todas imagem', () => {
+    for (const { key } of ART_FRAMES) for (const kind of ['foto', 'cartao'] as const) expect(frameArt(kind, key), `${kind}-${key}`).toBeTruthy()
+  })
+
+  it('na foto a figura não estica, e no cartão o buraco dela começa e acaba com ele', () => {
+    // a mesma conta que o shader faz: de um ponto da tela para um ponto da figura
+    const altura = (f: ReturnType<typeof fitFrame>, y: number): number => {
+      const [top, hole, c] = f.uniforms.alto, [, a, , b] = f.uniforms.oco as number[]
+      const v = (y - top) / hole, l = b - a, out = hole / (l * (1 - c))
+      return v < 0 ? a + (y - top) / out : v > 1 ? b + (y - top - hole) / out : a + l * (v - (c * Math.sin(2 * Math.PI * v)) / (2 * Math.PI))
+    }
+    for (const { key } of ART_FRAMES) {
+      const photo = fitFrame(key, 100, 100, 'foto')
+      for (const y of [90, 300, 640, 900]) expect(altura(photo, y), key).toBeCloseTo(y - 84, 5)
+      const f = fitFrame(key, 320, 400), k = f.width / (f.uniforms.tela as number[])[0]
+      expect(altura(f, (3 - f.top) / k), key).toBeCloseTo((f.uniforms.oco as number[])[1], 3)
+      expect(altura(f, (397 - f.top) / k), key).toBeCloseTo((f.uniforms.oco as number[])[3], 3)
+    }
+  })
+
+  it('num cartão mais baixo os cantos ficam quase iguais e os lados é que encolhem', () => {
+    const same = fitFrame('dragao', 320, 320 * 1.55)
+    const short = fitFrame('dragao', 320, 330)
+    expect(short.width).toBeCloseTo(same.width, 1)
+    // o que fica por cima do cartão encolhe pouco, embora o cartão perca um terço da altura
+    expect(-short.top / -same.top).toBeGreaterThan(0.85)
+    expect(short.uniforms.alto[2]).toBeGreaterThan(0)
   })
 })
 
@@ -106,22 +180,32 @@ describe('escolher a cena no editor', () => {
     return panel
   }
 
-  it('sem nenhuma aberta, nada denuncia que existem', async () => {
+  const names = (panel: HTMLElement): (string | null)[] => within(within(panel).getByRole('radiogroup', { name: 'Efeitos do cartão' })).getAllByRole('radio').map((b) => b.getAttribute('aria-label'))
+
+  it('os efeitos de todos estão à vista, e nada denuncia os que abrem com código', async () => {
     const api = installFakeApi()
     render(<Profile />)
     const panel = await openCard()
     await waitFor(() => expect(api.listCardScenes).toHaveBeenCalled())
-    expect(within(panel).queryByRole('radiogroup', { name: 'Cena do cartão' })).toBeNull()
+    expect(names(panel)).toEqual(CARD_SCENES.filter((s) => !s.code).map((s) => s.name))
+    expect(names(panel)).toHaveLength(10)
   })
 
-  it('mostra só as que já se abriram', async () => {
+  it('os que se abriram com código juntam-se aos outros', async () => {
     const api = installFakeApi({ listCardScenes: vi.fn(async () => [{ key: 'pesca', name: 'Dia de pesca' }]) })
     render(<Profile />)
     const panel = await openCard()
-    const group = await within(panel).findByRole('radiogroup', { name: 'Cena do cartão' })
-    expect(within(group).getAllByRole('radio').map((b) => b.textContent)).toEqual(['Nenhuma', 'Dia de pesca'])
-    fireEvent.click(within(group).getByRole('radio', { name: 'Dia de pesca' }))
+    fireEvent.click(await within(panel).findByRole('radio', { name: 'Dia de pesca' }))
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ cardScene: 'pesca' })))
+    expect(names(panel)).not.toContain('Tempestade')
+  })
+
+  it('a moldura do cartão escolhe-se com um toque e aparece logo', async () => {
+    const api = installFakeApi()
+    render(<Profile />)
+    const panel = await openCard()
+    fireEvent.click(within(within(panel).getByRole('radiogroup', { name: 'Moldura do cartão' })).getByRole('radio', { name: 'Ramos' }))
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ cardFrame: 'ramos' })))
   })
 })
 
