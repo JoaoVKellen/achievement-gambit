@@ -4,7 +4,8 @@ import { secretSet } from '../../shared/cosmetics'
 import { api } from './data'
 
 /** Imagens da cosmética. Só o PC as usa: a app do telemóvel não importa este ficheiro. */
-const files = import.meta.glob('./assets/cosmetica/**/*.webp', { eager: true, import: 'default' }) as Record<string, string>
+// os desenhos por cima do cartão saíram; das mãos ainda se serve a abertura "Mãos no vidro"
+const files = import.meta.glob(['./assets/cosmetica/**/*.webp', '!./assets/cosmetica/sobre/{eclipse,gato,serpente}.webp', '!./assets/cosmetica/sobre/*-fundo.webp'], { eager: true, import: 'default' }) as Record<string, string>
 const file = (dir: string, name: string): string | undefined => files[`./assets/cosmetica/${dir}/${name}.webp`]
 
 export type SceneFile = 'a' | 'b' | 't'
@@ -15,6 +16,9 @@ export const outlineSrc = (key: string): string | undefined => file('moldura', k
 export const borderSrc = (key: string): string | undefined => file('borda', key)
 export const fxSrc = (key: string): string | undefined => file('efeito', key)
 export const overSrc = (key: string): string | undefined => file('sobre', key)
+/** imagens das cenas do cartão e das molduras que mexem */
+export const cardArt = (name: string): string | undefined => file('cartao', name)
+export const frameArt = (kind: 'foto' | 'cartao', key: string): string | undefined => file('viva', `${kind}-${key}`)
 export const openingSrc = (key: string): string | undefined => file('abertura', key)
 
 const KEEP_MS = 5 * 60_000

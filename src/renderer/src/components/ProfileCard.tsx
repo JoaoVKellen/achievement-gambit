@@ -3,17 +3,18 @@ import type { FriendProfile, ReactionKind } from '../../../shared/api'
 import { REACTIONS } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { NO_SCENE } from '../../../shared/cosmetics'
-import { DEFAULT_PROFILE_CUSTOM, accentPalette, type ProfileCustom } from '../../../shared/profileCustom'
+import { DEFAULT_PROFILE_CUSTOM, accentPalette, artFrameOf, type ProfileCustom } from '../../../shared/profileCustom'
 import { CARD_SCENE_CSS, CardScene } from '../cartao/CardScene'
 import { fxSrc, useSecret } from '../cosmeticArt'
 import { fmtNum } from '../format'
 import { rad } from '../glass'
 import { Avatar, Tag, TitleText } from '../look'
 import { ThemeContext, themes, useTheme, withAccent, type Theme } from '../theme'
-import { ArtOwner, COSMETICS_CSS, CardOver, CardRain, NameText, SceneArt, colorVars, followMouse, useArtColors, useBannerArt } from './Cosmetics'
+import { ArtOwner, COSMETICS_CSS, CardRain, NameText, SceneArt, colorVars, followMouse, useArtColors, useBannerArt } from './Cosmetics'
 import { calm } from './motion'
 import { BANNER_GRADIENTS, EDITOR_CSS, frameLook } from './ProfileEditor'
-import { BannerFx, FrameRing } from './ProfileEffects'
+import { CardFrame, PhotoFrame, photoShape } from './ArtFrame'
+import { BannerFx } from './ProfileEffects'
 import { NAME_STYLE, frameGlow } from './ProfileHead'
 
 export const CARD_WIDTH = 320
@@ -27,6 +28,8 @@ export const PROFILE_CARD_CSS = `
 .fc-side{position:relative;overflow:hidden;box-sizing:border-box;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .fc-side[aria-hidden=true]{visibility:hidden;transition:visibility 0s .3s}
 .fc-back{position:absolute;inset:0;transform:rotateY(180deg);overflow-y:auto}
+.fc-mold{position:absolute;inset:0;pointer-events:none;z-index:5;transform:translateZ(1px)}
+.fc-flip[data-back="1"]>.fc-mold{transform:translateZ(-1px)}
 .fc-shine{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.75;z-index:4}
 .fc-luz{background:radial-gradient(220px at calc(50% + var(--mx,0)*100%) calc(50% + var(--my,0)*100%),rgba(255,255,255,.42),transparent)}
 .fc-holo{mix-blend-mode:color-dodge;opacity:.26;background:repeating-linear-gradient(115deg,#ff5f8a55 0 28px,#ffd95f55 56px,#6bff9d55 84px,#5fd0ff55 112px,#b58aff55 140px,#ff5f8a55 168px) calc(var(--mx,0)*260px) calc(var(--my,0)*200px)/240% 240%}
@@ -73,7 +76,7 @@ export function burst(src: string | undefined, x: number, y: number, count = 18)
 
 /** O cartão mexe-se com o rato só para quem escolheu alguma coisa: os outros ficam como sempre. */
 export const isLively = (c: ProfileCustom): boolean =>
-  c.scene !== NO_SCENE || c.tint !== 'original' || c.cardFx !== 'nenhum' || c.cardOver !== 'nenhum' || c.cardShine !== 'nenhum' || c.cardEntrance !== 'simples'
+  c.scene !== NO_SCENE || c.tint !== 'original' || c.cardFx !== 'nenhum' || c.cardShine !== 'nenhum' || c.cardEntrance !== 'simples'
 
 export interface CardPerson {
   name: string
@@ -115,6 +118,9 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   const lively = isLively(c)
   const level = profile?.level ?? 0
   const frame = frameLook(c.frame, t, level)
+  const shape = photoShape(c)
+  // a moldura entra um pouco pelo cartão dentro
+  const edge = c.cardFrame === 'nenhuma' ? 16 : 26
   const name = page?.name ?? who.name
   const preset = page?.banner.kind === 'preset' ? BANNER_GRADIENTS[page.banner.key] : undefined
   const dot = who.dot === 'online' ? t.green : who.dot === 'idle' ? t.gold : who.dot === 'dnd' ? t.warn : t.sub
@@ -159,14 +165,13 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
                     {page && <BannerFx fx={c.bannerFx} />}
                   </div>
                 )}
-                <CardOver over={c.cardOver} tint={c.tint} />
                 <CardRain fx={c.cardFx} tint={c.tint} />
-                <div style={{ position: 'relative', zIndex: 3, padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ position: 'relative', zIndex: 3, padding: `0 ${edge}px ${edge === 16 ? 16 : 32}px`, display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginTop: who.hasOurox ? -34 : 16 }}>
                     <span ref={photo} onClick={lively ? spin : undefined} title={lively ? 'Toca na foto' : undefined}
-                      style={{ position: 'relative', display: 'block', width: 72, height: 72, flex: '0 0 72px', padding: 3, boxSizing: 'border-box', ...(c.shape === 'circulo' ? { background: t.surface } : {}), ...(page ? frameGlow(c.shape, frame.glow) : { borderRadius: '50%' }) }}>
-                      {page && <FrameRing frame={c.frame} look={frame} size={72} shape={c.shape} />}
-                      <span style={{ position: 'relative', display: 'block' }}><Avatar url={page?.avatarUrl ?? profile?.discordAvatarUrl ?? who.avatarUrl} name={name} emblem={page?.emblem ?? null} size={66} shape={c.shape} /></span>
+                      style={{ position: 'relative', display: 'block', width: 72, height: 72, flex: '0 0 72px', padding: 3, boxSizing: 'border-box', ...(artFrameOf(c.frame) ? { margin: '0 12px 12px 8px' } : {}), ...(shape === 'circulo' ? { background: t.surface } : {}), ...(page ? frameGlow(shape, frame.glow) : { borderRadius: '50%' }) }}>
+                      {page && <PhotoFrame frame={c.frame} look={frame} size={72} shape={shape} />}
+                      <span style={{ position: 'relative', display: 'block' }}><Avatar url={page?.avatarUrl ?? profile?.discordAvatarUrl ?? who.avatarUrl} name={name} emblem={page?.emblem ?? null} size={66} shape={shape} /></span>
                     </span>
                     {profile && <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 700, color: t.accentText }}>Nível {level}</span>}
                   </div>
@@ -205,7 +210,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
               </div>
               {hasBack && (
                 <div className="fc-side fc-back ag-scroll" data-testid="friend-card-back" aria-hidden={!back} style={side}>
-                  <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, minHeight: '100%', boxSizing: 'border-box' }}>
+                  <div style={{ padding: edge, display: 'flex', flexDirection: 'column', gap: 10, minHeight: '100%', boxSizing: 'border-box' }}>
                     <strong style={{ fontSize: 14 }}>A vitrine de {name}</strong>
                     {rarest && (
                       <BackRow icon={rarest.iconUrl} title={rarest.name} sub={`A mais rara${rarest.rarityPct !== null ? `, só ${rarest.rarityPct.toLocaleString('pt-PT', { maximumFractionDigits: 1 })}% a têm` : ''}`} />
@@ -217,6 +222,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
                   </div>
                 </div>
               )}
+              <CardFrame frame={c.cardFrame} />
             </div>
           </div>
         </div>

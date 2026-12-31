@@ -1,15 +1,20 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import type { CardSceneKey } from '../../../shared/cosmetics'
+import { needsCode, type CardSceneKey } from '../../../shared/cosmetics'
 import { ArtOwner } from '../components/Cosmetics'
 import { calm } from '../components/motion'
+import { cardArt } from '../cosmeticArt'
+import { OPEN_SCENES } from './cenas'
 import type { ScenePlayer, Stage } from './desenho'
 import { loadScene, type SceneUrls } from './ficheiros'
 import { pesca } from './pesca'
+import { portrait } from './retrato'
 import { tempestade } from './tempestade'
 
 /** altura que o cartão ganha em baixo, para o que lá fica não passar por trás dos números */
 const ROOM: Partial<Record<CardSceneKey, number>> = { pesca: 88 }
-const PLAYERS: Record<Exclude<CardSceneKey, 'nenhuma'>, (s: Stage) => ScenePlayer | null> = { tempestade, pesca }
+const CODE_PLAYERS: Partial<Record<CardSceneKey, (s: Stage) => ScenePlayer | null>> = { tempestade, pesca }
+/** as cenas de todos não pedem ficheiros ao servidor */
+const NO_FILES: SceneUrls = {}
 
 /** o cartão por baixo perde a cor enquanto a cena o cobre (--cena, de 0 a 1) */
 export const CARD_SCENE_CSS = `
@@ -17,17 +22,18 @@ export const CARD_SCENE_CSS = `
 .fc-side[data-cena="1"]>:not(.fc-cena){filter:saturate(calc(1 - .85*var(--cena,0))) brightness(calc(1 - .35*var(--cena,0)))}
 `
 
-/** A cena escolhida para o cartão: passa uma vez quando ele abre e depois fica um ciclo calmo. Sem os ficheiros, não há nada. */
+/** A cena escolhida para o cartão: passa uma vez quando ele abre e depois fica um ciclo calmo. Numa cena com código, sem os ficheiros não há nada. */
 export function CardScene({ scene }: { scene: CardSceneKey }): JSX.Element | null {
   const owner = useContext(ArtOwner)
   const [files, setFiles] = useState<SceneUrls | null>(null)
   useEffect(() => {
     let live = true
     setFiles(null)
-    if (scene !== 'nenhuma') void loadScene(scene, owner).then((x) => { if (live) setFiles(x) })
+    if (needsCode(scene)) void loadScene(scene, owner).then((x) => { if (live) setFiles(x) })
     return () => { live = false }
   }, [scene, owner])
-  return scene !== 'nenhuma' && files ? <SceneCanvas key={scene} scene={scene} files={files} /> : null
+  const ready = needsCode(scene) ? files : NO_FILES
+  return scene !== 'nenhuma' && ready ? <SceneCanvas key={scene} scene={scene} files={ready} /> : null
 }
 
 function SceneCanvas({ scene, files }: { scene: Exclude<CardSceneKey, 'nenhuma'>; files: SceneUrls }): JSX.Element {
@@ -37,7 +43,7 @@ function SceneCanvas({ scene, files }: { scene: Exclude<CardSceneKey, 'nenhuma'>
     const card = canvas?.parentElement
     const g = canvas?.getContext('2d')
     if (!canvas || !card || !g) return
-    return play(canvas, card, g, PLAYERS[scene], files)
+    return play(canvas, card, g, scene, files)
   }, [scene, files])
   return (
     <>
@@ -48,24 +54,49 @@ function SceneCanvas({ scene, files }: { scene: Exclude<CardSceneKey, 'nenhuma'>
 }
 
 /** Põe a cena a correr; devolve o que a para. */
-function play(canvas: HTMLCanvasElement, card: HTMLElement, g: CanvasRenderingContext2D, make: (s: Stage) => ScenePlayer | null, files: SceneUrls): () => void {
+function play(canvas: HTMLCanvasElement, card: HTMLElement, g: CanvasRenderingContext2D, scene: CardSceneKey, files: SceneUrls): () => void {
+  const open = OPEN_SCENES[scene]
+  const make = open?.play ?? CODE_PLAYERS[scene]
+  if (!make) return () => undefined
   const video = document.createElement('video')
   video.muted = true
   video.playsInline = true
   video.preload = 'auto'
-  video.src = files.video ?? ''
+  if (files.video) video.src = files.video
   const corner = files.canto ? new Image() : null
   if (corner) corner.src = files.canto as string
 
   const still = calm()
   let player: ScenePlayer | null = null
-  let stage: Stage = { W: 0, H: 0, quality: 1, video, corner }
+  let stage: Stage = { W: 0, H: 0, quality: 1, video, corner, pictures: {}, card: null }
   let t = 0
   let last = 0
   let slow = 16
   let raf = 0
   let stuck = false
+  let gone = false
+  /** conta as vezes que se tirou a fotografia: a que chega atrasada já não serve */
+  let take = 0
 
+  const cast = (): void => {
+    player?.end?.()
+    player = null
+    try { player = make(stage) } catch (e) { console.error(e) }
+  }
+  const photograph = async (): Promise<void> => {
+    const mine = ++take
+    player?.end?.()
+    player = null
+    g.clearRect(0, 0, canvas.width, canvas.height)
+    const card2 = await portrait(card, stage.W, stage.H)
+    if (gone || mine !== take) return
+    stage.card = card2
+    t = 0
+    cast()
+    if (still) settle()
+  }
+  /** com "reduzir movimento" mostra-se só o fim da cena, parado */
+  const settle = (): void => { if (player) { t = player.length + 1; paint(player) } }
   const measure = (): void => {
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     const W = Math.round(card.clientWidth * dpr), H = Math.round(card.clientHeight * dpr)
@@ -73,7 +104,9 @@ function play(canvas: HTMLCanvasElement, card: HTMLElement, g: CanvasRenderingCo
     canvas.width = W
     canvas.height = H
     stage = { ...stage, W, H }
-    player = make(stage)
+    // a cena dobra o próprio cartão: se ele ainda está a crescer, tira-se a fotografia outra vez e começa-se do princípio
+    if (open?.portrait && (!stage.card || t < 1.2)) { void photograph(); return }
+    cast()
   }
   /** enquanto há vídeo, é ele que manda no tempo: a imagem e os golpes nunca se separam */
   const clock = (p: ScenePlayer, now: number): number => {
@@ -96,7 +129,14 @@ function play(canvas: HTMLCanvasElement, card: HTMLElement, g: CanvasRenderingCo
     g.globalAlpha = 1
     g.globalCompositeOperation = 'source-over'
     g.clearRect(0, 0, stage.W, stage.H)
-    const cold = p.paint(g, t, stage)
+    let cold = 0
+    try { cold = p.paint(g, t, stage) } catch (e) {
+      // uma placa gráfica que não aguente a cena fica sem ela, em vez de tentar a cada imagem
+      console.error(e)
+      p.end?.()
+      player = null
+      g.clearRect(0, 0, stage.W, stage.H)
+    }
     // durante a cena fica por cima de tudo; depois passa para trás do texto e dos botões
     canvas.style.zIndex = t < p.length - 0.4 ? '6' : '2'
     if (cold > 0.004) { card.dataset.cena = '1'; card.style.setProperty('--cena', cold.toFixed(3)) } else delete card.dataset.cena
@@ -117,21 +157,26 @@ function play(canvas: HTMLCanvasElement, card: HTMLElement, g: CanvasRenderingCo
     }
   }
 
-  let gone = false
   const start = (): void => {
     if (gone || raf) return
     measure()
-    if (still) {
-      if (player) { t = player.length + 1; paint(player) }
-      return
-    }
+    if (still) { settle(); return }
     raf = requestAnimationFrame(tick)
   }
-  const ready = (): void => { void (corner?.decode().catch(() => undefined) ?? Promise.resolve()).then(start) }
-  if (video.readyState >= 2) ready()
+  const ready = (): void => {
+    const pictures = (open?.pictures ?? []).map((name) => {
+      const image = new Image()
+      image.src = cardArt(name) ?? ''
+      stage.pictures[name] = image
+      return image.decode()
+    })
+    // sem uma das imagens não há cena; sem o canto, a cena passa e fica só o fim
+    void Promise.all([corner?.decode().catch(() => undefined), ...pictures]).then(start, () => undefined)
+  }
+  if (!files.video || video.readyState >= 2) ready()
   else video.addEventListener('loadeddata', ready, { once: true })
   // o cartão cresce quando chegam os números
-  const size = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (raf || still) { measure(); if (still && player) paint(player) } }) : null
+  const size = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (raf || still) { measure(); if (still) settle() } }) : null
   size?.observe(card)
 
   return () => {
@@ -141,6 +186,7 @@ function play(canvas: HTMLCanvasElement, card: HTMLElement, g: CanvasRenderingCo
     video.removeEventListener('loadeddata', ready)
     video.pause()
     video.removeAttribute('src')
+    player?.end?.()
     delete card.dataset.cena
     card.style.removeProperty('--cena')
   }

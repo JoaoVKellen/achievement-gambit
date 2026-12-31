@@ -1411,6 +1411,8 @@ export interface OuroxApi {
   listCardScenes(): Promise<SceneItem[]>
   /** os ficheiros de uma cena: minha (owner null) ou do amigo cujo cartão se vê */
   getCardScene(key: string, owner: string | null): Promise<SceneFiles | null>
+  /** fotografia (PNG) de uma parte da janela, em píxeis da página; não sai deste PC */
+  capturePart(area: WindowArea): Promise<Uint8Array | null>
   useCode(code: string): Promise<CodeResult>
   sendReaction(friendId: string, kind: ReactionKind): Promise<ReactionResult>
   /** as reações só vêm uma vez */
@@ -1579,6 +1581,8 @@ export interface SecretInfo { set: SecretSet; art: Partial<Record<SecretArtKind,
 export interface SecretListItem { key: string; name: string; blur: string | null; open: boolean }
 /** uma cena do cartão que já se abriu com código, e os ficheiros dela */
 export interface SceneItem { key: string; name: string }
+/** uma parte da janela, em píxeis da página */
+export interface WindowArea { x: number; y: number; width: number; height: number }
 export type SceneFiles = Partial<Record<ScenePart, Uint8Array<ArrayBuffer>>>
 export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
 /** `scene`: o código abriu uma cena do cartão, e não um conjunto */
@@ -1800,6 +1804,7 @@ export const INVOKE_METHODS = [
   'listSecretSets',
   'listCardScenes',
   'getCardScene',
+  'capturePart',
   'useCode',
   'sendReaction',
   'getPulse',

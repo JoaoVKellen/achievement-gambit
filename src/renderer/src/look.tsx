@@ -55,7 +55,7 @@ export function Avatar({ url, name, emblem, size, shape = 'circulo' }: { url: st
         </span>
       )}
       {emblem && emblemSrc(emblem) && (
-        <img src={emblemSrc(emblem)} alt={`Emblema: ${emblemName(emblem)}`} style={{ position: 'absolute', right: -Math.round(badge / 5), bottom: -Math.round(badge / 5), width: badge, height: badge, borderRadius: Math.round(badge * 0.27), boxShadow: '0 6px 14px rgba(0,0,0,0.35)' }} />
+        <img src={emblemSrc(emblem)} alt={`Emblema: ${emblemName(emblem)}`} style={{ position: 'absolute', zIndex: 2, right: -Math.round(badge / 5), bottom: -Math.round(badge / 5), width: badge, height: badge, borderRadius: Math.round(badge * 0.27), boxShadow: '0 6px 14px rgba(0,0,0,0.35)' }} />
       )}
     </span>
   )

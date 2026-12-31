@@ -111,7 +111,8 @@ import {
   BP_THEMES,
   type BpTheme,
   type LoginFrame,
-  type LoginPad
+  type LoginPad,
+  type WindowArea
 } from '../shared/api'
 
 import { checkShowcase, cleanBio, profilePageView } from './profilePage'
@@ -206,6 +207,8 @@ export interface IpcDeps {
   http?: Fetch
   /** uma imagem da internet em data: (até 2 MB), ou null */
   readImage?: (url: string) => Promise<string | null>
+  /** fotografa uma parte da janela principal (PNG) */
+  capture?(area: WindowArea): Promise<Uint8Array | null>
   /** abre a janela de login oficial e devolve o código, ou null se fechada */
   openLogin?(provider: AccountProvider, frame?: LoginFrame): Promise<string | null>
   /** Big Picture: um toque do comando na página da loja aberta dentro da janela */
@@ -1450,6 +1453,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
     listSecretSets: async () => deps.discord?.secretSets() ?? [],
     listCardScenes: async () => deps.discord?.cardScenes() ?? [],
     getCardScene: async (key, owner) => deps.discord?.cardScene(key, typeof owner === 'string' ? owner : null) ?? null,
+    async capturePart(area) {
+      const { x, y, width, height } = (area ?? {}) as Partial<WindowArea>
+      const ok = [x, y, width, height].every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 10_000) && !!width && !!height
+      return ok ? deps.capture?.({ x, y, width, height } as WindowArea) ?? null : null
+    },
     async useCode(code) {
       const r = (await deps.discord?.useCode(code)) ?? { ok: false as const, error: 'sem-sessao' as const }
       if (r.ok) deps.onChanged?.()

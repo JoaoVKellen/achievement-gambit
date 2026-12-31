@@ -7,7 +7,10 @@ export const mix = (a: number, b: number, k: number): number => a + (b - a) * k
 /** 0 antes de a, 1 depois de b */
 export const ramp = (t: number, a: number, b: number): number => clamp((t - a) / (b - a))
 export const easeOut = (k: number): number => 1 - (1 - k) ** 3
+export const easeIn = (k: number): number => k ** 3
 export const smooth = (k: number): number => k * k * (3 - 2 * k)
+/** passa um pouco do sítio e volta */
+export const overshoot = (k: number): number => 1 + 2.9 * (k - 1) ** 3 + 1.9 * (k - 1) ** 2
 /** números ao acaso sempre iguais para a mesma semente */
 export const random = (seed: number) => (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
 export const many = <T>(n: number, seed: number, make: (r: () => number) => T): T[] => {
@@ -43,6 +46,43 @@ export function dot(g: G, x: number, y: number, r: number, color: string, alpha 
   g.globalAlpha = clamp(alpha)
   g.drawImage(glow(color), x - r, y - r, r * 2, r * 2)
   g.globalAlpha = 1
+}
+
+const cores = new Map<string, HTMLCanvasElement>()
+/** uma faísca: a cor enche-a até à beira e o meio é quase branco */
+export function spark(g: G, x: number, y: number, r: number, color: string, alpha = 1): void {
+  if (alpha <= 0 || r <= 0) return
+  let c = cores.get(color)
+  if (!c) {
+    const [white, w] = sheet(64, 64)
+    const halo = w.createRadialGradient(32, 32, 0, 32, 32, 32)
+    halo.addColorStop(0, '#fff')
+    halo.addColorStop(0.25, '#fffb')
+    halo.addColorStop(1, '#fff0')
+    w.fillStyle = halo
+    w.fillRect(0, 0, 64, 64)
+    const [canvas, h] = sheet(64, 64)
+    h.drawImage(white, 0, 0)
+    h.globalCompositeOperation = 'source-in'
+    h.fillStyle = color
+    h.fillRect(0, 0, 64, 64)
+    h.globalCompositeOperation = 'lighter'
+    h.globalAlpha = 0.7
+    h.drawImage(white, 20, 20, 24, 24)
+    cores.set(color, (c = canvas))
+  }
+  g.globalAlpha = clamp(alpha)
+  g.drawImage(c, x - r, y - r, r * 2, r * 2)
+  g.globalAlpha = 1
+}
+/** tudo de uma cor, por um instante */
+export function flash(g: G, W: number, H: number, color: string, alpha: number): void {
+  if (alpha <= 0) return
+  g.save()
+  g.globalAlpha = clamp(alpha)
+  g.fillStyle = color
+  g.fillRect(0, 0, W, H)
+  g.restore()
 }
 
 /** onda de choque: um anel esbatido, com um rasto de luz por dentro */
@@ -109,12 +149,18 @@ export interface Stage {
   quality: number
   video: HTMLVideoElement
   corner: HTMLImageElement | null
+  /** as imagens da cena, pelo nome */
+  pictures: Record<string, HTMLImageElement>
+  /** fotografia do cartão, para a luz a poder dobrar */
+  card: TexImageSource | null
 }
 /** Uma cena: a entrada, que dura `length` segundos, e depois um ciclo calmo. */
 export interface ScenePlayer {
   length: number
-  /** a que segundo da cena começa o vídeo */
+  /** a que segundo da cena começa o vídeo; Infinity se não tiver */
   videoAt: number
   /** desenha o instante t e devolve quanto o cartão por baixo perde a cor (0 a 1) */
   paint(g: G, t: number, stage: Stage): number
+  /** larga o que guardou */
+  end?(): void
 }

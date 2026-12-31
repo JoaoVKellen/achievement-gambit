@@ -2,6 +2,14 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.35.0
+
+- Os efeitos do cartão de perfil são novos: Singularidade, Totalidade, Invocação, Abismo, Sopro de dragão, Asas, Cofre lendário, Vidro embaciado e Corte. Passam uma vez quando o cartão abre, por cima dele, e depois acalmam. Estão em Editar perfil, em Cartão.
+- Seis molduras desenhadas à volta do cartão, todas a mexer: Chifres de ouro, Dragão enrolado, Tentáculos, Chamas, Gelo eterno e Ramos. Saem um pouco para fora dele e acompanham-lhe o tamanho.
+- As mesmas seis também existem para a foto, em Aspeto, Moldura da foto. As três antigas parecidas chamam-se agora Anel de gelo, Anel de fogo e Anel com chifres.
+- Os desenhos em pontos por cima do cartão saíram. Quem tinha o eclipse fica com a Totalidade.
+- No Big Picture também se escolhem o efeito e a moldura do cartão.
+
 ## 0.34.4
 
 - No Windows, as Definições têm um separador novo, Windows, onde ligas e desligas cada uma destas novidades.

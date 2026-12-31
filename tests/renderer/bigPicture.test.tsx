@@ -150,6 +150,8 @@ describe('Big Picture', () => {
     press('right')
     expect(screen.getByRole('button', { name: 'Moldura da foto: Metal do nível' })).toBeTruthy()
     press('right')
+    expect(screen.getByRole('button', { name: 'Moldura da foto: Chifres de ouro' })).toBeTruthy()
+    for (let i = 0; i < 3; i++) press('left')
     expect(screen.getByRole('button', { name: 'Moldura da foto: Nenhuma' })).toBeTruthy()
     // os ombros saltam de grupo
     press('nextTab')

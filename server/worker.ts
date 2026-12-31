@@ -26,7 +26,7 @@
 import { cleanFriendPage, FRIEND_PAGE_LIMITS, isImageVersion, maxImageBytes, PAGE_IMAGES } from '../src/shared/friendPage'
 import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
 import { routeDevices } from './devices'
-import { routeExtras, type PrivateFiles } from './extras'
+import { routeExtras, routeSceneKey, type PrivateFiles } from './extras'
 import { profileStorage, type ProfileStorage } from './profiles'
 import { cleanLook, type ShortLook } from '../src/shared/profileCustom'
 import { sniffImage } from '../src/shared/imageType'
@@ -281,6 +281,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
   if (!url.pathname.startsWith('/v1/')) return json(404, { erro: 'nao-existe' })
   if (url.pathname.startsWith('/v1/movel/')) return routeMobile(req, env)
   if (url.pathname.startsWith('/v1/aparelhos/')) return routeDevices(req, env)
+  if (url.pathname === '/v1/cenas/chave') return routeSceneKey(req, env)
   const user = await whoIs(req, env, deps)
   if (!user) return json(401, { erro: 'sem-sessao' })
 

@@ -34,8 +34,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  # "write" só para ler o rascunho das cenas do cartão: os rascunhos não se veem com "read"
-  contents: write
+  contents: read
 
 jobs:
   publicar:
@@ -69,19 +68,12 @@ jobs:
           npm ci --ignore-scripts
           npm run build:movel
 
-      # Os vídeos das cenas com código e a lista delas não estão no repositório, que é público: vêm de um rascunho de
-      # release ("cenas-do-cartao"), que só vê quem pode escrever aqui. Nunca o tornar público.
+      # Os vídeos das cenas com código e a lista delas estão em server/cenas, cifrados para este servidor (server/cifra.ts)
       - name: Juntar as cenas do cartão
         if: steps.cfg.outputs.ok == '1'
         run: |
-          # sem o rascunho, o servidor sai na mesma e os códigos das cenas dão inválido; com ele, uma falha pára tudo
-          HA=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'any(.[]; .draft and .tag_name == "cenas-do-cartao")')
-          if [ "$HA" != true ]; then echo "::warning::Sem o rascunho cenas-do-cartao: o servidor sai sem as cenas com código."; exit 0; fi
-          gh release download cenas-do-cartao --pattern '*.zip' --dir "$RUNNER_TEMP/cenas"
-          unzip -q -o "$RUNNER_TEMP"/cenas/*.zip -d server/publico/v1/cenas
-          test -s server/publico/v1/cenas/cenas.json
-        env:
-          GH_TOKEN: ${{ github.token }}
+          mkdir -p server/publico/v1/cenas
+          if [ -s server/cenas/chave.txt ]; then cp server/cenas/chave.txt server/cenas/*.cifra server/publico/v1/cenas/; else echo "::warning::Sem server/cenas: o servidor sai sem as cenas com código."; fi
 
       - name: Publicar
         if: steps.cfg.outputs.ok == '1'
@@ -117,8 +109,22 @@ jobs:
         if: steps.cfg.outputs.ok == '1'
         run: |
           for host in ourox perfis-gambit; do
-            for f in cenas.json tempestade.webm; do
+            for f in cenas.json cenas.json.cifra chave.txt tempestade.webm tempestade.webm.cifra; do
               S=$(curl -sS -m 10 -o /dev/null -w '%{http_code}' "https://$host.jgvkrs.workers.dev/v1/cenas/$f"); echo "$host $f $S"
               case "$S" in 401|403|404) ;; *) exit 1 ;; esac
             done
           done
+
+      # com os ficheiros no repositório, o servidor tem de os conseguir abrir; a chave pública fica no registo para cifrar outros
+      - name: Confirmar que o servidor abre as cenas
+        if: steps.cfg.outputs.ok == '1'
+        run: |
+          # uma cena por vídeo
+          WANT=$(find server/cenas -name '*.webm.cifra' 2>/dev/null | wc -l)
+          for i in $(seq 10); do
+            R=$(curl -sS -m 20 https://ourox.jgvkrs.workers.dev/v1/cenas/chave || true); echo "$R"
+            N=$(echo "$R" | jq -r '.cenas // empty' 2>/dev/null || true)
+            if [ -n "$N" ] && [ "$N" -ge "$WANT" ]; then exit 0; fi
+            sleep 6
+          done
+          exit 1

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { handle, friendKey, type Env } from '../../server/worker'
 import { ExtrasStore, MAX_REACTIONS_HOUR, REACTION_TTL_MS } from '../../server/extras'
 import { createExtrasServer, type ExtrasServer } from '../../src/main/discord/extrasServer'
-import { sha256Hex } from '../../src/shared/mobile/crypto'
+import { sealScenes } from '../../server/cifra'
+import { fromBase64, sha256Hex } from '../../src/shared/mobile/crypto'
 import { memObjects } from './memObject'
 
 const JOAO = '111111111111', PRIMO = '222222222222', OUTRO = '333333333333'
@@ -179,20 +180,78 @@ describe('cenas do cartão com código', () => {
   const LIVRE = 'ABRE-ISTO', MINHA = '1234'
   const FILES: Record<string, Uint8Array<ArrayBuffer>> = { 'aberta.webm': new Uint8Array([1, 2, 3]), 'minha.webm': new Uint8Array([4, 5]), 'minha-canto.webp': new Uint8Array([6]) }
   let asked: string[]
+  /** os ficheiros como estão no repositório: cifrados para a chave deste servidor */
+  let sealed: Record<string, Uint8Array<ArrayBuffer>>
+  const serverKey = async (e: Env = env): Promise<string> => {
+    const r = await handle(new Request('https://perfis.example/v1/cenas/chave'), e, { now: () => now, fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }) } as never)
+    expect(r.status).toBe(200)
+    return ((await r.json()) as { chave: string }).chave
+  }
   beforeEach(async () => {
     asked = []
     const cenas = [
       { key: 'tempestade', name: 'Tempestade', hash: await sha256Hex('ABREISTO'), dono: false, partes: { video: 'aberta.webm' } },
       { key: 'pesca', name: 'Dia de pesca', hash: await sha256Hex('1234'), dono: true, partes: { video: 'minha.webm', canto: 'minha-canto.webp' } }
     ]
+    sealed = await sealScenes(await serverKey(), { ...FILES, 'cenas.json': new TextEncoder().encode(JSON.stringify(cenas)) as Uint8Array<ArrayBuffer> })
     env.FICHEIROS = {
       fetch: async (req) => {
         const name = new URL(req.url).pathname.replace('/v1/cenas/', '')
         asked.push(name)
-        if (name === 'cenas.json') return new Response(JSON.stringify(cenas))
-        return FILES[name] ? new Response(FILES[name]) : new Response('', { status: 404 })
+        return sealed[name] ? new Response(sealed[name]) : new Response('', { status: 404 })
       }
     }
+  })
+
+  it('a chave pública pede-se sem sessão e é sempre a mesma; a privada não sai do servidor', async () => {
+    const chave = await serverKey()
+    expect(fromBase64(chave)).toHaveLength(65)
+    expect(await serverKey()).toBe(chave)
+    const kept = JSON.stringify(objects.all.get('conjuntos')!.data.get('chave-cenas'))
+    expect(kept).toContain('"d"')
+    const send = (path: string, method = 'GET'): Promise<Response> =>
+      handle(new Request(`https://perfis.example${path}`, { method, headers: { authorization: 'Bearer token-do-joao-1' }, ...(method === 'POST' ? { body: '{}' } : {}) }), env, {
+        now: () => now, fetch: async () => ({ ok: true, status: 200, json: async () => ({ id: JOAO, username: 'j', global_name: null }) })
+      } as never)
+    expect((await send('/interno/cenas', 'POST')).status).toBe(404)
+    expect((await send('/v1/interno/cenas', 'POST')).status).toBe(404)
+    expect((await send('/v1/cenas/chave', 'POST')).status).toBe(405)
+  })
+
+  it('diz quantas cenas consegue abrir, para se confirmar depois de publicar', async () => {
+    const count = async (): Promise<number> => ((await (await handle(new Request('https://perfis.example/v1/cenas/chave'), env, { now: () => now, fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }) } as never)).json()) as { cenas: number }).cenas
+    expect(await count()).toBe(2)
+    // um vídeo em falta conta como uma cena que não abre
+    delete sealed['minha.webm.cifra']
+    expect(await count()).toBe(1)
+    env.FICHEIROS = undefined
+    expect(await count()).toBe(0)
+  })
+
+  it('logo a seguir a publicar, com o armazenamento ainda na versão antiga, dá erro em vez de uma resposta sem chave', async () => {
+    const old = { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response('{"erro":"nao-existe"}', { status: 404 }) }) } as unknown as Env['EXTRAS']
+    const r = await handle(new Request('https://perfis.example/v1/cenas/chave'), { ...env, EXTRAS: old }, { now: () => now, fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }) } as never)
+    expect(r.status).toBe(503)
+  })
+
+  it('o que está no repositório não mostra os códigos nem os vídeos', async () => {
+    expect(Object.keys(sealed).sort()).toEqual(['aberta.webm.cifra', 'cenas.json.cifra', 'chave.txt', 'minha-canto.webp.cifra', 'minha.webm.cifra'])
+    const all = Object.values(sealed).map((b) => new TextDecoder('latin1').decode(b)).join('')
+    expect(all).not.toContain('Tempestade')
+    expect(all).not.toContain(await sha256Hex('1234'))
+  })
+
+  it('outro servidor, ou um ficheiro trocado, não abre nada', async () => {
+    await app.useCode(primo, LIVRE)
+    const video = sealed['aberta.webm.cifra']
+    sealed['aberta.webm.cifra'] = sealed['minha.webm.cifra']
+    expect(await app.scene(primo, 'tempestade', 'video', null)).toBeNull()
+    sealed['aberta.webm.cifra'] = video
+    expect(await app.scene(primo, 'tempestade', 'video', null)).toEqual(FILES['aberta.webm'])
+    // outra chave: os códigos dão inválido, sem erro
+    const other: Env = { ...env, EXTRAS: memObjects(() => now, ExtrasStore) }
+    sealed = await sealScenes(await serverKey(other), { 'cenas.json': new TextEncoder().encode('[]') as Uint8Array<ArrayBuffer> })
+    expect(await app.useCode(outro, LIVRE)).toEqual({ ok: false, error: 'invalido' })
   })
 
   it('o código abre a cena a quem o escreve, e só a essa pessoa', async () => {
@@ -245,7 +304,7 @@ describe('cenas do cartão com código', () => {
     asked = []
     expect((await send('/v1/cena?chave=tempestade&parte=../cenas.json')).status).toBe(404)
     expect((await send('/v1/cena?chave=tempestade&parte=constructor')).status).toBe(404)
-    expect(asked.filter((x) => x !== 'cenas.json')).toEqual([])
+    expect(asked.filter((x) => x !== 'chave.txt' && x !== 'cenas.json.cifra')).toEqual([])
   })
 
   it('sem os ficheiros no servidor, os códigos dos conjuntos continuam a servir', async () => {

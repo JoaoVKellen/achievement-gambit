@@ -7,8 +7,8 @@ import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, type LookItem } from './profileLook'
 import { isOpen, needText } from './profileTags'
 import {
-  CARD_ENTRANCES, CARD_FX, CARD_OVER, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretSet,
-  type CardEntranceKey, type CardOverKey, type CardSceneKey, type CardShineKey, type NameFxKey, type OpeningKey, type PlateKey, type ShapeKey, type TintKey
+  ART_FRAMES, CARD_ENTRANCES, CARD_FRAMES, CARD_FX, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PLATES, SCENES, SHAPES, TINTS, needsCode, secretSet,
+  type ArtFrameKey, type CardEntranceKey, type CardFrameKey, type CardSceneKey, type CardShineKey, type NameFxKey, type OpeningKey, type PlateKey, type ShapeKey, type TintKey
 } from './cosmetics'
 
 export interface AccentSwatch { key: string; name: string; text: string; button: string }
@@ -33,17 +33,20 @@ export const PAGE_BACKGROUNDS: { key: PageBackground; name: string }[] = [
   { key: 'imagem', name: 'Imagem ou GIF teu' }
 ]
 
-export type AvatarFrame = 'nenhuma' | 'cor' | 'metal' | 'aura' | 'orbita' | 'gelo' | 'fogo' | 'chifres'
+export type AvatarFrame = 'nenhuma' | 'cor' | 'metal' | 'aura' | 'orbita' | 'gelo' | 'fogo' | 'chifres' | `arte-${ArtFrameKey}`
 export const AVATAR_FRAMES: (LookItem & { key: AvatarFrame })[] = [
   { key: 'nenhuma', name: 'Nenhuma', level: 1 },
   { key: 'cor', name: 'Cor do perfil', level: 1 },
   { key: 'metal', name: 'Metal do nível', level: 10 },
   { key: 'orbita', name: 'Órbita', level: 20 },
   { key: 'aura', name: 'Aura animada', level: 50 },
-  { key: 'gelo', name: 'Gelo', level: 1, tag: 'olho-de-lince' },
-  { key: 'fogo', name: 'Fogo', level: 1, tag: 'mes-de-ferro' },
-  { key: 'chifres', name: 'Chifres de ouro', level: 1, tag: 'realeza' }
+  { key: 'gelo', name: 'Anel de gelo', level: 1, tag: 'olho-de-lince' },
+  { key: 'fogo', name: 'Anel de fogo', level: 1, tag: 'mes-de-ferro' },
+  { key: 'chifres', name: 'Anel com chifres', level: 1, tag: 'realeza' },
+  ...ART_FRAMES.map((f) => ({ key: `arte-${f.key}` as const, name: f.name, level: 1 }))
 ]
+/** a moldura desenhada, se for uma dessas */
+export const artFrameOf = (frame: AvatarFrame): ArtFrameKey | null => ART_FRAMES.find((f) => `arte-${f.key}` === frame)?.key ?? null
 
 /** O que cai ou brilha por cima do banner. */
 export type BannerEffect = 'nada' | 'neve' | 'estrelas' | 'chuva' | 'brasas' | 'ouro'
@@ -178,21 +181,22 @@ export interface ProfileCustom {
   outline: string
   /** fundo da minha linha na lista de amigos dos outros */
   plate: PlateKey
-  /** cartão de mouseover: o que cai, o desenho por cima, o brilho, como entra e a frase */
+  /** cartão de mouseover: o que cai, o brilho, como entra e a frase */
   cardFx: string
-  cardOver: CardOverKey
   cardShine: CardShineKey
   cardEntrance: CardEntranceKey
   cardPhrase: string
   /** a cena que passa no cartão quando ele abre */
   cardScene: CardSceneKey
+  /** moldura à volta do cartão */
+  cardFrame: CardFrameKey
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   accent: 'jogo', background: 'jogo', blur: 64, frame: 'cor', bannerY: 35, bannerDark: 0, bannerFx: 'nada', displayName: '', order: [...SECTION_KEYS], hidden: [...OPT_IN_SECTIONS], optIn: [],
   header: 'classico', nameFont: 'atual', material: 'atual', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
   scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', plate: 'nenhuma',
-  cardFx: 'nenhum', cardOver: 'nenhum', cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma'
+  cardFx: 'nenhum', cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma'
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -304,8 +308,9 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     outline: keyOrSecret(OUTLINES, o.outline, d.outline),
     plate: keyOr(PLATES, o.plate, d.plate),
     cardFx: keyOrSecret(CARD_FX, o.cardFx, d.cardFx),
-    cardOver: keyOr(CARD_OVER, o.cardOver, d.cardOver),
-    cardScene: keyOr(CARD_SCENES, o.cardScene, d.cardScene),
+    // até à 0.34 o cartão podia ter um eclipse desenhado por cima: passa a ser a cena
+    cardScene: keyOr(CARD_SCENES, o.cardScene ?? (o.cardOver === 'eclipse' ? 'eclipse' : undefined), d.cardScene),
+    cardFrame: keyOr(CARD_FRAMES, o.cardFrame, d.cardFrame),
     cardShine: keyOr(CARD_SHINES, o.cardShine, d.cardShine),
     cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
     cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE)
@@ -357,7 +362,7 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   const hidden = Array.isArray(o.hidden) ? o.hidden : []
   const out = parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
   if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este conjunto só abre com um código')
-  if (out.cardScene !== 'nenhuma' && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
+  if (needsCode(out.cardScene) && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
   return out
 }
 
