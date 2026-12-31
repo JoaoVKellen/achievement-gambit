@@ -228,6 +228,12 @@ describe('cenas do cartão com código', () => {
     expect(await count()).toBe(0)
   })
 
+  it('logo a seguir a publicar, com o armazenamento ainda na versão antiga, dá erro em vez de uma resposta sem chave', async () => {
+    const old = { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response('{"erro":"nao-existe"}', { status: 404 }) }) } as unknown as Env['EXTRAS']
+    const r = await handle(new Request('https://perfis.example/v1/cenas/chave'), { ...env, EXTRAS: old }, { now: () => now, fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }) } as never)
+    expect(r.status).toBe(503)
+  })
+
   it('o que está no repositório não mostra os códigos nem os vídeos', async () => {
     expect(Object.keys(sealed).sort()).toEqual(['aberta.webm.cifra', 'cenas.json.cifra', 'chave.txt', 'minha-canto.webp.cifra', 'minha.webm.cifra'])
     const all = Object.values(sealed).map((b) => new TextDecoder('latin1').decode(b)).join('')

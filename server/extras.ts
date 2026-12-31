@@ -339,6 +339,8 @@ export async function routeSceneKey(req: Request, env: ExtrasEnv): Promise<Respo
   if (!env.EXTRAS) return fail(404, 'nao-existe')
   if (req.method !== 'GET') return fail(405, 'metodo')
   const r = await env.EXTRAS.get(env.EXTRAS.idFromName(STORE)).fetch(new Request('https://ourox/v1/cenas/chave'))
+  // logo a seguir a publicar, o objeto ainda pode estar na versão antiga
+  if (!r.ok) return fail(503, 'tenta-outra-vez')
   const { chave } = (await r.json()) as { chave: string }
   const whole = await Promise.all((await sceneList(env)).map(async (c) => (await Promise.all(Object.values(c.partes).map((f) => privateFile(env, f)))).every(Boolean)))
   return json(200, { chave, cenas: whole.filter(Boolean).length })
