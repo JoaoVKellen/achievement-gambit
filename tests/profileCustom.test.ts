@@ -98,9 +98,9 @@ describe('perfil à medida', () => {
     expect(saved.hidden).toContain('som')
   })
 
-  it('autocolantes: só emblemas conhecidos, sem repetir, dentro do banner e já ganhos', () => {
-    const c = parseProfileCustom(JSON.stringify({ stickers: [{ key: 'coroa', x: 150, y: -9 }, { key: 'coroa', x: 1, y: 1 }, { key: 'x', x: 1, y: 1 }, null] }))
-    expect(c.stickers).toEqual([{ key: 'coroa', x: 94, y: 6 }])
+  it('autocolantes: só desenhos conhecidos, sem repetir, dentro do cabeçalho, e os emblemas só depois de ganhos', () => {
+    const c = parseProfileCustom(JSON.stringify({ stickers: [{ key: 'coroa', x: 150, y: -9, size: 999, turn: 200 }, { key: 'coroa', x: 1, y: 1 }, { key: 'x', x: 1, y: 1 }, null] }))
+    expect(c.stickers).toEqual([{ key: 'coroa', x: 97, y: 3, size: 160, turn: 180 }])
     expect(() => checkProfileCustom({ ...DEFAULT_PROFILE_CUSTOM, stickers: c.stickers }, 14)).toThrow('nível 15')
     expect(checkProfileCustom({ ...DEFAULT_PROFILE_CUSTOM, stickers: c.stickers }, 15).stickers).toHaveLength(1)
   })

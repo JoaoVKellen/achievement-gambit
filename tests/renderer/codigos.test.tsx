@@ -30,11 +30,11 @@ describe('painel dos códigos', () => {
     await waitFor(() => expect(api.cancelCode).toHaveBeenCalledWith('c1'))
   })
 
-  it('carrega o ficheiro de um conjunto e diz porque não serviu', async () => {
-    const api = installFakeApi({ getOwnerPanel: vi.fn(async () => ({ sets: [], codes: [] })), uploadSecretSet: vi.fn(async () => { throw new Error("Error invoking remote method 'x': Error: O ficheiro não é um conjunto do Ourox") }) })
+  it('carrega o ficheiro de um tema e diz porque não serviu', async () => {
+    const api = installFakeApi({ getOwnerPanel: vi.fn(async () => ({ sets: [], codes: [] })), uploadSecretSet: vi.fn(async () => { throw new Error("Error invoking remote method 'x': Error: O ficheiro não é um tema do Ourox") }) })
     render(<OwnerPanel connected />)
-    fireEvent.change(await screen.findByLabelText('Ficheiro do conjunto'), { target: { files: [{ text: async () => '{}' }] } })
-    expect((await screen.findByRole('alert')).textContent).toBe('O ficheiro não é um conjunto do Ourox')
+    fireEvent.change(await screen.findByLabelText('Ficheiro do tema'), { target: { files: [{ text: async () => '{}' }] } })
+    expect((await screen.findByRole('alert')).textContent).toBe('O ficheiro não é um tema do Ourox')
     expect(api.uploadSecretSet).toHaveBeenCalledWith('{}')
   })
 })

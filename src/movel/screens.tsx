@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react'
 import { fmtAgo, fmtDay, fmtHours, fmtNum } from '../renderer/src/format'
 import { rad } from '../renderer/src/glass'
 import { Avatar, Tag, TitleText, bannerSrc, medalSrc } from '../renderer/src/look'
-import { BannerFx, FrameRing } from '../renderer/src/components/ProfileEffects'
+import { FrameRing } from '../renderer/src/components/ProfileEffects'
+import { Particles, particlesOf } from '../renderer/src/components/Particles'
+import { calm, useWindowVisible } from '../renderer/src/components/motion'
 import { BANNER_GRADIENTS, frameLook } from '../renderer/src/profileFrames'
 import { PLATFORM_SHORT, ThemeContext, useTheme, withAccent } from '../renderer/src/theme'
 import type { Platform } from '../shared/api'
 import type { MobileGame, MobileSnapshot } from '../shared/mobile/snapshot'
+import { secretSet, type ParticleKey } from '../shared/cosmetics'
 import { accentPalette } from '../shared/profileCustom'
 import { recentMedals } from '../shared/profileLook'
 import type { SessionState } from './session'
@@ -221,12 +224,16 @@ export function Profile({ s, state, onForget }: { s: MobileSnapshot; state: Sess
   const medal = recentMedals(p.level).at(-1)
   const most = Math.max(...p.page.stores.map((x) => x.hours), 1)
   const n = p.page.numbers
+  const visible = useWindowVisible()
+  const kind = particlesOf(c, 'cabecalho')
+  // as de um tema com código vêm do servidor e só se veem no PC
+  const drops = visible && !calm() && kind && !secretSet(kind) ? kind as Exclude<ParticleKey, 'nenhuma'> : null
   return (
     <ThemeContext.Provider value={t}>
       <div className="mv-banner" style={{ background: gradient ?? t.surface }}>
         {banner && <img src={banner} alt="" style={{ objectPosition: `center ${c.bannerY}%` }} />}
         {c.bannerDark > 0 && <span style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${c.bannerDark / 100})` }} />}
-        <BannerFx fx={c.bannerFx} />
+        {drops && <Particles kind={drops} where="cabecalho" color={c.particlesTint === 'tema' ? t.accentText : null} amount={c.particlesAmount} speed={c.particlesSpeed} />}
         {medal?.medal && <img className="mv-medal" src={medalSrc(medal.medal)} alt={`Medalha de nível ${medal.level}`} width={48} height={48} />}
       </div>
       <div className="mv-head">
@@ -239,7 +246,7 @@ export function Profile({ s, state, onForget }: { s: MobileSnapshot; state: Sess
           <div style={{ textAlign: 'right', flex: 'none' }}><b style={{ fontSize: 18 }}>Nível {p.level}</b><div style={{ fontSize: 13, color: t.sub }}>{fmtNum(p.xpIntoLevel)} de {fmtNum(p.xpForNext)} XP</div></div>
         </div>
         <Bar value={p.xpIntoLevel} max={p.xpForNext} height={8} />
-        {p.tags.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{p.tags.map((k) => <Tag key={k} k={k} />)}</div>}
+        {p.tags.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{p.tags.map((k) => <Tag key={k} k={k} fx={c.tagFx[k]} />)}</div>}
         {p.page.bio && <p style={{ margin: 0, fontSize: 15 }}>{p.page.bio}</p>}
       </div>
       {shown('numeros') && <div className="mv-stats"><Stat value={fmtNum(n.games)} label="jogos" /><Stat value={fmtNum(n.hours)} label="horas" /><Stat value={fmtNum(n.achievements)} label="conquistas" /></div>}

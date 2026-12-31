@@ -364,15 +364,4 @@ describe('etiquetas ganhas a jogar', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Escolher para o perfil' }))
     expect(within(editor()).getByRole('tab', { name: 'Etiquetas' }).getAttribute('aria-selected')).toBe('true')
   })
-
-  it('o efeito do banner aparece logo e os fechados dizem com que etiqueta abrem', async () => {
-    const api = installFakeApi()
-    render(<Profile />)
-    await openEditor('Aspeto')
-    expect((screen.getByRole('radio', { name: 'Chuva de ouro: abre com Etiqueta Coroado' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByTestId('banner-fx')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'Neve' }))
-    expect(screen.getByTestId('banner-fx').getAttribute('data-fx')).toBe('neve')
-    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ bannerFx: 'neve' })))
-  })
 })

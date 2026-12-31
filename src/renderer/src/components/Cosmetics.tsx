@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  CARD_FX, NO_SCENE, SHAPE_CLIP, sceneOf, secretSet, tintOf, type ArtColors, type NameFxKey, type ShapeKey, type TintKey
+  NO_SCENE, SHAPE_CLIP, sceneOf, secretSet, tintOf, type ArtColors, type NameFxKey, type ParticleKey, type ShapeKey, type TintKey
 } from '../../../shared/cosmetics'
 import type { BannerView, FriendLook, SecretInfo } from '../../../shared/api'
 import type { ProfileCustom } from '../../../shared/profileCustom'
-import { fxSrc, outlineSrc, sceneSrc, useSecret } from '../cosmeticArt'
+import { outlineSrc, sceneSrc, softSrc, useSecret } from '../cosmeticArt'
 import { bannerSrc } from '../look'
 import { useTheme } from '../theme'
 import { calm, useWindowVisible } from './motion'
+import { Particles, particlesOf } from './Particles'
 
 /** De quem é o perfil à vista (id do Discord); null é o meu. Os conjuntos com código pedem-se em nome dessa pessoa. */
 export const ArtOwner = createContext<string | null>(null)
@@ -30,9 +31,25 @@ export const COSMETICS_CSS = `
 .cx-rain{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;container-type:size}
 .cx-rain i{position:absolute;top:-46px;background:center/contain no-repeat;animation:cxFall linear infinite}
 @keyframes cxFall{to{transform:translate(18px,calc(100cqh + 96px)) rotate(300deg)}}
-.cx-rain[data-rises="1"] i{top:auto;bottom:-46px;animation-name:cxRise}
-@keyframes cxRise{50%{transform:translate(14px,calc(-50cqh - 48px)) rotate(9deg)}to{transform:translate(-10px,calc(-100cqh - 96px)) rotate(-7deg)}}
+.cx-soft{position:absolute;inset:-20px;z-index:3;pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,#000 22px calc(100% - 22px),transparent),linear-gradient(transparent,#000 22px calc(100% - 22px),transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 22px calc(100% - 22px),transparent),linear-gradient(transparent,#000 22px calc(100% - 22px),transparent);mask-composite:intersect}
+.cx-soft i{position:absolute;top:0;bottom:0;left:0;height:100%;aspect-ratio:.957;max-width:50%;background:left/auto 100% no-repeat;-webkit-mask:linear-gradient(90deg,#000 68%,transparent);mask:linear-gradient(90deg,#000 68%,transparent);transform-origin:0 50%}
+.cx-soft i+i{left:auto;right:0;background-position:right;-webkit-mask:linear-gradient(270deg,#000 68%,transparent);mask:linear-gradient(270deg,#000 68%,transparent);transform-origin:100% 50%}
+.cx-soft[data-moves="1"] i{animation:cxBreathe 6s ease-in-out infinite alternate}
+.cx-soft[data-moves="1"] i+i{animation-delay:-2.4s}
+@keyframes cxBreathe{from{transform:scale(1);opacity:.86}to{transform:scale(1.035);opacity:1}}
+.cx-soft[data-moves="1"][data-outline=arcos] i{animation:cxArcs 2.6s steps(1) infinite}
+@keyframes cxArcs{0%,100%{opacity:.6}8%{opacity:1}12%{opacity:.5}30%{opacity:.75}62%{opacity:.95}66%{opacity:.55}70%{opacity:.85}}
+.cx-soft[data-moves="1"][data-outline=chamas] i{animation:cxFlames 1.1s ease-in-out infinite alternate;transform-origin:50% 100%}
+@keyframes cxFlames{from{transform:skewX(-1.4deg) scaleY(.97);opacity:.88}to{transform:skewX(1.4deg) scaleY(1.04);opacity:1}}
 .cx-out .pf-headbox{padding:24px}
+.cx-out .pf-medals{right:42px;top:40px}
+.cx-out .pf-headbox[data-h=faixa] .pf-medals{bottom:32px}
+.cx-softly{isolation:isolate}
+.cx-softly .pf-headbox{isolation:auto;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.cx-softly:has(>.pf-headbox[style*=backdrop])::before{content:"";position:absolute;inset:0;border-radius:calc(20px * var(--ag-r,1));-webkit-backdrop-filter:blur(30px) saturate(175%);backdrop-filter:blur(30px) saturate(175%)}
+.cx-softly .pf-id{padding:0 22px 20px}
+.cx-softly .pf-sheet{margin-right:44px}
+.cx-softly .pf-xp>span{color:var(--nm)!important;text-shadow:0 0 3px var(--pf-halo),0 0 9px var(--pf-halo),0 0 9px var(--pf-halo)}
 @media (prefers-reduced-motion: reduce){.cx-scene{transition:none;transform:none}.cx-n-lava{animation:none}.cx-rain{display:none}}
 `
 
@@ -147,8 +164,19 @@ function lineOf(key: string, secret: SecretInfo | null): (Line & { src: string }
 }
 
 /** Moldura à volta de um painel, com o espaço de que precisa para não tapar os vizinhos. */
-export function Outlined({ outline, tint, children }: { outline: string; tint: TintKey; children: ReactNode }): JSX.Element {
+export function Outlined({ outline, tint, force = 100, children }: { outline: string; tint: TintKey; /** força das que se desfazem, em percentagem */ force?: number; children: ReactNode }): JSX.Element {
   const secret = useSecret(outline, useContext(ArtOwner))
+  const moves = useMotion()
+  const soft = softSrc(outline)
+  if (soft) {
+    const half: CSSProperties = { backgroundImage: `url(${JSON.stringify(soft)})` }
+    return (
+      <div data-testid="moldura" data-outline={outline} className="cx-softly" style={{ position: 'relative', margin: '14px 14px 10px' }}>
+        {children}
+        <div className="cx-soft" aria-hidden="true" data-outline={outline} data-moves={moves ? '1' : undefined} style={{ opacity: force / 100, filter: tinted(tint) }}><i style={half} /><i style={half} /></div>
+      </div>
+    )
+  }
   const l = lineOf(outline, secret)
   if (!l) return <>{children}</>
   const { crest } = l
@@ -166,23 +194,29 @@ export function Outlined({ outline, tint, children }: { outline: string; tint: T
 
 const GOLDEN = 0.6180339
 const DROPS = 13
-/** O que cai (ou sobe) por cima do cartão. */
-export function CardRain({ fx, tint }: { fx: string; tint: TintKey }): JSX.Element | null {
-  const secret = useSecret(fx, useContext(ArtOwner))
-  const moves = useMotion()
-  const src = secretSet(fx) ? secret?.art.efeito : fxSrc(fx)
-  if (!src || !moves) return null
-  const def = CARD_FX.find((x) => x.key === fx)
-  const dark = def?.dark || secretSet(fx) !== null
+/** O desenho de um tema com código, a cair por cima do painel. */
+function SecretRain({ fx, tint }: { fx: string; tint: TintKey }): JSX.Element | null {
+  const src = useSecret(fx, useContext(ArtOwner))?.art.efeito
+  if (!src) return null
   const r = (i: number, k: number): number => ((i + 1) * k * GOLDEN) % 1
   return (
-    <div className="cx-rain" data-testid="chuva" data-fx={fx} data-rises={def?.rises ? '1' : undefined} aria-hidden="true">
+    <div className="cx-rain" data-testid="chuva" data-fx={fx} aria-hidden="true">
       {Array.from({ length: DROPS }, (_, i) => {
-        const size = Math.round((dark ? 24 : 15) + r(i, 3) * 15)
+        const size = Math.round(24 + r(i, 3) * 15)
         const seconds = 7 + r(i, 5) * 6
-        return <i key={i} style={{ left: `${Math.round(((i + r(i, 7)) / DROPS) * 94)}%`, width: size, height: size, backgroundImage: `url(${JSON.stringify(src)})`, filter: tinted(tint, dark ? 'brightness(1.7) drop-shadow(0 0 3px var(--acc))' : ''), animationDuration: `${seconds.toFixed(1)}s`, animationDelay: `-${(r(i, 11) * seconds).toFixed(1)}s` }} />
+        return <i key={i} style={{ left: `${Math.round(((i + r(i, 7)) / DROPS) * 94)}%`, width: size, height: size, backgroundImage: `url(${JSON.stringify(src)})`, filter: tinted(tint, 'brightness(1.7) drop-shadow(0 0 3px var(--acc))'), animationDuration: `${seconds.toFixed(1)}s`, animationDelay: `-${(r(i, 11) * seconds).toFixed(1)}s` }} />
       })}
     </div>
   )
 }
 
+type ParticleCustom = Pick<ProfileCustom, 'particles' | 'particlesAt' | 'particlesTint' | 'particlesAmount' | 'particlesSpeed' | 'tint' | 'scene'>
+/** As partículas escolhidas, por cima do cartão ou do cabeçalho; paradas não se mostram. */
+export function ParticleLayer({ custom: c, where, replay }: { custom: ParticleCustom; where: 'cartao' | 'cabecalho'; replay?: number }): JSX.Element | null {
+  const moves = useMotion()
+  const colors = useArtColors(c)
+  const kind = particlesOf(c, where)
+  if (!kind || !moves) return null
+  if (secretSet(kind)) return <SecretRain fx={kind} tint={c.tint} />
+  return <Particles kind={kind as Exclude<ParticleKey, 'nenhuma'>} where={where} color={c.particlesTint === 'tema' ? colors.acc : null} amount={c.particlesAmount} speed={c.particlesSpeed} replay={replay} />
+}

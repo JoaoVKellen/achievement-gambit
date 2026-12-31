@@ -1,5 +1,5 @@
 /**
- * Cosmética do perfil (0.30): banners animados, conjuntos, forma da foto, efeitos do nome, moldura do perfil,
+ * Cosmética do perfil (0.30): banners animados, temas, forma da foto, efeitos do nome, moldura do perfil, partículas,
  * cor da arte, cartão de mouseover e aberturas. Aqui só há chaves, nomes e cores; as imagens estão em
  * src/renderer/src/assets/cosmetica e só a chave segue para os amigos.
  *
@@ -44,9 +44,17 @@ export const NAME_FX: Choice<NameFxKey>[] = [
   { key: 'cortado', name: 'Cortado' }
 ]
 
-/** moldura à volta do cabeçalho do perfil */
-export const OUTLINES: Choice[] = [
+/** Moldura à volta do cabeçalho do perfil. soft: cresce dos cantos e desfaz-se no perfil; as outras são retângulos (Clássicas). */
+export const OUTLINES: (Choice & { soft?: boolean })[] = [
   { key: 'nenhuma', name: 'Nenhuma' },
+  { key: 'cerejeira', name: 'Cerejeira', soft: true },
+  { key: 'chamas', name: 'Chamas', soft: true },
+  { key: 'fumo', name: 'Fumo', soft: true },
+  { key: 'ouro', name: 'Ouro líquido', soft: true },
+  { key: 'geada', name: 'Geada', soft: true },
+  { key: 'arcos', name: 'Descarga', soft: true },
+  { key: 'selva', name: 'Selva à noite', soft: true },
+  { key: 'galaxia', name: 'Galáxia', soft: true },
   { key: 'hera', name: 'Hera' },
   { key: 'corrente', name: 'Corrente' },
   { key: 'talha', name: 'Talha dourada' },
@@ -111,76 +119,78 @@ export const SCENE_GROUPS: Choice<SceneGroup>[] = [
   { key: 'divertido', name: 'Divertido' }
 ]
 
-/** O que um conjunto muda de uma vez, além do banner. */
+/** O que um tema muda de uma vez, além do banner; os que vêm do servidor só trazem isto. */
 export interface SetLook { shape: ShapeKey; nameFx: NameFxKey; outline: string }
-export interface Scene extends Choice { groups: SceneGroup[]; colors: ArtColors; look: SetLook }
+/** Os da app mudam também o efeito do cartão, as partículas, os cartões e o cabeçalho. */
+export interface ThemeLook extends SetLook {
+  cardScene: CardSceneKey; particles: ParticleKey; material: CardMaterial; header: HeaderLayout; bannerEdge: BannerEdge
+}
+export interface Scene extends Choice { groups: SceneGroup[]; colors: ArtColors; look: ThemeLook }
 
-const scene = (key: string, name: string, groups: string, acc: string, ac2: string, cd: string, fd: string, shape: ShapeKey, nameFx: NameFxKey, outline: string): Scene =>
-  ({ key, name, groups: groups.split(' ') as SceneGroup[], colors: { acc, ac2, cd, fd }, look: { shape, nameFx, outline } })
+/** Disposição do cabeçalho do perfil. */
+export type HeaderLayout = 'classico' | 'cartaz' | 'dividido' | 'centrado' | 'cinema' | 'faixa' | 'ficha'
+/** Como o banner acaba em baixo. */
+export type BannerEdge = 'reto' | 'dissolve' | 'diagonal' | 'onda' | 'rasgado'
+/** Material dos cartões do perfil. */
+export type CardMaterial = 'atual' | 'metal' | 'papel' | 'holo' | 'vidro' | 'neon' | 'carbono' | 'obsidiana' | 'marmore' | 'madeira' | 'circuito' | 'aurora'
 
-/** Os banners desenhados; cada um é também um conjunto. */
+/** Partículas do cartão e do cabeçalho, desenhadas em renderer/src/particulas. */
+export type ParticleKey =
+  | 'nenhuma' | 'petalas' | 'folhas' | 'neve' | 'brasas' | 'tempestade' | 'pirilampos' | 'bolhas' | 'codigo' | 'confetis' | 'cometas' | 'morcegos' | 'arcos' | 'nevoa' | 'desfazer' | 'poeira'
+export const PARTICLES: (Choice<ParticleKey> & { how?: string })[] = [
+  { key: 'nenhuma', name: 'Nenhuma' },
+  { key: 'petalas', name: 'Cerejeira ao vento' },
+  { key: 'folhas', name: 'Folhas de outono' },
+  { key: 'neve', name: 'Nevão' },
+  { key: 'brasas', name: 'Brasas' },
+  { key: 'tempestade', name: 'Tempestade' },
+  { key: 'pirilampos', name: 'Pirilampos' },
+  { key: 'bolhas', name: 'Bolhas', how: 'Rebentam com o rato' },
+  { key: 'codigo', name: 'Código a cair' },
+  { key: 'confetis', name: 'Confetis' },
+  { key: 'cometas', name: 'Chuva de estrelas' },
+  { key: 'morcegos', name: 'Bando de morcegos' },
+  { key: 'arcos', name: 'Descarga elétrica', how: 'Procura o rato' },
+  { key: 'nevoa', name: 'Névoa' },
+  { key: 'desfazer', name: 'Desfazer em píxeis' },
+  { key: 'poeira', name: 'Pó de ouro' }
+]
+
+const scene = (
+  key: string, name: string, groups: string, [acc, ac2, cd, fd]: [string, string, string, string], [shape, nameFx, outline]: [ShapeKey, NameFxKey, string],
+  cardScene: CardSceneKey, particles: ParticleKey, material: CardMaterial, header: HeaderLayout, bannerEdge: BannerEdge
+): Scene => ({ key, name, groups: groups.split(' ') as SceneGroup[], colors: { acc, ac2, cd, fd }, look: { shape, nameFx, outline, cardScene, particles, material, header, bannerEdge } })
+
+/** Os banners desenhados; cada um é também um tema: um toque muda o perfil todo. */
 export const SCENES: Scene[] = [
-  scene('floresta', 'Floresta', 'natureza', '#B4E86A', '#2B5C22', '#16302A', '#0C1D19', 'escudo', 'sombra', 'hera'),
-  scene('mar', 'Fundo do mar', 'natureza', '#FF9C7A', '#A93E2B', '#0D3552', '#071F33', 'circulo', 'cortado', 'corrente'),
-  scene('vulcao', 'Vulcão', 'natureza', '#FFB03A', '#8E1D12', '#2B1518', '#170B0E', 'explosao', 'lava', 'lava'),
-  scene('templo', 'Templo', 'natureza', '#FFB59C', '#8C3B46', '#3A2530', '#1F141C', 'circulo', 'sombra', 'nenhuma'),
-  scene('aurora', 'Aurora', 'natureza', '#A5F3DC', '#1F5E74', '#14304A', '#0A1A2B', 'hexagono', 'cromado', 'gelo'),
-  scene('praia', 'Praia', 'natureza divertido', '#FFD08A', '#1F7F92', '#12384A', '#0A2430', 'circulo', 'sombra', 'nenhuma'),
-  scene('cidade', 'Cidade à noite', 'futuro', '#FF8FC8', '#7A1F78', '#1D1B38', '#110F24', 'hexagono', 'cromado', 'nenhuma'),
-  scene('espaco', 'Espaço', 'futuro', '#8FE3E0', '#1E5A6B', '#10212F', '#08121C', 'circulo', 'contorno', 'nenhuma'),
-  scene('golem', 'Golem', 'futuro', '#FFB64D', '#48603A', '#1F2A20', '#121912', 'cartucho', 'cortado', 'hera'),
-  scene('arcada', 'Arcada', 'retro', '#6FE9F2', '#B4461F', '#1B1C2E', '#0F101B', 'cartucho', 'contorno', 'nenhuma'),
-  scene('synth', 'Synthwave', 'retro', '#FF7FB0', '#5A2AA0', '#1A1440', '#0E0B28', 'hexagono', 'cromado', 'neon'),
-  scene('aldeia', 'Aldeia em píxeis', 'retro', '#FFC46B', '#8A4030', '#2B2638', '#191623', 'cartucho', 'sombra', 'pixel'),
-  scene('dragao', 'Dragão de ouro', 'aventura', '#F4C452', '#7A4F0E', '#2C2010', '#171007', 'escudo', 'lava', 'talha'),
-  scene('piratas', 'Piratas', 'aventura', '#F2C063', '#1B5660', '#12282F', '#0A181D', 'circulo', 'sombra', 'corrente'),
-  scene('samurai', 'Samurai a tinta', 'aventura', '#FF8574', '#8E1B1B', '#26211E', '#151210', 'circulo', 'contorno', 'nenhuma'),
-  scene('faroeste', 'Faroeste', 'aventura', '#F6B45E', '#7A3B1C', '#2E1D14', '#1A100B', 'escudo', 'sombra', 'nenhuma'),
-  scene('egito', 'Egito', 'aventura', '#F0CB6A', '#1F5A78', '#152236', '#0C1524', 'hexagono', 'lava', 'talha'),
-  scene('steampunk', 'Steampunk', 'aventura', '#E9B774', '#6B4520', '#2A2119', '#17120E', 'circulo', 'cromado', 'corrente'),
-  scene('veu', 'O véu', 'sombrio', '#FF5148', '#5E0D12', '#1A1114', '#0C0709', 'escudo', 'cortado', 'gotica'),
-  scene('catedral', 'Catedral', 'sombrio', '#FF7A6B', '#6E1A1C', '#221A1B', '#110C0D', 'circulo', 'sombra', 'ossos'),
-  scene('trono', 'Trono de ossos', 'sombrio', '#F0D9B0', '#6A1B17', '#211A18', '#100C0B', 'hexagono', 'cromado', 'caveiras'),
-  scene('eclipse', 'Eclipse', 'sombrio', '#FF4B45', '#5E0D10', '#161013', '#0A0709', 'circulo', 'contorno', 'eclipse'),
-  scene('mansao', 'Mansão assombrada', 'sombrio', '#FFA24A', '#4B2C6B', '#221B33', '#130F1F', 'escudo', 'cortado', 'ossos'),
-  scene('doces', 'Reino dos doces', 'divertido', '#FFC1D9', '#8A3F6B', '#3A2034', '#22121F', 'explosao', 'sombra', 'nenhuma'),
-  scene('estadio', 'Estádio', 'divertido', '#8CE08A', '#8E2230', '#17251C', '#0D1610', 'escudo', 'contorno', 'nenhuma')
+  scene('floresta', 'Floresta', 'natureza', ['#B4E86A', '#2B5C22', '#16302A', '#0C1D19'], ['escudo', 'sombra', 'selva'], 'nenhuma', 'pirilampos', 'vidro', 'classico', 'dissolve'),
+  scene('mar', 'Fundo do mar', 'natureza', ['#FF9C7A', '#A93E2B', '#0D3552', '#071F33'], ['circulo', 'cortado', 'fumo'], 'abismo', 'bolhas', 'vidro', 'cartaz', 'onda'),
+  scene('vulcao', 'Vulcão', 'natureza', ['#FFB03A', '#8E1D12', '#2B1518', '#170B0E'], ['explosao', 'lava', 'chamas'], 'dragao', 'brasas', 'obsidiana', 'classico', 'rasgado'),
+  scene('templo', 'Templo', 'natureza', ['#FFB59C', '#8C3B46', '#3A2530', '#1F141C'], ['circulo', 'sombra', 'cerejeira'], 'nenhuma', 'petalas', 'papel', 'centrado', 'dissolve'),
+  scene('aurora', 'Aurora', 'natureza', ['#A5F3DC', '#1F5E74', '#14304A', '#0A1A2B'], ['hexagono', 'cromado', 'geada'], 'vapor', 'neve', 'aurora', 'cinema', 'dissolve'),
+  scene('praia', 'Praia', 'natureza divertido', ['#FFD08A', '#1F7F92', '#12384A', '#0A2430'], ['circulo', 'sombra', 'nenhuma'], 'nenhuma', 'bolhas', 'vidro', 'faixa', 'onda'),
+  scene('cidade', 'Cidade à noite', 'futuro', ['#FF8FC8', '#7A1F78', '#1D1B38', '#110F24'], ['hexagono', 'cromado', 'nenhuma'], 'vapor', 'tempestade', 'neon', 'cartaz', 'reto'),
+  scene('espaco', 'Espaço', 'futuro', ['#8FE3E0', '#1E5A6B', '#10212F', '#08121C'], ['circulo', 'contorno', 'galaxia'], 'buraco', 'cometas', 'vidro', 'cinema', 'dissolve'),
+  scene('golem', 'Golem', 'futuro', ['#FFB64D', '#48603A', '#1F2A20', '#121912'], ['cartucho', 'cortado', 'selva'], 'nenhuma', 'folhas', 'circuito', 'ficha', 'reto'),
+  scene('arcada', 'Arcada', 'retro', ['#6FE9F2', '#B4461F', '#1B1C2E', '#0F101B'], ['cartucho', 'contorno', 'nenhuma'], 'cofre', 'desfazer', 'neon', 'ficha', 'reto'),
+  scene('synth', 'Synthwave', 'retro', ['#FF7FB0', '#5A2AA0', '#1A1440', '#0E0B28'], ['hexagono', 'cromado', 'arcos'], 'nenhuma', 'codigo', 'neon', 'dividido', 'diagonal'),
+  scene('aldeia', 'Aldeia em píxeis', 'retro', ['#FFC46B', '#8A4030', '#2B2638', '#191623'], ['cartucho', 'sombra', 'pixel'], 'nenhuma', 'desfazer', 'carbono', 'classico', 'reto'),
+  scene('dragao', 'Dragão de ouro', 'aventura', ['#F4C452', '#7A4F0E', '#2C2010', '#171007'], ['escudo', 'lava', 'ouro'], 'dragao', 'poeira', 'obsidiana', 'cartaz', 'dissolve'),
+  scene('piratas', 'Piratas', 'aventura', ['#F2C063', '#1B5660', '#12282F', '#0A181D'], ['circulo', 'sombra', 'corrente'], 'cofre', 'tempestade', 'madeira', 'dividido', 'rasgado'),
+  scene('samurai', 'Samurai a tinta', 'aventura', ['#FF8574', '#8E1B1B', '#26211E', '#151210'], ['circulo', 'contorno', 'cerejeira'], 'tinta', 'petalas', 'papel', 'faixa', 'dissolve'),
+  scene('faroeste', 'Faroeste', 'aventura', ['#F6B45E', '#7A3B1C', '#2E1D14', '#1A100B'], ['escudo', 'sombra', 'nenhuma'], 'nenhuma', 'poeira', 'madeira', 'classico', 'rasgado'),
+  scene('egito', 'Egito', 'aventura', ['#F0CB6A', '#1F5A78', '#152236', '#0C1524'], ['hexagono', 'lava', 'ouro'], 'selo', 'poeira', 'marmore', 'centrado', 'dissolve'),
+  scene('steampunk', 'Steampunk', 'aventura', ['#E9B774', '#6B4520', '#2A2119', '#17120E'], ['circulo', 'cromado', 'fumo'], 'nenhuma', 'brasas', 'metal', 'ficha', 'reto'),
+  scene('veu', 'O véu', 'sombrio', ['#FF5148', '#5E0D12', '#1A1114', '#0C0709'], ['escudo', 'cortado', 'gotica'], 'asas', 'nevoa', 'obsidiana', 'cartaz', 'dissolve'),
+  scene('catedral', 'Catedral', 'sombrio', ['#FF7A6B', '#6E1A1C', '#221A1B', '#110C0D'], ['circulo', 'sombra', 'ossos'], 'asas', 'nevoa', 'marmore', 'centrado', 'dissolve'),
+  scene('trono', 'Trono de ossos', 'sombrio', ['#F0D9B0', '#6A1B17', '#211A18', '#100C0B'], ['hexagono', 'cromado', 'chamas'], 'selo', 'brasas', 'obsidiana', 'ficha', 'rasgado'),
+  scene('eclipse', 'Eclipse', 'sombrio', ['#FF4B45', '#5E0D10', '#161013', '#0A0709'], ['circulo', 'contorno', 'eclipse'], 'eclipse', 'morcegos', 'obsidiana', 'cinema', 'dissolve'),
+  scene('mansao', 'Mansão assombrada', 'sombrio', ['#FFA24A', '#4B2C6B', '#221B33', '#130F1F'], ['escudo', 'cortado', 'fumo'], 'vapor', 'morcegos', 'vidro', 'dividido', 'rasgado'),
+  scene('doces', 'Reino dos doces', 'divertido', ['#FFC1D9', '#8A3F6B', '#3A2034', '#22121F'], ['explosao', 'sombra', 'cerejeira'], 'nenhuma', 'confetis', 'holo', 'centrado', 'onda'),
+  scene('estadio', 'Estádio', 'divertido', ['#8CE08A', '#8E2230', '#17251C', '#0D1610'], ['escudo', 'contorno', 'arcos'], 'nenhuma', 'confetis', 'carbono', 'cartaz', 'diagonal')
 ]
 export const NO_SCENE = 'nenhum'
 export const sceneOf = (key: string): Scene | null => SCENES.find((x) => x.key === key) ?? null
-
-/** rises: sobe em vez de cair; dark: precisa de luz por trás para se ver */
-export const CARD_FX: (Choice & { rises?: boolean; dark?: boolean })[] = [
-  { key: 'nenhum', name: 'Nenhum' },
-  { key: 'petala', name: 'Pétalas' },
-  { key: 'coracao', name: 'Corações' },
-  { key: 'moeda', name: 'Moedas' },
-  { key: 'estrela', name: 'Estrelas' },
-  { key: 'neve', name: 'Neve' },
-  { key: 'bolha', name: 'Bolhas', rises: true },
-  { key: 'chama', name: 'Chamas', rises: true },
-  { key: 'raio', name: 'Raios' },
-  { key: 'fantasma', name: 'Fantasmas', rises: true },
-  { key: 'caveira', name: 'Caveiras' },
-  { key: 'morcego', name: 'Morcegos', rises: true },
-  { key: 'abobora', name: 'Abóboras' },
-  { key: 'rosa', name: 'Rosas negras', dark: true },
-  { key: 'corvo', name: 'Corvos', rises: true, dark: true },
-  { key: 'vela', name: 'Velas', rises: true },
-  { key: 'cruz', name: 'Cruzes', dark: true },
-  { key: 'outono', name: 'Folhas de outono' },
-  { key: 'folha', name: 'Folhas verdes' },
-  { key: 'borboleta', name: 'Borboletas', rises: true },
-  { key: 'gota', name: 'Gotas' },
-  { key: 'pena', name: 'Penas' },
-  { key: 'faisca', name: 'Faíscas', rises: true },
-  { key: 'nota', name: 'Notas de música', rises: true },
-  { key: 'engrenagem', name: 'Engrenagens' },
-  { key: 'dado', name: 'Dados' },
-  { key: 'pixel', name: 'Píxeis' },
-  { key: 'donut', name: 'Donuts' },
-  { key: 'gelado', name: 'Gelados' }
-]
 
 export type CardShineKey = 'nenhum' | 'luz' | 'holo' | 'metal'
 export const CARD_SHINES: Choice<CardShineKey>[] = [

@@ -59,7 +59,7 @@ describe('personalização do perfil', () => {
   })
 
   it('arrastar um autocolante guarda o sítio novo e não mexe no enquadramento do banner', async () => {
-    const api = withCustom({ stickers: [{ key: 'coroa', x: 50, y: 50 }] })
+    const api = withCustom({ stickers: [{ key: 'coroa', x: 50, y: 50, size: 84, turn: 0 }] })
     render(<Profile />)
     await edit()
     const s = screen.getByRole('button', { name: /^Autocolante Coroa: arrasta/ })
@@ -69,7 +69,7 @@ describe('personalização do perfil', () => {
     fireEvent.pointerDown(s, { clientX: 500, clientY: 100 })
     fireEvent.pointerMove(s, { clientX: 700, clientY: 60 })
     fireEvent.pointerUp(s, { clientX: 700, clientY: 60 })
-    await waitFor(() => expect(lastSaved(api)).toMatchObject({ stickers: [{ key: 'coroa', x: 70, y: 30 }], bannerY: DEFAULT_PROFILE_CUSTOM.bannerY }))
+    await waitFor(() => expect(lastSaved(api)).toMatchObject({ stickers: [{ key: 'coroa', x: 70, y: 30, size: 84, turn: 0 }], bannerY: DEFAULT_PROFILE_CUSTOM.bannerY }))
   })
 
   it('secções novas: estante, cartão, linha da vida, música, ADN e cinco', async () => {

@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { PROFILE_STATUSES, type SecretInfo, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
 import {
-  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EFFECTS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_PAGE_BLUR, NAME_FONTS, PAGE_BACKGROUNDS, PROFILE_SECTIONS,
+  ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EDGES, CARD_CORNERS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_BANNER_HEIGHT, MAX_PAGE_BLUR, MIN_BANNER_HEIGHT, NAME_FONTS, PAGE_BACKGROUNDS,
+  PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, PROFILE_SECTIONS,
   accentPalette, sectionLayout, type ProfileCustom
 } from '../../../shared/profileCustom'
 import {
-  CARD_ENTRANCES, CARD_FRAMES, CARD_FX, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PLATES, SCENES, SHAPES, TINTS, secretKey, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
+  CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, secretKey, secretSet, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
 import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
-import { EARNED_TAGS, isOpen, type Unlockable } from '../../../shared/profileTags'
-import { sceneSrc } from '../cosmeticArt'
-import { NO_SET, lookPatch } from '../components/ProfileArtEditor'
+import { EARNED_TAGS, TAG_FX, isOpen, type Unlockable } from '../../../shared/profileTags'
+import { sheetOf } from '../../../shared/profileSheet'
+import { sceneSrc, softSrc } from '../cosmeticArt'
+import { noTheme, pickTheme } from '../components/ProfileArtEditor'
 import { EDITOR_CSS } from '../components/ProfileEditor'
 import { HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
 import { artOf } from '../components/ProfileSections'
@@ -81,7 +83,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   // o que o jogador escreveu ou escolheu no modo normal continua na lista depois de se passar por cima
   const [own] = useState(() => ({ accent: profile.custom.accent.startsWith('#') ? profile.custom.accent : null, title: profile.titleCustom && profile.title ? profile.title : null }))
 
-  // os conjuntos que o jogador abriu com um código; escrever o código é no modo normal
+  // os temas que o jogador abriu com um código; escrever o código é no modo normal
   const [secrets, setSecrets] = useState<SecretInfo[]>([])
   const [mine, setMine] = useState<string[]>([])
   useEffect(() => {
@@ -132,11 +134,11 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   const open = (x: Unlockable): boolean => isOpen(x, profile.level, profile.earnedTags)
   const row = (id: string, title: string, value: string, step: (dir: -1 | 1) => void, more: Partial<BpRow> = {}): BpRow => ({ id, title, value, step, press: () => step(1), ...more })
   /** uma lista de chaves de ProfileCustom; as ainda fechadas não aparecem */
-  const pick = <K extends 'background' | 'frame' | 'bannerFx' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardFx' | 'cardFrame' | 'cardScene' | 'cardShine' | 'cardEntrance'>(
+  const pick = <K extends 'background' | 'frame' | 'bannerEdge' | 'corner' | 'particles' | 'particlesAt' | 'particlesTint' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardFrame' | 'cardScene' | 'cardShine' | 'cardEntrance'>(
     k: K, title: string, list: readonly { key: ProfileCustom[K]; name: string }[], more: Partial<BpRow> = {}
   ): BpRow => row(k, title, nameOf(list, c[k]), (dir) => custom((v) => ({ [k]: cycle(keys(list), v[k], dir) })), more)
-  const slide = (k: 'blur' | 'bannerY' | 'bannerDark', title: string, max: number, unit: string): BpRow =>
-    row(k, title, `${c[k]}${unit}`, (dir) => custom((v) => ({ [k]: Math.min(max, Math.max(0, v[k] + dir * 10)) })))
+  const slide = (k: 'blur' | 'bannerY' | 'bannerDark' | 'bannerHeight' | 'outlineForce' | 'particlesAmount' | 'particlesSpeed', title: string, max: number, unit: string, min = 0): BpRow =>
+    row(k, title, `${c[k]}${unit}`, (dir) => custom((v) => ({ [k]: Math.min(max, Math.max(min, v[k] + dir * 10)) })))
   /** quantas escolhas ainda estão por abrir */
   const locked = (list: readonly Unlockable[]): Partial<BpRow> => {
     const n = list.filter((x) => !open(x)).length
@@ -157,13 +159,19 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     change('look', { tags: out })
   }
 
+  const setTagFx = (k: string, dir: -1 | 1): void => custom((v) => {
+    const { [k]: now, ...others } = v.tagFx
+    const next = cycle(keys(TAG_FX.filter(open)), now ?? 'liso', dir)
+    return { tagFx: next === 'liso' ? others : { ...others, [k]: next } }
+  })
+
   const secretChoices = (name: (x: SecretInfo) => string | null): { key: string; name: string }[] =>
     secrets.flatMap((x) => { const n = name(x); return n ? [{ key: secretKey(x.set.key), name: n }] : [] })
   const sets: { key: string; name: string; colors: ArtColors; look: SetLook }[] = [...SCENES, ...secrets.map(({ set }) => ({ ...set, key: secretKey(set.key) }))]
   const setName = c.scene === NO_SCENE ? 'Nenhum' : nameOf(sets, c.scene)
   const stepSet = (dir: -1 | 1): void => custom((v) => {
     const next = sets.find((x) => x.key === cycle([NO_SCENE, ...keys(sets)], v.scene, dir))
-    return next ? { scene: next.key, tint: 'original', accent: next.colors.acc.toUpperCase(), ...lookPatch(next.look) } : NO_SET
+    return next ? pickTheme(next.key, next.colors, next.look, v) : noTheme(v)
   })
   const stepTint = (dir: -1 | 1): void => custom((v) => {
     const tint = cycle(keys(TINTS), v.tint, dir)
@@ -175,15 +183,20 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     row('status', 'Estado', STATUS_NAME[d.status], (dir) => change('status', { status: cycle(PROFILE_STATUSES, latest.current.status, dir) }), { group: 'Aspeto', help: 'O que os teus amigos veem.' }),
     row('accent', 'Cor do perfil', c.accent === 'jogo' ? 'Do jogo favorito' : c.accent.startsWith('#') ? 'A tua cor' : nameOf(ACCENT_SWATCHES, c.accent), (dir) => custom((v) => ({ accent: cycle(accents, v.accent, dir) }))),
     pick('header', 'Cabeçalho', HEADER_LAYOUTS),
+    slide('bannerHeight', 'Altura do banner', MAX_BANNER_HEIGHT, ' px', MIN_BANNER_HEIGHT),
+    ...(c.header === 'cinema' || c.header === 'faixa' ? [] : [pick('bannerEdge', 'Como o banner acaba', BANNER_EDGES)]),
+    row('medals', 'Medalhas de nível', onOff(c.medals), () => custom((v) => ({ medals: !v.medals }))),
     pick('material', 'Cartões', CARD_MATERIALS),
+    pick('corner', 'Cantos dos cartões', CARD_CORNERS),
     pick('background', 'Fundo da página', PAGE_BACKGROUNDS.filter((b) => b.key !== 'imagem' || profile.backgroundUrl !== null)),
     ...(c.background === 'liso' ? [] : [slide('blur', 'Desfoque do fundo', MAX_PAGE_BLUR, ' px')]),
     pick('entrance', 'Entrada', ENTRANCES, { help: 'O que os amigos veem ao abrir o teu perfil.' }),
 
-    row('scene', 'Conjunto', setName, stepSet, { group: 'Arte', help: 'Muda o banner, as cores, a foto, o nome e a moldura.' }),
+    row('scene', 'Tema', setName, stepSet, { group: 'Arte', help: 'Muda o perfil todo de uma vez.' }),
     ...(c.scene === NO_SCENE ? [] : [row('sceneMoves', 'Banner a mexer', onOff(c.sceneMoves), () => custom((v) => ({ sceneMoves: !v.sceneMoves })))]),
     row('tint', 'Cor da arte', nameOf(TINTS, c.tint), stepTint),
     pick('outline', 'Moldura do perfil', [...OUTLINES, ...secretChoices((x) => (x.set.frame ? x.set.name : null))]),
+    ...(softSrc(c.outline) ? [slide('outlineForce', 'Força da moldura', 100, '%', 20)] : []),
     pick('plate', 'Na lista de amigos', PLATES.filter((x) => x.key !== 'minha' || profile.plateUrl !== null)),
 
     d.banner.kind === 'preset'
@@ -195,7 +208,6 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
       : { id: 'banner', group: 'Banner', title: 'Banner', value: 'A tua imagem', help: 'Para a trocar, usa o perfil do modo normal.', press: () => undefined },
     ...(bannerImage(d.banner) ? [slide('bannerY', 'Enquadrar', 100, '%')] : []),
     slide('bannerDark', 'Escurecer', 70, '%'),
-    pick('bannerFx', 'Efeito do banner', BANNER_EFFECTS.filter(open), locked(BANNER_EFFECTS)),
 
     pick('frame', 'Moldura da foto', AVATAR_FRAMES.filter(open), { group: 'Foto e nome', ...locked(AVATAR_FRAMES) }),
     pick('shape', 'Forma da foto', SHAPES),
@@ -209,12 +221,19 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     row('effect', 'Efeito do título', nameOf(TITLE_EFFECTS, d.titleEffect), (dir) => change('effect', { titleEffect: cycle(keys(TITLE_EFFECTS.filter(open)), latest.current.titleEffect, dir) }), locked(TITLE_EFFECTS)),
 
     // uma linha por etiqueta escolhida e mais uma para juntar outra
-    ...Array.from({ length: Math.min(MAX_TAGS, d.tags.length + 1) }, (_, i) =>
-      row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { group: 'Etiquetas', help: `Tens ${openTags.length} para escolher.` } : {})),
+    ...Array.from({ length: Math.min(MAX_TAGS, d.tags.length + 1) }, (_, i) => [
+      row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { group: 'Etiquetas', help: `Tens ${openTags.length} para escolher.` } : {}),
+      ...(d.tags[i] ? [row(`tagfx${i}`, `Efeito da etiqueta ${i + 1}`, nameOf(TAG_FX, c.tagFx[d.tags[i]] ?? 'liso'), (dir) => setTagFx(d.tags[i], dir), i === 0 ? locked(TAG_FX) : {})] : [])
+    ]).flat(),
 
-    pick('cardFx', 'O que cai', [...CARD_FX, ...secretChoices((x) => x.set.fx)], { group: 'Cartão', help: 'O cartão que os amigos veem ao passar o rato por ti.' }),
+    pick('particles', 'Partículas', [...PARTICLES, ...secretChoices((x) => x.set.fx)], { group: 'Partículas', help: 'Vivem no cartão e no cabeçalho.' }),
+    ...(c.particles === 'nenhuma' ? [] : [pick('particlesAt', 'Onde', PARTICLES_AT)]),
+    ...(c.particles === 'nenhuma' || secretSet(c.particles) ? [] : [
+      pick('particlesTint', 'Cor', PARTICLES_TINTS), slide('particlesAmount', 'Quantidade', PARTICLES_MAX, '%', PARTICLES_MIN), slide('particlesSpeed', 'Velocidade', PARTICLES_MAX, '%', PARTICLES_MIN)
+    ]),
+
     // as que abrem com código só aparecem a quem já as abriu
-    pick('cardScene', 'Efeito', CARD_SCENES.filter((s) => !s.code || mine.includes(s.key))),
+    pick('cardScene', 'Efeito', CARD_SCENES.filter((s) => !s.code || mine.includes(s.key)), { group: 'Cartão', help: 'O cartão que os amigos veem ao passar o rato por ti.' }),
     pick('cardFrame', 'Moldura', CARD_FRAMES),
     pick('cardShine', 'Brilho', CARD_SHINES),
     pick('cardEntrance', 'Como aparece', CARD_ENTRANCES),
@@ -260,11 +279,11 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
         {art && <img src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: `blur(${c.blur / 2}px)`, transform: 'scale(1.12)', opacity: 0.6 }} />}
         {/* o cabeçalho verdadeiro do perfil, à largura de uma janela e ampliado para se ler no sofá */}
         <div style={{ position: 'absolute', left: 20, top: 20, width: 786, transform: 'scale(1.1)', transformOrigin: '0 0', pointerEvents: 'none' }}>
-          <Material kind={c.material}>
+          <Material kind={c.material} corner={c.corner}>
             <ProfileHead
               label="Cabeçalho do perfil" custom={c} name={name} title={d.title} titleEffect={d.titleEffect} level={profile.level}
               xpIntoLevel={profile.xpIntoLevel} xpForNext={profile.xpForNext} avatarUrl={profile.customAvatarUrl ?? profile.avatarUrl} emblem={d.emblem} tags={d.tags}
-              banner={<Banner banner={d.banner} custom={c} />} actions={null}
+              banner={<Banner banner={d.banner} custom={c} />} actions={null} sheet={page && sheetOf(page, profile.stats.legendary, c.hidden)}
             >
               {page?.bio && <p style={{ margin: 0, fontSize: T(14), lineHeight: 1.45 }}>{page.bio}</p>}
             </ProfileHead>

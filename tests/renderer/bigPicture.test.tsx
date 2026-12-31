@@ -153,7 +153,8 @@ describe('Big Picture', () => {
     expect(screen.getByRole('button', { name: 'Moldura da foto: Chifres de ouro' })).toBeTruthy()
     for (let i = 0; i < 3; i++) press('left')
     expect(screen.getByRole('button', { name: 'Moldura da foto: Nenhuma' })).toBeTruthy()
-    // os ombros saltam de grupo
+    // os ombros saltam de grupo: Etiquetas, Partículas, Cartão, Secções
+    press('nextTab')
     press('nextTab')
     press('nextTab')
     press('nextTab')
@@ -170,7 +171,7 @@ describe('Big Picture', () => {
     await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(1))
   })
 
-  it('Perfil: um conjunto muda tudo com um botão, e os abertos com código também aparecem', async () => {
+  it('Perfil: um tema muda tudo com um botão, e os abertos com código também aparecem', async () => {
     const veu = { set: { key: 'veu', name: 'O véu', colors: { acc: '#FF5148', ac2: '#5E0D12', cd: '#1A1114', fd: '#0C0709' }, look: { shape: 'escudo', nameFx: 'cortado', outline: 'x:veu' }, fx: null, frame: null }, art: {} } as SecretInfo
     const { api, press } = setup({
       listSecretSets: async () => [{ key: 'veu', name: 'O véu', blur: null, open: true }, { key: 'fechado', name: 'Fechado', blur: null, open: false }],
@@ -184,12 +185,12 @@ describe('Big Picture', () => {
     await waitFor(() => expect(api.getSecretSet).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
     press('nextTab')
-    expect(screen.getByRole('button', { name: /^Conjunto: Nenhum/ }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('button', { name: /^Tema: Nenhum/ }).getAttribute('aria-current')).toBe('true')
     press('right')
-    expect(screen.getByRole('button', { name: `Conjunto: ${SCENES[0].name}` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: `Tema: ${SCENES[0].name}` })).toBeTruthy()
     press('left')
     press('left')
-    expect(screen.getByRole('button', { name: 'Conjunto: O véu' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tema: O véu' })).toBeTruthy()
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ scene: 'x:veu', accent: '#FF5148', shape: 'escudo', nameFx: 'cortado', outline: 'x:veu' })))
     press('right')
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ scene: 'nenhum', accent: 'jogo', shape: 'circulo', outline: 'nenhuma' })))

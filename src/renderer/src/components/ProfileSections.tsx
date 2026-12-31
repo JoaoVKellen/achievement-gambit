@@ -96,7 +96,7 @@ export function NumbersRow({ n }: { n: ProfilePageView['numbers'] }): JSX.Elemen
     { label: 'Conclusão média', value: `${n.completionPct}%`, sub: n.complete === 1 ? '1 jogo a 100%' : `${fmtNum(n.complete)} jogos a 100%` }
   ]
   return (
-    <section aria-label="Números" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: t.flow ? 0 : 14 }}>
+    <section aria-label="Números" className="pf-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: t.flow ? 0 : 14 }}>
       {tiles.map((x) => (
         <div key={x.label} style={{ borderRadius: rad(16), padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 2, ...pane(t) }}>
           <span style={{ fontSize: 12, color: t.sub }}>{x.label}</span>

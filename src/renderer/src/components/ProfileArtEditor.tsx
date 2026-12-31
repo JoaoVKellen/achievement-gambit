@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { SceneItem, SecretListItem } from '../../../shared/api'
 import {
-  CARD_ENTRANCES, CARD_FRAMES, CARD_FX, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
-  openingOf, sceneOf, secretKey, secretSet, tintOf, type ArtColors, type SceneGroup, type SetLook, type TintKey
+  CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, SCENES, SCENE_GROUPS, SHAPES, TINTS,
+  needsCode, openingOf, sceneOf, secretKey, secretSet, tintOf, type ArtColors, type ParticleKey, type SceneGroup, type SetLook, type TintKey
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
-import { DEFAULT_PROFILE_CUSTOM, ENTRANCES, type Entrance, type ProfileCustom } from '../../../shared/profileCustom'
-import { cardArt, forgetSecrets, fxSrc, outlineSrc, sceneSrc, useSecret } from '../cosmeticArt'
+import {
+  DEFAULT_PROFILE_CUSTOM, ENTRANCES, PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, themePatch, type Entrance, type ProfileCustom
+} from '../../../shared/profileCustom'
+import { cardArt, forgetSecrets, outlineSrc, sceneSrc, softSrc, useSecret } from '../cosmeticArt'
 import { api } from '../data'
 import { frameRoom } from '../luz/molduras'
 import { rad } from '../glass'
 import { Avatar } from '../look'
+import { amostra } from '../particulas/motor'
 import { PlateBlock } from '../placas/PlateBlock'
 import { playOpening } from '../openings'
 import { useTheme } from '../theme'
@@ -19,15 +22,22 @@ import { CodeField } from './CodeField'
 import { IconLock } from './Icons'
 import { COSMETICS_CSS, NameText, colorVars, useArtColors, useBannerArt } from './Cosmetics'
 import { CARD_WIDTH, ProfileCard } from './ProfileCard'
-import { Block, Choices, selected, type EditorProps } from './ProfileEditor'
+import { Block, Choices, Slider, selected, type EditorProps } from './ProfileEditor'
 import { EntranceFx, NAME_STYLE } from './ProfileHead'
 
-/** sem conjunto: tudo o que ele muda volta ao de origem */
-export const NO_SET: Partial<ProfileCustom> = { scene: NO_SCENE, tint: 'original', accent: DEFAULT_PROFILE_CUSTOM.accent, shape: 'circulo', nameFx: 'simples', outline: 'nenhuma' }
-export const lookPatch = (l: SetLook): Partial<ProfileCustom> => ({ shape: l.shape, nameFx: l.nameFx, outline: l.outline })
+const THEME_FIELDS = ['scene', 'tint', 'accent', 'shape', 'nameFx', 'outline', 'particles', 'material', 'header', 'bannerEdge', 'cardScene'] as const
+/** Sem tema: tudo o que ele muda volta ao de origem, menos uma cena do cartão que abriu com código. */
+export const noTheme = (now: ProfileCustom): Partial<ProfileCustom> =>
+  Object.fromEntries(THEME_FIELDS.filter((k) => k !== 'cardScene' || !needsCode(now.cardScene)).map((k) => [k, DEFAULT_PROFILE_CUSTOM[k]]))
+/** O que muda ao escolher um tema. Os que abrem com código só trazem banner, cores, foto, nome e moldura; o resto do tema anterior sai. */
+export function pickTheme(key: string, colors: ArtColors, l: SetLook, now: ProfileCustom): Partial<ProfileCustom> {
+  const s = sceneOf(key)
+  if (s) return themePatch(s, now)
+  return { ...(sceneOf(now.scene) ? noTheme(now) : {}), scene: key, tint: 'original', accent: colors.acc.toUpperCase(), shape: l.shape, nameFx: l.nameFx, outline: l.outline }
+}
 
 /** Amostra quadrada ou larga, com nome por baixo. */
-function Sample({ name, on, locked = false, onClick, height = 54, children }: { name: string; on: boolean; locked?: boolean; onClick: () => void; height?: number; children: ReactNode }): JSX.Element {
+export function Sample({ name, on, locked = false, onClick, height = 54, children }: { name: string; on: boolean; locked?: boolean; onClick: () => void; height?: number; children: ReactNode }): JSX.Element {
   const t = useTheme()
   return (
     <button type="button" role="radio" aria-checked={on} disabled={locked} aria-label={locked ? `${name}: só com código` : name} onClick={onClick}
@@ -41,7 +51,7 @@ function Sample({ name, on, locked = false, onClick, height = 54, children }: { 
 const fill: CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
 const grid = (n: number): CSSProperties => ({ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: 8 })
 
-function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }): JSX.Element {
+export function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }): JSX.Element {
   return (
     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />{label}
@@ -49,7 +59,7 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   )
 }
 
-/** Os conjuntos com código: os meus escolhem-se, os outros aparecem desfocados. */
+/** Os temas com código: os meus escolhem-se, os outros aparecem desfocados. */
 function useSecretSets(): { sets: SecretListItem[]; reload: () => void } {
   const [sets, setSets] = useState<SecretListItem[]>([])
   const [n, setN] = useState(0)
@@ -82,7 +92,7 @@ function SecretSample({ item, custom, onPick }: { item: SecretListItem; custom: 
   )
 }
 
-/* ───────────── Arte: conjuntos, cor, foto, nome, moldura e placa ───────────── */
+/* ───────────── Arte: temas, cor, foto, nome, moldura e placa ───────────── */
 
 export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorProps): JSX.Element {
   const t = useTheme()
@@ -94,24 +104,32 @@ export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorPr
   const ownFrames = useSecret(custom.outline, null)
   const avatar = data.customAvatarUrl ?? data.avatarUrl
   const name = data.name ?? 'Jogador'
-  const pick = (scene: string, k: ArtColors, look: SetLook): void => set({ scene, tint: 'original', accent: k.acc.toUpperCase(), ...lookPatch(look) })
+  const pick = (scene: string, k: ArtColors, look: SetLook): void => set(pickTheme(scene, k, look, custom))
   const tint = (key: TintKey): void => {
     const k = tintOf(key).colors ?? own?.set.colors ?? sceneOf(custom.scene)?.colors
     set({ tint: key, ...(k ? { accent: k.acc.toUpperCase() } : {}) })
   }
   const openSets = sets.filter((s) => s.open)
   const bones = secretSet(custom.outline) ?? own?.set.key ?? null
+  const outline = (o: (typeof OUTLINES)[number]): JSX.Element => {
+    const src = softSrc(o.key) ?? outlineSrc(o.key)
+    return (
+      <Sample key={o.key} name={o.name} on={custom.outline === o.key} height={62} onClick={() => set({ outline: o.key })}>
+        {src && <img src={src} alt="" loading="lazy" style={{ ...fill, objectFit: 'fill', filter: tintOf(custom.tint).filter ?? undefined }} />}
+      </Sample>
+    )
+  }
   return (
     <>
       <style>{COSMETICS_CSS}</style>
-      <Block title="Conjuntos" hint="Um toque muda o banner, as cores, a forma da foto, o nome e a moldura. Depois mudas cada coisa à parte.">
-        <div role="group" aria-label="Tema dos conjuntos" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <Block title="Temas" hint="Um toque muda o perfil todo: banner, cores, foto, nome, moldura, cabeçalho, cartões, partículas e efeito do cartão. Depois mudas cada coisa à parte.">
+        <div role="group" aria-label="Tipo de tema" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {SCENE_GROUPS.map((g) => (
             <button key={g.key} type="button" aria-pressed={group === g.key} onClick={() => setGroup(g.key)}
               style={{ height: 28, padding: '0 12px', borderRadius: rad(999), ...selected(t, group === g.key), color: t.text, font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{g.name}</button>
           ))}
         </div>
-        <div role="radiogroup" aria-label="Conjunto" style={grid(2)}>
+        <div role="radiogroup" aria-label="Tema" style={grid(2)}>
           {SCENES.filter((s) => s.groups.includes(group)).map((s) => (
             <Sample key={s.key} name={s.name} on={custom.scene === s.key} onClick={() => pick(s.key, s.colors, s.look)}><img src={sceneSrc(s.key, 't')} alt="" loading="lazy" style={fill} /></Sample>
           ))}
@@ -120,8 +138,8 @@ export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorPr
         {custom.scene !== NO_SCENE && (
           <>
             <Toggle label="Banner a mexer" on={custom.sceneMoves} onChange={(sceneMoves) => set({ sceneMoves })} />
-            <button type="button" onClick={() => set(NO_SET)}
-              style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>Tirar o conjunto</button>
+            <button type="button" onClick={() => set(noTheme(custom))}
+              style={{ alignSelf: 'flex-start', height: 34, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}>Tirar o tema</button>
           </>
         )}
       </Block>
@@ -166,17 +184,18 @@ export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorPr
         </div>
       </Block>
 
-      <Block title="Moldura do perfil" hint="À volta do cabeçalho do perfil.">
-        <div role="radiogroup" aria-label="Moldura do perfil" style={grid(3)}>
-          {OUTLINES.map((o) => (
-            <Sample key={o.key} name={o.name} on={custom.outline === o.key} height={62} onClick={() => set({ outline: o.key })}>
-              {outlineSrc(o.key) && <img src={outlineSrc(o.key)} alt="" loading="lazy" style={{ ...fill, objectFit: 'fill', filter: tintOf(custom.tint).filter ?? undefined }} />}
-            </Sample>
-          ))}
-          {openSets.map((s) => <SecretOutline key={s.key} item={s} on={custom.outline === secretKey(s.key)} onClick={() => set({ outline: secretKey(s.key) })} />)}
-          {/* a moldura de um conjunto que já não está aberto continua a ver-se até se escolher outra */}
-          {bones && !openSets.some((s) => s.key === bones) && custom.outline === secretKey(bones) && ownFrames && <Sample name={ownFrames.set.name} on height={62} onClick={() => undefined}>{null}</Sample>}
+      <Block title="Moldura do perfil" hint="As primeiras crescem dos cantos e desfazem-se no perfil.">
+        <div role="radiogroup" aria-label="Moldura do perfil" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={grid(3)}>{OUTLINES.filter((o) => o.soft || o.key === 'nenhuma').map(outline)}</div>
+          <span style={{ fontSize: 12, fontWeight: 600, color: t.sub }}>Clássicas</span>
+          <div style={grid(3)}>
+            {OUTLINES.filter((o) => !o.soft && o.key !== 'nenhuma').map(outline)}
+            {openSets.map((s) => <SecretOutline key={s.key} item={s} on={custom.outline === secretKey(s.key)} onClick={() => set({ outline: secretKey(s.key) })} />)}
+            {/* a moldura de um tema que já não está aberto continua a ver-se até se escolher outra */}
+            {bones && !openSets.some((s) => s.key === bones) && custom.outline === secretKey(bones) && ownFrames && <Sample name={ownFrames.set.name} on height={62} onClick={() => undefined}>{null}</Sample>}
+          </div>
         </div>
+        {softSrc(custom.outline) && <Slider label="Força" value={custom.outlineForce} min={20} max={100} unit="%" onChange={(outlineForce) => set({ outlineForce })} />}
       </Block>
 
       <PlateBlock data={data} custom={custom} onCustom={onCustom} upload={upload} removeMedia={removeMedia} />
@@ -205,6 +224,7 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
   const [phrase, setPhrase] = useState(custom.cardPhrase)
   useEffect(() => setPhrase(custom.cardPhrase), [custom.cardPhrase])
   const savePhrase = (): void => { if (phrase.trim() !== custom.cardPhrase) set({ cardPhrase: phrase.trim() }) }
+  const how = PARTICLES.find((x) => x.key === custom.particles)?.how
   const avatarUrl = data.customAvatarUrl ?? data.avatarUrl
   const mine: FriendPage | null = page && {
     name: data.name, avatarUrl, emblem, tags, titleEffect: data.titleEffect, xpIntoLevel: data.xpIntoLevel, xpForNext: data.xpForNext,
@@ -255,11 +275,29 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
         </div>
       </Block>
 
-      <Block title="O que cai">
-        <div role="radiogroup" aria-label="O que cai no cartão" style={grid(5)}>
-          {CARD_FX.map((f) => <FxButton key={f.key} name={f.name} src={fxSrc(f.key)} on={custom.cardFx === f.key} onClick={() => set({ cardFx: f.key })} />)}
-          {sets.filter((s) => s.open).map((s) => <SecretFx key={s.key} item={s} on={custom.cardFx === secretKey(s.key)} onClick={() => set({ cardFx: secretKey(s.key) })} />)}
+      <Block title="Partículas" hint="Vivem no cartão e no cabeçalho do perfil, e fogem do rato.">
+        <div role="radiogroup" aria-label="Partículas" style={grid(3)}>
+          {PARTICLES.map((f, i) => (
+            <Sample key={f.key} name={f.name} on={custom.particles === f.key} height={66} onClick={() => set({ particles: f.key })}>
+              {f.key !== 'nenhuma' && <ParticleSample kind={f.key} wait={i * 15} />}
+            </Sample>
+          ))}
+          {sets.filter((s) => s.open).map((s) => <SecretParticles key={s.key} item={s} on={custom.particles === secretKey(s.key)} onClick={() => set({ particles: secretKey(s.key) })} />)}
         </div>
+        {custom.particles !== 'nenhuma' && (
+          <>
+            {how && <span style={{ fontSize: 12, color: t.sub }}>{how}.</span>}
+            <Choices label="Onde aparecem as partículas" caption="Onde" value={custom.particlesAt} options={PARTICLES_AT} onPick={(particlesAt) => set({ particlesAt })} />
+            {/* as de um tema com código têm a cor, a quantidade e a velocidade delas */}
+            {!secretSet(custom.particles) && (
+              <>
+                <Choices label="Cor das partículas" caption="Cor" value={custom.particlesTint} options={PARTICLES_TINTS} onPick={(particlesTint) => set({ particlesTint })} />
+                <Slider label="Quantidade" value={custom.particlesAmount} min={PARTICLES_MIN} max={PARTICLES_MAX} unit="%" onChange={(particlesAmount) => set({ particlesAmount })} />
+                <Slider label="Velocidade" value={custom.particlesSpeed} min={PARTICLES_MIN} max={PARTICLES_MAX} unit="%" onChange={(particlesSpeed) => set({ particlesSpeed })} />
+              </>
+            )}
+          </>
+        )}
       </Block>
 
       <Block title="Brilho" hint="Segue o rato.">
@@ -282,16 +320,20 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
   )
 }
 
-function FxButton({ name, src, on, onClick }: { name: string; src: string | undefined; on: boolean; onClick: () => void }): JSX.Element {
-  const t = useTheme()
-  return (
-    <button type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={onClick}
-      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', aspectRatio: '1', padding: 6, borderRadius: rad(12), ...selected(t, on), color: t.sub, font: 'inherit', fontSize: 18, cursor: 'pointer' }}>
-      {src ? <img src={src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : '–'}
-    </button>
-  )
+const NIGHT: CSSProperties = { position: 'absolute', inset: 0, background: 'linear-gradient(160deg,#1C2233,#0E111B)' }
+const samples = new Map<string, string | null>()
+/** Um instante das partículas; desenha-se uma vez, um pouco depois de abrir o separador. */
+function ParticleSample({ kind, wait }: { kind: Exclude<ParticleKey, 'nenhuma'>; wait: number }): JSX.Element {
+  const [src, setSrc] = useState(samples.get(kind))
+  useEffect(() => {
+    if (samples.has(kind)) return
+    const id = window.setTimeout(() => { const made = amostra(kind); samples.set(kind, made); setSrc(made) }, wait)
+    return () => window.clearTimeout(id)
+  }, [kind, wait])
+  return <span style={NIGHT}>{src && <img src={src} alt="" style={fill} />}</span>
 }
-function SecretFx({ item, on, onClick }: { item: SecretListItem; on: boolean; onClick: () => void }): JSX.Element | null {
+function SecretParticles({ item, on, onClick }: { item: SecretListItem; on: boolean; onClick: () => void }): JSX.Element | null {
   const info = useSecret(secretKey(item.key), null)
-  return info?.art.efeito ? <FxButton name={info.set.fx ?? item.name} src={info.art.efeito} on={on} onClick={onClick} /> : null
+  if (!info?.art.efeito) return null
+  return <Sample name={info.set.fx ?? item.name} on={on} height={66} onClick={onClick}><span style={NIGHT}><img src={info.art.efeito} alt="" style={{ ...fill, objectFit: 'contain', padding: 10, boxSizing: 'border-box' }} /></span></Sample>
 }

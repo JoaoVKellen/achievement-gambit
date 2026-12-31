@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.36.0',
+    items: [
+      'Os conjuntos do perfil chamam-se agora temas. Um toque muda o banner, as cores, a letra, a moldura, o cabeçalho, os cartões e as partículas, e depois mudas cada coisa à parte. Há 25, em Editar perfil, em Arte.',
+      '"O que cai" passou a chamar-se Partículas e foi refeito: 15 cenas que mexem a sério, como Cerejeira ao vento, Tempestade, Código a cair, Descarga elétrica e Pó de ouro. Fogem do rato, e escolhes onde aparecem, a cor, a quantidade e a velocidade.',
+      'Oito molduras novas crescem dos cantos e desfazem-se no perfil: Cerejeira, Chamas, Fumo, Ouro líquido, Geada, Descarga, Selva à noite e Galáxia. As antigas continuam em Clássicas.',
+      'O cabeçalho tem mais quatro formas, Centrado, Cinema, Faixa e Ficha de personagem, e podes mudar a altura do banner e a maneira como ele acaba. Os cartões têm 12 materiais e cinco cantos.',
+      'Há 18 autocolantes novos e agora mudas-lhes o tamanho e rodas cada um. Os emblemas foram redesenhados sem fundo e são 36.',
+      'Cada etiqueta do perfil pode ter um efeito: Néon, Holograma, Gelo, Falha, Galáxia, Fogo e outros. Os títulos têm sugestões que não pedem nível, em seis estilos.',
+      'O que já tinhas escolhido passa para o equivalente mais parecido. Também se muda quase tudo no Big Picture.'
+    ]
+  },
+  {
     version: '0.35.0',
     items: [
       'Os efeitos do cartão de perfil são novos: Singularidade, Totalidade, Invocação, Abismo, Sopro de dragão, Asas, Cofre lendário, Vidro embaciado e Corte. Passam uma vez quando o cartão abre, por cima dele, e depois acalmam. Estão em Editar perfil, em Cartão.',
