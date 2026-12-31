@@ -120,6 +120,13 @@ describe('comportamento dos pets', () => {
     expect(b.on).toBeNull()
     expect(b.y).toBe(860)
   })
+  it('cai também quando a janela fica toda tapada', () => {
+    const { b, until, hands } = setup('grifo', may('grifo'))
+    until('parado'); b.mischief(); until('leva'); until('feliz')
+    for (let i = 0; i < 90; i++) { b.setWorld({ area, platforms: [], targets: [], game: false }); b.step(1 / 30) }
+    expect(hands.rect('a')).not.toBeNull()
+    expect(b.on).toBeNull()
+  })
   it('agarrar, atirar e cair tonto', () => {
     const { b, until, run } = setup('ouro')
     until('parado')

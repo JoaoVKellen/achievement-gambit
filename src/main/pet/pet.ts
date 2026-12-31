@@ -50,6 +50,8 @@ export function createPet(opts: {
   /** widgets fixos à vista por cima do jogo */
   widgets(): Promise<Rect[]>
 }): Pet {
+  /** as opções, lidas outra vez só quando mudam */
+  let prefs = opts.settings()
   let win: BrowserWindow | null = null
   let fx: BrowserWindow | null = null
   let brain: PetBrain | null = null
@@ -66,7 +68,7 @@ export function createPet(opts: {
   let moving: { id: string; rect: Rect; from: Rect; steps: number } | null = null
   /** onde estava cada janela mexida, e onde o pet a deixou */
   const homes = new Map<string, { home: Rect; left: Rect }>()
-  let ice: { id: string; until: number; whole: boolean; bounds: Rect } | null = null
+  let ice: { id: string; until: number; whole: boolean; /** a janela gelada */ rect: Rect; /** a janela do efeito, com folga para o sopro */ bounds: Rect } | null = null
   let fxTimer: ReturnType<typeof setTimeout> | null = null
 
   const scale = (): number => screen.getPrimaryDisplay().scaleFactor
@@ -95,7 +97,7 @@ export function createPet(opts: {
 
   // ---- as janelas do PC
 
-  const context = (now: number) => ({ screen: display(), usedAt: (id: string) => used.get(id) ?? -1e12, now, safeApps: opts.settings().safeApps, ownPid: process.pid })
+  const context = (now: number) => ({ screen: display(), usedAt: (id: string) => used.get(id) ?? -1e12, now, safeApps: prefs.safeApps, ownPid: process.pid })
   function windows(): DesktopWindow[] {
     if (!w32) return []
     return w32.list()
@@ -116,7 +118,7 @@ export function createPet(opts: {
 
   function scan(now: number): void {
     scanned = now
-    const s = opts.settings(), inGame = state.game && state.front, scr = display()
+    const s = prefs, inGame = state.game && state.front, scr = display()
     busy = !inGame && !!w32 && w32.busy()
     noteUse(now)
     if (inGame) {
@@ -182,12 +184,18 @@ export function createPet(opts: {
       const r = hands.rect(id)
       if (!r) return
       const whole = mouth === null
-      if (!ice || ice.id !== id || ice.whole !== whole) {
-        const b = whole ? r : around(r, mouth)
-        ice = { id, until: Date.now() + ICE_MS, whole, bounds: b }
+      if (!ice || ice.id !== id) {
+        const b = mouth ? around(r, mouth) : r
+        ice = { id, until: 0, whole: false, rect: r, bounds: b }
         stage(b, false)
-        // inteiro, o gelo apanha o clique que o parte
-        if (whole) fx?.setIgnoreMouseEvents(false)
+      }
+      if (whole && !ice.whole) {
+        ice.whole = true
+        ice.until = Date.now() + ICE_MS
+        // inteiro, o gelo apanha o clique que o parte; recorta-se a janela em vez de a encolher, para o desenho não saltar
+        const l = local(ice.rect, ice.bounds)
+        fx?.setShape([{ x: Math.round(l.x), y: Math.round(l.y), width: Math.round(l.w), height: Math.round(l.h) }])
+        fx?.setIgnoreMouseEvents(false)
       }
       const b = ice.bounds
       if (fx && w32) w32.placeAbove(handle(fx), Number(id))
@@ -214,6 +222,7 @@ export function createPet(opts: {
     if (fxTimer) { clearTimeout(fxTimer); fxTimer = null }
     if (!fx || fx.isDestroyed()) fx = make('efeitos')
     fx.setIgnoreMouseEvents(true)
+    fx.setShape([])
     fx.setAlwaysOnTop(front, 'screen-saver')
     fx.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.w), height: Math.round(b.h) })
     if (!fx.isVisible()) fx.showInactive()
@@ -230,7 +239,7 @@ export function createPet(opts: {
   function thaw(melt: boolean): void {
     if (!ice) return
     ice = null
-    if (fx && !fx.isDestroyed()) fx.setIgnoreMouseEvents(true)
+    if (fx && !fx.isDestroyed()) { fx.setIgnoreMouseEvents(true); fx.setShape([]) }
     send(fx, { k: 'partir', melt })
     if (fxTimer) clearTimeout(fxTimer)
     fxTimer = setTimeout(clearStage, 700)
@@ -242,8 +251,13 @@ export function createPet(opts: {
     if (!raw) return clearStage()
     if (now > ice.until) return thaw(true)
     const r = toDip(raw)
-    if (Math.abs(r.w - ice.bounds.w) + Math.abs(r.h - ice.bounds.h) > 4) return thaw(true)
-    if (!near(r, ice.bounds)) { ice.bounds = r; fx.setBounds({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.w), height: Math.round(r.h) }) }
+    if (Math.abs(r.w - ice.rect.w) + Math.abs(r.h - ice.rect.h) > 4) return thaw(true)
+    if (!near(r, ice.rect)) {
+      const b = { ...ice.bounds, x: ice.bounds.x + r.x - ice.rect.x, y: ice.bounds.y + r.y - ice.rect.y }
+      ice.rect = r
+      ice.bounds = b
+      fx.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.w), height: Math.round(b.h) })
+    }
     w32.placeAbove(handle(fx), Number(ice.id))
   }
 
@@ -275,7 +289,7 @@ export function createPet(opts: {
 
   function tick(): void {
     timer = null
-    const s = opts.settings()
+    const s = prefs
     if (!s.pet || !opts.alive()) return stop()
     const now = Date.now()
     if (now - scanned >= SCAN_MS) scan(now)
@@ -348,7 +362,7 @@ export function createPet(opts: {
   }
 
   function menu(): void {
-    const s = opts.settings()
+    const s = prefs
     if (!s.pet || !brain || !win || win.isDestroyed()) return
     const m = petMay(s), able = m && !state.game
     const items: MenuItemConstructorOptions[] = [
@@ -367,11 +381,11 @@ export function createPet(opts: {
     Menu.buildFromTemplate(items).popup({ window: win })
   }
 
-  void loadWin32().then((w) => { w32 = w; if (timer || opts.settings().pet) wake() })
+  void loadWin32().then((w) => { w32 = w; if (timer || prefs.pet) wake() })
 
   return {
     refresh() {
-      const s = opts.settings()
+      const s = (prefs = opts.settings())
       if (!s.pet) return stop()
       brain?.setOptions(options(s))
       if (ice && petMay(s) !== 'congelar') thaw(true)
@@ -381,7 +395,7 @@ export function createPet(opts: {
       if ((Object.keys(s) as (keyof PetState)[]).every((k) => state[k] === s[k])) return
       Object.assign(state, s)
       if (state.game && ice) thaw(true)
-      if (!opts.settings().pet) return
+      if (!prefs.pet) return
       wake()
       // o overlay abre por cima de tudo: o pet volta a ficar à frente dele
       if (s.overlayOpen) setTimeout(() => { if (win && !win.isDestroyed() && win.isVisible()) win.moveTop() }, 250)

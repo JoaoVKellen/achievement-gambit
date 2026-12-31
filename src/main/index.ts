@@ -1331,7 +1331,7 @@ if (!data) {
             preload: join(__dirname, '../preload/index.js'),
             settings: () => readPet(db),
             save: savePetFrom,
-            alive: () => !needsWindow(mainWindow),
+            alive: () => !quitting && !needsWindow(mainWindow),
             openSettings: () => tellApp({ kind: 'open-pet' }),
             widgets: () => pinned.widgets()
           })
@@ -1356,6 +1356,7 @@ if (!data) {
   app.on('will-quit', () => { globalShortcut.unregisterAll(); mediaBridge.stop(); closeProcessShell() })
   app.on('before-quit', () => {
     quitting = true
+    pet?.destroy()
     // sessões ainda abertas (a app termina antes do jogo) não ficam órfãs
     if (db) repo.endOpenSessions(db, Math.floor(Date.now() / 1000))
   })

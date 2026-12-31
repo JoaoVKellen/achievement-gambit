@@ -400,7 +400,7 @@ export class PetBrain {
     if (!this.on) { this.y = this.world.area.bottom; return }
     const p = this.world.platforms.find((x) => x.id === this.on)
     // acabada de pousar pelo Grifo, a janela só entra na lista na leitura seguinte
-    const r = p ?? this.hands.rect(this.on)
+    const r = p ?? (this.state === 'feliz' && this.T < 1.2 ? this.hands.rect(this.on) : null)
     if (!r) return this.drop()
     if (this.state === 'andar') this.off = this.x - r.x
     else this.x = r.x + this.off
