@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.36.1
+
+- Com um jogo aberto, os banners, as partículas e os efeitos do perfil continuam a mexer enquanto estás no Ourox, também na lista de Amigos. Só param quando voltas ao jogo, para não lhe tirarem nada.
+
 ## 0.36.0
 
 - Os conjuntos do perfil chamam-se agora temas. Um toque muda o banner, as cores, a letra, a moldura, o cabeçalho, os cartões e as partículas, e depois mudas cada coisa à parte. Há 25, em Editar perfil, em Arte.

@@ -94,7 +94,7 @@ export function paintPlate(target: HTMLCanvasElement, key: LivePlateKey, t: numb
 interface Live { canvas: HTMLCanvasElement; key: LivePlateKey; colors: PlateColors; seen: boolean; moves: boolean }
 const lives = new Set<Live>()
 const FRAME_MS = 1000 / 30 - 2
-/** parado (com "reduzir movimento" ou um jogo aberto) fica este instante, em que todos têm o desenho à vista */
+/** parado (com "reduzir movimento" ou um jogo à frente) fica este instante, em que todos têm o desenho à vista */
 const STILL_AT = 6.4
 let raf = 0, last = 0, clock = STILL_AT
 

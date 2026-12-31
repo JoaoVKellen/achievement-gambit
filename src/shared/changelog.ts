@@ -1,6 +1,12 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.36.1',
+    items: [
+      'Com um jogo aberto, os banners, as partículas e os efeitos do perfil continuam a mexer enquanto estás no Ourox, também na lista de Amigos. Só param quando voltas ao jogo, para não lhe tirarem nada.'
+    ]
+  },
+  {
     version: '0.36.0',
     items: [
       'Os conjuntos do perfil chamam-se agora temas. Um toque muda o banner, as cores, a letra, a moldura, o cabeçalho, os cartões e as partículas, e depois mudas cada coisa à parte. Há 25, em Editar perfil, em Arte.',

@@ -11,7 +11,7 @@ const MAX_DPR = 1.5
 export const sceneClock = { current: 6 }
 
 /**
- * Uma cena desenhada em direto. Pára com um jogo aberto, com a janela escondida ou com "reduzir movimento"
+ * Uma cena desenhada em direto. Pára com um jogo à frente, com a janela escondida ou com "reduzir movimento"
  * (fica o último fotograma), e não passa de `fps` desenhos por segundo.
  */
 export function LiveCanvas({ draw, fps = 30, start = sceneClock.current, className, style }: { draw: Draw; fps?: number; start?: number; className?: string; style?: CSSProperties }): JSX.Element {
