@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import type { SecretInfo } from '../../shared/api'
 import { secretSet } from '../../shared/cosmetics'
 import { api } from './data'
+import { emblemSrc } from './look'
 
 /** Imagens da cosmética. Só o PC as usa: a app do telemóvel não importa este ficheiro. */
 // os desenhos por cima do cartão saíram; das mãos ainda se serve a abertura "Mãos no vidro"
-const files = import.meta.glob(['./assets/cosmetica/**/*.webp', '!./assets/cosmetica/sobre/{eclipse,gato,serpente}.webp', '!./assets/cosmetica/sobre/*-fundo.webp'], { eager: true, import: 'default' }) as Record<string, string>
+// do efeito antigo "o que cai" ficam os das reações e o da abertura "Morcegos"
+const files = import.meta.glob(['./assets/cosmetica/**/*.webp', '!./assets/cosmetica/efeito/{abobora,bolha,borboleta,chama,corvo,cruz,dado,donut,engrenagem,estrela,faisca,folha,gelado,gota,neve,nota,outono,pena,petala,pixel,rosa,vela}.webp', '!./assets/cosmetica/sobre/{eclipse,gato,serpente}.webp', '!./assets/cosmetica/sobre/*-fundo.webp'], { eager: true, import: 'default' }) as Record<string, string>
 const file = (dir: string, name: string): string | undefined => files[`./assets/cosmetica/${dir}/${name}.webp`]
 
 export type SceneFile = 'a' | 'b' | 't'
@@ -13,6 +15,10 @@ export type SceneFile = 'a' | 'b' | 't'
 export const sceneSrc = (key: string, kind: SceneFile): string | undefined => file('cena', `${kind}-${key}`)
 /** a moldura do perfil; Eclipses e Caveiras são as mesmas bordas dos temas */
 export const outlineSrc = (key: string): string | undefined => file('moldura', key) ?? file('borda', key)
+/** as que se desfazem no perfil: uma imagem para os dois lados */
+export const softSrc = (key: string): string | undefined => file('suave', key)
+/** um desenho só para colar, ou um emblema */
+export const stickerSrc = (key: string): string | undefined => file('autocolante', key) ?? emblemSrc(key)
 export const borderSrc = (key: string): string | undefined => file('borda', key)
 export const fxSrc = (key: string): string | undefined => file('efeito', key)
 export const overSrc = (key: string): string | undefined => file('sobre', key)

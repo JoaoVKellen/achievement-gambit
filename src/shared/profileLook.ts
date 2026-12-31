@@ -27,7 +27,49 @@ export const EMBLEMS: LookItem[] = [
   { key: 'raio', name: 'Raio', level: 18 },
   { key: 'cavalo', name: 'Cavalo de xadrez', level: 20 },
   { key: 'caveira', name: 'Caveira', level: 25 },
-  { key: 'infinito', name: 'Infinito', level: 30 }
+  { key: 'infinito', name: 'Infinito', level: 30 },
+  { key: 'touro', name: 'Touro', level: 1 },
+  { key: 'dragao', name: 'Dragão', level: 1 },
+  { key: 'fenix', name: 'Fénix', level: 1 },
+  { key: 'lobo', name: 'Lobo', level: 1 },
+  { key: 'olho', name: 'Olho', level: 1 },
+  { key: 'lua', name: 'Lua', level: 1 },
+  { key: 'sol', name: 'Sol', level: 1 },
+  { key: 'coracao', name: 'Coração mecânico', level: 1 },
+  { key: 'samurai', name: 'Samurai', level: 1 },
+  { key: 'machado', name: 'Machado', level: 1 },
+  { key: 'pocao', name: 'Poção', level: 1 },
+  { key: 'pergaminho', name: 'Pergaminho', level: 1 },
+  { key: 'dado', name: 'Dado', level: 1 },
+  { key: 'planeta', name: 'Planeta', level: 1 },
+  { key: 'ancora', name: 'Âncora', level: 1 },
+  { key: 'rosa', name: 'Rosa', level: 1 },
+  { key: 'corvo', name: 'Corvo', level: 1 },
+  { key: 'escaravelho', name: 'Escaravelho', level: 1 },
+  { key: 'diamante', name: 'Diamante', level: 1 },
+  { key: 'elmo', name: 'Elmo', level: 1 }
+]
+
+/** Desenhos só para colar no cabeçalho (os emblemas também se colam). As chaves não se repetem com as dos emblemas. */
+export const STICKER_ART: { key: string; name: string }[] = [
+  { key: 'st-comando', name: 'Comando a derreter' },
+  { key: 'st-caveira', name: 'Caveira gamer' },
+  { key: 'st-polvo', name: 'Polvo multitarefa' },
+  { key: 'st-sapo', name: 'Sapo cavaleiro' },
+  { key: 'st-cogumelo', name: 'Cogumelo zangado' },
+  { key: 'st-vitoria', name: 'Vitória' },
+  { key: 'st-astronauta', name: 'Astronauta' },
+  { key: 'st-ramen', name: 'Ramen' },
+  { key: 'st-gato', name: 'Gato rei' },
+  { key: 'st-cassete', name: 'Cassete' },
+  { key: 'st-bomba', name: 'Bomba' },
+  { key: 'st-dino', name: 'Dino no skate' },
+  { key: 'st-robo', name: 'Robô' },
+  { key: 'st-pizza', name: 'Pizza' },
+  { key: 'st-espada', name: 'Espada na pedra' },
+  { key: 'st-ovni', name: 'Ovni' },
+  { key: 'st-alien', name: 'Alien' },
+  { key: 'st-vida', name: 'Meia vida' }
 ]
 
 export const TAGS: LookItem[] = [
@@ -94,6 +136,18 @@ export const TITLE_EFFECTS: LookItem[] = [
 ]
 
 export const MAX_CUSTOM_TITLE = 24
+
+export const stickerName = (key: string): string => [...STICKER_ART, ...EMBLEMS].find((x) => x.key === key)?.name ?? key
+
+/** Sugestões para o título escrito: não pedem nível nem etiquetas. */
+export const TITLE_IDEAS: { name: string; titles: string[] }[] = [
+  { name: 'Com humor', titles: ['Só mais uma partida', 'Culpa do lag', 'Morri de propósito', 'Tutorial saltado', 'Colecionador de backlog', 'Pausa? Nunca', 'Perdido no mapa', 'Rei do modo fácil', 'Carrega no A', 'AFK profissional'] },
+  { name: 'Épicos', titles: ['Sombra Errante', 'Quebra-Mundos', 'Guardião do Portão', 'Última Chama', 'Sem Mestre', 'Voz do Trovão', 'Herdeiro do Caos', 'Mão de Ferro', 'O Que Resta', 'Lâmina Calada'] },
+  { name: 'Estilo de jogo', titles: ['Explorador de cantos', 'Mira de longe', 'Alma de suporte', 'Speedrunner', 'Construtor', 'Estratega', 'Caçador de segredos', 'Modo furtivo', 'Entra a matar', 'Pacifista'] },
+  { name: 'Noturnos', titles: ['Filho da Lua', 'Luz do Monitor', 'Turno da noite', 'Café e boss', 'Coruja de serviço', 'Silêncio das 4h', 'Fantasma do lobby', 'Depois da meia-noite'] },
+  { name: 'À portuguesa', titles: ['Navegador', 'Adamastor', 'Padeira de Aljubarrota', 'Desenrascado', 'Bacalhau lendário', 'Velho do Restelo', 'Rei do pastel de nata', 'Saudade.exe'] },
+  { name: 'Futuristas', titles: ['Sinal Perdido', 'Protocolo Zero', 'Memória Corrompida', 'Piloto de Néon', 'Órbita Baixa', 'Unidade 07', 'Eco Digital', 'Fora da Grelha'] }
+]
 
 /** Banners pré-definidos (o primeiro é uma imagem feita no Gemini; os outros são gradientes). */
 export const BANNER_PRESETS: { key: string; name: string }[] = [

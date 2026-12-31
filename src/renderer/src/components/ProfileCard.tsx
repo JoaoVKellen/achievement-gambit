@@ -10,11 +10,11 @@ import { fmtNum } from '../format'
 import { rad } from '../glass'
 import { Avatar, Tag, TitleText } from '../look'
 import { ThemeContext, themes, useTheme, withAccent, type Theme } from '../theme'
-import { ArtOwner, COSMETICS_CSS, CardRain, NameText, SceneArt, colorVars, followMouse, useArtColors, useBannerArt } from './Cosmetics'
+import { ArtOwner, COSMETICS_CSS, NameText, ParticleLayer, SceneArt, colorVars, followMouse, useArtColors, useBannerArt } from './Cosmetics'
 import { calm } from './motion'
 import { BANNER_GRADIENTS, EDITOR_CSS, frameLook } from './ProfileEditor'
 import { CardFrame, PhotoFrame, photoShape } from './ArtFrame'
-import { BannerFx } from './ProfileEffects'
+import { particlesOf } from './Particles'
 import { NAME_STYLE, frameGlow } from './ProfileHead'
 
 export const CARD_WIDTH = 320
@@ -76,7 +76,7 @@ export function burst(src: string | undefined, x: number, y: number, count = 18)
 
 /** O cartão mexe-se com o rato só para quem escolheu alguma coisa: os outros ficam como sempre. */
 export const isLively = (c: ProfileCustom): boolean =>
-  c.scene !== NO_SCENE || c.tint !== 'original' || c.cardFx !== 'nenhum' || c.cardShine !== 'nenhum' || c.cardEntrance !== 'simples'
+  c.scene !== NO_SCENE || c.tint !== 'original' || particlesOf(c, 'cartao') !== null || c.cardShine !== 'nenhum' || c.cardEntrance !== 'simples'
 
 export interface CardPerson {
   name: string
@@ -104,7 +104,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   const colors = useArtColors(c)
   const art = useBannerArt(page?.banner ?? null, c)
   const owner = useContext(ArtOwner)
-  const secretFx = useSecret(c.cardFx, owner)
+  const secretFx = useSecret(particlesOf(c, 'cartao') ?? NO_SCENE, owner)
   const painted = c.scene !== NO_SCENE || c.tint !== 'original'
   const accent = page ? accentPalette(c.accent) : null
   // com banner desenhado ou cor da arte, o cartão tem as cores deles e o texto é sempre claro
@@ -114,6 +114,8 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   const [back, setBack] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  /** quantas vezes se tocou na foto: cada uma repete a salva das partículas */
+  const [taps, setTaps] = useState(0)
   const photo = useRef<HTMLSpanElement>(null)
   const lively = isLively(c)
   const level = profile?.level ?? 0
@@ -139,7 +141,8 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   const middle = (el: Element): [number, number] => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
   const spin = own((e) => {
     if (!calm()) photo.current?.animate?.([{ transform: 'none' }, { transform: 'translateY(-14px) rotateY(200deg)' }, { transform: 'rotateY(360deg)' }], { duration: 700, easing: 'ease-out' })
-    burst(secretFx?.art.efeito ?? fxSrc(c.cardFx), ...middle(e.currentTarget))
+    setTaps((n) => n + 1)
+    burst(secretFx?.art.efeito, ...middle(e.currentTarget))
   })
   const react = (kind: ReactionKind) => own((e) => {
     burst(fxSrc(kind), ...middle(e.currentTarget))
@@ -162,10 +165,9 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
                       ? <SceneArt custom={c} />
                       : art && <img src={art} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `center ${c.bannerY}%` }} />}
                     {c.bannerDark > 0 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${c.bannerDark / 100})` }} />}
-                    {page && <BannerFx fx={c.bannerFx} />}
                   </div>
                 )}
-                <CardRain fx={c.cardFx} tint={c.tint} />
+                <ParticleLayer custom={c} where="cartao" replay={taps} />
                 <div style={{ position: 'relative', zIndex: 3, padding: `0 ${edge}px ${edge === 16 ? 16 : 32}px`, display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginTop: who.hasOurox ? -34 : 16 }}>
                     <span ref={photo} onClick={lively ? spin : undefined} title={lively ? 'Toca na foto' : undefined}
@@ -184,7 +186,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
                     <span aria-hidden="true" style={{ width: 8, height: 8, flex: '0 0 8px', borderRadius: '50%', background: dot }} />
                     <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{who.status}</span>
                   </div>
-                  {page && page.tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{page.tags.map((k) => <Tag key={k} k={k} />)}</div>}
+                  {page && page.tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{page.tags.map((k) => <Tag key={k} k={k} fx={c.tagFx[k]} />)}</div>}
                   {stats && (
                     <div style={{ display: 'flex', gap: 16, paddingTop: 10, borderTop: `1px solid ${t.sep}`, fontSize: 12, color: t.sub }}>
                       {([['jogos', stats.games], ['horas', Math.round(stats.hours)], ['conquistas', stats.achievements]] as const).map(([label, n]) => (

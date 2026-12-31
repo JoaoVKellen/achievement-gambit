@@ -3,8 +3,8 @@ import { openDatabase, type Db } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
 import { recomputeProgress } from '../../src/main/steam/sync'
 import { earnedTags, markTagsSeen, measureTags, refreshTags, tagProgress, takeNewTags, unseenTags } from '../../src/main/xp/tags'
-import { EARNED_TAGS, isOpen, needText } from '../../src/shared/profileTags'
-import { AVATAR_FRAMES, BANNER_EFFECTS } from '../../src/shared/profileCustom'
+import { EARNED_TAGS, TAG_FX, isOpen, needText } from '../../src/shared/profileTags'
+import { AVATAR_FRAMES } from '../../src/shared/profileCustom'
 import { TAGS, TITLE_EFFECTS, isTag } from '../../src/shared/profileLook'
 
 let db: Db
@@ -29,7 +29,7 @@ describe('etiquetas ganhas a jogar', () => {
   it('são 28, sem chaves repetidas, e tudo o que abre com uma etiqueta aponta para uma que existe', () => {
     expect(EARNED_TAGS).toHaveLength(28)
     expect(new Set([...EARNED_TAGS, ...TAGS].map((t) => t.key)).size).toBe(40)
-    for (const x of [...TITLE_EFFECTS, ...AVATAR_FRAMES, ...BANNER_EFFECTS]) if (x.tag) expect(EARNED_TAGS.some((t) => t.key === x.tag)).toBe(true)
+    for (const x of [...TITLE_EFFECTS, ...AVATAR_FRAMES, ...TAG_FX]) if (x.tag) expect(EARNED_TAGS.some((t) => t.key === x.tag)).toBe(true)
     expect(isTag('coruja')).toBe(true)
     expect(isTag('nada')).toBe(false)
   })

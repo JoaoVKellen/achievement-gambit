@@ -137,7 +137,7 @@ describe('conjuntos com código', () => {
 
   it('recusa ficheiros estragados', async () => {
     for (const bad of ['{', '{}', JSON.stringify({ ...VEU, art: { cena: 'https://fora.example/x.webp' } }), JSON.stringify({ ...VEU, max: 0 })]) {
-      await expect(app.uploadSet(joao, bad)).rejects.toThrow('não é um conjunto')
+      await expect(app.uploadSet(joao, bad)).rejects.toThrow('não é um tema')
     }
   })
 })

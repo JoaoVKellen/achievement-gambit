@@ -5,7 +5,7 @@ import type { ProfileView, SecretInfo } from '../../src/shared/api'
 import { OPENINGS, OUTLINES, SCENES, SHAPES, cleanSecretSet } from '../../src/shared/cosmetics'
 import { DEFAULT_PROFILE_CUSTOM, type ProfileCustom } from '../../src/shared/profileCustom'
 import { cleanFriendPage } from '../../src/shared/friendPage'
-import { fxSrc, forgetSecrets, openingSrc, outlineSrc, overSrc, sceneSrc } from '../../src/renderer/src/cosmeticArt'
+import { fxSrc, forgetSecrets, openingSrc, outlineSrc, overSrc, sceneSrc, softSrc } from '../../src/renderer/src/cosmeticArt'
 import { ProfileCard } from '../../src/renderer/src/components/ProfileCard'
 import { PAINT } from '../../src/renderer/src/openings'
 import { Friends } from '../../src/renderer/src/screens/Friends'
@@ -31,7 +31,7 @@ describe('cosmética do perfil', () => {
 
   it('todas as escolhas têm imagem', () => {
     for (const s of SCENES) for (const k of ['a', 'b', 't'] as const) expect(sceneSrc(s.key, k), `${k}-${s.key}`).toBeTruthy()
-    for (const o of OUTLINES.slice(1)) expect(outlineSrc(o.key), o.key).toBeTruthy()
+    for (const o of OUTLINES.slice(1)) expect(o.soft ? softSrc(o.key) : outlineSrc(o.key), o.key).toBeTruthy()
     for (const k of ['maos-cav', 'maos-esq', 'maos-dir']) expect(overSrc(k), k).toBeTruthy()
     for (const k of ['trevas', 'portao', 'circulo', 'gelo', 'buraco']) expect(openingSrc(k), k).toBeTruthy()
     for (const k of ['coracao', 'raio', 'moeda', 'fantasma', 'caveira', 'morcego']) expect(fxSrc(k), k).toBeTruthy()
@@ -39,7 +39,6 @@ describe('cosmética do perfil', () => {
   })
 
   it('O véu é de todos, com a moldura gótica e o enfeite dela', async () => {
-    expect(fxSrc('rosa')).toBeTruthy()
     const api = mine()
     const { container } = render(<Profile />)
     const panel = await editor()
@@ -57,15 +56,15 @@ describe('cosmética do perfil', () => {
     expect(screen.queryByTestId('moldura')).toBeNull()
   })
 
-  it('um conjunto muda banner, cor, foto, nome e moldura de uma vez', async () => {
+  it('um tema muda banner, cor, foto, nome e moldura de uma vez', async () => {
     const api = mine()
     render(<Profile />)
     const panel = await editor()
     fireEvent.click(within(panel).getByRole('button', { name: 'Sombrio' }))
     fireEvent.click(within(panel).getByRole('radio', { name: 'Trono de ossos' }))
     expect(screen.getAllByTestId('cena')[0].dataset.scene).toBe('trono')
-    expect(screen.getByTestId('moldura').dataset.outline).toBe('caveiras')
-    await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'trono', accent: '#F0D9B0', shape: 'hexagono', nameFx: 'cromado', outline: 'caveiras' }))
+    expect(screen.getByTestId('moldura').dataset.outline).toBe('chamas')
+    await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'trono', accent: '#F0D9B0', shape: 'hexagono', nameFx: 'cromado', outline: 'chamas' }))
     fireEvent.click(within(panel).getByRole('radio', { name: 'Roxo' }))
     expect(screen.getAllByTestId('cena')[0].style.filter).toContain('hue-rotate')
     await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'trono', tint: 'roxo', accent: '#C79BFF' }))
@@ -90,7 +89,7 @@ describe('cosmética do perfil', () => {
     expect(SHAPES).toHaveLength(5)
   })
 
-  it('código: o conjunto fechado aparece desfocado e, com o código, escolhe-se', async () => {
+  it('código: o tema fechado aparece desfocado e, com o código, escolhe-se', async () => {
     let open = false
     const api = mine({}, {
       listSecretSets: vi.fn(async () => [{ key: 'segredo', name: 'Segredo', blur: 'data:image/webp;base64,AAAA', open }]),
@@ -107,8 +106,8 @@ describe('cosmética do perfil', () => {
     expect((await within(panel).findByRole('alert')).textContent).toContain('não existe')
     fireEvent.change(field, { target: { value: 'certo' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Abrir' }))
-    await waitFor(() => expect((within(panel).getByRole('radiogroup', { name: 'Conjunto' }).querySelector('[aria-label=Segredo] img') as HTMLImageElement)?.src).toBe(secret.art.mini))
-    fireEvent.click(within(within(panel).getByRole('radiogroup', { name: 'Conjunto' })).getByRole('radio', { name: 'Segredo' }))
+    await waitFor(() => expect((within(panel).getByRole('radiogroup', { name: 'Tema' }).querySelector('[aria-label=Segredo] img') as HTMLImageElement)?.src).toBe(secret.art.mini))
+    fireEvent.click(within(within(panel).getByRole('radiogroup', { name: 'Tema' })).getByRole('radio', { name: 'Segredo' }))
     await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'x:segredo', outline: 'x:segredo', shape: 'escudo', accent: '#FF3344' }))
   })
 
@@ -119,10 +118,10 @@ describe('cosmética do perfil', () => {
     })!
     const who = { name: 'Diogo', avatarUrl: null, status: 'Online', dot: 'online' as const, hasOurox: true }
     const react = vi.fn(async () => 'Enviado.')
-    const { rerender } = render(<ProfileCard who={who} profile={null} statsKnown page={page({ scene: 'eclipse', cardFrame: 'dragao', cardFx: 'corvo', cardPhrase: 'Boa noite' })} onReact={react} />)
+    const { rerender } = render(<ProfileCard who={who} profile={null} statsKnown page={page({ scene: 'eclipse', cardFrame: 'dragao', particles: 'morcegos', cardPhrase: 'Boa noite' })} onReact={react} />)
     expect(screen.getByText(/Boa noite/)).toBeTruthy()
     expect(screen.getByTestId('moldura-cartao').dataset.frame).toBe('dragao')
-    expect(screen.getByTestId('chuva').dataset.fx).toBe('corvo')
+    expect(screen.getByTestId('particulas').dataset.kind).toBe('morcegos')
     fireEvent.click(screen.getByRole('button', { name: 'Virar' }))
     expect(screen.getByTestId('friend-card-back').getAttribute('aria-hidden')).toBe('false')
     expect(within(screen.getByTestId('friend-card-back')).getByText('Peggle')).toBeTruthy()

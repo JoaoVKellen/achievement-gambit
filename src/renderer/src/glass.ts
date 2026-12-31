@@ -137,17 +137,46 @@ export const GLASS_CSS = `
 .ag-tag-hard{position:relative;overflow:hidden}
 .ag-tag-hard::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-120%);animation:agTagShine 3.6s infinite}
 @keyframes agTagShine{0%{transform:translateX(-120%)}45%,100%{transform:translateX(320%)}}
+/* etiquetas com efeito: --c é a cor de cada uma */
+.ag-tag{position:relative;isolation:isolate;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 16%,#0b0910);color:color-mix(in srgb,var(--c) 70%,#fff);text-shadow:none}
+.ag-tag::before,.ag-tag::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none}
+.ag-tag[data-e=brilho]::after{z-index:1;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%) 140% 0/280% 100%;animation:agTgShine 2.8s ease-in-out infinite}
+@keyframes agTgShine{from{background-position:140% 0}60%,to{background-position:-60% 0}}
+.ag-tag[data-e=neon]{color:#fff;border-color:var(--c);text-shadow:0 0 6px var(--c),0 0 14px var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 70%,transparent),inset 0 0 10px color-mix(in srgb,var(--c) 45%,transparent);animation:agTgNeon 4s infinite}
+@keyframes agTgNeon{0%,41%,45%,100%{opacity:1}42%,44%{opacity:.55}}
+@property --ag-turn{syntax:"<angle>";inherits:false;initial-value:0deg}
+.ag-tag[data-e=orbita]{border-color:transparent;background:#0d0a14}
+.ag-tag[data-e=orbita]::before{inset:-1.5px;z-index:-2;background:conic-gradient(from var(--ag-turn),var(--c),transparent 28% 50%,var(--c) 52%,transparent 78%);animation:agTgTurn 2.6s linear infinite}
+.ag-tag[data-e=orbita]::after{background:#120e1b}
+@keyframes agTgTurn{to{--ag-turn:360deg}}
+.ag-tag[data-e=holo]{border-color:transparent;color:#15101f;background:linear-gradient(110deg,#ff9ecb,#ffe39a,#a4ffd0,#9fd2ff,#d2b0ff,#ff9ecb) 0 0/300% 100%;animation:agTgFlow 7s linear infinite}
+@keyframes agTgFlow{to{background-position:-300% 0}}
+.ag-tag[data-e=fogo]{border-color:#ff7a1f;color:#FFE9B0;background:#2a0b05}
+.ag-tag[data-e=fogo]::before{inset:-8px -3px -1px;border-radius:12px;background:radial-gradient(9px 20px at 12% 100%,#ffb43a,transparent),radial-gradient(11px 28px at 32% 100%,#ff6a1f,transparent),radial-gradient(9px 19px at 52% 100%,#ffc24a,transparent),radial-gradient(12px 29px at 72% 100%,#ff5a1a,transparent),radial-gradient(9px 21px at 90% 100%,#ffae35,transparent);filter:blur(1.5px);transform-origin:50% 100%;animation:agTgFlame .55s ease-in-out infinite alternate}
+@keyframes agTgFlame{from{transform:scaleY(.82) skewX(-5deg)}to{transform:scaleY(1.12) skewX(5deg)}}
+.ag-tag[data-e=gelo]{color:#F2FBFF;border-color:#BDE8FF;background:linear-gradient(180deg,#5b8fb4,#1f4f78 60%,#4a83a8);box-shadow:inset 0 1px 5px rgba(255,255,255,.6),0 0 9px rgba(143,211,255,.4)}
+.ag-tag[data-e=gelo]::after{inset:100% 10px auto;height:8px;border-radius:0;background:linear-gradient(#d9f3ff,rgba(155,214,255,.5));clip-path:polygon(0 0,100% 0,96% 40%,92% 0,84% 100%,78% 0,64% 60%,58% 0,46% 90%,40% 0,28% 50%,22% 0,12% 80%,6% 0)}
+.ag-tag[data-e=falha]{border-radius:3px!important;border-color:rgba(255,255,255,.4);color:#fff;background:#15131b;text-shadow:-1px 0 #FF2E63,1px 0 #1FE5FF;animation:agTgGlitch 2.4s steps(1) infinite}
+@keyframes agTgGlitch{0%,100%{text-shadow:-1px 0 #FF2E63,1px 0 #1FE5FF}62%{text-shadow:-4px 0 #FF2E63,3px 0 #1FE5FF;transform:translateX(2px);clip-path:inset(0 0 45% 0)}65%{text-shadow:3px 0 #FF2E63,-4px 0 #1FE5FF;transform:translateX(-2px);clip-path:inset(38% 0 0 0)}68%{text-shadow:-1px 0 #FF2E63,1px 0 #1FE5FF;transform:none;clip-path:none}}
+.ag-tag[data-e=liquido]{color:#241600;border-color:transparent;background:linear-gradient(100deg,#B98A2E,#FFEBB0,#D9A845,#FFF7DA,#B98A2E,#FFEBB0,#B98A2E) 0 0/300% 100%;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.5);animation:agTgFlow 6s linear infinite}
+.ag-tag[data-e=radar]::before{border:2px solid var(--c);animation:agTgRadar 1.9s ease-out infinite}
+@keyframes agTgRadar{from{opacity:.9}to{opacity:0;inset:-8px -12px}}
+.ag-tag[data-e=pixel]{border-radius:0!important;border-color:transparent;background:#0d0a14;clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px);box-shadow:inset 0 0 0 2px var(--c)}
+.ag-tag[data-e=pixel]::after{inset:-1px;z-index:1;background:repeating-linear-gradient(90deg,#fff 0 6px,transparent 6px 44px) 0 0/44px 2px repeat-x;animation:agTgMarch 1.2s steps(8) infinite}
+@keyframes agTgMarch{to{background-position:44px 0}}
+.ag-tag[data-e=galaxia]{border-color:#B49BFF;color:#fff;background:radial-gradient(circle at 20% 30%,#fff 0 .8px,transparent 1.4px) 0 0/23px 17px,radial-gradient(circle at 70% 60%,#ffd9f5 0 .8px,transparent 1.4px) 0 0/31px 21px,linear-gradient(110deg,#1a0f3c,#5b2a86,#1d4e89,#1a0f3c) 0 0/300% 100%;animation:agTgStars 9s linear infinite}
+@keyframes agTgStars{to{background-position:-46px 0,31px 0,-300% 0}}
+.ag-fx-neon[data-tone=claro]{color:#B0157A;text-shadow:0 0 10px rgba(255,61,180,.45)}
+.ag-fx-gelo[data-tone=claro]{background-image:linear-gradient(180deg,#2F7DB8,#1D5C91);text-shadow:none}
+.ag-fx-falha[data-tone=claro]{color:#1B1E25}
+.ag-fx-ouro[data-tone=claro]{background-image:linear-gradient(100deg,#6E500F,#B07C1C,#6E500F,#C08A24,#6E500F,#B07C1C,#6E500F)}
+.ag-fx-metal[data-tone=claro],.ag-fx-brilho[data-tone=claro]{background-image:linear-gradient(100deg,#8A6414 0%,#8A6414 38%,#D9A845 50%,#8A6414 62%,#8A6414 100%)}
+.ag-fx-halo[data-tone=claro]{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
+.ag-fx-prisma[data-tone=claro]{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
+.ag-fx-brasa[data-tone=claro]{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
 /* o tema de cada raiz não passa para a que estiver dentro dela (o perfil de um amigo) */
 @scope ([data-theme]) to ([data-theme]){
 :scope[data-font=cartaz] h1,:scope[data-font=cartaz] h2{font-synthesis:none;font-weight:400!important;letter-spacing:.03em!important}
-:scope[data-theme=light] .ag-fx-neon{color:#B0157A;text-shadow:0 0 10px rgba(255,61,180,.45)}
-:scope[data-theme=light] .ag-fx-gelo{background-image:linear-gradient(180deg,#2F7DB8,#1D5C91);text-shadow:none}
-:scope[data-theme=light] .ag-fx-falha{color:#1B1E25}
-:scope[data-theme=light] .ag-fx-ouro{background-image:linear-gradient(100deg,#6E500F,#B07C1C,#6E500F,#C08A24,#6E500F,#B07C1C,#6E500F)}
-:scope[data-theme=light] .ag-fx-metal,:scope[data-theme=light] .ag-fx-brilho{background-image:linear-gradient(100deg,#8A6414 0%,#8A6414 38%,#D9A845 50%,#8A6414 62%,#8A6414 100%)}
-:scope[data-theme=light] .ag-fx-halo{color:#2B50BE;text-shadow:0 0 10px rgba(61,99,214,.35)}
-:scope[data-theme=light] .ag-fx-prisma{background-image:linear-gradient(90deg,#2B50BE,#7A3FC8,#C2306E,#A8650E,#147A5C,#2B50BE)}
-:scope[data-theme=light] .ag-fx-brasa{background-image:linear-gradient(0deg,#B33A0A 0%,#D9661A 60%,#B8860B 100%)}
 }
 .ag-rich h3{font-size:17px;font-weight:700;margin:20px 0 8px}
 .ag-rich h3:first-child{margin-top:0}
@@ -159,7 +188,8 @@ export const GLASS_CSS = `
 .ag-indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:currentColor;animation:agIndet 1.4s ease-in-out infinite}
 @keyframes agIndet{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 @media (prefers-reduced-motion: reduce){
-.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa,.ag-fx-neon,.ag-fx-falha,.ag-fx-ouro,.ag-tag-hard::after,.ag-indeterminate::after{animation:none!important}
+.ag-fx-brilho,.ag-fx-halo,.ag-fx-prisma,.ag-fx-brasa,.ag-fx-neon,.ag-fx-falha,.ag-fx-ouro,.ag-tag-hard::after,.ag-tag,.ag-tag::before,.ag-tag::after,.ag-indeterminate::after{animation:none!important}
+.ag-tag[data-e=brilho]::after,.ag-tag[data-e=radar]::before{display:none}
 .ag-lift,.ag-pop,.ag-row,.ag-chip,.ag-nav,.ag-btn,.ag-grow,.ag-shine::after{transition:none!important}
 .ag-lift:hover,.ag-lift:focus-within,.ag-pop:hover,.ag-pop:focus-visible,.ag-row:hover,.ag-row:hover .ag-pop,.ag-lift:hover .ag-pop,.ag-chip:hover,.ag-nav:hover,.ag-btn:hover:not(:disabled){transform:none!important}
 .ag-shine:hover::after{transform:translateX(-130%)}
