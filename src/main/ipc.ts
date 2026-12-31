@@ -128,6 +128,8 @@ import type { MobileService } from './mobile/service'
 import type { DeviceService } from './devices/service'
 import type { SaveCopies } from './copies/service'
 import { aksSearchUrl } from './store/allkeyshop'
+import { readPet, savePet } from './pet/settings'
+import { PET_POINTERS, type PetApp, type PetPointer } from '../shared/pet/settings'
 import { readStartGames, readSystemLook, readWindows, saveStartGame, saveWindows } from './windows/settings'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
@@ -223,6 +225,8 @@ export interface IpcDeps {
   pickExe?(title?: string): Promise<string | null>
   /** arranque com o Windows (só na app instalada) */
   loginItem?: { get(): boolean; set(on: boolean): void }
+  /** o pet do ecrã; só no Windows */
+  pet?: { changed(): void; apps(): PetApp[]; pointer(k: PetPointer): void; over(on: boolean): void }
   /** Definições › Windows; não existe na Steam Deck */
   windows?: {
     /** aplica as opções ao Windows (ícone, atalhos, cores) */
@@ -300,7 +304,7 @@ export interface IpcDeps {
 const NO_DEVICES: DevicesView = { available: false, linked: false, sameLook: true, devices: [], full: false, pairing: null, preview: null, syncedAt: null, problem: null }
 const NO_MOBILE: MobileView = { available: false, devices: [], full: false, pairing: null, problem: null }
 
-export type Handlers = Omit<OuroxApi, 'onDataChanged' | 'onOverlayEvent'>
+export type Handlers = Omit<OuroxApi, 'onDataChanged' | 'onOverlayEvent' | 'onPetEvent'>
 
 const MODES = ['escuro', 'claro'] as const
 const LOOKS = ['vidro', 'solido'] as const
@@ -1546,6 +1550,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         closeToTray: readCloseToTray(db),
         askNote: readAskNote(db),
         openAtLogin: deps.loginItem ? deps.loginItem.get() : null,
+        ...(deps.pet ? { pet: readPet(db) } : {}),
         ...(deps.windows ? { windows: readWindows(db), quickTaken: deps.windows.quickTaken?.() ?? false } : {})
       }
     },
@@ -1793,6 +1798,26 @@ export function createHandlers(deps: IpcDeps): Handlers {
       // sem iniciar com o Windows, o Big Picture ao ligar o PC não acontecia
       if (!on && readWindows(db).bigPicture) saveWindows(db, { bigPicture: false })
       deps.onChanged?.()
+    },
+
+    async setPet(patch) {
+      if (!deps.pet) throw new Error('Indisponível')
+      savePet(db, patch)
+      deps.pet.changed()
+      deps.onChanged?.()
+    },
+
+    async getPetApps() {
+      return deps.pet?.apps() ?? []
+    },
+
+    async petPointer(kind) {
+      if (!PET_POINTERS.includes(kind)) throw new Error('Valor inválido')
+      deps.pet?.pointer(kind)
+    },
+
+    async petOver(on) {
+      deps.pet?.over(on === true)
     },
 
     async setWindows(patch) {

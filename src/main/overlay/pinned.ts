@@ -32,6 +32,8 @@ export interface Pinned {
   destroy(): void
   /** o ecrã onde está à vista, ou null */
   displayId(): number | null
+  /** onde estão os widgets à vista, em pontos do ecrã (o pet senta-se neles) */
+  widgets(): Promise<{ x: number; y: number; w: number; h: number }[]>
 }
 
 /**
@@ -162,6 +164,12 @@ export function createPinned(opts: { preload: string; /** false sem janela princ
     },
     isVisible: () => !!win && !win.isDestroyed() && win.isVisible(),
     destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null },
+    async widgets() {
+      if (!win || win.isDestroyed() || !win.isVisible()) return []
+      const b = win.getBounds()
+      const l = (await win.webContents.executeJavaScript("[...document.querySelectorAll('[data-widget]')].map((e) => (e.firstElementChild ?? e).getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }))")) as { x: number; y: number; w: number; h: number }[]
+      return l.map((r) => ({ ...r, x: r.x + b.x, y: r.y + b.y }))
+    },
     displayId: () => (win && !win.isDestroyed() && win.isVisible() ? screen.getDisplayMatching(win.getBounds()).id : null)
   }
 }

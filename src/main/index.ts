@@ -65,6 +65,9 @@ import { steamFamilyLogin } from './steam/family'
 import { steamStoreToken } from './steam/storeSession'
 import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
+import { createPet, type Pet } from './pet/pet'
+import { readPet, savePet } from './pet/settings'
+import type { PetSettings } from '../shared/pet/settings'
 import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type PageMediaKind, type ToastPayload, type OverlayEvent } from '../shared/api'
 import { DiscordService } from './discord/service'
 import { createExtrasServer } from './discord/extrasServer'
@@ -554,6 +557,7 @@ const overlay = deckOverlay ?? createOverlay({
   // o jogo pode ter sido aberto pela Steam há menos de 30 s: procura já
   onShow: () => {
     pinned.update({ overlayOpen: true })
+    pet?.update({ overlayOpen: true })
     // abrir o overlay volta a mostrar os fixos minimizados
     const l = readOverlayLayout(db)
     if (l.minimized.length > 0) {
@@ -562,10 +566,17 @@ const overlay = deckOverlay ?? createOverlay({
     }
     if (watcher && watcher.runningGames().length === 0) void watchTick(true)
   },
-  onHide: () => pinned.update({ overlayOpen: false })
+  onHide: () => { pinned.update({ overlayOpen: false }); pet?.update({ overlayOpen: false }) }
 })
 // widgets fixos por cima do jogo: aparecem com um jogo aberto e o overlay fechado
 const pinned = createPinned({ preload: join(__dirname, '../preload/index.js'), keepWindow: () => !needsWindow(mainWindow) })
+// o pet do ecrã (Definições › No jogo); só no Windows, e só existe depois de a base de dados abrir
+let pet: Pet | null = null
+function savePetFrom(patch: Partial<PetSettings>): void {
+  savePet(db, patch)
+  pet?.refresh()
+  notifyDataChanged()
+}
 // luz do jogo para o vidro dos widgets: o ecrã em 32x18 pontos, só na memória
 const lightDisplay = (): number | null => (!LINUX && readOverlayLayout(db).followLight ? overlay.displayId() ?? pinned.displayId() : null)
 const lightWindow = createLightWindow({ wanted: () => lightDisplay() !== null })
@@ -601,6 +612,7 @@ const toaster: ReturnType<typeof createToaster> = deckOverlay
 
 /** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
 function showUnlocks(items: ToastPayload[]): void {
+  pet?.celebrate()
   desktop?.news()
   const l = readOverlayLayout(db)
   // com um estilo próprio, o aviso é sempre o pop-up desse estilo
@@ -851,7 +863,7 @@ function startBackground(): void {
       ownPid: process.pid,
       appFocused: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()
     })
-    setInterval(() => pinned.update({ front: gameFront() }), FRONT_CHECK_MS)
+    setInterval(() => { const front = gameFront(); pinned.update({ front }); pet?.update({ front }) }, FRONT_CHECK_MS)
   })
 }
 
@@ -866,6 +878,7 @@ function watchTick(scan = false): Promise<void> {
   return watcher.tick({ scan }).finally(() => {
     ticking = false
     pinned.update({ game: watcher.runningGames().length > 0 })
+    pet?.update({ game: watcher.runningGames().length > 0 })
     // com um jogo aberto, as teclas da procura rápida são dele
     quickKeys.update({ playing: watcher.runningGames().length > 0 })
     // vigia pendente que expirou sem janela aberta: nada mais a esperar
@@ -1011,6 +1024,7 @@ function openMainWindow(): BrowserWindow {
   const w = createWindow()
   // o Windows a desligar ou a terminar a sessão fecha mesmo
   w.on('session-end', () => { quitting = true })
+  w.on('show', () => pet?.refresh())
   w.on('close', (e) => {
     if (quitting || GAME_MODE || !db || !readCloseToTray(db)) return
     e.preventDefault()
@@ -1027,6 +1041,7 @@ function openMainWindow(): BrowserWindow {
   w.on('closed', () => {
     rockstarPage.close()
     quick.destroy()
+    pet?.destroy()
     releaseOverlay(overlay)
     if (!pinned.isVisible()) pinned.destroy()
     mediaBridge.stop()
@@ -1145,6 +1160,7 @@ if (!data) {
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
           loginItem: app.isPackaged ? loginItem : undefined,
+          pet: LINUX ? undefined : { changed: () => pet?.refresh(), apps: () => pet?.apps() ?? [], pointer: (k) => pet?.pointer(k), over: (on) => pet?.over(on) },
           windows: app.isPackaged && !LINUX
             ? {
                 changed: () => { applyAppearance(readAppearance(db)); desktop?.refresh(); applyLinks(); applyQuickSearch() },
@@ -1310,6 +1326,16 @@ if (!data) {
         const layout = readOverlayLayout(db)
         chatKey = chatHotkey(startChat, layout.chatHotkey)
         pinned.update({ wanted: pinnedWanted(layout) })
+        if (!LINUX) {
+          pet = createPet({
+            preload: join(__dirname, '../preload/index.js'),
+            settings: () => readPet(db),
+            save: savePetFrom,
+            alive: () => !needsWindow(mainWindow),
+            openSettings: () => tellApp({ kind: 'open-pet' }),
+            widgets: () => pinned.widgets()
+          })
+        }
       }
       // em Linux só o AppImage se sabe atualizar (troca o seu próprio ficheiro)
       const appImage = process.env['APPIMAGE']
