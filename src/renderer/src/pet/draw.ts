@@ -46,7 +46,7 @@ export function drawPet(g: CanvasRenderingContext2D, img: HTMLImageElement, f: P
     g.scale(f.sx, f.sy)
   } else g.rotate(f.rot)
   g.scale(f.dir * k, k)
-  g.drawImage(img, f.col * FW, f.row * FH, FW, FH, -FW / 2, f.hang === null ? 6 - FH : -f.hang, FW, FH)
+  g.drawImage(img, f.col * FW, f.row * FH, FW, FH, (-FW / 2) * f.fit, (f.hang === null ? 6 - FH : -f.hang) * f.fit, FW * f.fit, FH * f.fit)
   if (f.snack !== null) {
     const x = 62 - f.snack * 18, y = -330 + f.snack * f.snack * 215, r = 24 * (1 - f.snack * 0.35)
     g.fillStyle = '#d9954a'; g.strokeStyle = '#6b3b16'; g.lineWidth = 5

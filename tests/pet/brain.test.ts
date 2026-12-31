@@ -27,7 +27,7 @@ const may = (p: PetId): Partial<PetOptions> => ({ may: PETS[p].mischief ?? null 
 describe('comportamento dos pets', () => {
   it.each(PET_IDS)('%s: dez minutos sem sair do ecrã, sempre com um quadro que existe', (p) => {
     const { b, run, wins } = setup(p, { ...may(p), every: 20 })
-    const rows = p === 'kitsu' ? 10 : p === 'gelatina' ? 9 : 6
+    const rows = p === 'kitsu' ? 8 : 6
     run(600, () => {
       const f = b.frame()
       expect(Number.isFinite(b.x + b.y + f.rot + f.sx + f.sy)).toBe(true)
@@ -35,7 +35,7 @@ describe('comportamento dos pets', () => {
       expect(b.x).toBeLessThan(1580)
       expect(b.y).toBeLessThanOrEqual(861)
       expect(f.row).toBeLessThan(rows)
-      expect(f.col).toBeLessThan(6)
+      expect(f.col).toBeLessThan(4)
       for (const r of Object.values(wins)) {
         expect(r.x).toBeGreaterThanOrEqual(0)
         expect(r.x + r.w).toBeLessThanOrEqual(1500)

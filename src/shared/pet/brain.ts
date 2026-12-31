@@ -62,6 +62,8 @@ export interface PetFrame {
   y: number
   dir: 1 | -1
   scale: number
+  /** ampliação do desenho deste pet, para todos parecerem do mesmo tamanho */
+  fit: number
   sx: number
   sy: number
   rot: number
@@ -79,8 +81,6 @@ export interface PetFrame {
 export const SIT = 268
 const GRAVITY = 2100
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v))
-const KIT = { parado: 0, feliz: 1, dormir: 2, andar: 3, correr: 4, trepar: 5, ar: 6, agarrado: 7, comer: 8, banho: 9 }
-const GEL = { parado: 0, feliz: 1, dormir: 2, banho: 4, saltar: 5, aspirar: 6, agarrado: 7, ar: 8 }
 const FREE: PetState[] = ['parado', 'andar', 'dormir', 'feliz', 'festa', 'canta', 'comer', 'banho', 'aterra', 'tonto', 'cheio']
 const NAUGHTY: PetState[] = ['aspira', 'sopra', 'voar', 'empurra', 'busca', 'leva']
 const AIR: PetState[] = ['cair', 'trepar', 'agarrado', 'voar', 'empurra', 'busca', 'leva']
@@ -292,7 +292,7 @@ export class PetBrain {
       }
       case 'trepar': {
         const v = S * 0.62
-        this.x = this.dir > 0 ? a.right - 110 * k : a.left + 110 * k
+        this.x = this.dir > 0 ? a.right - 92 * k : a.left + 92 * k
         this.y -= v * dt
         this.phase += (v * dt) / (S * 0.13)
         if (this.y < this.climbTo) { this.dir = this.dir > 0 ? -1 : 1; this.drop(this.dir * this.R(170, 460), -360) }
@@ -476,50 +476,28 @@ export class PetBrain {
   /** linha e coluna na folha do pet */
   private cell(): [number, number] {
     const T = this.T, f = Math.floor, id = this.o.pet, at = (seq: number[], fps: number): number => seq[f(T * fps) % seq.length]
-    if (id === 'kitsu') {
-      switch (this.state) {
-        case 'andar': return [this.run ? KIT.correr : KIT.andar, f(this.phase) % 4]
-        case 'trepar': return [KIT.trepar, f(this.phase) % 6]
-        case 'cair': return [KIT.ar, this.vy < -260 ? 1 : this.vy < 260 ? 2 : 3]
-        case 'salto': return [KIT.ar, 0]
-        case 'aterra': return [KIT.ar, 4]
-        case 'tonto': return [KIT.ar, T < 0.3 ? 4 : 5]
-        case 'agarrado': return [KIT.agarrado, f(T * 7) % 6]
-        case 'dormir': return [KIT.dormir, at([0, 0, 1, 1, 3, 1], 1.6)]
-        case 'feliz': return [KIT.feliz, f(T * 7) % 6]
-        case 'festa': return [KIT.feliz, at([1, 2, 3, 2], 8)]
-        case 'comer': return [KIT.comer, Math.min(5, f(T * 3))]
-        case 'banho': return [KIT.banho, f(T * 5) % 6]
-        default: return [KIT.parado, this.blink < 0.9 ? 1 : 0]
-      }
-    }
+    // só da Gelatina: linha 2, saltar; linha 3, aspirar
     if (id === 'gelatina') {
       const p = (this.phase / 2) % 1
       switch (this.state) {
-        case 'andar': return [GEL.saltar, p < 0.1 ? 0 : p < 0.42 ? 1 : p < 0.76 ? 2 : p < 0.9 ? 3 : 0]
-        case 'aspira': return [GEL.aspirar, T < 0.22 ? 0 : T < 0.45 ? 1 : T < 1.52 ? 2 : 3]
-        case 'cheio': return this.dur - T > 0.7 ? [GEL.aspirar, 3] : [GEL.ar, 3]
-        case 'cair': return this.vy < 0 ? [GEL.saltar, this.vy < -260 ? 1 : 2] : [GEL.ar, 0]
-        case 'salto': return [GEL.saltar, 0]
-        case 'aterra': return [GEL.saltar, T < 0.14 ? 0 : 3]
-        case 'tonto': return [GEL.ar, T < 0.35 ? 1 : 2]
-        case 'agarrado': return [GEL.agarrado, f(T * 7) % 4]
-        case 'dormir': return [GEL.dormir, at([1, 1, 3, 3, 5, 5], 1.4)]
-        case 'feliz': case 'festa': return [GEL.ar, 3]
-        case 'comer': return T < 0.5 ? [GEL.aspirar, 0] : T < 0.95 ? [GEL.aspirar, 1] : T < 2 ? [GEL.aspirar, 3] : [GEL.ar, 3]
-        case 'banho': return [GEL.banho, f(T * 5) % 6]
-        default: return [GEL.parado, this.blink < 0.18 ? 2 : 0]
+        case 'andar': return [2, p < 0.1 ? 0 : p < 0.42 ? 1 : p < 0.76 ? 2 : p < 0.9 ? 3 : 0]
+        case 'aspira': return [3, T < 0.22 ? 0 : T < 0.45 ? 1 : T < 1.52 ? 2 : 3]
+        case 'cheio': return this.dur - T > 0.7 ? [3, 3] : [0, 2]
+        case 'cair': return this.vy < 0 ? [2, this.vy < -260 ? 1 : 2] : [5, 1]
+        case 'salto': return [2, 0]
+        case 'aterra': return [2, T < 0.14 ? 0 : 3]
       }
     }
-    // linha 2: andar (a Sombra voa); linha 3: o que cada um tem de seu
-    const shadow = id === 'sombra', wings: [number, number] = [shadow ? 2 : 3, at([0, 1, 2, 1], 10)]
+    // linha 2: andar (a Sombra voa); linha 3: o que cada um tem de seu; 6 e 7: trepar (só o Kitsu)
+    const shadow = id === 'sombra', wings: [number, number] = [shadow ? 2 : 3, at([0, 1, 2, 1], 10)], climb = f(this.phase) % 8
     switch (this.state) {
-      case 'andar': return shadow || (this.run && id === 'fenix') ? wings : [this.run && id === 'ouro' ? 3 : 2, f(this.phase) % 4]
+      case 'andar': return shadow || (this.run && id === 'fenix') ? wings : [this.run && (id === 'ouro' || id === 'kitsu') ? 3 : 2, f(this.phase) % 4]
       case 'voar': case 'busca': case 'leva': return wings
       case 'empurra': return [3, f(T * 6) % 4]
       case 'sopra': return [3, T < 0.6 ? 0 : T < 0.8 ? 1 : T < 2.3 ? 2 : 3]
       case 'canta': return f(T * 3) % 4 === 3 ? [0, 0] : [5, 2]
-      case 'cair': return shadow || id === 'fenix' ? (this.vy < -200 ? wings : [5, 1]) : [5, 1 + (f(T * 9) % 2)]
+      case 'trepar': return [6 + (climb >> 2), climb % 4]
+      case 'cair': return id === 'kitsu' ? [5, this.vy < 0 ? 1 : 2] : shadow || id === 'fenix' ? (this.vy < -200 ? wings : [5, 1]) : [5, 1 + (f(T * 9) % 2)]
       case 'salto': return [5, 0]
       case 'aterra': return [5, shadow && T < 0.16 ? 2 : 0]
       case 'tonto': return [5, T < 0.4 ? (shadow ? 2 : 0) : 3]
@@ -538,16 +516,16 @@ export class PetBrain {
     const breath = s === 'parado' || s === 'dormir' ? Math.sin(this.now * (s === 'dormir' ? 1.7 : 2.6)) * 0.012 : 0
     const full = s === 'cheio' ? 1 + 0.12 * clamp((this.dur - T) * 2, 0, 1) : s === 'aspira' ? 1 + 0.06 * Math.sin(T * 40) : 1
     const up = s === 'canta' ? Math.abs(Math.sin(T * 5)) * 10
-      : s === 'festa' || (s === 'feliz' && id !== 'kitsu') ? Math.abs(Math.sin(T * 8)) * 34
+      : s === 'festa' || s === 'feliz' ? Math.abs(Math.sin(T * 8)) * 34
         : flying ? (60 + Math.sin(this.now * 5) * 10) * Math.min(1, T * 3, Math.abs(this.tx - this.x) / 40)
           : s === 'andar' && PETS[id].move === 'salta' ? this.hop() * 95 : 0
     const hanging = s === 'agarrado'
     return {
-      pet: id, row, col, x: this.x, y: hanging ? this.hang : this.y - up * k, dir: this.dir, scale: k,
+      pet: id, row, col, x: this.x, y: hanging ? this.hang : this.y - up * k, dir: this.dir, scale: k, fit: PETS[id].fit,
       sx: hanging ? 1 : (1 + this.squash * 0.6) * full, sy: hanging ? 1 : (1 - this.squash + breath) * full, rot: this.rot, alpha: this.alpha,
       hang: hanging ? PETS[id].grip : null,
       shadow: this.on || hanging || s === 'trepar' ? null : Math.max(0, this.world.area.bottom - this.y),
-      snack: s === 'comer' && id !== 'kitsu' && T < 0.95 ? Math.min(1, T / 0.85) : null,
+      snack: s === 'comer' && T < 0.95 ? Math.min(1, T / 0.85) : null,
       parts: this.parts
     }
   }

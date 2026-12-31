@@ -15,16 +15,18 @@ export interface PetInfo {
   move: 'anda' | 'salta' | 'voa'
   /** por onde se agarra, em pontos do desenho a contar do topo */
   grip: number
+  /** ampliação do desenho, para todos parecerem do mesmo tamanho */
+  fit: number
   mischief?: Mischief
 }
 export const PETS: Record<PetId, PetInfo> = {
-  kitsu: { name: 'Kitsu', art: 'o', mood: 'Calmo', move: 'anda', grip: 14 },
-  ouro: { name: 'Ouro', art: 'o', mood: 'Calmo', move: 'anda', grip: 70 },
-  fenix: { name: 'Fénix', art: 'a', mood: 'Calma', move: 'anda', grip: 14 },
-  gelatina: { name: 'Gelatina', art: 'a', mood: 'Traquina', move: 'salta', grip: 14, mischief: 'minimizar' },
-  sombra: { name: 'Sombra', art: 'a', mood: 'Traquina', move: 'voa', grip: 70, mischief: 'empurrar' },
-  geada: { name: 'Geada', art: 'a', mood: 'Traquina', move: 'anda', grip: 70, mischief: 'congelar' },
-  grifo: { name: 'Grifo', art: 'o', mood: 'Traquina', move: 'anda', grip: 70, mischief: 'levar' }
+  kitsu: { name: 'Kitsu', art: 'o', mood: 'Calmo', move: 'anda', grip: 60, fit: 0.84 },
+  ouro: { name: 'Ouro', art: 'o', mood: 'Calmo', move: 'anda', grip: 80, fit: 0.84 },
+  fenix: { name: 'Fénix', art: 'a', mood: 'Calma', move: 'anda', grip: 50, fit: 0.84 },
+  gelatina: { name: 'Gelatina', art: 'a', mood: 'Traquina', move: 'salta', grip: 50, fit: 0.88, mischief: 'minimizar' },
+  sombra: { name: 'Sombra', art: 'a', mood: 'Traquina', move: 'voa', grip: 70, fit: 0.84, mischief: 'empurrar' },
+  geada: { name: 'Geada', art: 'a', mood: 'Traquina', move: 'anda', grip: 70, fit: 0.88, mischief: 'congelar' },
+  grifo: { name: 'Grifo', art: 'o', mood: 'Traquina', move: 'anda', grip: 70, fit: 1, mischief: 'levar' }
 }
 export const petNamed = (id: PetId): string => `${PETS[id].art} ${PETS[id].name}`
 
