@@ -57,22 +57,33 @@ export const COSMETICS_CSS = `
 
 let gameOpen = false
 const listeners = new Set<() => void>()
-/** Com um jogo aberto, os banners e os efeitos param para não lhe tirar nada. */
+/** Com um jogo aberto e à frente, os banners e os efeitos param para não lhe tirar nada. */
 export function setGameOpen(on: boolean): void {
   if (gameOpen === on) return
   gameOpen = on
   listeners.forEach((f) => f())
 }
-/** Verdadeiro quando se pode animar: janela à vista, sem jogo aberto e sem "reduzir movimento". */
+/**
+ * Verdadeiro quando se pode animar: janela à vista e sem "reduzir movimento". Com um jogo aberto, só enquanto se
+ * está a usar o Ourox: um launcher que fica aberto atrás também conta como jogo e parava tudo sem se perceber porquê.
+ */
 export function useMotion(): boolean {
   const visible = useWindowVisible()
   const [, redraw] = useState(0)
   useEffect(() => {
     const f = (): void => redraw((n) => n + 1)
+    // sem jogo aberto, mudar de janela não muda nada
+    const turn = (): void => { if (gameOpen) f() }
     listeners.add(f)
-    return () => { listeners.delete(f) }
+    window.addEventListener('focus', turn)
+    window.addEventListener('blur', turn)
+    return () => {
+      listeners.delete(f)
+      window.removeEventListener('focus', turn)
+      window.removeEventListener('blur', turn)
+    }
   }, [])
-  return visible && !gameOpen && !calm()
+  return visible && (!gameOpen || document.hasFocus()) && !calm()
 }
 
 /* ───────────── cores ───────────── */
