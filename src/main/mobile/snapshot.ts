@@ -46,7 +46,8 @@ export function buildSnapshot(db: Db, { now, appearance, palette, thumbs, linked
     v: SNAPSHOT_VERSION,
     sentAt: now,
     look: { appearance, palette },
-    profile: { ...buildFriendPage(db, now, thumbs, linked), level: p.level, title: p.title },
+    // a app do telemóvel não mostra os blocos do perfil
+    profile: { ...buildFriendPage(db, now, thumbs, linked), blocks: undefined, level: p.level, title: p.title },
     numbers: page.numbers,
     days: page.activity.days.slice(-DAYS).map(({ day, seconds }) => ({ day, seconds })),
     games,

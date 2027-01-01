@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, type ProfileCustom } from '../../src/shared/profileCustom'
 import { CARD_SCENES } from '../../src/shared/cosmetics'
+import { cleanBlocks } from '../../src/shared/profileBlocks'
 import { EARNED_TAGS } from '../../src/shared/profileTags'
 import { ELSEWHERE, GROUPS, MENUS, firstGroup, groupValue, menuOf, menuValue, resetAll, resetMenu, searchEditor, type EditorLook } from '../../src/renderer/src/components/editor/menus'
 import { profile } from './fakeApi'
@@ -34,6 +35,9 @@ describe('menus do editor do perfil', () => {
     expect(menuValue(look(), 'temas')).toBe('Sem tema')
     expect(menuValue(look(), 'efeitos')).toBe('Sem moldura, sem partículas')
     expect(menuValue(look({ hidden: [...OPT_IN_SECTIONS] }), 'disposicao')).toMatch(/^\d+ secções à vista$/)
+    // por blocos, as secções não estão à vista: conta os blocos
+    expect(menuValue(look({ layout: 'blocos', blocks: cleanBlocks([{ kind: 'horas' }, { kind: 'jogos' }]) }), 'disposicao')).toBe('2 blocos')
+    expect(menuValue(look({ layout: 'blocos', blocks: [] }), 'disposicao')).toBe('Sem blocos')
     for (const m of MENUS) expect(menuValue(look(), m.key), m.key).not.toBe('')
   })
 })
@@ -49,6 +53,8 @@ describe('pesquisa no editor do perfil', () => {
     expect(searchEditor('avatar')[0].menu).toBe('foto')
     expect(searchEditor('stickers')[0].menu).toBe('banner')
     expect(searchEditor('secções')[0].menu).toBe('disposicao')
+    expect(searchEditor('blocos')[0].menu).toBe('disposicao')
+    expect(searchEditor('grelha')[0].menu).toBe('disposicao')
   })
   it('com menos de duas letras, ou sem nada igual, não devolve nada', () => {
     expect(searchEditor(' a ')).toEqual([])
@@ -72,6 +78,13 @@ describe('repor', () => {
     const c = resetMenu(changed, 'disposicao')
     expect(c.order).toEqual(DEFAULT_PROFILE_CUSTOM.order)
     expect(c.hidden).toEqual([])
+  })
+  it('a Disposição volta a "Como agora" e guarda os blocos para quando os quiseres', () => {
+    const mine = { ...changed, layout: 'blocos' as const, blocks: cleanBlocks([{ kind: 'horas' }]) }
+    for (const c of [resetMenu(mine, 'disposicao'), resetAll(mine)]) {
+      expect(c.layout).toBe('agora')
+      expect(c.blocks).toBe(mine.blocks)
+    }
   })
   it('repor tudo não leva a música, os cinco, a estante nem o cartão Novo', () => {
     const c = resetAll(changed)

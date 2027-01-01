@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import type { PointerEvent, RefObject } from 'react'
 import type { BannerView } from '../../../shared/api'
 import type { NameFont, ProfileCustom } from '../../../shared/profileCustom'
 import { recentMedals } from '../../../shared/profileLook'
@@ -135,12 +135,9 @@ export const CARD_CSS = `
 @media (prefers-reduced-motion: reduce){.pf-card{transition:none;transform:none!important}.pf-card-shine{display:none}}
 `
 
-/** Cartão de jogador: o que se vê é a própria imagem que se guarda. */
-export function PlayerCard(d: CardData): JSX.Element {
-  const t = useTheme()
-  const canvas = useRef<HTMLCanvasElement>(null)
+/** Só o cartão, que se inclina com o rato. */
+export function PlayerCardArt({ d, canvas }: { d: CardData; canvas: RefObject<HTMLCanvasElement> }): JSX.Element {
   const [turn, setTurn] = useState('')
-  const [note, setNote] = useState<string | null>(null)
   const look = cardLook(d.level)
   const key = JSON.stringify(d)
   useEffect(() => {
@@ -152,6 +149,23 @@ export function PlayerCard(d: CardData): JSX.Element {
     const b = e.currentTarget.getBoundingClientRect()
     setTurn(`perspective(900px) rotateY(${(((e.clientX - b.left) / b.width - 0.5) * 24).toFixed(1)}deg) rotateX(${((0.5 - (e.clientY - b.top) / b.height) * 16).toFixed(1)}deg)`)
   }
+  return (
+    <div className="pf-card" style={{ transform: turn || undefined }} onPointerMove={lean} onPointerLeave={() => setTurn('')}>
+      <canvas ref={canvas} width={W} height={H} role="img" aria-label={`Cartão de ${look.name} de ${d.name}: nível ${d.level}, ${fmtNum(d.achievements)} conquistas, ${fmtNum(d.complete)} jogos a 100%`} />
+      <span className="pf-card-shine" aria-hidden="true" />
+    </div>
+  )
+}
+/** O cartão num bloco do perfil. */
+export function PlayerCardBlock(d: CardData): JSX.Element {
+  return <><style>{CARD_CSS}</style><PlayerCardArt d={d} canvas={useRef<HTMLCanvasElement>(null)} /></>
+}
+
+/** Cartão de jogador: o que se vê é a própria imagem que se guarda. */
+export function PlayerCard(d: CardData): JSX.Element {
+  const t = useTheme()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [note, setNote] = useState<string | null>(null)
   const save = (): void => {
     setNote(null)
     const failed = (): void => setNote('Não foi possível guardar o cartão.')
@@ -175,10 +189,7 @@ export function PlayerCard(d: CardData): JSX.Element {
       </SectionHead>
       {note && <span role="alert" style={{ fontSize: 12, color: t.warn }}>{note}</span>}
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px 0' }}>
-        <div className="pf-card" style={{ transform: turn || undefined }} onPointerMove={lean} onPointerLeave={() => setTurn('')}>
-          <canvas ref={canvas} width={W} height={H} role="img" aria-label={`Cartão de ${look.name} de ${d.name}: nível ${d.level}, ${fmtNum(d.achievements)} conquistas, ${fmtNum(d.complete)} jogos a 100%`} />
-          <span className="pf-card-shine" aria-hidden="true" />
-        </div>
+        <PlayerCardArt d={d} canvas={canvas} />
       </div>
       {next && <span style={{ fontSize: 12, color: t.sub, textAlign: 'center' }}>No nível {next.level} passa a {next.name}.</span>}
     </section>

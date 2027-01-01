@@ -157,6 +157,13 @@ describe('Big Picture', () => {
     // os ombros saltam de menu: Moldura e efeitos, Disposição
     press('nextTab')
     press('nextTab')
+    expect(screen.getByRole('button', { name: 'Montagem: Como agora' }).getAttribute('aria-current')).toBe('true')
+    // por blocos e de volta: as secções continuam como estavam
+    press('confirm')
+    expect(screen.getByRole('button', { name: 'Montagem: Por blocos' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Números/ })).toBeNull()
+    press('confirm')
+    press('down')
     expect(screen.getByRole('button', { name: /^Números/ }).getAttribute('aria-current')).toBe('true')
     press('confirm')
     // fechar com mudanças por guardar guarda-as

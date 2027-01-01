@@ -19,6 +19,7 @@ import { useTheme, type Theme } from '../theme'
 import { FrameSample } from './ArtFrame'
 import { Block } from './editor/Block'
 import { bannerFades } from './editor/menus'
+import type { BlockEditing } from '../blocos/editing'
 import { IconImage, IconLock } from './Icons'
 import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
 import { Sample, Toggle } from './ProfileArtEditor'
@@ -173,6 +174,8 @@ export interface EditorProps {
   /** o autocolante escolhido, aqui ou no cabeçalho */
   sticker: string | null
   onSticker: (key: string | null) => void
+  /** a montagem do perfil por blocos */
+  blocks: BlockEditing
   onDone: () => void
 }
 

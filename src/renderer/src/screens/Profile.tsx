@@ -14,7 +14,9 @@ import { useUndo } from '../components/editor/undo'
 import { BANNER_GRADIENTS, EDITOR_CSS, readAsBase64 } from '../components/ProfileEditor'
 import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
 import { HEAD_CSS, Material, ProfileHead, bannerSize } from '../components/ProfileHead'
-import { PlayerCard } from '../components/PlayerCard'
+import { PlayerCard, PlayerCardBlock, type CardData } from '../components/PlayerCard'
+import { BlockGrid } from '../blocos/BlockGrid'
+import { coloring, useBlockEditing, useBlockFacts } from '../blocos/editing'
 import { SceneArt, useBannerArt } from '../components/Cosmetics'
 import { NO_SCENE } from '../../../shared/cosmetics'
 import { useAmbientArt, useProfileScene } from '../ambient'
@@ -56,7 +58,9 @@ const equal = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.st
 const SLIDERS = new Set<keyof ProfileCustom>(['bannerY', 'bannerDark', 'bannerHeight', 'blur', 'outlineForce', 'particlesAmount', 'particlesSpeed', 'stickers', 'accent'])
 const slid = (a: ProfileCustom, b: ProfileCustom): string | null => {
   const k = (Object.keys(b) as (keyof ProfileCustom)[]).filter((x) => !equal(a[x], b[x]))
-  return k.length === 1 && SLIDERS.has(k[0]) ? k[0] : null
+  if (k.length !== 1) return null
+  const block = k[0] === 'blocks' ? coloring(a.blocks, b.blocks) : null
+  return block !== null ? `bloco ${block}` : SLIDERS.has(k[0]) ? k[0] : null
 }
 
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
@@ -105,8 +109,6 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     accent: c && c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: editing
   })
-  if (!data || !c) return <Screen>{null}</Screen>
-
   const fail = (what: string) => (e: unknown): void => {
     const detail = e instanceof Error && e.message ? ` ${e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}` : ''
     setMessage(`Não foi possível guardar ${what}.${detail}`)
@@ -120,11 +122,15 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     if (pending.current) window.clearTimeout(pending.current.timer)
     const timer = window.setTimeout(() => {
       pending.current = null
-      api().setProfileCustom(next).catch((e: unknown) => { fail('a personalização')(e); setCustom(data.custom) })
+      api().setProfileCustom(next).catch((e: unknown) => { fail('a personalização')(e); if (data) setCustom(data.custom) })
     }, 350)
     pending.current = { timer, next }
   }
-  const saveCustom = (next: ProfileCustom): void => { undo.note(slid(c, next)); keepCustom(next) }
+  const saveCustom = (next: ProfileCustom): void => { if (c) undo.note(slid(c, next)); keepCustom(next) }
+  const blockEdit = useBlockEditing(c, saveCustom, editing)
+  const blockFacts = useBlockFacts(c)
+  if (!data || !c) return <Screen>{null}</Screen>
+
   const keepLook = (nextEmblem: string | null, nextTags: string[]): void => {
     const prev = { emblem, tags }
     setEmblem(nextEmblem)
@@ -137,8 +143,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     })
   }
   const saveLook = (nextEmblem: string | null, nextTags: string[]): void => { undo.note(); keepLook(nextEmblem, nextTags) }
-  const goBack = (): void => {
-    const s = undo.back()
+  const putBack = (s: Shot | null): void => {
     if (!s) return
     if (!equal(s.custom, c)) keepCustom(s.custom)
     if (s.emblem !== emblem || !equal(s.tags, tags)) keepLook(s.emblem, s.tags)
@@ -185,6 +190,10 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const shownTitle = data.title ?? ''
   const gap = t.flow && c.material === 'atual' ? 0 : 18
 
+  const playerCard = (pd: ProfilePageView): CardData => ({
+    name, title: shownTitle, level: data.level, achievements: pd.numbers.achievements, complete: pd.numbers.complete, avatarUrl, banner: data.banner,
+    scene: c.scene === NO_SCENE ? null : bannerArt, custom: { nameFont: c.nameFont, bannerY: c.bannerY }
+  })
   const section = (k: SectionKey): JSX.Element | null => {
     const pd = page.data
     if (!pd) return null
@@ -198,7 +207,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       case 'atividade': return <RecentFeed items={pd.recent} onSeeAll={onNavigate ? () => onNavigate('achievements') : undefined} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} onOpenGame={onOpenGame} />
       case 'estante': return <TrophyShelf level={data.level} items={pd.completed} shelf={c.shelf} onChange={editing ? (shelf) => saveCustom({ ...c, shelf }) : undefined} />
-      case 'cartao': return <PlayerCard name={name} title={shownTitle} level={data.level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={data.banner} scene={c.scene === NO_SCENE ? null : bannerArt} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
+      case 'cartao': return <PlayerCard {...playerCard(pd)} />
       case 'linha': return <LifeLine items={pd.timeline} />
       case 'som': return <Soundtrack song={c.song} onChange={editing ? (song) => saveCustom({ ...c, song }) : undefined} />
       case 'adn': return <GenreDna genres={pd.genres} />
@@ -240,22 +249,26 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
 
       {page.data && (
         <div className="pf-wrap" style={petIn(c, 'pagina') ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
-          {petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} />}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
+          {/* na montagem dos blocos o pet sai, para não tapar o que se arrasta */}
+          {!(blockEdit && c.layout === 'blocos') && petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} />}
+          {c.layout === 'blocos' ? (
+            <BlockGrid blocks={c.blocks ?? []} facts={blockFacts} edit={blockEdit ?? undefined} onOpenGame={onOpenGame}
+              card={<PlayerCardBlock {...playerCard(page.data)} />} cardKey={JSON.stringify(playerCard(page.data))} />
+          ) : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
             {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (
               <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}` }}>{section(key)}</div>
             ))}
-          </div>
+          </div>}
         </div>
       )}
       {page.error && !page.data && <p style={{ margin: 0, fontSize: 13, color: t.sub }}>Não foi possível carregar as estatísticas do perfil.</p>}
       </Material>
     </Screen>
-    {editing && (
-      <ProfileEditor
+    {editing && blockEdit && (
+      <ProfileEditor blocks={blockEdit}
         data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
         run={run} upload={upload} removeMedia={removeMedia} saveCard={saveCard} page={page.data} gameArt={gameArt} sticker={sticker} onSticker={setSticker} onDone={close}
-        place={at} onPlace={setAt} onPoint={(m) => pointAt(head.current, m)} undo={{ can: undo.can, run: goBack }}
+        place={at} onPlace={setAt} onPoint={(m) => pointAt(head.current, m)} undo={{ can: undo.can, run: () => putBack(undo.back()) }} redo={{ can: undo.canRedo, run: () => putBack(undo.forward()) }}
       />
     )}
     </>

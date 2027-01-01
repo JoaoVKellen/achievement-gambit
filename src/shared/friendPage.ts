@@ -11,7 +11,8 @@ import type {
   AchievementView, BannerView, GameCard, GenreKey, MediaKind, Origin, PageMediaKind, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry, LifeMark
 } from './api'
 import { CARD_IMAGES, type CardFacts } from './cardFree'
-import { parseProfileCustom, type ProfileCustom } from './profileCustom'
+import { factKey, type BlockFacts, type ProfileBlock } from './profileBlocks'
+import { cleanSong, cleanTopFive, parseProfileCustom, type ProfileCustom } from './profileCustom'
 import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, MAX_MEDIA_BYTES, MAX_PLATE_BYTES, isTag } from './profileLook'
 
@@ -51,6 +52,8 @@ export interface FriendPage {
   /** a platina e o jogo do cartão Novo, se ele os mostrar */
   card?: CardFacts
   page: ProfilePageView
+  /** o que os blocos do perfil mostram, já calculado por quem os montou; só com o perfil por blocos */
+  blocks?: Record<string, BlockFacts>
 }
 
 /** limites do que se partilha */
@@ -253,6 +256,49 @@ function cleanCardFacts(v: unknown): CardFacts {
   }
 }
 
+const some = <T>(l: (T | null)[]): T[] => l.filter((x): x is T => x !== null)
+const BLOCK_GAMES = 12
+function cleanBlockFacts(v: unknown): BlockFacts {
+  const o = obj(v)
+  const L = FRIEND_PAGE_LIMITS
+  const day = (x: unknown): string | null => (typeof x === 'string' && DAY.test(x) ? x : null)
+  const perDay = (x: unknown, max: number): { day: string; v: number }[] => arr(x, max).flatMap((d) => {
+    const at = day(obj(d).day)
+    return at ? [{ day: at, v: num(obj(d).v, 1e6) }] : []
+  })
+  const out: BlockFacts = {}
+  if (o.gone === true) return { gone: true }
+  const where = str(o.where, 120)
+  if (where) out.where = where
+  if (typeof o.value === 'number') out.value = num(o.value, 1e7)
+  const today = day(o.today)
+  if (today) out.today = today
+  if (o.days) out.days = perDay(o.days, L.days)
+  if (o.bars) out.bars = perDay(o.bars, 12)
+  const game = cleanGame(o.game)
+  if (game) out.game = game
+  const art = cleanGame(o.art)
+  if (art) out.art = art
+  if (o.games) out.games = some(arr(o.games, BLOCK_GAMES).map(cleanGame))
+  const achievement = cleanAchievement(o.achievement)
+  if (achievement) out.achievement = achievement
+  if (o.showcase) out.showcase = some(arr(o.showcase, L.showcase).map(cleanShowcase))
+  if (o.recent) out.recent = some(arr(o.recent, L.recent).map(cleanRecent))
+  if (o.stores) out.stores = cleanProfilePage({ stores: o.stores }).stores.map(({ platform, hours }) => ({ platform, hours }))
+  if (o.genres) out.genres = cleanProfilePage({ genres: o.genres }).genres
+  if (o.marks) out.marks = cleanProfilePage({ timeline: o.marks }).timeline
+  if (o.streak) out.streak = { now: int(obj(o.streak).now, 1e5), best: int(obj(o.streak).best, 1e5) }
+  const song = cleanSong(o.song)
+  if (song) out.song = song
+  if (o.top) out.top = cleanTopFive(o.top)
+  return out
+}
+/** Só o que os blocos desta pessoa mostram. */
+function cleanBlocksFacts(v: unknown, blocks: ProfileBlock[]): Record<string, BlockFacts> {
+  const o = obj(v)
+  return Object.fromEntries(blocks.map(factKey).flatMap((k) => (Object.hasOwn(o, k) ? [[k, cleanBlockFacts(o[k])]] : [])))
+}
+
 /** A página do perfil de outra pessoa, já limpa; null se não for um objeto. */
 export function cleanFriendPage(v: unknown): FriendPage | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
@@ -266,6 +312,7 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
   const im = obj(o.images)
   const images = Object.fromEntries(PAGE_IMAGES.flatMap((k) => (isImageVersion(im[k]) ? [[k, im[k]]] : []))) as FriendPage['images'] & object
   const xpForNext = Math.max(1, int(o.xpForNext, 1e9))
+  const custom = parseProfileCustom(JSON.stringify(obj(o.custom)))
   return {
     name: str(o.name, 40),
     avatarUrl: imageUrl(o.avatarUrl, Math.ceil(L.avatar * 1.4)),
@@ -277,10 +324,11 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
     banner,
     backgroundUrl: imageUrl(o.backgroundUrl, Math.ceil(L.background * 1.4)),
     ...(Object.keys(images).length > 0 ? { images } : {}),
-    custom: parseProfileCustom(JSON.stringify(obj(o.custom))),
+    custom,
     ...(typeof o.theme === 'string' && THEME_CODE.test(o.theme) ? { theme: o.theme } : {}),
     linked: [...new Set(arr(o.linked, 12).filter((x): x is string => typeof x === 'string' && LINKABLE.includes(x)))],
     ...(o.card ? { card: cleanCardFacts(o.card) } : {}),
-    page: cleanProfilePage(o.page)
+    page: cleanProfilePage(o.page),
+    ...(custom.layout === 'blocos' && custom.blocks ? { blocks: cleanBlocksFacts(o.blocks, custom.blocks) } : {})
   }
 }

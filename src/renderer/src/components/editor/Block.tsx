@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { rad } from '../../glass'
 import { useTheme } from '../../theme'
 import { GROUPS, type GroupId } from './menus'
@@ -36,4 +36,30 @@ export function Block({ id, hint, children }: { id: GroupId; hint?: string; chil
       {open && <div className="pe-opens" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '2px 14px 16px' }}>{body}</div>}
     </div>
   )
+}
+
+/** Um grupo sempre aberto, para o que só aparece dentro de um menu (os blocos do perfil). */
+export function Part({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): JSX.Element {
+  const t = useTheme()
+  return (
+    <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px 16px', borderRadius: rad(14), border: `1px solid ${t.sep}` }}>
+      <h3 style={{ margin: 0, fontSize: 14, fontWeight: 650 }}>{title}</h3>
+      {hint && <span style={{ marginTop: -6, fontSize: 12, color: t.sub, lineHeight: 1.4 }}>{hint}</span>}
+      {children}
+    </div>
+  )
+}
+
+/** Um ecrã dentro de um menu: o painel mostra o nome dele no topo, e o "Voltar" e o Esc saem dele primeiro. */
+export interface Inner { name: string; back: () => void }
+export const InnerCtx = createContext<(s: Inner | null) => void>(() => undefined)
+export function InnerScreen({ name, onBack, children }: { name: string; onBack: () => void; children: ReactNode }): JSX.Element {
+  const show = useContext(InnerCtx)
+  const back = useRef(onBack)
+  back.current = onBack
+  useLayoutEffect(() => {
+    show({ name, back: () => back.current() })
+    return () => show(null)
+  }, [name, show])
+  return <>{children}</>
 }

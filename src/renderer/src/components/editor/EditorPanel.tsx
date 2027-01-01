@@ -18,7 +18,8 @@ import { PetPicker, PetPicture } from '../PetPicker'
 import { NAME_STYLE } from '../ProfileHead'
 import { calm } from '../motion'
 import { TITLE_BAR_HEIGHT } from '../TitleBar'
-import { Chevron, FoldCtx } from './Block'
+import { Chevron, FoldCtx, InnerCtx, type Inner } from './Block'
+import { LayoutMenu } from './LayoutMenu'
 import { MENUS, groupValue, menuValue, place, resetAll, resetMenu, searchEditor, type GroupId, type MenuKey, type Place } from './menus'
 import { Stage, StageCtx, type StageRoom } from './Stage'
 
@@ -31,7 +32,7 @@ const BODY: Record<MenuKey, (p: EditorProps) => JSX.Element> = {
   banner: (p) => <><BannerGroup {...p} /><HeaderGroup {...p} /><BannerEdgeGroup {...p} /><StickersGroup {...p} /></>,
   cores: (p) => <><AccentGroup {...p} /><TintGroup {...p} /><BackgroundGroup {...p} /><PanelsGroup {...p} /></>,
   efeitos: (p) => <><OutlineGroup {...p} /><ParticlesGroup {...p} /><OpeningGroup {...p} /></>,
-  disposicao: (p) => <SectionsGroup {...p} />,
+  disposicao: (p) => <LayoutMenu {...p} sections={<SectionsGroup {...p} />} />,
   cartao: (p) => <CardGroups {...p} />,
   lista: (p) => <PlateBlock {...p} />,
   pet: ({ data, custom, onCustom }) => <PetPicker pets={data.pets} custom={custom} onCustom={onCustom} />
@@ -53,15 +54,18 @@ const CSS = `
 .pe-stage{animation:pe-stage .22s ease-out}
 @media (prefers-reduced-motion:reduce){.pe-in,.pe-out,.pe-opens,.pe-stage{animation:none}}`
 
+interface Step { can: boolean; run: () => void }
 export interface PanelProps extends EditorProps {
   /** o menu e o grupo abertos; null é a lista. Também se abrem ao carregar numa parte do perfil */
   place: Place | null
   onPlace: (p: Place | null) => void
   /** com o rato num menu, o que ele muda no perfil */
   onPoint: (m: MenuKey | null) => void
-  undo: { can: boolean; run: () => void }
+  undo: Step
+  redo: Step
 }
 
+const TYPING = 'textarea, select, input:not([type=range]):not([type=color]):not([type=checkbox]):not([type=radio])'
 const different = (a: ProfileCustom, b: ProfileCustom): boolean => JSON.stringify(a) !== JSON.stringify(b)
 /** a página que desliza e que tem o painel lá dentro */
 const scroller = (from: HTMLElement | null): HTMLElement | null => {
@@ -74,11 +78,13 @@ const MIN_PANEL = 320
 export const panelHeight = (view: { top: number; bottom: number }, from: number): number => Math.max(MIN_PANEL, view.bottom - Math.max(view.top, from))
 
 /** Editar perfil: painel à direita com uma lista de menus, e o perfil à vista ao lado. */
-export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: PanelProps): JSX.Element {
+export function ProfileEditor({ place: at, onPlace, onPoint, undo, redo, ...p }: PanelProps): JSX.Element {
   const t = useTheme()
-  const { custom } = p
+  const { custom, blocks } = p
   const [text, setText] = useState('')
   const [room, setRoom] = useState<StageRoom | null>(null)
+  /** o ecrã aberto dentro do menu: um bloco, ou a lista para juntar outro */
+  const [inner, setInner] = useState<Inner | null>(null)
   const aside = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLButtonElement>(null)
@@ -88,6 +94,7 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
 
   const go = (to: Place): void => { inside.current = { from: null }; onPoint(null); setText(''); onPlace(to) }
   const leave = (): void => { inside.current = { from: M?.key ?? null }; onPlace(null) }
+  const goUp = (): void => (inner ? inner.back() : leave())
   useLayoutEffect(() => {
     body.current?.scrollTo?.({ top: 0 })
     const moved = inside.current
@@ -96,6 +103,30 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
     if (M) back.current?.focus()
     else body.current?.querySelector<HTMLElement>(`[data-menu="${moved.from}"]`)?.focus()
   }, [M?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    body.current?.scrollTo?.({ top: 0 })
+    // quem carregou no botão que abriu este ecrã já não o tem
+    if (inner && (!document.activeElement || document.activeElement === document.body)) back.current?.focus()
+  }, [inner?.name]) // eslint-disable-line react-hooks/exhaustive-deps
+  // carregar num bloco do perfil abre o painel dele; sair do menu larga-o
+  useEffect(() => { if (blocks.selected !== null && M?.key !== 'disposicao') onPlace(place('disposicao')) }, [blocks.selected]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (M?.key !== 'disposicao' && blocks.selected !== null) blocks.select(null) }, [M?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = useRef({ undo, redo })
+  steps.current = { undo, redo }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const k = e.key.toLowerCase()
+      if (!(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y') || e.defaultPrevented) return
+      // num campo de texto é do campo; numa janela por cima (o cartão, recortar) é dela
+      if (e.target instanceof HTMLElement && e.target.matches(TYPING)) return
+      if (document.querySelector('[role="dialog"]')) return
+      e.preventDefault()
+      const s = k === 'y' || e.shiftKey ? steps.current.redo : steps.current.undo
+      if (s.can) s.run()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   useEffect(() => {
     if (M && ON_HEAD.has(M.key)) scroller(aside.current)?.scrollTo?.({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
   }, [M?.key]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,7 +177,7 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
   const onKey = (e: React.KeyboardEvent<HTMLElement>): void => {
     // as janelas abertas daqui (recortar, editor do cartão) tratam do Esc delas
     if (e.key !== 'Escape' || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return
-    if (M) { e.preventDefault(); leave() }
+    if (M) { e.preventDefault(); goUp() }
     else if (text) { e.preventDefault(); setText('') }
   }
 
@@ -158,11 +189,11 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
       <section id="personalizar" aria-labelledby="pers-h" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', borderRadius: rad(20), overflow: 'hidden', ...glass(t), ['--pf-acc' as string]: t.accentText, ['--pe-hover' as string]: t.fill }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36, padding: M ? '12px 14px 10px 12px' : '14px 18px 10px' }}>
           {M && (
-            <button ref={back} type="button" aria-label="Voltar a todos os menus" onClick={leave}
+            <button ref={back} type="button" aria-label={inner ? `Voltar a ${M.name}` : 'Voltar a todos os menus'} onClick={goUp}
               style={{ ...btn, display: 'flex', alignItems: 'center', gap: 4, height: 34, padding: '0 10px 0 6px', border: 0, background: t.fill }}><Chevron to="esquerda" />Voltar</button>
           )}
-          <h2 id="pers-h" style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{M?.name ?? 'Editar perfil'}</h2>
-          {M && clean && different(clean, custom) && (
+          <h2 id="pers-h" style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>{inner?.name ?? M?.name ?? 'Editar perfil'}</h2>
+          {M && !inner && clean && different(clean, custom) && (
             <button type="button" onClick={() => p.onCustom(clean)} title={`Volta este menu ao de origem.${M.keeps ? ` ${M.keeps}` : ''}`} style={quiet}>Repor</button>
           )}
         </div>
@@ -175,7 +206,7 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
         <div ref={body} className="ag-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
           {M ? (
             <div key={M.key} className="pe-in" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 14px 18px' }}>
-              <StageCtx.Provider value={room}><FoldCtx.Provider value={fold}>{BODY[M.key](p)}</FoldCtx.Provider></StageCtx.Provider>
+              <StageCtx.Provider value={room}><InnerCtx.Provider value={setInner}><FoldCtx.Provider value={fold}>{BODY[M.key](p)}</FoldCtx.Provider></InnerCtx.Provider></StageCtx.Provider>
             </div>
           ) : (
             <div key="lista" className="pe-out" style={{ padding: '0 10px 12px' }}>
@@ -188,14 +219,15 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
                 </div>
               ))}
               {!searching && (
-                <button type="button" onClick={() => p.onCustom(resetAll(custom))} title="Volta todos os menus ao de origem. O título, o emblema, as etiquetas, as tuas imagens, a música, os meus cinco, a estante e o cartão Novo ficam."
+                <button type="button" onClick={() => p.onCustom(resetAll(custom))} title="Volta todos os menus ao de origem. O título, o emblema, as etiquetas, as tuas imagens, a música, os meus cinco, a estante, o cartão Novo e os teus blocos ficam."
                   style={{ ...quiet, marginTop: 6 }}>Repor tudo</button>
               )}
             </div>
           )}
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${t.sep}` }}>
-          <button type="button" disabled={!undo.can} onClick={undo.run} title="Desfaz a última mudança" style={{ ...btn, opacity: undo.can ? 1 : 0.45, cursor: undo.can ? 'pointer' : 'default' }}>Anular</button>
+          <button type="button" disabled={!undo.can} onClick={undo.run} title="Desfaz a última mudança (Ctrl+Z)" style={{ ...btn, opacity: undo.can ? 1 : 0.45, cursor: undo.can ? 'pointer' : 'default' }}>Anular</button>
+          {redo.can && <button type="button" onClick={redo.run} title="Volta a pôr o que anulaste (Ctrl+Y)" style={btn}>Refazer</button>}
           <button type="button" onClick={p.onDone} style={{ ...btn, marginLeft: 'auto', padding: '0 18px', border: 0, background: t.accentBtn, color: t.onAccent, fontWeight: 700 }}>Concluir</button>
         </div>
       </section>

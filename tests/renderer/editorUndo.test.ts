@@ -40,14 +40,33 @@ describe('anular no editor do perfil', () => {
     expect(h.back({ a: 2 })).toEqual({ a: 1 })
     expect(h.can({ a: 1 })).toBe(false)
   })
-  it('guarda as últimas 30 e esquece tudo quando se limpa', async () => {
+  it('refazer volta a pôr o que se anulou, até se mudar outra coisa', async () => {
     const h = new History<number>()
-    for (let i = 0; i < 40; i++) { h.note(i, null, i); await tick() }
+    h.note(1, null, 0); await tick()
+    h.note(2, null, 10); await tick()
+    expect(h.canRedo(3)).toBe(false)
+    expect(h.forward(3)).toBeNull()
+    expect(h.back(3)).toBe(2)
+    expect(h.back(2)).toBe(1)
+    expect(h.canRedo(1)).toBe(true)
+    expect(h.forward(1)).toBe(2)
+    // o que se refez também se anula
+    expect(h.back(2)).toBe(1)
+    expect(h.forward(1)).toBe(2)
+    expect(h.forward(2)).toBe(3)
+    expect(h.back(3)).toBe(2)
+    h.note(2, null, 20); await tick()
+    expect(h.canRedo(9)).toBe(false)
+  })
+  it('guarda as últimas 60 e esquece tudo quando se limpa', async () => {
+    const h = new History<number>()
+    for (let i = 0; i < 70; i++) { h.note(i, null, i); await tick() }
     let n = 0
-    for (let at = 40; ; n++) { const v = h.back(at); if (v === null) break; at = v }
-    expect(n).toBe(30)
+    for (let at = 70; ; n++) { const v = h.back(at); if (v === null) break; at = v }
+    expect(n).toBe(60)
     h.note(1, null, 99); await tick()
     h.clear()
     expect(h.can(2)).toBe(false)
+    expect(h.canRedo(2)).toBe(false)
   })
 })

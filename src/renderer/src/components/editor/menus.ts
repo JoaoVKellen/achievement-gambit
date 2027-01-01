@@ -6,6 +6,7 @@ import { CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCEN
 import { CARD_STYLES } from '../../../../shared/cardFree'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, TITLE_EFFECTS, TITLE_IDEAS } from '../../../../shared/profileLook'
 import { EARNED_TAGS, TAG_FX, TAG_GROUPS, type TagGroup } from '../../../../shared/profileTags'
+import { PROFILE_LAYOUTS } from '../../../../shared/profileBlocks'
 import { PET_IDS, PETS } from '../../../../shared/pet/settings'
 import { tagName } from '../../look'
 import type { EditorProps } from '../ProfileEditor'
@@ -21,7 +22,7 @@ export type GroupId =
   | 'banner' | 'cabecalho' | 'fim-banner' | 'autocolantes'
   | 'cor' | 'cor-arte' | 'fundo' | 'paineis'
   | 'moldura' | 'particulas' | 'abertura'
-  | 'seccoes'
+  | 'montagem' | 'seccoes'
   | 'cartao-versao' | 'cartao-frase' | 'cartao-efeito' | 'cartao-moldura' | 'cartao-brilho' | 'cartao-entrada'
   | 'lista' | 'pet'
 
@@ -70,6 +71,7 @@ export const GROUPS: Record<GroupId, Group> = {
   moldura: { name: 'Moldura do perfil', options: names(OUTLINES) },
   particulas: { name: 'Partículas', options: names(PARTICLES) },
   abertura: { name: 'Abertura do perfil', options: names(ENTRANCES) },
+  montagem: { name: 'Montagem', flat: true, options: names(PROFILE_LAYOUTS) },
   seccoes: { name: 'Secções do perfil', flat: true, options: names(PROFILE_SECTIONS) },
   'cartao-versao': { name: 'Versão', full: 'Versão do cartão', options: names(CARD_STYLES) },
   'cartao-frase': { name: 'Frase', full: 'Frase do cartão' },
@@ -110,7 +112,7 @@ export const MENUS: EditorMenu[] = [
     key: 'efeitos', name: 'Moldura e efeitos', part: 'A tua página', groups: ['moldura', 'particulas', 'abertura'],
     fields: ['outline', 'outlineForce', 'particles', 'particlesAt', 'particlesTint', 'particlesAmount', 'particlesSpeed', 'entrance'], also: 'entrada'
   },
-  { key: 'disposicao', name: 'Disposição', part: 'A tua página', groups: ['seccoes'], fields: ['order', 'hidden', 'optIn'], keeps: 'As secções opcionais que ligaste ficam.', also: 'secções ordem esconder' },
+  { key: 'disposicao', name: 'Disposição', part: 'A tua página', groups: ['montagem', 'seccoes'], fields: ['layout', 'order', 'hidden', 'optIn'], keeps: 'As secções opcionais que ligaste e os teus blocos ficam.', also: 'secções ordem esconder blocos grelha modelos' },
   {
     key: 'cartao', name: 'Cartão', part: 'O que os amigos veem', groups: ['cartao-versao', 'cartao-frase', 'cartao-efeito', 'cartao-moldura', 'cartao-brilho', 'cartao-entrada'],
     fields: ['cardStyle', 'cardPhrase', 'cardScene', 'cardFrame', 'cardShine', 'cardEntrance'], keeps: 'O cartão Novo fica guardado para quando o voltares a escolher.'
@@ -118,8 +120,8 @@ export const MENUS: EditorMenu[] = [
   { key: 'lista', name: 'Lista de amigos', part: 'O que os amigos veem', groups: ['lista'], fields: ['plate'], also: 'placa banner gif' },
   { key: 'pet', name: 'Pet', part: 'O que os amigos veem', groups: ['pet'], fields: ['pet', 'petAt'], also: 'pets shimeji companheiro' }
 ]
-/** o que se muda na própria secção, e o cartão Novo, que tem editor próprio: nenhum Repor lhes mexe */
-export const ELSEWHERE: (keyof ProfileCustom)[] = ['song', 'topFive', 'shelf', 'cardFree']
+/** o que se muda na própria secção, e o que se monta à mão (o cartão Novo e os blocos): nenhum Repor lhes mexe */
+export const ELSEWHERE: (keyof ProfileCustom)[] = ['song', 'topFive', 'shelf', 'cardFree', 'blocks']
 
 const menu = (key: MenuKey): EditorMenu => MENUS.find((m) => m.key === key) as EditorMenu
 export const menuOf = (g: GroupId): EditorMenu => MENUS.find((m) => m.groups.includes(g)) as EditorMenu
@@ -165,6 +167,7 @@ export function groupValue({ data, custom: c, emblem }: EditorLook, id: GroupId)
     case 'moldura': return nameIn(OUTLINES, c.outline)
     case 'particulas': return nameIn(PARTICLES, c.particles)
     case 'abertura': return nameIn(ENTRANCES, c.entrance)
+    case 'montagem': return nameIn(PROFILE_LAYOUTS, c.layout)
     case 'seccoes': return many(c.order.filter((k) => !c.hidden.includes(k)).length, 'secção à vista', 'secções à vista', 'Nada à vista')
     case 'cartao-versao': return nameIn(CARD_STYLES, c.cardStyle)
     case 'cartao-frase': return c.cardPhrase || 'Sem frase'
@@ -191,7 +194,7 @@ export function menuValue(p: EditorLook, key: MenuKey): string {
     case 'banner': return [v('cabecalho'), ...(c.stickers.length ? [many(c.stickers.length, 'autocolante', 'autocolantes', '')] : [])].join(', ')
     case 'cores': return `${v('cor')}, painéis ${v('paineis')}`
     case 'efeitos': return `${c.outline === 'nenhuma' ? 'Sem moldura' : v('moldura')}, ${c.particles === 'nenhuma' ? 'sem partículas' : v('particulas')}`
-    case 'disposicao': return v('seccoes')
+    case 'disposicao': return c.layout === 'blocos' ? many(c.blocks?.length ?? 0, 'bloco', 'blocos', 'Sem blocos') : v('seccoes')
     case 'cartao': return `${v('cartao-versao')}, ${c.cardScene === 'nenhuma' ? 'sem efeito' : v('cartao-efeito')}`
     default: return v(menu(key).groups[0])
   }
@@ -225,7 +228,7 @@ export function searchEditor(text: string): Hit[] {
 
 /** Volta um menu ao de origem. Nas secções só a ordem e as que escondeste: as opcionais que ligaste continuam. */
 export function resetMenu(c: ProfileCustom, key: MenuKey): ProfileCustom {
-  if (key === 'disposicao') return { ...c, order: [...DEFAULT_PROFILE_CUSTOM.order], hidden: OPT_IN_SECTIONS.filter((k) => c.hidden.includes(k)) }
+  if (key === 'disposicao') return { ...c, layout: DEFAULT_PROFILE_CUSTOM.layout, order: [...DEFAULT_PROFILE_CUSTOM.order], hidden: OPT_IN_SECTIONS.filter((k) => c.hidden.includes(k)) }
   return { ...c, ...Object.fromEntries(menu(key).fields.map((k) => [k, DEFAULT_PROFILE_CUSTOM[k]])) }
 }
 export const resetAll = (c: ProfileCustom): ProfileCustom =>
