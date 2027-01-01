@@ -112,7 +112,7 @@ export interface RowItem {
 /** A fila do Início, com o escolhido maior (ou contornado, no Cristal). */
 export function Row({ kind, app, items, at, width, item, onKeyDown }: {
   kind: PalcoKey; app: boolean; items: RowItem[]; at: number; width: number
-  item: (i: number) => { focus?: boolean; onClick: (e: React.MouseEvent) => void; onMouseEnter?: () => void }
+  item: (i: number) => { focus?: boolean; onClick: (e: React.MouseEvent) => void; onMouseEnter?: (e: React.MouseEvent) => void }
   onKeyDown?: (e: React.KeyboardEvent) => void
 }): JSX.Element {
   const { h } = rowSize(kind, app)

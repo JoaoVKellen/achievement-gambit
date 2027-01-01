@@ -180,6 +180,14 @@ describe('Definições › Emulação', () => {
     expect(repo.listGames(db).find((g) => g.id === okami)?.installed).toBe(false)
   })
 
+  it('tirar uma pasta não apaga um jogo por jogar que tem uma nota', async () => {
+    await refresh()
+    const okami = gameNamed('Okami')
+    await h.setGameNote(okami, 'começar pelo prólogo')
+    await h.removeRomFolder('ps2', 'D:\\ROMs\\PS2')
+    expect(repo.listGames(db).find((g) => g.id === okami)?.installed).toBe(false)
+  })
+
   it('nome novo para um jogo de emulação', async () => {
     await refresh()
     const id = gameNamed('Okami')

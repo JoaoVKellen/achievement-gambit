@@ -187,7 +187,7 @@ function mergeOne(db: Db, from: string, me: string, data: DeviceData, sum: Merge
   const match = createMatcher(db)
   const addSession = db.prepare('INSERT OR IGNORE INTO sessions (game_id, started_at, ended_at, device, remote_id) VALUES (?, ?, ?, ?, ?)')
   const setMinutes = db.prepare(
-    `UPDATE game_platforms SET playtime_minutes = ?, minutes_device = ?
+    `UPDATE game_platforms SET own_minutes = CASE WHEN minutes_device IS NULL THEN playtime_minutes ELSE own_minutes END, playtime_minutes = ?, minutes_device = ?
      WHERE platform = ? AND platform_game_id = ? AND game_id = ? AND in_account = 0 AND COALESCE(playtime_minutes, 0) < ?`
   )
   for (const g of data.games) {
@@ -326,7 +326,7 @@ export function undoImports(db: Db, nowSec: number): void {
     db.prepare("UPDATE achievements SET save_state = NULL WHERE fallback = 1 AND save_state = 'confirmed' AND id NOT IN (SELECT achievement_id FROM unlocks)").run()
     db.prepare('UPDATE unlocks SET unlocked_at = own_at, own_at = NULL WHERE own_at IS NOT NULL').run()
     db.prepare('DELETE FROM challenges WHERE device IS NOT NULL').run()
-    db.prepare('UPDATE game_platforms SET playtime_minutes = NULL, minutes_device = NULL WHERE minutes_device IS NOT NULL').run()
+    db.prepare('UPDATE game_platforms SET playtime_minutes = own_minutes, own_minutes = NULL, minutes_device = NULL WHERE minutes_device IS NOT NULL').run()
     db.prepare('DELETE FROM achievements WHERE device IS NOT NULL AND id NOT IN (SELECT achievement_id FROM unlocks)').run()
     // um jogo que entretanto se instalou, se jogou ou apareceu numa conta deste aparelho já é dele
     db.prepare(

@@ -1,7 +1,7 @@
 import { asLoginFrame, asLoginPad } from './accounts/loginView'
 import type { Db } from './db/database'
 import type { RecapHolder } from './launch/recap'
-import { ASK_NOTE_KEY, readAskNote, readNotes, setNote } from './notes'
+import { ASK_NOTE_KEY, hasNote, readAskNote, readNotes, setNote } from './notes'
 import type { ActivityTracker } from './activities'
 import { resetExtraArtChecks } from './library/extraArt'
 import { battleNetExe, isEaOfferId, PC_STORES, xboxAppId } from './launch/storeLaunch'
@@ -1750,7 +1750,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async removeRomFolder(system, path) {
       if (!isSystemId(system) || typeof path !== 'string') throw new Error('Pasta inválida')
       saveRomFolders(db, readRomFolders(db).filter((f) => !(f.system === system && f.path.toLowerCase() === path.toLowerCase())))
-      // os jogos dessa pasta saem; os que já foram jogados ficam, como não instalados
+      // os jogos dessa pasta saem; os que já foram jogados ou têm uma nota ficam, como não instalados
       const rows = db.prepare("SELECT game_id AS id, platform_game_id AS pid FROM game_platforms WHERE platform = 'emulacao'").all() as { id: number; pid: string }[]
       const stillCovered = (p: { system: SystemId; path: string }): boolean => readRomFolders(db).some((f) => f.system === p.system && isInside(p.path, f.path))
       db.transaction(() => {
@@ -1760,7 +1760,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
           const links = (db.prepare('SELECT COUNT(*) AS n FROM game_platforms WHERE game_id = ?').get(r.id) as { n: number }).n
           const played = repo.playTime(db, r.id).seconds > 0 || (db.prepare('SELECT 1 FROM sessions WHERE game_id = ? LIMIT 1').get(r.id) !== undefined)
           if (links > 1) repo.removePlatformLink(db, 'emulacao', r.pid)
-          else if (!played) repo.deleteGame(db, r.id)
+          else if (!played && !hasNote(db, r.id)) repo.deleteGame(db, r.id)
           else repo.setInstalled(db, r.id, false)
         }
       })()

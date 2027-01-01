@@ -56,6 +56,18 @@ describe('Cartão de um amigo ao passar o rato', () => {
     expect(api.getFriendPage).toHaveBeenCalledTimes(1)
   })
 
+  it('rolar dentro do cartão não o fecha; rolar a lista fecha', async () => {
+    installFakeApi({ getFriendProfile: vi.fn(async () => profile), getFriendPage: vi.fn(async () => page()) })
+    render(<Friends />)
+    await screen.findByText('Diogo')
+    over('Diogo')
+    await wait(OPEN_MS + 20)
+    fireEvent.scroll(screen.getByTestId('friend-card').firstElementChild!)
+    expect(screen.queryByTestId('friend-card')).toBeTruthy()
+    fireEvent.scroll(document.body)
+    expect(screen.queryByTestId('friend-card')).toBeNull()
+  })
+
   it('carregar no cartão abre o perfil', async () => {
     installFakeApi({ getFriendProfile: vi.fn(async () => profile), getFriendPage: vi.fn(async () => page()) })
     render(<Friends />)

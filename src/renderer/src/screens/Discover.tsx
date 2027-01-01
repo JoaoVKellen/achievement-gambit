@@ -438,7 +438,7 @@ export function Discover({ onOpenGame, onOpenSettings, start }: { onOpenGame?: (
   const searching = term !== ''
   const view: LojaTab = searching ? 'catalogo' : tab
   useEffect(() => { if (view === 'catalogo') setCatalogSeen(true) }, [view])
-  useAmbientArt(data?.featured ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${data.featured.promo.appId}/header.jpg` : null)
+  useAmbientArt(data?.featured ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${data.featured.promo.appId}/header.jpg` : undefined)
   const wishCount = data?.wishlist.length ?? 0
 
   const openStore: OpenStore = (game, storeTab = 'acerca') => {

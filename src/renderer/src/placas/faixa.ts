@@ -7,9 +7,14 @@ import { base64Of, blobOf, cutImage, fitCrop, sizeOf } from './corta'
 
 const WAIT_MS = 900
 
+/** um GIF demora a cortar: se entretanto se pediu outro corte, o antigo já não se guarda */
+let cuts = 0
+
 async function cutStrip(url: string, y: number): Promise<void> {
+  const mine = ++cuts
   const crop = fitCrop(await sizeOf(url), 1, { x: 0.5, y: y / 100 })
-  await api().setProfileMedia('faixa', { base64: await base64Of(await cutImage(blobOf(url), crop)) })
+  const base64 = await base64Of(await cutImage(blobOf(url), crop))
+  if (mine === cuts) await api().setProfileMedia('faixa', { base64 })
 }
 
 /**

@@ -45,7 +45,7 @@ export function ConsoleHome(p: ConsoleHomeProps): JSX.Element | null {
   const at = Math.max(0, Math.min(p.cur, p.games.length - 1))
   const g = p.games[at]
   const moves = useMotion()
-  useAmbientArt(g ? wideArt(g) : null)
+  useAmbientArt(g ? wideArt(g) : undefined)
   if (!g) return null
   const Stage = { torres: Torres, onda: Onda, encaixe: Encaixe }[p.kind]
   return <section className={`cs-home cs-${p.kind}`} aria-label="Últimos jogos" data-parado={moves ? undefined : ''} style={{ height: p.height, '--cs-h': p.height } as CSSProperties}><Stage {...p} g={g} at={at} /></section>

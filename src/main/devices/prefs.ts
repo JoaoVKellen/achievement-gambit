@@ -21,8 +21,8 @@ import { createMatcher, gameRef, type GameRef } from './merge'
 
 /** os ficheiros do perfil e o som dos avisos deste aparelho */
 export interface MediaFiles {
-  /** sha256 em hexadecimal, '' se não houver */
-  hash(slot: MediaSlot): string
+  /** sha256 em hexadecimal, '' se não houver; null se o ficheiro está lá mas não se deixou ler */
+  hash(slot: MediaSlot): string | null
   read(slot: MediaSlot): Uint8Array | null
   write(slot: MediaSlot, bytes: Uint8Array | null): void
   /** guarda à parte o ficheiro que cá estava antes de ligar */
@@ -188,7 +188,8 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
       key: `ficheiro:${slot}`,
       slot,
       ...(slot === 'som' && { look: true as const }),
-      read: () => media.hash(slot),
+      // por ler agora: fica como estava, que não é o mesmo que o jogador a ter tirado
+      read: () => media.hash(slot) ?? rowsOf(db).get(`ficheiro:${slot}`)?.seen ?? '',
       put: (raw) => { if (raw === '') media.write(slot, null) }
     })) : [])
   ]
@@ -276,7 +277,7 @@ export function placeMedia(c: PrefsContext, slot: MediaSlot, hash: string, bytes
   const row = rowsOf(c.db).get(`ficheiro:${slot}`)
   if (!c.media || !row || row.value !== hash || c.media.hash(slot) !== row.seen) return false
   c.media.write(slot, bytes)
-  save(c.db, { ...row, seen: c.media.hash(slot) })
+  save(c.db, { ...row, seen: c.media.hash(slot) ?? hash })
   return true
 }
 

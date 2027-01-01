@@ -108,7 +108,8 @@ export function createPet(opts: {
   function noteUse(now: number): void {
     if (!w32) return
     const f = w32.foreground()
-    if (f && (f !== foreground || w32.idleMs() < SCAN_MS * 1.5)) used.set(String(f), now)
+    // a que está à frente está sempre em uso, também quando se está só a ler ou a ver
+    if (f) used.set(String(f), now)
     if (f !== foreground && ice && ice.id === String(f)) thaw(true)
     // a que deixou de estar à frente também acabou de ser usada
     if (foreground && f !== foreground) used.set(String(foreground), now)
@@ -295,6 +296,8 @@ export function createPet(opts: {
     if (now - scanned >= SCAN_MS) scan(now)
     if (!petShows(s, state, busy)) {
       if (brain?.busy) brain.stop()
+      // escondido, ninguém via o gelo derreter
+      if (ice) thaw(true)
       if (win && !win.isDestroyed() && win.isVisible()) win.hide()
       if (!busy) return // volta a acordar em refresh() ou update()
       timer = setTimeout(tick, 1000)
@@ -323,6 +326,8 @@ export function createPet(opts: {
     // passos curtos: um atraso não faz o pet atravessar o chão
     for (let left = dt; left > 1e-4; left -= 0.04) brain.step(Math.min(left, 0.04))
     if (!brain.busy && moving) moving = null
+    // interrompido a meio do sopro: o gelo que já havia não pode ficar
+    if (ice && !ice.whole && brain.state !== 'sopra') thaw(true)
     const f = brain.frame(), ground = f.hang === null ? f.y : f.y + s.size
     // o pulo é desenhado dentro da janela, que só segue os pés
     const ox = Math.round(f.x - b.ax), oy = Math.round((f.hang === null ? brain.y : ground) - b.ay)

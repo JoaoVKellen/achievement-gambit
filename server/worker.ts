@@ -28,7 +28,7 @@ import { routeMobile, type MobileNamespace, type RateLimit } from './mobile'
 import { routeDevices } from './devices'
 import { routeExtras, routeSceneKey, type PrivateFiles } from './extras'
 import { profileStorage, type ProfileStorage } from './profiles'
-import { cleanLook, type ShortLook } from '../src/shared/profileCustom'
+import { cleanLook, plateImageOf, type ShortLook } from '../src/shared/profileCustom'
 import { sniffImage } from '../src/shared/imageType'
 import { cleanAck, cleanAnswer, cleanProposal, TRADE_LIMITS, type TradeAck, type TradeAnswer, type TradeProposal, type TradePull } from '../src/shared/petTrade'
 
@@ -341,7 +341,10 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
       if (!page) return json(400, { erro: 'pagina' })
       const at = deps.now()
       await store.write({ [key]: JSON.stringify({ at, page }), [`pagina-em:${user.id}`]: String(at) })
-      await dropImages(env, store, user.id, page.images ?? {})
+      // um aparelho sem a imagem da linha de Amigos não apaga a que outro já enviou, enquanto a escolha for essa
+      const row = plateImageOf(page.custom)
+      const used = row === 'placa' || (row === 'faixa' && (page.banner.kind === 'file' || !!page.images?.banner))
+      await dropImages(env, store, user.id, { ...page.images, ...(row && used ? { [row]: 'fica' } : {}) })
       return json(200, { ok: true })
     }
     if (req.method === 'GET') {

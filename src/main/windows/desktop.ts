@@ -1,4 +1,4 @@
-import { mkdirSync, promises as fsp } from 'node:fs'
+import { existsSync, mkdirSync, promises as fsp } from 'node:fs'
 import { join, win32 } from 'node:path'
 import { app, nativeImage, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import type { ActivityView, GameCard } from '../../shared/api'
@@ -8,7 +8,7 @@ import { listExes } from '../launch/exeIndex'
 import type { RegistryReader } from '../platform/types'
 import { playArg, recentGames, shortcutNames, startMenuGames, taskbarProgress } from './games'
 import { readStartGames, readWindows } from './settings'
-import { gameIcon, syncStartMenu, type Link, type LinkStore } from './shortcuts'
+import { freeName, gameIcon, syncStartMenu, type Link, type LinkStore } from './shortcuts'
 
 export interface WindowsDeps {
   db: Db
@@ -26,19 +26,21 @@ export interface WindowsDeps {
 const SETTLE_MS = 2000
 const UNINSTALL = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
 
+function readLink(path: string): Link | null {
+  try {
+    const l = shell.readShortcutLink(path)
+    return { target: l.target, args: l.args ?? '', icon: l.icon ?? '' }
+  } catch {
+    return null
+  }
+}
+
 /** Pasta "Ourox" do menu Iniciar. */
 function startMenuStore(dir: string): LinkStore {
   const file = (name: string): string => join(dir, `${name}.lnk`)
   return {
     list: async () => (await fsp.readdir(dir).catch(() => [] as string[])).filter((f) => /\.lnk$/i.test(f)).map((f) => f.slice(0, -4)),
-    read: (name) => {
-      try {
-        const l = shell.readShortcutLink(file(name))
-        return { target: l.target, args: l.args ?? '', icon: l.icon ?? '' }
-      } catch {
-        return null
-      }
-    },
+    read: (name) => readLink(file(name)),
     write: (name, l) => {
       mkdirSync(dir, { recursive: true })
       if (!writeLink(file(name), l)) throw new Error('O Windows recusou o atalho')
@@ -164,7 +166,9 @@ export function createWindowsDesktop(deps: WindowsDeps): WindowsDesktop {
     async desktopShortcut(gameId) {
       const g = deps.games().find((x) => x.id === gameId)
       if (!g) return false
-      return writeLink(join(app.getPath('desktop'), `${shortcutNames([g]).get(g.id)}.lnk`), await linkOf(g))
+      const path = (name: string): string => join(app.getPath('desktop'), `${name}.lnk`)
+      const name = freeName(shortcutNames([g]).get(g.id)!, g.id, (n) => (existsSync(path(n)) ? readLink(path(n)) : undefined))
+      return writeLink(path(name), await linkOf(g))
     }
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gameIcon, syncStartMenu, type Link, type LinkStore } from '../../src/main/windows/shortcuts'
+import { freeName, gameIcon, syncStartMenu, type Link, type LinkStore } from '../../src/main/windows/shortcuts'
 import { readShortcuts } from '../../src/main/platform/shortcuts'
 
 const EXE = 'C:\\Ourox\\Ourox.exe'
@@ -35,6 +35,20 @@ describe('atalhos no menu Iniciar', () => {
     await syncStartMenu(s, new Map())
     expect([...s.files.keys()]).toEqual(['Meu'])
     expect(s.folder).toBe(true)
+  })
+  it('nem passa por cima de um com o mesmo nome de um jogo', async () => {
+    const own: Link = { target: 'C:\\hades.exe', args: '', icon: '' }
+    const s = store({ Hades: own })
+    await syncStartMenu(s, new Map([['Hades', link(1)]]))
+    expect(s.files.get('Hades')).toEqual(own)
+  })
+  it('no ambiente de trabalho, o atalho da loja fica e o nosso ganha outro nome', () => {
+    const at = (files: Record<string, Link | null>) => (n: string): Link | null | undefined => files[n]
+    const steam: Link = { target: 'steam://rungameid/1', args: '', icon: '' }
+    expect(freeName('Hades', 1, at({}))).toBe('Hades')
+    expect(freeName('Hades', 1, at({ Hades: link(1) }))).toBe('Hades')
+    expect(freeName('Hades', 1, at({ Hades: steam }))).toBe('Hades (Ourox)')
+    expect(freeName('Hades', 1, at({ Hades: null, 'Hades (Ourox)': link(2) }))).toBe('Hades (Ourox 1)')
   })
   it('sem jogos, a pasta sai', async () => {
     const s = store({ Hades: link(1) })

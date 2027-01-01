@@ -238,4 +238,16 @@ describe('desfazer', () => {
     expect(total(deck)).toBe(38 * H + 600)
     expect(total(pc)).toBe(38 * H + 600)
   })
+
+  it('desfazer devolve as horas da loja que este aparelho já tinha', () => {
+    const g = add(deck, 'Hades', [['steam', '1145360']])
+    repo.setPlaytimeMinutes(deck, 'steam', '1145360', 50)
+    play(pc, add(pc, 'Hades', [['steam', '1145360']]), NOW - 9 * H, H)
+    repo.setPlaytimeMinutes(pc, 'steam', '1145360', 900)
+    const minutes = (): unknown => deck.prepare('SELECT playtime_minutes AS m FROM game_platforms WHERE game_id = ?').get(g)
+    toDeck(); toDeck()
+    expect(minutes()).toEqual({ m: 900 })
+    undoImports(deck, NOW)
+    expect(minutes()).toEqual({ m: 50 })
+  })
 })

@@ -126,6 +126,25 @@ describe('conjuntos com código', () => {
     expect((await app.useCode(primo, code)).ok).toBe(true)
   })
 
+  it('repetir um código que já abriu não devolve as tentativas', async () => {
+    await app.uploadSet(joao, JSON.stringify(VEU))
+    const code = await app.createCode(joao, 'veu', 1)
+    await app.useCode(primo, code)
+    for (let i = 0; i < 5; i++) {
+      expect(await app.useCode(primo, `ERRADO-${i}`)).toEqual({ ok: false, error: 'invalido' })
+      if (i < 4) expect((await app.useCode(primo, code)).ok).toBe(true)
+    }
+    expect(await app.useCode(primo, 'ERRADO-5')).toEqual({ ok: false, error: 'espera' })
+  })
+
+  it('carregar o conjunto com mais lugares também abre lugares no código dele', async () => {
+    await app.uploadSet(joao, JSON.stringify({ ...VEU, codigo: 'ESCOLHIDO' }))
+    expect((await app.useCode(primo, 'escolhido')).ok).toBe(true)
+    expect(await app.useCode(outro, 'escolhido')).toEqual({ ok: false, error: 'gasto' })
+    await app.uploadSet(joao, JSON.stringify({ ...VEU, max: 5, codigo: 'ESCOLHIDO' }))
+    expect((await app.useCode(outro, 'escolhido')).ok).toBe(true)
+  })
+
   it('os amigos veem o conjunto no perfil de quem o tem; os outros não', async () => {
     await app.uploadSet(joao, JSON.stringify(VEU))
     await app.useCode(primo, await app.createCode(joao, 'veu', 1))
@@ -286,6 +305,17 @@ describe('cenas do cartão com código', () => {
   it('quem adivinha tem as mesmas cinco tentativas por hora', async () => {
     for (let i = 0; i < 5; i++) expect(await app.useCode(primo, `999${i}`)).toEqual({ ok: false, error: 'invalido' })
     expect(await app.useCode(primo, LIVRE)).toEqual({ ok: false, error: 'espera' })
+  })
+
+  it('uma falha a ler os ficheiros não diz que não há cenas nem gasta tentativas', async () => {
+    await app.useCode(primo, LIVRE)
+    const files = env.FICHEIROS!
+    env.FICHEIROS = { fetch: async () => new Response('', { status: 500 }) }
+    expect(await app.scenes(primo, null)).toBeNull()
+    for (let i = 0; i < 6; i++) expect(await app.useCode(outro, LIVRE)).toEqual({ ok: false, error: 'falhou' })
+    env.FICHEIROS = files
+    expect(await app.scenes(primo, null)).toHaveLength(1)
+    expect((await app.useCode(outro, LIVRE)).ok).toBe(true)
   })
 
   it('a lista das cenas não se pede nem se inventa de fora', async () => {
