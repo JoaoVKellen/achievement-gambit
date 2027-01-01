@@ -20,6 +20,12 @@ const NO_HANDS: PetHands = { rect: () => null, move: () => false, swallow: () =>
 
 const zoom = (el: HTMLElement | null, r: DOMRect | undefined): number => (el && r && el.offsetWidth > 0 && r.width > 0 ? r.width / el.offsetWidth : 1)
 
+/** O pet fica com o rato? Não, por cima de um campo, nem quando está por trás de uma janela ou de um painel (o do cartão vive dentro de um, e esse conta). */
+export function petTakes(under: Element | undefined, box: Element | null): boolean {
+  const front = under?.closest('[role=dialog],aside')
+  return !!under && !under.closest(KEEPS) && (!front || front.contains(box))
+}
+
 interface Spot {
   /** o mundo dele, em pontos da caixa onde a tela está; null enquanto não houver onde andar */
   world(): PetWorld | null
@@ -49,12 +55,11 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       return r ? { x: (mouse.x - r.left) / z, y: (mouse.y - r.top) / z } : null
     }
     const below = (): Element | undefined => document.elementsFromPoint?.(mouse.x, mouse.y).find((e) => e !== body.current && e !== canvas.current)
-    /** o rato está no pet, e nem uma janela aberta por cima dele nem um campo ficam com o rato */
+    /** o rato está no pet, e é ele que o apanha */
     const touching = (): boolean => {
       const p = local()
       if (!p || !brain?.touches(p.x, p.y)) return false
-      const under = below(), front = under?.closest('[role=dialog],aside')
-      return !!under && !under.closest(KEEPS) && (!front || front.contains(box.current))
+      return petTakes(below(), box.current)
     }
     const move = (e: PointerEvent): void => {
       mouse.x = e.clientX; mouse.y = e.clientY

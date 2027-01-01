@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { Profile } from '../../src/renderer/src/screens/Profile'
+import { petTakes } from '../../src/renderer/src/pet/ProfilePet'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
 import { openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
@@ -30,5 +31,15 @@ describe('pet no perfil', () => {
     expect((within(group).getByRole('radio', { name: 'Gelatina: 10 conquistas no mesmo dia: 3 de 10' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(within(group).getByRole('radio', { name: 'Ouro' }))
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ pet: 'ouro', petAt: 'pagina' })))
+  })
+  it('agarra-se por cima de um bloco ou de uma capa, mas não de um campo nem por trás de uma janela', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<div id="pagina"><button><img></button><input></div><div role="dialog"><p>janela</p><div id="cartao"></div></div>'
+    const at = (q: string): Element => root.querySelector(q) as Element
+    expect(petTakes(at('img'), at('#pagina'))).toBe(true)
+    expect(petTakes(at('input'), at('#pagina'))).toBe(false)
+    expect(petTakes(at('p'), at('#pagina'))).toBe(false)
+    expect(petTakes(at('p'), at('#cartao'))).toBe(true)
+    expect(petTakes(undefined, at('#pagina'))).toBe(false)
   })
 })
