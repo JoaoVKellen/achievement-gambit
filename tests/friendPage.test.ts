@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { cleanFriendPage, imageUrl } from '../src/shared/friendPage'
 import { CODE_LISTS, themeCode, token } from '../src/shared/appStyle'
 import { DEFAULT_APPEARANCE } from '../src/renderer/src/theme'
+import { BLOCK_TEMPLATES } from '../src/shared/profileBlocks'
 import { cleanCardFree } from '../src/shared/cardFree'
 import { OPT_IN_SECTIONS } from '../src/shared/profileCustom'
 import { openDatabase } from '../src/main/db/database'
@@ -149,7 +150,8 @@ describe('buildFriendPage', () => {
       scene: 'trono', sceneMoves: false, tint: 'roxo', shape: 'escudo', nameFx: 'cromado', outline: 'galaxia', outlineForce: 60, plate: 'cena',
       particles: 'x:segredo', particlesAt: 'cartao', particlesTint: 'tema', particlesAmount: 140, particlesSpeed: 50, tagFx: { 'bronze-folha': 'neon' },
       cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca', cardFrame: 'dragao', cardStyle: 'nova', pet: 'geada', petAt: 'ambos',
-      cardFree: cleanCardFree({ frame: 'gelo', flip: 'cima', front: { scene: 'vulcao', pieces: [{ t: 'nome', id: 'a', x: 40, y: 90, r: 12 }] }, back: {} })
+      cardFree: cleanCardFree({ frame: 'gelo', flip: 'cima', front: { scene: 'vulcao', pieces: [{ t: 'nome', id: 'a', x: 40, y: 90, r: 12 }] }, back: {} }),
+      layout: 'blocos', blocks: BLOCK_TEMPLATES[0].blocks
     }
     repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
     repo.setSyncState(db, 'profile_banner', 'aurora')

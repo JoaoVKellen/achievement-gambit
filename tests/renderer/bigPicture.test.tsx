@@ -153,11 +153,18 @@ describe('Big Picture', () => {
     expect(screen.getByRole('button', { name: 'Moldura da foto: Chifres de ouro' })).toBeTruthy()
     for (let i = 0; i < 3; i++) press('left')
     expect(screen.getByRole('button', { name: 'Moldura da foto: Nenhuma' })).toBeTruthy()
-    // os ombros saltam de grupo: Etiquetas, Partículas, Cartão, Secções
+    // os ombros saltam de grupo: Etiquetas, Partículas, Cartão, Disposição
     press('nextTab')
     press('nextTab')
     press('nextTab')
     press('nextTab')
+    expect(screen.getByRole('button', { name: 'Disposição: Como agora' }).getAttribute('aria-current')).toBe('true')
+    // por blocos e de volta: as secções continuam como estavam
+    press('confirm')
+    expect(screen.getByRole('button', { name: 'Disposição: Por blocos' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Números/ })).toBeNull()
+    press('confirm')
+    press('down')
     expect(screen.getByRole('button', { name: /^Números/ }).getAttribute('aria-current')).toBe('true')
     press('confirm')
     // fechar com mudanças por guardar guarda-as

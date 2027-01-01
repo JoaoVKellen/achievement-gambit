@@ -13,7 +13,7 @@ export const WEEK_XP = 150
 export const MONTH_XP = 1000
 const WEEK_SLOTS = 3
 /** dias em que se jogou pelo menos isto contam para "dias seguidos" */
-const DAY_MIN_SECONDS = 30 * 60
+export const DAY_MIN_SECONDS = 30 * 60
 /** jogo "esquecido": a última sessão foi há mais de 3 meses */
 const FORGOTTEN_SEC = 90 * 86400
 const DAY = 86400

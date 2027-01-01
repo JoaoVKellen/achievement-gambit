@@ -8,6 +8,7 @@ import { PROFILE_STATUSES, TOAST_POSITIONS } from '../../shared/api'
 import { DEFAULT_APP_STYLE, optsOf, parseAppStyle, type AppStyle } from '../../shared/appStyle'
 import { MEDIA_SLOTS, type MediaSlot } from '../../shared/devices/protocol'
 import { DEFAULT_PROFILE_CUSTOM, OPT_IN_SECTIONS, parseProfileCustom, type ProfileCustom, type SectionKey } from '../../shared/profileCustom'
+import { swapBlockGames } from '../../shared/profileBlocks'
 import { SOUND_CHOICES } from '../../shared/sounds'
 import { DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE } from '../../shared/tones'
 import { createMatcher, gameRef, type GameRef } from './merge'
@@ -105,6 +106,10 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
     ...(k === 'cardFree' && {
       share: (raw: string) => swapGames(raw, (id) => (typeof id === 'number' ? ref(id) : null)),
       local: (s: string) => swapGames(s, (r) => (r ? idOf(r as GameRef) : null))
+    }),
+    ...(k === 'blocks' && {
+      share: (raw: string) => (raw ? JSON.stringify(swapBlockGames(parse<unknown>(raw, null), (id) => (typeof id === 'number' ? ref(id) : null))) : ''),
+      local: (s: string) => (s ? JSON.stringify(swapBlockGames(parse<unknown>(s, null), (r) => (r ? idOf(r as GameRef) : null))) : '')
     })
   })
   const saveCustom = (patch: Record<string, unknown>): void =>

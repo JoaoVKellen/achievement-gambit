@@ -13,6 +13,9 @@ import {
 import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
 import { EARNED_TAGS, TAG_FX, isOpen, type Unlockable } from '../../../shared/profileTags'
 import { sheetOf } from '../../../shared/profileSheet'
+import { PROFILE_LAYOUTS, blocksFromSections } from '../../../shared/profileBlocks'
+import { BlockGrid } from '../blocos/BlockGrid'
+import { useBlockFacts } from '../blocos/editing'
 import { sceneSrc, softSrc } from '../cosmeticArt'
 import { noTheme, pickTheme } from '../components/ProfileArtEditor'
 import { EDITOR_CSS } from '../components/ProfileEditor'
@@ -130,6 +133,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   }, [])
 
   const c = d.custom
+  const blockFacts = useBlockFacts(c)
   // a cor escolhida só pinta a amostra; o resto do Big Picture fica como está
   const palette = accentPalette(c.accent)
   const t = palette ? withAccent(base, palette) : base
@@ -246,8 +250,10 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     pick('cardShine', 'Brilho', CARD_SHINES),
     pick('cardEntrance', 'Como aparece', CARD_ENTRANCES),
 
-    ...c.order.map((k, i) => row(`sec-${k}`, nameOf(PROFILE_SECTIONS, k), onOff(!c.hidden.includes(k)),
-      () => custom((v) => ({ hidden: v.hidden.includes(k) ? v.hidden.filter((x) => x !== k) : [...v.hidden, k] })), i === 0 ? { group: 'Secções' } : {})),
+    row('layout', 'Disposição', nameOf(PROFILE_LAYOUTS, c.layout), () => custom((v) => (v.layout === 'blocos' ? { layout: 'agora' } : { layout: 'blocos', blocks: v.blocks ?? blocksFromSections(v.order, v.hidden) })),
+      { group: 'Disposição', help: 'Cada maneira guarda as suas escolhas. Os blocos montam-se no modo normal, em Editar perfil, Disposição.' }),
+    ...(c.layout === 'blocos' ? [] : c.order).map((k) => row(`sec-${k}`, nameOf(PROFILE_SECTIONS, k), onOff(!c.hidden.includes(k)),
+      () => custom((v) => ({ hidden: v.hidden.includes(k) ? v.hidden.filter((x) => x !== k) : [...v.hidden, k] })))),
 
     { id: 'mais', group: 'Mais', title: 'Nome, bio e imagens', help: 'Abre o perfil no modo normal; usa o ecrã tátil ou o rato.', press: onOpenProfile }
   ]
@@ -295,7 +301,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
             >
               {page?.bio && <p style={{ margin: 0, fontSize: T(14), lineHeight: 1.45 }}>{page.bio}</p>}
             </ProfileHead>
-            <Sections custom={c} />
+            {c.layout === 'blocos' ? <div style={{ marginTop: 14 }}><BlockGrid blocks={c.blocks ?? []} facts={blockFacts} /></div> : <Sections custom={c} />}
           </Material>
         </div>
       </div>
