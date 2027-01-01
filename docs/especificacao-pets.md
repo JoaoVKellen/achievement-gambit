@@ -9,6 +9,7 @@ Aprovada pelo João a 31 de dezembro de 2026, com o protótipo dos sete pets. Se
 - **Nunca** fecha, clica, escreve ou lê o conteúdo de uma janela. Nunca mexe na que foi usada há menos de 30 segundos, nas que correm como administrador, nas que estão sempre à frente ou em ecrã inteiro, nas da lista da pessoa, no próprio Ourox, nem em nada com um jogo aberto.
 - **Repor janelas**, no menu do pet, devolve as que mudaram de sítio (se a pessoa não as mexeu depois) e derrete o gelo.
 - **Num jogo**, os cliques passam sempre para o jogo e o pet esbate-se quando o rato se aproxima. Só se agarra com o overlay aberto.
+- **Agarrar**: com o rato em cima, o pet para de andar e espera. O corpo todo conta, com alguma folga, e não só os pontos pintados. Se a app não reconhecer a janela do jogo, só trata o pet como estando num jogo quando há um ecrã inteiro à frente.
 - **Peso**: a janela do pet tem o tamanho dele e anda com ele, no máximo a 30 imagens por segundo e a 6 enquanto dorme. Nenhuma janela sempre à frente cobre o ecrã todo.
 - A imagem da janela aspirada é tirada nesse momento, fica só na memória e nunca é enviada.
 
