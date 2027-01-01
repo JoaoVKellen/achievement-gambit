@@ -10,8 +10,12 @@ export const PROFILE_PET = 76
 const K = PROFILE_PET / SIT
 /** a tela à volta dele, com espaço para as partículas; (AX, AY) é onde assentam os pés */
 const W = Math.ceil(400 * K + 120), H = Math.ceil(455 * K + 70), AX = W / 2, AY = H - 30
-/** o que se carrega por baixo do pet tem prioridade sobre ele */
-const ACTIVE = 'button,a,input,select,textarea,label,summary,[role=button],[role=radio],[role=slider],[role=tab],[contenteditable=true]'
+/** por baixo do pet, um clique sem arrastar continua a ser destes: os blocos e as capas dos jogos enchem a página */
+const CLICKS = 'button,a,label,summary,[role=button],[role=radio],[role=tab]'
+/** e estes, que se arrastam ou onde se escreve, têm prioridade sobre ele */
+const KEEPS = 'input,select,textarea,[role=slider],[contenteditable=true]'
+/** a partir daqui, carregar no pet é arrastá-lo */
+const DRAG = 4
 const NO_HANDS: PetHands = { rect: () => null, move: () => false, swallow: () => undefined, ice: () => undefined }
 
 const zoom = (el: HTMLElement | null, r: DOMRect | undefined): number => (el && r && el.offsetWidth > 0 && r.width > 0 ? r.width / el.offsetWidth : 1)
@@ -26,12 +30,14 @@ interface Spot {
 
 /**
  * Um pet dentro de uma página da app: o mesmo comportamento e o mesmo desenho do do ecrã, sem janelas nem traquinices.
- * A tela deixa passar o rato; só o corpo do pet o apanha, e nunca por cima de um botão.
+ * A tela deixa passar o rato; só o corpo do pet o apanha. Arrastar leva o pet; um clique vai para o botão que estiver por baixo.
  */
 function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLCanvasElement>, body: RefObject<HTMLDivElement>, spot: RefObject<Spot>): void {
   useEffect(() => {
     let live = true, raf = 0, brain: PetBrain | null = null, img: HTMLImageElement | null = null
     let last = 0, due = 0, lost = 0, held = false, over = false
+    /** carregou-se no pet e ainda não se sabe se é para arrastar */
+    let press: { x: number; y: number } | null = null
     const mouse = { x: -9999, y: -9999 }
     const options = (): PetOptions => ({ pet, size: PROFILE_PET, quiet: false, may: null, every: 1e9, calm: calm() || !!spot.current?.still })
     loadSheet(pet).then((i) => { img = i }).catch(() => undefined)
@@ -42,26 +48,40 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       const z = zoom(box.current, r)
       return r ? { x: (mouse.x - r.left) / z, y: (mouse.y - r.top) / z } : null
     }
-    /** o rato está no pet e não há nada para carregar por baixo */
+    const below = (): Element | undefined => document.elementsFromPoint?.(mouse.x, mouse.y).find((e) => e !== body.current && e !== canvas.current)
+    /** o rato está no pet, e nem uma janela aberta por cima dele nem um campo ficam com o rato */
     const touching = (): boolean => {
       const p = local()
       if (!p || !brain?.touches(p.x, p.y)) return false
-      const under = document.elementsFromPoint?.(mouse.x, mouse.y).find((e) => e !== body.current && e !== canvas.current)
-      return !!under && !under.closest(ACTIVE) && !under.closest('[role=dialog],aside')
+      const under = below(), front = under?.closest('[role=dialog],aside')
+      return !!under && !under.closest(KEEPS) && (!front || front.contains(box.current))
     }
-    const move = (e: PointerEvent): void => { mouse.x = e.clientX; mouse.y = e.clientY }
-    const release = (): void => { if (held) { held = false; brain?.release() } }
-    const grab = (e: PointerEvent): void => {
+    const move = (e: PointerEvent): void => {
+      mouse.x = e.clientX; mouse.y = e.clientY
+      if (!press || Math.hypot(mouse.x - press.x, mouse.y - press.y) <= DRAG) return
+      press = null
+      const p = local()
+      if (!p || !brain) return
+      held = true
+      brain.pointer(p.x, p.y, true)
+      brain.grab()
+    }
+    const release = (): void => { press = null; if (held) { held = false; brain?.release() } }
+    const up = (): void => {
+      const clicked = press !== null
+      release()
+      if (!clicked) return
+      const target = below()?.closest<HTMLElement>(CLICKS)
+      if (target) target.click()
+      else brain?.poke()
+    }
+    const down = (e: PointerEvent): void => {
       if (e.button !== 0 || !brain) return
       e.preventDefault()
       e.stopPropagation()
       move(e)
-      const p = local()
-      if (!p) return
       body.current?.setPointerCapture?.(e.pointerId)
-      held = true
-      brain.pointer(p.x, p.y, true)
-      brain.grab()
+      press = { x: e.clientX, y: e.clientY }
     }
 
     const step = (at: number): void => {
@@ -81,7 +101,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
         if (lost > 1.2) { lost = 0; brain.stop(); brain.x = world.area.left + (world.area.right - world.area.left) * (0.15 + Math.random() * 0.7); brain.y = view.top - 10; brain.grab(); brain.release() }
       }
       const p = local()
-      over = held || touching()
+      over = held || !!press || touching()
       if (p) brain.pointer(p.x, p.y, over)
       brain.step(dt)
       due = at + (over ? 0 : brain.wait * 1000 - 8)
@@ -105,18 +125,18 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
     raf = requestAnimationFrame(step)
     const b = body.current
     window.addEventListener('pointermove', move, { passive: true })
-    window.addEventListener('pointerup', release)
+    window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', release)
     window.addEventListener('blur', release)
-    b?.addEventListener('pointerdown', grab)
+    b?.addEventListener('pointerdown', down)
     return () => {
       live = false
       cancelAnimationFrame(raf)
       window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', release)
       window.removeEventListener('blur', release)
-      b?.removeEventListener('pointerdown', grab)
+      b?.removeEventListener('pointerdown', down)
     }
   }, [pet, box, canvas, body, spot])
 }

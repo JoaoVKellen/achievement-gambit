@@ -19,8 +19,12 @@ export interface Win32 {
   placeAbove(own: number, target: number): void
   /** imagem da janela em BGRA, só na memória */
   capture(hwnd: number): { data: Buffer; width: number; height: number } | null
-  /** o botão do rato está em baixo */
+  /** um botão do rato está em baixo; false também quando o Windows não o diz */
   mouseDown(): boolean
+  /** o botão principal do rato está em baixo */
+  mainDown(): boolean
+  /** a janela que apanha um clique onde o rato está */
+  underMouse(): number
 }
 
 const GWL_STYLE = -16, GWL_EXSTYLE = -20, GW_NEXT = 2, GW_PREV = 3
@@ -60,6 +64,11 @@ export async function loadWin32(): Promise<Win32 | null> {
     const close = kernel.func('bool __stdcall CloseHandle(intptr_t h)')
     const image = kernel.func('bool __stdcall QueryFullProcessImageNameW(intptr_t h, uint32_t flags, _Out_ uint16_t *out, _Inout_ uint32_t *size)')
     const key = user.func('int16_t __stdcall GetAsyncKeyState(int key)')
+    const metric = user.func('int __stdcall GetSystemMetrics(int index)')
+    const P = koffi.struct({ x: 'int32_t', y: 'int32_t' })
+    const cursor = user.func('bool __stdcall GetCursorPos(_Out_ int32_t *p)')
+    const atPoint = user.func('__stdcall', 'WindowFromPoint', 'intptr_t', [P])
+    const ancestor = user.func('intptr_t __stdcall GetAncestor(intptr_t h, uint32_t flags)')
     const getDC = user.func('intptr_t __stdcall GetDC(intptr_t h)')
     const releaseDC = user.func('int __stdcall ReleaseDC(intptr_t h, intptr_t dc)')
     const print = user.func('bool __stdcall PrintWindow(intptr_t h, intptr_t dc, uint32_t flags)')
@@ -80,6 +89,7 @@ export async function loadWin32(): Promise<Win32 | null> {
     const rect = (h: number): Rect | null => { const r = new Int32Array(4); return attr(h, 9, r, 16) === 0 ? toRect(r) : outer(h) }
     const cloaked = (h: number): boolean => { const v = new Int32Array(1); return attr(h, 14, v, 4) === 0 && v[0] !== 0 }
     const names = new Map<number, string | null>()
+    const isDown = (k: number): boolean => ((key(k) as number) & 0x8000) !== 0
 
     return {
       list() {
@@ -156,7 +166,13 @@ export async function loadWin32(): Promise<Win32 | null> {
           drop(bmp); dropDC(mem); releaseDC(0, dc)
         }
       },
-      mouseDown: () => ((key(1) as number) & 0x8000) !== 0 || ((key(2) as number) & 0x8000) !== 0
+      mouseDown: () => isDown(1) || isDown(2),
+      // 23: a pessoa trocou os botões do rato
+      mainDown: () => isDown(metric(23) ? 2 : 1),
+      underMouse() {
+        const p = new Int32Array(2)
+        return cursor(p) ? (ancestor(atPoint({ x: p[0], y: p[1] }), 2) as number) : 0
+      }
     }
   } catch (e) {
     console.warn('Janelas do Windows: leitura indisponível', e)
