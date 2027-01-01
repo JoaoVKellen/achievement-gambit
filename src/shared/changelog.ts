@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.37.1',
+    items: [
+      'Os tons do tema Ourox mudaram de sítio: estão em Definições, Aparência, À tua medida (o botão "Mudar as peças"), com um botão Escuro/Claro. Cada modo guarda o seu tom.',
+      'As cores dos tons são mais diferentes umas das outras e notam-se também com o vidro e a cor do jogo. Grafite e Névoa ficam como estavam.'
+    ]
+  },
+  {
     version: '0.37.0',
     items: [
       'Os pets voltaram, agora a viver no teu ecrã e sem batalhas. São sete à escolha, desenhados de novo: Kitsu, Ouro, Fénix, Gelatina, Sombra, Geada e Grifo. Vêm desligados; escolhes o teu em Definições, No jogo, Pet no ecrã. Só no Windows.',
