@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { PET_EVENT_CHANNEL, type PetEvent } from '../shared/pet/events'
 import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, channelOf, type DataTopic, type OuroxApi, type OverlayEvent } from '../shared/api'
 
 const invokers = Object.fromEntries(
@@ -19,6 +20,13 @@ const api = {
     ipcRenderer.on(OVERLAY_EVENT_CHANNEL, listener)
     return () => {
       ipcRenderer.removeListener(OVERLAY_EVENT_CHANNEL, listener)
+    }
+  },
+  onPetEvent(cb: (e: PetEvent) => void): () => void {
+    const listener = (_e: unknown, ev: PetEvent): void => cb(ev)
+    ipcRenderer.on(PET_EVENT_CHANNEL, listener)
+    return () => {
+      ipcRenderer.removeListener(PET_EVENT_CHANNEL, listener)
     }
   }
 } as OuroxApi

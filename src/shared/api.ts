@@ -1,4 +1,6 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
+import type { PetEvent } from './pet/events'
+import type { PetApp, PetPointer, PetSettings } from './pet/settings'
 import type { InStartMenu, WindowsSettings } from './windows'
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
@@ -435,6 +437,8 @@ export type OverlayEvent = { kind: 'arrange' } | { kind: 'chat' } | { kind: 'cha
   /** à janela da app: um link que um amigo mandou */
   | { kind: 'open-store'; appId: number }
   | { kind: 'open-friend'; id: string }
+  /** à janela da app: as opções do pet (menu dele) */
+  | { kind: 'open-pet' }
 
 /** Botões da ilha, ou { volume } de 0 a 100 */
 export type MediaCommand = 'toggle' | 'next' | 'previous' | { volume: number }
@@ -663,6 +667,8 @@ export interface SettingsView {
   openAtLogin: boolean | null
   /** o que o Ourox faz no Windows; não existe na Steam Deck */
   windows?: WindowsSettings
+  /** o pet do ecrã; não existe na Steam Deck */
+  pet?: PetSettings
   /** outra app já usa as teclas da procura rápida */
   quickTaken?: boolean
 }
@@ -1444,6 +1450,14 @@ export interface OuroxApi {
   /** cria um atalho do jogo no ambiente de trabalho; false se o Windows não deixou */
   createDesktopShortcut(gameId: number): Promise<boolean>
   setQuickHotkey(accel: string): Promise<{ ok: boolean; hotkey: string }>
+  /** Definições › No jogo: o pet do ecrã e as permissões dele */
+  setPet(patch: Partial<PetSettings>): Promise<void>
+  /** apps abertas agora, para escolher em quais nenhum pet mexe */
+  getPetApps(): Promise<PetApp[]>
+  /** as janelas do pet: agarrar, largar, menu e partir o gelo */
+  petPointer(kind: PetPointer): Promise<void>
+  /** o rato está em cima do desenho do pet */
+  petOver(on: boolean): Promise<void>
   /** procura rápida: joga (em segundo plano) ou abre a página do jogo, e fecha a caixa */
   quickOpen(gameId: number, how: 'jogar' | 'pagina'): Promise<void>
   quickClose(): Promise<void>
@@ -1471,6 +1485,8 @@ export interface OuroxApi {
   onDataChanged(cb: (topics: DataTopic[] | null) => void): () => void
   /** avisos às janelas do overlay (abrir a arrumar, escrever no chat, mensagem nova) */
   onOverlayEvent(cb: (e: OverlayEvent) => void): () => void
+  /** o que as janelas do pet desenham */
+  onPetEvent(cb: (e: PetEvent) => void): () => void
 }
 
 /**
@@ -1812,6 +1828,10 @@ export const INVOKE_METHODS = [
   'setInStartMenu',
   'createDesktopShortcut',
   'setQuickHotkey',
+  'setPet',
+  'getPetApps',
+  'petPointer',
+  'petOver',
   'quickOpen',
   'quickClose',
   'getShareLink',

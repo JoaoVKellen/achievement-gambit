@@ -11,6 +11,7 @@ import { Screen, SearchBox, Segmented, PageTitle, SectionTitle } from '../compon
 import { GENERAL_ONLY, api, useData } from '../data'
 import { DEFAULT_APPEARANCE, useTheme } from '../theme'
 import { useOverlayEdit, type OverlayEdit } from '../overlayEdit'
+import { PetsSection } from './PetSettings'
 import { WindowsSection } from './WindowsSettings'
 import { SETTINGS_TABS, tabsFor, findSettings, prepareSetting, revealSetting, stopReveal, tabLabel, type SettingEntry, type SettingsTab } from '../settingsIndex'
 import { AppStyleSettings } from './AppStyleSettings'
@@ -170,6 +171,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         {tab === 'jogo' && (
           <>
             <OverlaySection hotkey={data.overlayHotkey} edit={overlay} padCombo={data.padCombo} />
+            {data.pet && <PetsSection value={data.pet} />}
             {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
           </>
         )}

@@ -907,6 +907,21 @@ describe('segundo plano', () => {
   })
 })
 
+describe('Pet do ecrã', () => {
+  it('só existe no Windows; guarda e aplica logo', async () => {
+    expect((await h.getSettings()).pet).toBeUndefined()
+    await expect(h.setPet({ pet: 'ouro' })).rejects.toThrow()
+    const calls: unknown[] = []
+    const hh = createHandlers({ ...deps, pet: { changed: () => void calls.push('mudou'), apps: () => [], pointer: (k) => void calls.push(k), over: (on) => void calls.push(on) } })
+    await hh.setPet({ pet: 'ouro' })
+    expect((await hh.getSettings()).pet).toMatchObject({ pet: 'ouro', allowed: [] })
+    await hh.petPointer('gelo')
+    await expect(hh.petPointer('fechar' as never)).rejects.toThrow()
+    await hh.petOver(true)
+    expect(calls).toEqual(['mudou', 'gelo', true])
+  })
+})
+
 describe('Definições › Windows', () => {
   let login = false
   const calls: unknown[] = []

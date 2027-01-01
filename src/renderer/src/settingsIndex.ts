@@ -38,6 +38,7 @@ export interface SettingEntry {
 
 const WIDGETS = 'overlay-widgets'
 
+const onPets = (d: SettingsView): boolean => !!d.pet
 const onWindows = (d: SettingsView): boolean => !!d.windows
 
 export const SETTINGS_INDEX: SettingEntry[] = [
@@ -98,6 +99,17 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'jogo', title: 'Opacidade dos fixos', words: 'overlay transparência widgets', fold: WIDGETS },
   { tab: 'jogo', title: 'Só aparecem quando há novidades', words: 'overlay widgets fixos esconder', fold: WIDGETS },
   { tab: 'jogo', title: 'Encolher os fixos e abrir ao passar o rato', words: 'overlay widgets minimizar', fold: WIDGETS },
+  { tab: 'jogo', title: 'Escolher o pet', words: 'pets kitsu ouro fénix gelatina sombra geada grifo boneco ecrã animal', when: onPets },
+  { tab: 'jogo', title: 'Onde aparece o pet', words: 'pets sempre jogos overlay', when: (d) => !!d.pet?.pet },
+  { tab: 'jogo', title: 'Tamanho do pet', words: 'pets grande pequeno', when: (d) => !!d.pet?.pet },
+  { tab: 'jogo', title: 'Pet sossegado', words: 'pets dormir quieto canto', when: (d) => !!d.pet?.pet },
+  { tab: 'jogo', title: 'Permissões dos pets', words: 'traquinices autorizar janelas', fold: 'pet-permissoes', when: onPets },
+  { tab: 'jogo', title: 'Aspirar e minimizar janelas', words: 'pets gelatina permissão', fold: 'pet-permissoes', when: onPets },
+  { tab: 'jogo', title: 'Empurrar janelas', words: 'pets sombra permissão', fold: 'pet-permissoes', when: onPets },
+  { tab: 'jogo', title: 'Congelar janelas', words: 'pets geada gelo permissão', fold: 'pet-permissoes', when: onPets },
+  { tab: 'jogo', title: 'Levar janelas', words: 'pets grifo permissão', fold: 'pet-permissoes', when: onPets },
+  { tab: 'jogo', title: 'Frequência das traquinices', words: 'pets minutos vezes', fold: 'pet-permissoes', when: onPets },
+  { tab: 'jogo', title: 'Apps em que nenhum pet mexe', words: 'pets proibir lista programas', fold: 'pet-permissoes', when: onPets },
   { tab: 'jogo', title: 'Big Picture', words: 'tv ecrã inteiro comando sofá', when: (d) => !!d.bigPicture },
   { tab: 'jogo', title: 'Ao ligar um comando', words: 'big picture gamepad xbox playstation', when: (d) => !!d.bigPicture },
   { tab: 'jogo', title: 'Confirmar na Switch', words: 'big picture nintendo comando botão', when: (d) => !!d.bigPicture },

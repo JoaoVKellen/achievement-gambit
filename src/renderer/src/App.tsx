@@ -264,12 +264,19 @@ export function App(): JSX.Element {
   }, [show])
   // botão "Abrir no Ourox" do overlay e links mandados por amigos
   useEffect(() => api().onOverlayEvent((e) => {
+    if (e.kind === 'open-pet') {
+      if (bpRef.current.bigPicture) exitBigPicture()
+      const entry = settingEntry('Escolher o pet')
+      show('settings', () => { setSettingsTab(entry.tab); setScreen('settings') })
+      revealSetting(entry)
+      return
+    }
     if (e.kind !== 'open-game' && e.kind !== 'open-store' && e.kind !== 'open-friend') return
     if (bpRef.current.bigPicture) exitBigPicture()
     if (e.kind === 'open-game') openGame(e.gameId)
     else if (e.kind === 'open-store') void openStoreGame(e.appId)
     else void api().getDiscord().then((d) => d.me?.id === e.id, () => false).then((mine) => { if (mine) go('profile'); else { setFriendKey((k) => k + 1); openFriend(e.id) } })
-  }), [openGame, openStoreGame, openFriend, go, exitBigPicture])
+  }), [openGame, openStoreGame, openFriend, go, exitBigPicture, show])
   const openBacklog = useCallback(() => {
     achTabNow.current = 'backlog'
     show('achievements', () => { setAchTab('backlog'); setScreen('achievements') })
