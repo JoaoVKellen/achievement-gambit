@@ -22,7 +22,7 @@ Aprovado pelo João a 1 de janeiro de 2027.
 - Quem já usava um pet fica com ele. O que se abre não volta a fechar.
 - O dono pode dar qualquer pet com um código, no painel dos códigos. O código fixo só existe no repositório como sha256 (`server/itens.ts`), e só pode ser um texto comprido tirado ao acaso.
 - **No perfil**: desligado de origem. Na página, no cartão ou nos dois. Pode não ser o pet do ecrã. Os amigos podem agarrá-lo; nunca faz traquinices e nunca impede de carregar no que está por baixo. Com o movimento reduzido fica sentado.
-- **Roupas**: Samurai com 7 dias seguidos a jogar e coroa com 1 jogo a 100% (por confirmar pelo João); óculos livres. No perfil, o pet tem a sua roupa, escolhida no editor.
+- **Roupas**: uma conquista por roupa, escolha do João. Samurai com 7 dias seguidos a jogar, coroa com 1 jogo a 100%; óculos livres. No perfil, o pet tem a sua roupa, escolhida no editor.
 - A lista do que se abre é `src/shared/pet/unlocks.ts`; o registo de cada pessoa é `src/main/pet/unlocks.ts`. Outras coisas entram com outro tipo de chave na mesma lista.
 
 Código: `src/shared/pet/brain.ts` (comportamento), `src/main/pet/rules.ts` (em que janelas se pode mexer), `src/main/pet/win32.ts` (Windows), `src/main/pet/pet.ts` (as duas janelas) e `src/renderer/src/pet/`. As roupas estão em `src/shared/pet/outfits.ts` (catálogo) e `src/renderer/src/pet/heads.ts` (posição da cabeça em cada quadro).
