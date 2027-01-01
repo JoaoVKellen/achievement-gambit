@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.41.2',
+    items: [
+      'Pet no ecrã: já o podes agarrar também com o PC ocupado. Antes, o clique chegava tarde e o pet ficava onde estava. Com o overlay aberto, continua a deixar-se agarrar depois de carregares num widget.',
+      'Pet no perfil: já se deixa agarrar por cima dos blocos e das capas dos jogos. Arrasta para o levares; um clique simples continua a abrir o que está por baixo. O pet do cartão também se agarra.'
+    ]
+  },
+  {
     version: '0.41.1',
     items: [
       'Big Picture com o rato e com o dedo: no Cinema e no Convés, carregar num jogo não fazia nada. Já o abre, e um cartão cortado pela borda já não foge do rato.',
