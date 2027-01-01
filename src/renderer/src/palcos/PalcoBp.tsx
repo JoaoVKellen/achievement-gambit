@@ -87,6 +87,8 @@ export function PalcoBpHome({ kind, h, items, at, on, item, elsewhere, empty }: 
 }): JSX.Element {
   // em cima de "Ver todos" ou de um separador fica o último jogo por onde se passou
   const last = useRef<GameCard | null>(null)
+  /** onde estava o rato quando escolheu o último: a fila anda por baixo dele, e isso não é passar por cima de outro */
+  const mouse = useRef('')
   const g = items[at]?.game ?? last.current ?? items.find((x) => x.game)?.game ?? null
   last.current = g
   const view = useGameView(kind === 'conves' ? g?.id ?? null : null)
@@ -104,8 +106,15 @@ export function PalcoBpHome({ kind, h, items, at, on, item, elsewhere, empty }: 
         {items.length > 0 && <NoteLine gameId={g?.id ?? null} size="calc(18px*var(--bp-t,1))" lines={1} />}
         {items.length > 0 && (
           <Row kind={kind} app={false} items={items} at={at} width={stageWidth(h)} item={(i) => {
-            const { ref: _ref, ...p } = item(i)
-            return { ...p, focus: on && i === at }
+            const { ref: _ref, onMouseEnter, ...p } = item(i)
+            // no Cinema a fila corre sempre: escolhe-se com um clique e abre-se com outro
+            if (kind === 'cinema') return { ...p, focus: on && i === at }
+            return { ...p, focus: on && i === at, onMouseEnter: (e) => {
+              const where = `${e.screenX},${e.screenY}`
+              if (where === mouse.current) return
+              mouse.current = where
+              onMouseEnter()
+            } }
           }} />
         )}
         {kind === 'conves' && g && <Numbers g={g} official={view?.official ?? null} />}

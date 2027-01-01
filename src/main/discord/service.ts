@@ -100,6 +100,8 @@ export class DiscordService {
   /** o aspeto do perfil que já seguiu */
   private sentLook = ''
   private lookTimer: ReturnType<typeof setTimeout> | null = null
+  /** o envio do perfil que está a caminho */
+  private putting: Promise<unknown> | null = null
   private reactionsAt = 0
   private reactions: Reaction[] = []
 
@@ -147,7 +149,7 @@ export class DiscordService {
       this.pageTurn++
       const server = this.deps.server
       // o pedido que já ia a caminho pode chegar depois de apagar: apaga outra vez no fim
-      void this.pageRun?.catch(() => undefined).then(() => (this.settings().shareProfile ? undefined : server.remove(token)))
+      if (this.pageRun || this.putting) void Promise.allSettled([this.pageRun, this.putting]).then(() => (this.settings().shareProfile ? undefined : server.remove(token)))
         .catch((e) => this.deps.log(`Discord: perfil não apagado (${String(e)})`))
       await server.remove(token)
       this.lastPush = { at: 0, hash: '', friends: '' }
@@ -303,7 +305,11 @@ export class DiscordService {
       if (urgentNow) this.playingPending = true
       return
     }
-    const r = await this.deps.server.put(token, payload, friends)
+    const put = this.deps.server.put(token, payload, friends)
+    this.putting = put
+    const r = await put.finally(() => { if (this.putting === put) this.putting = null })
+    // desligou-se a partilha a meio: nada seguiu
+    if (!this.settings().shareProfile) return
     if (r === 'ok') {
       this.lastPush = { at: now, hash, friends: JSON.stringify(friends) }
       this.playingPending = false
@@ -348,10 +354,12 @@ export class DiscordService {
     }
     const r = await this.deps.server.putPage(token, page)
     if (turn !== this.pageTurn) return
-    if (r === 'ok') this.lastPage = { at: now, hash }
+    // as imagens podem ter demorado: o servidor conta desde que a página lá chegou
+    const sent = this.deps.now()
+    if (r === 'ok') this.lastPage = { at: sent, hash }
     else {
-      // falhou: volta a tentar no próximo intervalo, não a cada minuto (a página leva imagens)
-      this.lastPage = { ...this.lastPage, at: now }
+      // falhou: volta a tentar no próximo intervalo, não a cada minuto (a página leva imagens). Cedo demais é só esperar uns segundos
+      this.lastPage = { ...this.lastPage, at: r === 'cedo' ? sent - PAGE_EVERY_MS + URGENT_GAP_MS : sent }
       this.deps.log(`Discord: página do perfil não enviada (${r})`)
     }
   }

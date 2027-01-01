@@ -83,19 +83,28 @@ export async function syncLocalUnlocks(d: LocalDeps, gameId: number, appId: numb
     )
     type Row = { apiName: string; id: number; done: number | null }
     let rows = known.all(gameId) as Row[]
+    const add = (list: LocalAchievement[], pct: Record<string, number>): void => d.db.transaction(() => {
+      for (const a of list) {
+        const rarityPct = pct[a.apiName] ?? null
+        repo.upsertAchievement(d.db, { gameId, origin: 'platform', platform: 'steam', ...a, rarityPct, xp: xpFor(rarityPct) })
+      }
+    })()
     if (rows.length === 0) {
       // jogo que ainda não tem a lista: sem as percentagens o XP saía errado, por isso sem rede fica para a próxima
       const pct = await d.rarity(appId)
-      const list = readLocalList(schema, appId)
-      d.db.transaction(() => {
-        for (const a of list) {
-          const rarityPct = pct[a.apiName] ?? null
-          repo.upsertAchievement(d.db, { gameId, origin: 'platform', platform: 'steam', ...a, rarityPct, xp: xpFor(rarityPct) })
-        }
-      })()
+      add(readLocalList(schema, appId), pct)
       rows = known.all(gameId) as Row[]
     }
-    const byName = new Map(rows.map((r) => [r.apiName, r]))
+    let byName = new Map(rows.map((r) => [r.apiName, r]))
+    if (unlocks.some((u) => !byName.has(u.apiName))) {
+      // conquistas que o jogo ganhou depois (um DLC); sem rede ficam para a próxima, e as que já cá estão contam na mesma
+      const pct = await d.rarity(appId).catch(() => null)
+      if (pct) {
+        add(readLocalList(schema, appId).filter((a) => !byName.has(a.apiName)), pct)
+        rows = known.all(gameId) as Row[]
+        byName = new Map(rows.map((r) => [r.apiName, r]))
+      }
+    }
     let added = 0
     d.db.transaction(() => {
       for (const u of unlocks) {

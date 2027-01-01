@@ -63,17 +63,23 @@ export const sameFiles = (a: Pick<CopiedFile, 'scope' | 'token' | 'rel' | 'hash'
 export class Vault {
   constructor(readonly root: string, private readonly log: (m: string) => void = () => undefined) {}
 
-  /** Pasta do jogo, ou null se ainda não houver. Pelo nome só quando não há ligação nenhuma a uma loja. */
+  /** Pasta do jogo onde se escreve, ou null se ainda não houver. */
   async find(game: GameKey): Promise<string | null> {
+    return (await this.findAll(game))[0] ?? null
+  }
+
+  /** Todas as pastas do jogo: dois repetidos que se juntaram tinham uma cada. Pelo nome só quando não há ligação nenhuma a uma loja. */
+  async findAll(game: GameKey): Promise<string[]> {
+    const out: string[] = []
     for (const n of await this.dirs()) {
       const info = await this.info(n)
       if (!info) continue
       const same = game.links.length > 0 || info.links.length > 0
         ? info.links.some((l) => game.links.includes(l))
         : normalizeName(info.name) === normalizeName(game.name)
-      if (same) return join(this.root, n)
+      if (same) out.push(join(this.root, n))
     }
-    return null
+    return out
   }
 
   private async open(game: GameKey): Promise<string> {
@@ -183,11 +189,19 @@ export class Vault {
     let used = await this.used()
     if (used + need <= maxBytes) return
     const spare: { dir: string; copy: Copy }[] = []
+    // o que fica mesmo depois de sair tudo o que pode sair
+    let least = 0
     for (const n of await this.dirs()) {
       const dir = join(this.root, n)
       await this.prune(dir, now)
-      spare.push(...(await this.list(dir)).filter((c) => c.kind !== 'antes').slice(1).map((copy) => ({ dir, copy })))
+      const { copies, broken } = await this.read(dir)
+      const old = copies.filter((c) => c.kind !== 'antes').slice(1)
+      spare.push(...old.map((copy) => ({ dir, copy })))
+      const needed = old.length > 0 && !broken ? new Set(copies.filter((c) => !old.includes(c)).flatMap((c) => c.files.map((f) => f.hash))) : null
+      for (const f of await readdir(join(dir, FILES)).catch(() => [])) if (!needed || needed.has(f)) least += (await stat(join(dir, FILES, f))).size
     }
+    // nem assim cabe: não se apaga nada
+    if (least + need > maxBytes) throw new VaultFull()
     spare.sort((a, b) => a.copy.at - b.copy.at)
     used = await this.used()
     for (const s of spare) {
@@ -222,8 +236,8 @@ export class Vault {
     }
   }
 
-  /** Passa tudo para outra pasta. Só apaga daqui depois de confirmar lá cada ficheiro. */
-  async moveTo(target: string): Promise<Vault> {
+  /** Copia tudo para outra pasta e confirma lá cada ficheiro. Aqui fica tudo, até clear(). */
+  async copyTo(target: string): Promise<void> {
     await mkdir(target, { recursive: true })
     const all: { from: string; to: string }[] = []
     const walk = async (rel: string): Promise<void> => {
@@ -237,7 +251,9 @@ export class Vault {
     // os .json por último, para uma mudança a meio não deixar lá cópias sem ficheiros
     all.sort((a, b) => Number(a.from.endsWith('.json')) - Number(b.from.endsWith('.json')))
     for (const f of all) await copyChecked(f.from, f.to, await hashFile(f.from))
+  }
+
+  async clear(): Promise<void> {
     for (const n of await this.dirs()) await rm(join(this.root, n), { recursive: true, force: true })
-    return new Vault(target, this.log)
   }
 }

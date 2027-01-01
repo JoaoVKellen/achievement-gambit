@@ -7,9 +7,9 @@ import { appIdKey } from '../saves/engine'
 import { isForbidden } from '../saves/rules'
 import { contextsOf, type Machine } from './contexts'
 import { hashFile } from './files'
-import { chosenPlace, placesOf, storeNames, type Place, type SaveEntry, type SaveIndex } from './places'
+import { chosenPlace, isPlace, placesOf, storeNames, type Place, type SaveEntry, type SaveIndex } from './places'
 import { TooBig, scan, stamp } from './scan'
-import { applySwap, pending, recover, type SwapInput } from './swap'
+import { applySwap, pending, recover, swapped, type SwapInput } from './swap'
 import { Moving, Vault, VaultFull, sameFiles, type Copy, type CopyKind, type GameKey } from './vault'
 
 /** desligado de origem: só há cópias depois de alguém as ligar nas Definições */
@@ -34,8 +34,8 @@ export interface SaveCopiesDeps {
   machine: Machine
   /** onde ficam as cópias de origem, e os diários das trocas */
   dataDir: string
-  /** o jogo está aberto, ou a abrir, neste momento? */
-  isOpen(gameId: number): Promise<boolean>
+  /** o jogo está aberto, ou a abrir, neste momento? null = não se conseguiu ver */
+  isOpen(gameId: number): Promise<boolean | null>
   now(): number
   sleep(ms: number): Promise<void>
   log(...args: unknown[]): void
@@ -99,8 +99,11 @@ export class SaveCopies {
       if (!this.reachable) throw new Error('A pasta das cópias não está ligada')
       const target = join(parent, FOLDER)
       if (holds(this.root, target) || isForbidden(target)) throw new Error('Escolhe outra pasta')
-      await this.vault().moveTo(target)
+      const old = this.vault()
+      await old.copyTo(target)
       repo.setSyncState(this.deps.db, DIR, target)
+      // só se apaga daqui com a pasta nova já guardada
+      await old.clear().catch((e) => this.deps.log('A pasta antiga das cópias não ficou limpa', e))
     })
   }
 
@@ -124,7 +127,10 @@ export class SaveCopies {
     const chosen = repo.getSyncState(this.deps.db, SAVE_DIR_KEY + g.id)
     if (chosen) return [chosenPlace(chosen)]
     const e = this.entry(g)
-    return e ? placesOf(e, await contextsOf(g.platforms, this.deps.machine)) : []
+    if (!e) return []
+    // um jogo que mudou de pasta fica com a ligação antiga: conta a do executável, e as que já não existem vão para o fim
+    const rank = (l: repo.PlatformLink): number => (!l.installDir ? 1 : !existsSync(l.installDir) ? 2 : g.exePath && holds(l.installDir, g.exePath) ? 0 : 1)
+    return placesOf(e, await contextsOf([...g.platforms].sort((a, b) => rank(a) - rank(b)), this.deps.machine))
   }
 
   async view(gameId: number): Promise<SavesView> {
@@ -146,11 +152,12 @@ export class SaveCopies {
       problem = problemOf(e)
     }
     const stores = g.platforms.flatMap((l) => storeNames(l.platform))
-    let copies: Copy[] = []
+    const copies: Copy[] = []
     if (!this.reachable) problem = 'sem-pasta'
     else {
-      const dir = await this.vault().find(this.key(g))
-      if (dir) copies = await this.vault().list(dir)
+      const vault = this.vault()
+      for (const dir of await vault.findAll(this.key(g))) copies.push(...(await vault.list(dir)))
+      copies.sort((x, y) => y.at - x.at)
     }
     return {
       ...base,
@@ -226,19 +233,25 @@ export class SaveCopies {
       this.swapping.add(gameId)
       try {
         // já marcado como em troca: a app não o abre a partir daqui
-        if (await this.deps.isOpen(gameId)) return { ok: false, error: 'aberto' }
+        const open = await this.deps.isOpen(gameId)
+        if (open !== false) return { ok: false, error: open ? 'aberto' : 'por-ver' }
         await recover(this.swaps, gameId)
         const vault = this.vault()
-        const dir = await vault.find(this.key(g))
-        const copy = dir ? (await vault.list(dir)).find((c) => c.id === copyId) : undefined
+        let dir: string | null = null
+        let copy: Copy | undefined
+        for (const d of await vault.findAll(this.key(g))) {
+          copy = (await vault.list(d)).find((c) => c.id === copyId)
+          dir = d
+          if (copy) break
+        }
         if (!dir || !copy) return { ok: false, error: 'sem-copia' }
         if (!(await vault.intact(dir, copy))) return { ok: false, error: 'estragada' }
 
         const known = await this.places(g)
-        const places = known.filter((p) => copy.places.includes(p.key))
+        const places = known.filter((p) => copy.places.some((k) => isPlace(p, k)))
         const targets = new Map<string, { hash: string; mtimeMs: number }>()
         for (const f of copy.files) {
-          const p = places.find((x) => x.key === f.place)
+          const p = places.find((x) => isPlace(x, f.place))
           const parts = f.rel.split('/').filter(Boolean)
           // o jogo já não está instalado nesta loja, ou a pasta escolhida é outra
           if (!p) return { ok: false, error: 'sem-lugar' }
@@ -251,9 +264,11 @@ export class SaveCopies {
         const now = await Promise.all(current.map(async ({ path, ...f }) => ({ ...f, hash: await hashFile(path) })))
         if (sameFiles(now, copy.files)) return { ok: true, same: true, undo: null }
         const before = await vault.save(this.key(g), { files: current, places: places.map((p) => p.key), kind: 'antes', now: this.deps.now(), maxBytes: 0 })
-        if (!before || !(await vault.intact(dir, before))) throw new Error('A cópia do save atual não ficou boa')
+        const beforeDir = await vault.find(this.key(g))
+        if (!before || !beforeDir || !(await vault.intact(beforeDir, before))) throw new Error('A cópia do save atual não ficou boa')
 
-        const inputs: SwapInput[] = [...targets].map(([target, f]) => ({ target, had: existsSync(target), hash: f.hash, mtimeMs: f.mtimeMs, source: vault.blob(dir, f.hash) }))
+        const from = dir
+        const inputs: SwapInput[] = [...targets].map(([target, f]) => ({ target, had: existsSync(target), hash: f.hash, mtimeMs: f.mtimeMs, source: vault.blob(from, f.hash) }))
         const inside = new Set([...targets.keys()].map((t) => (process.platform === 'win32' ? t.toLowerCase() : t)))
         for (const f of current) {
           if (!inside.has(process.platform === 'win32' ? f.path.toLowerCase() : f.path)) inputs.push({ target: f.path, had: true, hash: null, mtimeMs: 0, source: null })
@@ -262,16 +277,21 @@ export class SaveCopies {
         const saved = new Set(current.map((f) => (process.platform === 'win32' ? f.path.toLowerCase() : f.path)))
         if (inputs.some((i) => i.had && !saved.has(process.platform === 'win32' ? i.target.toLowerCase() : i.target))) return { ok: false, error: 'sem-lugar' }
         // o jogo abriu ou a loja mexeu no save desde a cópia: o que lá está já não é o que se guardou
-        if ((await this.deps.isOpen(gameId)) || stamp(await scan(places)) !== stamp(current)) return { ok: false, error: 'aberto' }
+        if ((await this.deps.isOpen(gameId)) !== false || stamp(await scan(places)) !== stamp(current)) return { ok: false, error: 'aberto' }
 
         try {
           await applySwap(this.swaps, gameId, inputs, this.deps.step)
-          for (const i of inputs) if (i.hash && (await hashFile(i.target)) !== i.hash) this.deps.log(`Save: ${i.target} mudou logo a seguir à reposição`)
         } catch (e) {
-          this.deps.log('Repor o save falhou; volta o que estava', e)
-          await recover(this.swaps, gameId)
-          return { ok: false, error: 'falhou' }
+          // a troca já estava feita e só faltou limpar: o save é o da cópia, e dá para anular
+          const done = await swapped(this.swaps, gameId)
+          this.deps.log(done ? 'Save reposto; ficaram restos por limpar' : 'Repor o save falhou; volta o que estava', e)
+          if (!done) {
+            await recover(this.swaps, gameId)
+            return { ok: false, error: 'falhou' }
+          }
+          await recover(this.swaps, gameId).catch((x) => this.deps.log('Os restos da troca ficam para a próxima', x))
         }
+        for (const i of inputs) if (i.hash && (await hashFile(i.target).catch(() => '')) !== i.hash) this.deps.log(`Save: ${i.target} mudou logo a seguir à reposição`)
         return { ok: true, same: false, undo: before.id }
       } catch (e) {
         this.deps.log('Repor o save falhou', e)

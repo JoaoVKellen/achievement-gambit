@@ -699,3 +699,38 @@ describe('cenas do cartão com código', () => {
     expect(asked).toEqual([])
   })
 })
+
+describe('envios demorados', () => {
+  const page = cleanFriendPage({ page: {} })!
+  it('desligar a partilha com o perfil a caminho apaga-o outra vez no fim', async () => {
+    const server = fakeServer()
+    const order: string[] = []
+    let arrive = (): void => undefined
+    server.put = () => new Promise((r) => { arrive = () => { order.push('chegou'); r('ok') } })
+    server.remove = async () => { order.push('apagar'); return true }
+    const svc = new DiscordService({ db: openDatabase(':memory:'), social: fakeSocial(), server, now: () => 1e9, log: () => undefined, buildProfile: () => ({}) as never })
+    void svc.connect()
+    await vi.waitFor(() => expect(arrive).not.toBe(undefined))
+    await new Promise((r) => setTimeout(r, 5))
+    await svc.setSettings({ shareProfile: false })
+    arrive()
+    await vi.waitFor(() => expect(order).toEqual(['apagar', 'chegou', 'apagar']))
+  })
+
+  it('página recusada por ir cedo demais: segue uns segundos depois, não daqui a 10 minutos', async () => {
+    let now = 1e9
+    const server = fakeServer()
+    const answers = ['cedo', 'ok'] as const
+    let asked = 0
+    server.putPage = async () => answers[asked++] ?? 'ok'
+    const svc = new DiscordService({ db: openDatabase(':memory:'), social: fakeSocial(), server, now: () => now, log: () => undefined, buildProfile: () => ({}) as never, buildPage: () => page })
+    await svc.connect()
+    await vi.waitFor(() => expect(asked).toBe(1))
+    await new Promise((r) => setTimeout(r, 5))
+    await svc.pushPage()
+    expect(asked).toBe(1)
+    now += 11_000
+    await svc.pushPage()
+    expect(asked).toBe(2)
+  })
+})

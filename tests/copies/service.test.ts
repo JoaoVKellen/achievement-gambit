@@ -153,7 +153,8 @@ describe('cópias', () => {
     expect((await v.list((await v.find(key('b')))!)).length).toBe(1)
     await expect(one('b', 'b'.repeat(30), 20)).rejects.toThrow(vault.VaultFull)
     expect((await v.list((await v.find(key('b')))!)).length).toBe(1)
-    expect((await v.list((await v.find(key('a')))!)).length).toBe(1)
+    // nem sem as antigas cabia: nenhuma sai
+    expect((await v.list((await v.find(key('a')))!)).length).toBe(3)
   })
 
   it('dois jogos com o mesmo nome em lojas não partilham cópias', async () => {

@@ -62,11 +62,15 @@ export function undoNotes(db: Db): void {
   db.prepare('DELETE FROM game_notes WHERE device IS NOT NULL').run()
 }
 
+/** O jogo tem uma nota escrita? Não sai da biblioteca sozinho. */
+export const hasNote = (db: Db, gameId: number): boolean => !!get(db, gameId)?.text
+
 /** Dois jogos repetidos passam a um: fica a nota mais recente. */
 export function moveNote(db: Db, keep: number, drop: number): void {
   const a = get(db, keep)
   const b = get(db, drop)
-  if (!b || (a && !newer([b.text, b.at], [a.text, a.at]))) return
+  // uma nota apagada nunca ganha a uma escrita: só entre duas escritas é que conta a data
+  if (!b || (a && (!!a.text === !!b.text ? !newer([b.text, b.at], [a.text, a.at]) : !b.text))) return
   db.prepare('DELETE FROM game_notes WHERE game_id = ?').run(keep)
   db.prepare('UPDATE game_notes SET game_id = ? WHERE game_id = ?').run(keep, drop)
 }

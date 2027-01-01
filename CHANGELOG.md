@@ -2,6 +2,17 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.37.2
+
+- Cópias dos saves: repor uma cópia já não pode apagar a única que tens quando falta espaço, e o Ourox avisa quando não consegue ver se o jogo está aberto. Mudar a pasta das cópias ou desligar o disco a meio também já não as perde.
+- As notas "Onde fiquei" e as horas contadas pelo Ourox já não se perdem quando removes uma pasta de ROMs, juntas jogos repetidos ou desfazes a ligação entre aparelhos. As conquistas de DLC da Steam também contam enquanto jogas.
+- Pets: nunca mexem na janela que estás a usar, e o gelo da Geada derrete sempre, mesmo que escondas o pet a meio. Os atalhos de dois jogos com o mesmo nome já não se substituem um ao outro.
+- Na Steam Deck, os avisos de conquista que saem com o overlay aberto aparecem quando o fechas, e um botão do comando já não fica preso.
+- No perfil, a imagem da linha de amigos já não desaparece nem volta à anterior, e desligar a partilha a meio de um envio apaga mesmo tudo. O cartão de um amigo já não se fecha quando deslizas dentro dele.
+- Big Picture: as Definições da janela mostram os cinco temas, o Esc fecha o editor no Bolso, o teclado do ecrã fecha-se ao mudares de separador, e no Cinema a fila já não foge do rato.
+- Um jogo sem imagem já não fica com o fundo do anterior, e o fundo que escolheste para o perfil aparece mesmo com um fundo HD. O Cinema e o Cristal veem-se bem no modo claro.
+- "Opções do pet" abre sempre o sítio certo das Definições, também à segunda vez.
+
 ## 0.37.1
 
 - Os tons do tema Ourox mudaram de sítio: estão em Definições, Aparência, À tua medida (o botão "Mudar as peças"), com um botão Escuro/Claro. Cada modo guarda o seu tom.

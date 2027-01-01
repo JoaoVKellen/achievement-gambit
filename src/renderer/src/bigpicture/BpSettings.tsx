@@ -29,7 +29,7 @@ export interface BpRow {
 
 export const BP_THEME_NAMES: Record<BpTheme, string> = { ourox: 'Ourox', bolso: 'Bolso', prisma: 'Cristal', cinema: 'Cinema', conves: 'Convés' }
 
-const BP_THEME_HELP: Record<BpTheme, string> = {
+export const BP_THEME_HELP: Record<BpTheme, string> = {
   ourox: 'O destaque em grande e a fila por baixo.', bolso: 'Um menu em cruz com uma cor por mês.', prisma: 'Cartões altos de vidro, com luz por trás.',
   cinema: 'A arte do jogo enche o ecrã, com as capas em baixo.', conves: 'O jogo escolhido maior e quatro números por baixo.'
 }

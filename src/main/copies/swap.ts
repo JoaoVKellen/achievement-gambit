@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rm, utimes } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, parse } from 'node:path'
 import { copyChecked, hashFile, moveFile, writeWhole } from './files'
 import { NEW_SUFFIX, OLD_SUFFIX } from './scan'
 
@@ -65,11 +65,16 @@ async function clean(items: SwapItem[]): Promise<void> {
   }
 }
 
+/** O disco onde está o ficheiro: a letra no Windows; em Linux, a pasta onde o cartão ou o disco externo aparece. */
+const volumeOf = (path: string): string => /^\/(?:run\/media\/[^/]+|media\/[^/]+|mnt)\/[^/]+/.exec(path)?.[0] ?? parse(path).root
+
 /** Acaba ou desfaz a troca que ficou a meio neste jogo. Pode repetir-se se também parar a meio. */
 export async function recover(dir: string, gameId: number): Promise<'nada' | 'desfeita' | 'acabada' | 'mantida'> {
   const path = file(dir, gameId)
   if (!existsSync(path)) return 'nada'
   const j = JSON.parse(await readFile(path, 'utf8')) as Journal
+  // sem o disco parecia que os ficheiros já não existiam, e o diário perdia-se
+  if (j.items.some((i) => !existsSync(volumeOf(i.target)))) throw new Error('O disco do save não está ligado')
   let result: 'desfeita' | 'acabada' | 'mantida' = 'acabada'
   if (j.phase !== 'feito') {
     // o jogo pode ter sido aberto e gravado entretanto: o que ele gravou é o mais recente e fica
@@ -94,6 +99,12 @@ export async function recover(dir: string, gameId: number): Promise<'nada' | 'de
   await clean(j.items)
   await rm(path, { force: true })
   return result
+}
+
+/** A troca chegou ao fim e só falta limpar os restos? */
+export async function swapped(dir: string, gameId: number): Promise<boolean> {
+  const text = await readFile(file(dir, gameId), 'utf8').catch(() => null)
+  return text !== null && (JSON.parse(text) as Journal).phase === 'feito'
 }
 
 /** Jogos com uma troca por acabar. */

@@ -60,6 +60,18 @@ describe('conquistas que a Steam já registou neste aparelho', () => {
     await read()
     expect(done()).toEqual([['A', NOW - 5, 12.5], ['B', NOW - 1, 3], ['C', null, null]])
   })
+  it('as conquistas de um DLC entram num jogo que já tinha a lista', async () => {
+    await read()
+    const bits = { 0: { name: 'A' }, 1: { name: 'B' }, 31: { name: 'C' }, 2: { name: 'DLC', display: { name: { english: 'New' } } } }
+    files[`${DIR}/UserGameStatsSchema_570.bin`] = encode({ 570: { stats: { 1: { type: 'ACHIEVEMENTS', bits } } } })
+    files[`${DIR}/UserGameStats_10_570.bin`] = mine(7, { 0: NOW - 5, 1: NOW - 3, 2: NOW - 1 })
+    rarity = async () => { throw new Error('rede') }
+    await read()
+    expect(done()).toEqual([['A', NOW - 5, 12.5], ['B', NOW - 3, 3], ['C', null, null]])
+    rarity = async () => ({ DLC: 4 })
+    await read()
+    expect(done()).toContainEqual(['DLC', NOW - 1, 4])
+  })
   it('sem rede para as percentagens não cria a lista; um ficheiro estragado não lança', async () => {
     rarity = async () => { throw new Error('rede') }
     await read()

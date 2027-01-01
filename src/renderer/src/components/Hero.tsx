@@ -91,7 +91,7 @@ export function Hero({ slides, onPlay, onOpenGame, onOpenNews }: {
   const cur = n > 0 ? slides[Math.min(idx, n - 1)] : null
   const curApp = cur ? (cur.kind === 'game' ? cur.game.steamAppId : cur.news.steamAppId) : null
   // o ambiente da app segue o destaque à vista (header.jpg: mais pequena, as mesmas cores)
-  useAmbientArt(curApp !== null ? steamArt(curApp, 'header.jpg') : cur?.kind === 'game' ? cur.game.coverUrl : null)
+  useAmbientArt(curApp !== null ? steamArt(curApp, 'header.jpg') : cur?.kind === 'game' ? cur.game.coverUrl : undefined)
   if (n === 0) return null
   const s = slides[Math.min(idx, n - 1)]
   const appId = s.kind === 'game' ? s.game.steamAppId : s.news.steamAppId
