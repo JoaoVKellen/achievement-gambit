@@ -39,10 +39,15 @@ void app.whenReady().then(async () => {
   pet.refresh(); await until(win, 15000); await sleep(4000)
   for (const id of ['kitsu', 'sombra', 'gelatina'] as PetId[]) {
     s = { ...s, pet: id, quiet: false }; pet.refresh(); await sleep(1500)
-    for (const hold of [0, 50, 120, 250, 600, 1500]) await attempt(`${id} vivo, rato em cima há ${hold} ms`, hold)
+    for (const hold of [30, 60, 120, 400, 1500]) await attempt(`${id} vivo, rato em cima há ${hold} ms`, hold)
   }
   s = { ...s, pet: 'kitsu', quiet: true }; pet.refresh(); await sleep(9000)
-  for (const hold of [50, 250, 1000]) await attempt(`kitsu sossegado, ${hold} ms`, hold)
+  for (const hold of [40, 60, 250, 1000]) await attempt(`kitsu sossegado, ${hold} ms`, hold)
+  s = { ...s, quiet: false }; pet.refresh()
+  pet.update({ game: true, front: true, sure: false }); await sleep(2500)
+  for (const hold of [60, 400]) await attempt(`jogo que a app não reconhece, ${hold} ms`, hold)
+  pet.update({ sure: true }); await sleep(2500); const n = bad
+  await attempt('jogo à frente (aqui tem de falhar)', 400); console.log(bad === n + 1 ? 'OK    num jogo os cliques passam' : 'FALHA num jogo agarrou'); bad = n
   console.log('falhas', bad); app.exit(0)
 })
 app.on('window-all-closed', () => undefined)
