@@ -103,6 +103,11 @@ function useStage(): { scale: number; h: number } {
 
 type Zone = 'tabs' | 'content'
 
+/** sem comando, o teclado faz o mesmo que ele */
+const KEY_ACTIONS: Record<string, PadEvent> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'confirm', Backspace: 'back', PageUp: 'pageUp', PageDown: 'pageDown' }
+/** onde as teclas são de quem está a escrever ou a mexer num valor */
+const FIELDS = 'input, textarea, select, [contenteditable="true"], [role="slider"]'
+
 /** O Big Picture no tema escolhido em Definições › Big Picture. */
 export function BigPicture(props: BigPictureProps): JSX.Element | null {
   const { data, error } = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
@@ -368,9 +373,21 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     return () => { actionRef.current = null }
   }, [actionRef, handle])
 
-  // Esc no teclado: sai do Big Picture (com o Centro de controlo aberto, fecha-o primeiro)
+  // teclado: setas, Enter e Backspace são os do comando; Esc sai do Big Picture (com o Centro de controlo aberto, fecha-o primeiro)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      const a = KEY_ACTIONS[e.key]
+      if (a && !e.ctrlKey && !e.metaKey && !e.altKey && !openWindow()) {
+        const field = document.activeElement?.matches(FIELDS)
+        // da procura desce-se para os resultados
+        if (field && !(a === 'down' && keyboard === null && document.activeElement === searchRef.current)) return
+        if (e.repeat && (a === 'confirm' || a === 'back')) return
+        e.preventDefault()
+        e.stopPropagation()
+        setPointer(false)
+        handle(a)
+        return
+      }
       if (e.key !== 'Escape' || e.repeat || openWindow()) return
       e.preventDefault()
       if (keyboard !== null) closeKeyboard()
@@ -385,7 +402,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     // na captura: antes de a janela aberta ouvir o Esc e desaparecer
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [stores.open, cc, linking, editing, exit, deck, keyboard])
+  }, [stores.open, cc, linking, editing, exit, deck, keyboard, handle])
 
   // o comando foi desligado a meio: pergunta se volta ao modo normal
   const wasConnected = useRef(padConnected)

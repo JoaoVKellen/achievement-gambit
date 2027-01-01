@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Material } from '../../src/renderer/src/components/ProfileHead'
+import { ThemeContext, themes } from '../../src/renderer/src/theme'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { BlockGrid } from '../../src/renderer/src/blocos/BlockGrid'
+import type { BlockEditing } from '../../src/renderer/src/blocos/editing'
 import { BLOCKS, BLOCK_KINDS, cleanBlocks, factKey, type BlockFacts, type ProfileBlock } from '../../src/shared/profileBlocks'
 import type { ProfileCustom } from '../../src/shared/profileCustom'
 import { editorPanel, openMenu } from './editor'
@@ -132,6 +135,38 @@ describe('perfil por blocos', () => {
     expect(undo.disabled).toBe(false)
     fireEvent.keyDown(undo, { key: 'z', ctrlKey: true })
     expect(undo.disabled).toBe(true)
+  })
+
+  it('ao lado do editor, numa janela estreita, a grelha não se empilha e os blocos arrastam-se', () => {
+    installFakeApi()
+    const wide = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360)
+    const l = blocks([{ id: 1, kind: 'horas', w: 2, h: 1 }, { id: 2, kind: 'dias', x: 2, w: 2, h: 1 }])
+    const change = vi.fn()
+    const edit = { blocks: l, selected: null, reveal: 0, change, select: vi.fn() } as unknown as BlockEditing
+    const { container } = render(<BlockGrid blocks={l} facts={{}} edit={edit} />)
+    const grid = container.querySelector('.bk-grid') as HTMLElement
+    expect(grid.dataset.narrow).toBeUndefined()
+    expect(grid.style.transform).toBe('scale(0.5)')
+    // metade do tamanho: 250 px no ecrã são 500 na grelha, quatro colunas
+    const b = container.querySelector('[data-block="1"]') as HTMLElement
+    fireEvent.pointerDown(b, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(grid, { pointerId: 1, pointerType: 'mouse', clientX: 255, clientY: 12 })
+    fireEvent.pointerUp(grid, { pointerId: 1, pointerType: 'mouse', clientX: 255, clientY: 12 })
+    expect(change.mock.calls[0][0].find((x: ProfileBlock) => x.id === 1)).toMatchObject({ x: 4, y: 0 })
+    cleanup()
+    // fora da montagem continua a empilhar-se
+    expect(render(<BlockGrid blocks={l} facts={{}} />).container.querySelector('[data-narrow]')).toBeTruthy()
+    wide.mockRestore()
+  })
+
+  it('num tema de painéis claros, os blocos usam a cor do perfil e os sem fundo as da página', () => {
+    installFakeApi()
+    const l = blocks([{ kind: 'horas' }, { kind: 'dias', x: 3, material: 'nu' }])
+    const { container } = render(<ThemeContext.Provider value={themes.escuro}><Material kind="marmore"><BlockGrid blocks={l} facts={{}} /></Material></ThemeContext.Provider>)
+    const [panel, bare] = Array.from(container.querySelectorAll<HTMLElement>('.bk')).map((e) => e.style)
+    expect(panel.getPropertyValue('--a')).toBe(themes.escuro.accentBtn)
+    expect(panel.getPropertyValue('--tx')).not.toBe(themes.escuro.text)
+    expect(bare.getPropertyValue('--tx')).toBe(themes.escuro.text)
   })
 
   it('todas as formas se desenham sem dados e dizem que não há nada, sem zeros', () => {

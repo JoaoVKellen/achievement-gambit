@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CODE_LISTS, OPTIONS, PALCOS, activeSkin, applyTheme, applyThemeCode, styleOf, themeCode, toastLook, token } from '../src/shared/appStyle'
 import { cleanFriendPage } from '../src/shared/friendPage'
-import { rowPlaces, moveKey, typeKey, KEYS, rarestOf } from '../src/renderer/src/palcos/palco'
+import { rowPlaces, staysPut, moveKey, typeKey, KEYS, rarestOf } from '../src/renderer/src/palcos/palco'
 import { DEFAULT_APPEARANCE } from '../src/renderer/src/theme'
 import { ach } from './renderer/fakeApi'
 
@@ -44,6 +44,17 @@ describe('Cristal, Cinema e Convés: a fila', () => {
       expect(p.x).toBeGreaterThanOrEqual(0)
       expect(p.x + p.w).toBeLessThanOrEqual(1422)
     }
+  })
+})
+
+describe('Cristal e Convés: passar o rato por cima de um cartão', () => {
+  it('só o escolhe se ele ficar debaixo do rato', () => {
+    // o quinto cartão do Cristal está cortado pela borda: escolhê-lo puxava-o para longe
+    expect([1, 2, 3, 4].map((i) => staysPut('prisma', 10, 0, i, 1422))).toEqual([true, true, true, false])
+    expect([1, 5, 7, 9].map((i) => staysPut('conves', 10, 0, i, 1422))).toEqual([true, true, true, false])
+    // da direita para a esquerda, a fila volta para trás por baixo do rato
+    expect(staysPut('prisma', 10, 9, 7, 1422)).toBe(false)
+    expect(staysPut('conves', 10, 5, 2, 1422)).toBe(true)
   })
 })
 

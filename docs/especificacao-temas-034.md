@@ -23,6 +23,10 @@ A chave do Cristal é `prisma` porque os códigos de tema guardam as três prime
 
 ## Regras
 
+- O Cristal saiu da escolha do Big Picture na 0.41.1, a pedido. Continua feito e na janela normal. Para voltar, basta pôr `prisma` em `BP_THEMES` (`src/shared/api.ts`); quem o tinha escolhido volta a tê-lo.
+- No Big Picture há vários palcos do tamanho do ecrã, uns por cima dos outros (barra, conteúdo, legenda). O palco não recebe o rato, só o que tem dentro (`.pc-bp` em `css.ts`): foi por isso que até à 0.41.0 os cartões não respondiam a cliques nem ao dedo. `fireEvent` não apanha isto, porque vai direto ao botão.
+- Passar o rato por cima só escolhe um cartão que fique debaixo dele (`staysPut`); um cortado pela borda escolhe-se com um clique.
+- Sem comando, as setas, Enter e Backspace fazem o mesmo que ele, também no tema Ourox.
 - Big Picture: Conquistas, Perfil e Definições têm a disposição do tema Ourox, com a letra, as cores e a barra do tema. L1 e R1 filtram dentro da Biblioteca e mudam de separador fora dela. X abre a pesquisa no Início e na Biblioteca.
 - A cor do Big Picture guarda-se por tema (`bp_color_<tema>`) e é independente da cor da janela.
 - Ao escolher um destes temas na Aparência, a app pergunta uma vez por tema se se quer o mesmo no Big Picture.

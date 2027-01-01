@@ -30,7 +30,8 @@ import { Art, BP_CSS, PadGlyph, heroArt, plain, tileArt, useBattery, type BigPic
 /**
  * Tema Bolso do Big Picture: menu em cruz, como nas consolas portáteis de 2005. As categorias andam na
  * horizontal, a lista de cada uma na vertical, e o cursor fica sempre no mesmo sítio. Tudo é desenhado numa
- * folha de 480×272 que cresce até encher o ecrã; num ecrã mais alto ou mais largo a folha ganha espaço.
+ * folha de 480×272. Na Steam Deck cresce até encher o ecrã, como numa portátil; num monitor ou numa TV isso
+ * punha os ícones com um palmo, por isso cresce menos (FAR) e a folha ganha espaço à volta do menu.
  * Os ícones e os sons são próprios.
  */
 const W = 480
@@ -40,8 +41,10 @@ const X = 110
 const CAT_Y = 70
 const SEL_Y = 136
 const catX = (d: number): number => (d < 0 ? X - 86 + (d + 1) * 79 : d > 0 ? X + 85 + (d - 1) * 80 : X)
+/** quanto cresce num monitor; com a letra grande volta a encher o ecrã */
+const FAR = 0.55
 /** entradas desenhadas para cada lado da escolhida: uma biblioteca pode ter milhares */
-const NEAR = 6
+const NEAR = 8
 const ART_WAIT_MS = 700
 const HINT_PRESSES = 6
 const QUERY_MAX = 24
@@ -107,7 +110,8 @@ const passes = (g: GameCard, filter: number): boolean => filter === 0 || (filter
 const isGames = (key: string | undefined): boolean => !!key && (key === 'todos' || key === 'familia' || key.startsWith('loja:'))
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-function useWindow(): { w: number; h: number; k: number; top: number; screen: { w: number; h: number } } {
+/** k: quanto cresce a folha; left e top: onde começa o menu, que mantém o lugar que tem numa folha cheia */
+function useWindow(zoom: number): { w: number; h: number; k: number; left: number; top: number; screen: { w: number; h: number } } {
   const read = (): { w: number; h: number } => ({ w: window.innerWidth || 1920, h: window.innerHeight || 1080 })
   const [screen, setScreen] = useState(read)
   useEffect(() => {
@@ -115,8 +119,8 @@ function useWindow(): { w: number; h: number; k: number; top: number; screen: { 
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])
-  const k = Math.min(screen.w / W, screen.h / H)
-  return { w: screen.w / k, h: screen.h / k, k, top: (screen.h / k - H) / 2, screen }
+  const k = Math.min(screen.w / W, screen.h / H) * zoom
+  return { w: screen.w / k, h: screen.h / k, k, left: Math.round((Math.min(screen.w / k, W / zoom) - W) * (X / W)), top: (screen.h / k - H) / 2, screen }
 }
 
 function Clock({ battery }: { battery: { pct: number; charging: boolean } | null }): JSX.Element {
@@ -144,7 +148,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
     root.current?.animate(from ? [{ clipPath: clipFrom(from) }, { clipPath: 'inset(0% 0% 0% 0% round 0px)' }] : [{ opacity: 0 }, { opacity: 1 }], { duration: 520, delay: 120, easing: 'cubic-bezier(.3,.75,.2,1)', fill: 'backwards' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const view = useWindow()
+  const view = useWindow(deck || look.bigText ? 1 : FAR)
   const g = glyphsFor(padKind ?? 'xbox', switchConfirm, deck)
   const launcher = useLauncherOptional()
   // um PC de secretária diz que está sempre a 100% e ligado à corrente: não tem bateria para mostrar
@@ -562,11 +566,11 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
         <div className={`bo-arte${covered && !modal ? ' on' : ''}`} aria-hidden="true">{lastArt.current && <Art key={lastArt.current.id} src={heroArt(lastArt.current)} id={lastArt.current.id} appId={lastArt.current.steamAppId} kind="hero" />}</div>
 
         <div className="bo-s" style={{ width: view.w, height: view.h, transform: `scale(${view.k})` }}>
-          <div className={`bo-menu${modal ? ' off' : ''}`} style={{ top: view.top, clipPath: side || gauge ? `inset(-${H}px 160px -${H * 2}px 0)` : undefined }}>
+          <div className={`bo-menu${modal ? ' off' : ''}`} style={{ left: view.left, top: view.top, clipPath: side || gauge ? `inset(-${H}px 160px -${H * 2}px -${view.left}px)` : undefined }}>
             {CATS.map((c, n) => {
               const d = n - s.cat
               const on = d === 0
-              const x = deepNow ? (on ? 6 : d < 0 ? -90 : view.w + 80) : catX(d)
+              const x = deepNow ? (on ? 6 : d < 0 ? -90 - view.left : view.w + 80) : catX(d)
               return (
                 <button key={c.key} type="button" tabIndex={-1} className={`bo-c${on && !deepNow ? ' on' : ''}`} aria-label={c.name} aria-current={on ? 'page' : undefined}
                   onClick={() => { if (side || gauge) act('back'); else if (deepNow) act('back'); else goCat(n) }}
@@ -588,7 +592,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
                       : it.image
                         ? <span className="bo-p icone"><img src={it.image} alt="" /></span>
                         : <span className="bo-p"><Icon name={it.icon ?? 'all'} letter={it.letter} tint={it.tint} /></span>}
-                    <span className="bo-x bo-t" style={{ left, width: (view.w - X - left - 3) / 1.17 }}><b>{it.title}</b>{it.detail && <small>{it.detail}</small>}{d === 0 && note && <small data-testid="game-note">Onde ficaste · {note.text}</small>}</span>
+                    <span className="bo-x bo-t" style={{ left, width: (view.w - view.left - X - left - 3) / 1.17 }}><b>{it.title}</b>{it.detail && <small>{it.detail}</small>}{d === 0 && note && <small data-testid="game-note">Onde ficaste · {note.text}</small>}</span>
                   </button>
                 )
               })}

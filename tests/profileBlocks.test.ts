@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  BLOCKS, BLOCK_COLS, BLOCK_KINDS, BLOCK_TEMPLATES, MAX_BLOCKS, MAX_BLOCK_ROWS, addBlock, blocksFromSections, cleanBlocks, copyBlock, factKey, formOf, nudge, place, removeBlock,
+  BLOCKS, BLOCK_COLS, BLOCK_KINDS, BLOCK_TEMPLATES, MAX_BLOCKS, MAX_BLOCK_ROWS, addBlock, blocksFromSections, cleanBlocks, copyBlock, factKey, formOf, isThemed, nudge, place, recolorOldTemplate, removeBlock,
   type BlockFacts, type ProfileBlock
 } from '../src/shared/profileBlocks'
 import { DEFAULT_PROFILE_CUSTOM, PROFILE_SECTIONS, checkProfileCustom, parseProfileCustom } from '../src/shared/profileCustom'
@@ -72,6 +75,38 @@ describe('grelha dos blocos', () => {
     expectSound(all)
     expect(all).toHaveLength(PROFILE_SECTIONS.length + 4)
     expect(blocksFromSections(DEFAULT_PROFILE_CUSTOM.order, PROFILE_SECTIONS.map((s) => s.key))).toEqual([])
+  })
+  it('os modelos só usam as cores do perfil, e quem tinha um antigo passa a usá-las', () => {
+    for (const t of BLOCK_TEMPLATES) expect(t.blocks.every(isThemed), t.key).toBe(true)
+    // a Revista da 0.41.0, com um bloco pintado à mão e outro mudado de sítio
+    const look: [string, string][] = [['papel', ''], ['atual', ''], ['nu', ''], ['papel', ''], ['papel', 'coral'], ['papel', ''], ['madeira', '']]
+    const old = BLOCK_TEMPLATES[1].blocks.map((b, i) => ({ ...b, material: look[i][0], color: look[i][1], frame: 'nenhuma' })) as ProfileBlock[]
+    old[3] = { ...old[3], color: '#AA3300' }
+    old[6] = { ...old[6], y: 12 }
+    const now = recolorOldTemplate(old)
+    expect(now.map(isThemed)).toEqual([true, true, true, false, true, true, true])
+    expect(now[3]).toEqual(old[3])
+    expect(now[6].y).toBe(12)
+    // dois blocos em papel podem ser escolha da pessoa
+    expect(recolorOldTemplate(old.slice(4, 6))).toEqual(old.slice(4, 6))
+  })
+  it('a passagem às cores do perfil corre uma vez só', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'blocos-'))
+    const file = join(dir, 'x.db')
+    const neon = BLOCK_TEMPLATES[2].blocks.map((b, i) => ({ ...b, material: i === 2 ? 'atual' : 'neon', color: ['rosa', 'ciano', 'violeta', 'violeta', 'ciano', 'rosa'][i], frame: i === 2 ? 'brilho' : 'nenhuma' })) as ProfileBlock[]
+    const open = (again: boolean): ProfileBlock[] => {
+      const d = openDatabase(file)
+      const c = parseProfileCustom(repo.getSyncState(d, 'profile_custom'))
+      repo.setSyncState(d, 'profile_custom', JSON.stringify({ ...c, layout: 'blocos', blocks: neon }))
+      if (again) d.prepare("DELETE FROM sync_state WHERE key = 'blocks_recolored'").run()
+      d.close()
+      return c.blocks ?? []
+    }
+    open(true)
+    expect(open(false).every(isThemed)).toBe(true)
+    // escolhido outra vez depois, fica
+    expect(open(false).some(isThemed)).toBe(false)
+    rmSync(dir, { recursive: true, force: true })
   })
   it('trocar de maneira não apaga a outra; sem blocos fica como agora', () => {
     const mine = { ...DEFAULT_PROFILE_CUSTOM, layout: 'blocos' as const, blocks: BLOCK_TEMPLATES[0].blocks, hidden: ['mapa' as const] }

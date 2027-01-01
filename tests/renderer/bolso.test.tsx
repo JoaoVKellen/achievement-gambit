@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
 import type { BigPictureSettings } from '../../src/shared/api'
 import { BigPicture } from '../../src/renderer/src/bigpicture/BigPicture'
@@ -51,6 +51,19 @@ describe('Big Picture, tema Bolso', () => {
     expect(now()).toBe('Hades')
     press('back')
     expect(now()).toBe('Todos os jogos')
+  })
+
+  it('num monitor vê-se de mais longe; na Deck e com a letra grande enche o ecrã', async () => {
+    const zoom = (): number => Number(/scale\(([\d.]+)\)/.exec((document.querySelector('.bo-s') as HTMLElement).style.transform)?.[1])
+    const full = Math.min(window.innerWidth / 480, window.innerHeight / 272)
+    await setup()
+    expect(zoom()).toBeCloseTo(full * 0.55)
+    cleanup()
+    await setup({}, true)
+    expect(zoom()).toBeCloseTo(full)
+    cleanup()
+    await setup({ getSettings: async () => ({ ...settings, bigPicture: { ...settings.bigPicture, theme: 'bolso', sounds: false, bigText: true } }) })
+    expect(zoom()).toBeCloseTo(full)
   })
 
   it('confirmar num jogo abre-o pela loja dele, ou instala-o', async () => {
@@ -160,7 +173,7 @@ describe('Big Picture, tema Bolso', () => {
     const many = Array.from({ length: 3000 }, (_, n) => card({ id: n + 1, name: `Jogo ${n + 1}`, lastPlayedAt: 5000 - n }))
     const { press } = await setup({ getLibrary: async () => [games[0], ...many.slice(1)] })
     press('down', 'confirm', 'pageDown', 'pageDown')
-    expect(document.querySelectorAll('.bo-i').length).toBeLessThan(15)
+    expect(document.querySelectorAll('.bo-i').length).toBeLessThan(20)
   })
 })
 
