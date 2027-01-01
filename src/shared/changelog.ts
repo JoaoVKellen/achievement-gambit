@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.41.1',
+    items: [
+      'Perfil por blocos: já podes arrastar e esticar os blocos com a janela em qualquer largura. Antes, numa janela estreita, ficavam empilhados e presos.',
+      'Quando escolhes um modelo, a página vai até aos blocos e o modelo fica assinalado.',
+      'Escolher um bloco na lista já não empurra a janela toda para cima.'
+    ]
+  },
+  {
     version: '0.41.0',
     items: [
       'Editar perfil está arrumado: os separadores deram lugar a uma lista de menus, e cada linha mostra uma miniatura e o que tens escolhido. Dentro de cada menu, os grupos abrem um de cada vez.',

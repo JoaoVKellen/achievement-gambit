@@ -3,8 +3,8 @@ export const BLOCK_CSS = `
 .bk-grid{position:relative;transition:height .22s}
 .bk-grid *{box-sizing:border-box;min-width:0}
 .bk-grid :is(h2,h3,p,figure){margin:0}
+.bk-space{transition:height .22s}
 .bk-grid[data-edit]{min-height:200px;user-select:none}
-.bk-grid[data-edit]{margin-bottom:40px}
 .bk-grid[data-guide]:not([data-narrow]){background-image:radial-gradient(circle at 0 0,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px),radial-gradient(circle at 100% 0,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px),radial-gradient(circle at 0 100%,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px),radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px);background-size:calc((100% + 14px)/6) 98px;background-position:-7px -7px}
 .bk{position:absolute;border-radius:var(--bk-r);color:var(--tx);outline-offset:5px;transition:left .22s cubic-bezier(.2,.8,.3,1),top .22s cubic-bezier(.2,.8,.3,1),width .22s cubic-bezier(.2,.8,.3,1),height .22s cubic-bezier(.2,.8,.3,1)}
 .bk-grid[data-still] .bk{transition:none}
