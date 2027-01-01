@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Platform, ProfilePageView } from '../../../../shared/api'
 import {
-  BLOCKS, BLOCK_COLS, BLOCK_FRAMES, BLOCK_KINDS, BLOCK_PERIODS, BLOCK_TEMPLATES, MAX_BLOCKS, PROFILE_LAYOUTS, blockMaterials, bottomOf, formOf, place, isThemed, sourceGame, sourceStore, themed,
+  BLOCKS, BLOCK_COLS, BLOCK_FRAMES, BLOCK_KINDS, BLOCK_PERIODS, BLOCK_TEMPLATES, MAX_BLOCKS, MAX_BLOCK_ROWS, PROFILE_LAYOUTS, blockMaterials, bottomOf, formOf, houseRooms, only, place, isThemed, sourceGame, sourceStore, themed,
   type BlockSource, type ProfileBlock
 } from '../../../../shared/profileBlocks'
-import { ACCENT_SWATCHES, NAME_FONTS, type ProfileCustom } from '../../../../shared/profileCustom'
+import { CHORE_TEXT, HOUSE_SCENES, cleanRooms, roomChores, type Chore } from '../../../../shared/pet/house'
+import { ACCENT_SWATCHES, NAME_FONTS, petIn, type ProfileCustom } from '../../../../shared/profileCustom'
 import { blockTheme } from '../../blocos/BlockBody'
 import { move } from '../../blocos/BlockGrid'
 import type { BlockEditing } from '../../blocos/editing'
+import { scenePicture } from '../../pet/houseArt'
 import { GENERAL_ONLY, useData } from '../../data'
 import { rad } from '../../glass'
 import { PLATFORM_SHORT, useTheme } from '../../theme'
@@ -113,7 +115,7 @@ function AddPanel({ edit, onBack }: { edit: BlockEditing; onBack: () => void }):
     <InnerScreen name="Juntar um bloco" onBack={onBack}>
       <Part title="O que queres mostrar?">
         <Choices label="Blocos" value={'' as string} onPick={(k) => edit.add(k as ProfileBlock['kind'])}
-          options={BLOCK_KINDS.map((key) => ({ key, name: BLOCKS[key].name, how: BLOCKS[key].forms.map((f, i) => (i ? f.name.toLowerCase() : f.name)).join(', ') }))} />
+          options={BLOCK_KINDS.filter((key) => !only(edit.blocks, key)).map((key) => ({ key, name: BLOCKS[key].name, how: key === 'casa' ? 'Onde o pet dorme, come, toma banho e brinca' : BLOCKS[key].forms.map((f, i) => (i ? f.name.toLowerCase() : f.name)).join(', ') }))} />
       </Part>
     </InnerScreen>
   )
@@ -127,7 +129,8 @@ function BlockPanel(p: LayoutMenuProps & { b: ProfileBlock }): JSX.Element {
   const { b, blocks: edit } = p
   const [part, setPart] = useState<Tab>(lastTab)
   const top = useRef<HTMLDivElement>(null)
-  useEffect(() => { lastTab = part; top.current?.scrollIntoView?.({ block: 'end' }) }, [part])
+  // só anda o painel: a página fica no bloco
+  useEffect(() => { if (lastTab !== part) { lastTab = part; top.current?.closest('.ag-scroll')?.scrollTo?.({ top: 0 }) } }, [part])
   return (
     <InnerScreen name={BLOCKS[b.kind].name} onBack={() => edit.select(null)}>
       <div ref={top} style={{ alignSelf: 'flex-start' }}>
@@ -135,7 +138,7 @@ function BlockPanel(p: LayoutMenuProps & { b: ProfileBlock }): JSX.Element {
       </div>
       {part === 'conteudo' ? <Content {...p} /> : part === 'tamanho' ? <Size {...p} /> : <Style {...p} />}
       <div style={row}>
-        <Button onClick={() => edit.copy(b.id)} disabled={edit.blocks.length >= MAX_BLOCKS}>Duplicar</Button>
+        {!BLOCKS[b.kind].one && <Button onClick={() => edit.copy(b.id)} disabled={edit.blocks.length >= MAX_BLOCKS}>Duplicar</Button>}
         <Button warn onClick={() => edit.remove(b.id)}>Tirar do perfil</Button>
       </div>
     </InnerScreen>
@@ -159,8 +162,32 @@ function Content({ b, blocks: edit, custom, onCustom, page }: LayoutMenuProps & 
       {b.kind === 'som' && <Soundtrack song={custom.song} onChange={(song) => onCustom({ ...custom, song })} />}
       {b.kind === 'cinco' && <TopFiveList value={custom.topFive} onChange={(topFive) => onCustom({ ...custom, topFive })} />}
       {b.kind === 'vitrine' && page && <Showcase page={page} editing />}
-      <Toggle label="Mostrar o nome do bloco" on={b.title} onChange={(title) => set({ title })} />
+      {b.kind === 'casa' && <Rooms b={b} set={set} empty={petIn(custom, 'pagina') === null} />}
+      <Toggle label={b.kind === 'casa' ? 'Mostrar o nome do pet e o que está a fazer' : 'Mostrar o nome do bloco'} on={b.title} onChange={(title) => set({ title })} />
     </>
+  )
+}
+
+const listed = (l: string[]): string => l.map((x, i) => (i === 0 ? x : i === l.length - 1 ? ` e ${x}` : `, ${x}`)).join('')
+
+/** O cenário de cada divisão da casa do pet. Só as que o tamanho de agora mostra; as outras ficam guardadas. */
+function Rooms({ b, set, empty }: { b: ProfileBlock; set: (q: Partial<ProfileBlock>) => void; empty: boolean }): JSX.Element {
+  const t = useTheme()
+  const [room, setRoom] = useState<Chore>('dormir')
+  const rooms = cleanRooms(b.rooms), all = roomChores(houseRooms(b))
+  const here = all.find((r) => r[0] === room) ?? all[0]
+  return (
+    <Part title="Cenário" hint={all.length === 1 ? 'Uma casa mais larga tem mais divisões, cada uma com o seu cenário.' : 'Cada divisão tem o seu.'}>
+      {empty && <span role="note" style={{ fontSize: 12, color: t.warn }}>Ainda não mora cá ninguém: escolhe um pet para a página no menu Pet.</span>}
+      {all.length > 1 && <Pills label="Divisão" value={here[0]} onChange={setRoom} options={all.map((r) => ({ value: r[0], label: listed(r.map((c, i) => (i ? CHORE_TEXT[c].name.toLowerCase() : CHORE_TEXT[c].name))) }))} />}
+      <div role="radiogroup" aria-label="Cenário da divisão" style={cells(3)}>
+        {HOUSE_SCENES.map((s) => (
+          <Sample key={s.key} name={s.name} on={rooms[here[0]] === s.key} height={62} onClick={() => set({ rooms: { ...rooms, [here[0]]: s.key } })}>
+            <img src={scenePicture(s.key, 175)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 80%', display: 'block' }} />
+          </Sample>
+        ))}
+      </div>
+    </Part>
   )
 }
 
@@ -216,9 +243,9 @@ function Size({ b, blocks: edit }: LayoutMenuProps & { b: ProfileBlock }): JSX.E
         <div role="radiogroup" aria-label="Tamanho do bloco" style={cells(3)}>
           {SIZES.map(([name, w, h]) => {
             const on = b.w === w && b.h === h
-            const small = w < minW || h < minH
+            const small = w < minW || h < minH || h > (BLOCKS[b.kind].max ?? MAX_BLOCK_ROWS)
             return (
-              <button key={name} type="button" role="radio" aria-checked={on} disabled={small} title={small ? 'Pequeno de mais para esta forma' : undefined} onClick={() => edit.change(place(edit.blocks, b.id, { w, h, x: Math.min(b.x, BLOCK_COLS - w) }))}
+              <button key={name} type="button" role="radio" aria-checked={on} disabled={small} title={small ? 'Não dá para esta forma' : undefined} onClick={() => edit.change(place(edit.blocks, b.id, { w, h, x: Math.min(b.x, BLOCK_COLS - w) }))}
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '8px 6px', borderRadius: rad(12), ...selected(t, on), color: t.text, font: 'inherit', fontSize: 12, cursor: small ? 'default' : 'pointer', opacity: small ? 0.4 : 1 }}>
                 <svg width="50" height="34" viewBox="0 0 50 34" aria-hidden="true"><rect x=".5" y=".5" width="49" height="33" rx="4" fill="none" stroke={t.sep} /><rect x="3" y="3" width={w * 7.33} height={h * 7} rx="2" fill={t.accentText} /></svg>
                 {name}
@@ -240,6 +267,8 @@ function Style({ b, blocks: edit, gameArt }: LayoutMenuProps & { b: ProfileBlock
   const t = useTheme()
   const set = (q: Partial<ProfileBlock>): void => edit.patch(b.id, q)
   const hex = b.color.startsWith('#')
+  // a casa enche o bloco: do estilo só tem a moldura e a cor dela
+  const house = b.kind === 'casa'
   const dot = (on: boolean): CSSProperties => ({ position: 'relative', width: 34, height: 34, padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', boxShadow: on ? `0 0 0 2px ${t.bg}, 0 0 0 4px ${t.ring}` : `inset 0 0 0 1px ${t.edge}` })
   return (
     <>
@@ -255,7 +284,7 @@ function Style({ b, blocks: edit, gameArt }: LayoutMenuProps & { b: ProfileBlock
           </label>
         </div>
       </Part>
-      <Part title="Material">
+      {!house && <Part title="Material">
         <div role="radiogroup" aria-label="Material do bloco" style={cells(3)}>
           {blockMaterials().map((m) => {
             const look = blockTheme(t, { material: m.key, color: b.color })
@@ -267,12 +296,12 @@ function Style({ b, blocks: edit, gameArt }: LayoutMenuProps & { b: ProfileBlock
             )
           })}
         </div>
-      </Part>
-      <Part title="Letra"><Choices label="Letra do bloco" value={b.font} options={NAME_FONTS.map((f) => ({ ...f, style: NAME_STYLE[f.key] }))} onPick={(font) => set({ font })} /></Part>
+      </Part>}
+      {!house && <Part title="Letra"><Choices label="Letra do bloco" value={b.font} options={NAME_FONTS.map((f) => ({ ...f, style: NAME_STYLE[f.key] }))} onPick={(font) => set({ font })} /></Part>}
       <Part title="Moldura"><Choices label="Moldura do bloco" value={b.frame} options={BLOCK_FRAMES} onPick={(frame) => set({ frame })} /></Part>
-      <div style={row}>
+      {!house && <div style={row}>
         <Button onClick={() => edit.change(edit.blocks.map((x) => ({ ...x, material: b.material, color: b.color, font: b.font, frame: b.frame })))}>Usar este estilo em todos</Button>
-      </div>
+      </div>}
     </>
   )
 }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { PetBrain, SIT, type PetHands, type PetOptions, type PetWorld, type Platform } from '../../../shared/pet/brain'
+import { PetBrain, SIT, type PetHands, type PetHome, type PetOptions, type PetWorld, type Platform } from '../../../shared/pet/brain'
+import { CHORES, type Chore } from '../../../shared/pet/house'
 import type { PetId } from '../../../shared/pet/settings'
 import { calm } from '../components/motion'
 import { loadSheet } from './art'
 import { drawPet } from './draw'
+import { CALL_PET, PET_DOES, type HouseMap, type PetDoing } from './House'
 
 /** altura do pet no perfil, em pontos */
 export const PROFILE_PET = 76
@@ -32,6 +34,10 @@ interface Spot {
   /** a parte da caixa que está à vista, de cima a baixo */
   view?(): { top: number; bottom: number }
   still: boolean
+  /** a casa dele, se houver uma na página */
+  house?(): { el: HTMLElement; map: HouseMap; x: number; y: number } | null
+  /** a parte da frente da banheira, que o tapa enquanto lá está */
+  tub?: RefObject<HTMLImageElement>
 }
 
 /**
@@ -44,6 +50,8 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
     let last = 0, due = 0, lost = 0, held = false, over = false
     /** carregou-se no pet e ainda não se sabe se é para arrastar */
     let press: { x: number; y: number } | null = null
+    /** o que a casa já sabe */
+    let told = '', toldTo: Element | null = null
     const mouse = { x: -9999, y: -9999 }
     const options = (): PetOptions => ({ pet, size: PROFILE_PET, quiet: false, may: null, every: 1e9, calm: calm() || !!spot.current?.still })
     loadSheet(pet).then((i) => { img = i }).catch(() => undefined)
@@ -76,7 +84,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       const clicked = press !== null
       release()
       if (!clicked) return
-      const target = below()?.closest<HTMLElement>(CLICKS)
+      const target = brain?.atHomeNow ? null : below()?.closest<HTMLElement>(CLICKS)
       if (target) target.click()
       else brain?.poke()
     }
@@ -87,6 +95,26 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       move(e)
       body.current?.setPointerCapture?.(e.pointerId)
       press = { x: e.clientX, y: e.clientY }
+    }
+
+    const call = (e: Event): void => {
+      const z = (e as CustomEvent<Chore>).detail
+      if (CHORES.includes(z)) { due = 0; brain?.call(z) }
+    }
+    /** diz à casa o que ele faz e tapa-o com a frente da banheira */
+    const tell = (s: Spot, chore: Chore | null, home: boolean, tub: boolean): void => {
+      const h = s.house?.() ?? null, front = s.tub?.current
+      if (front) {
+        front.style.display = tub && h ? 'block' : 'none'
+        if (tub && h) {
+          if (front.getAttribute('src') !== h.map.front) front.src = h.map.front
+          Object.assign(front.style, { left: `${h.x + h.map.tub.x}px`, top: `${h.y + h.map.tub.y}px`, width: `${h.map.tub.w}px`, height: `${h.map.tub.h}px` })
+        }
+      }
+      const now = `${chore} ${home}`
+      if (!h || (now === told && h.el === toldTo)) return
+      told = now; toldTo = h.el
+      h.el.dispatchEvent(new CustomEvent<PetDoing>(PET_DOES, { detail: { chore, home } }))
     }
 
     const step = (at: number): void => {
@@ -119,6 +147,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       g.setTransform(r, 0, 0, r, 0, 0)
       g.clearRect(0, 0, W, H)
       drawPet(g, img, f, ox, oy)
+      tell(s, f.chore, f.home, f.tub)
       c.style.transform = `translate(${ox}px,${oy}px)`
       const b = body.current
       if (b) {
@@ -128,7 +157,8 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       }
     }
     raf = requestAnimationFrame(step)
-    const b = body.current
+    const b = body.current, around = box.current?.parentElement
+    around?.addEventListener(CALL_PET, call)
     window.addEventListener('pointermove', move, { passive: true })
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', release)
@@ -137,6 +167,8 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
     return () => {
       live = false
       cancelAnimationFrame(raf)
+      around?.removeEventListener(CALL_PET, call)
+      if (toldTo) toldTo.dispatchEvent(new CustomEvent<PetDoing>(PET_DOES, { detail: { chore: null, home: false } }))
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', release)
@@ -158,12 +190,32 @@ function Stage({ canvas, body }: { canvas: RefObject<HTMLCanvasElement>; body: R
   )
 }
 
+/** A casa em pontos da caixa do pet, cujo topo está em `top` na janela. */
+function homeOf(h: { el: HTMLElement; map: HouseMap; x: number; y: number } | null, top: number): PetHome | undefined {
+  if (!h) return undefined
+  const floor = h.y + h.map.floor
+  return {
+    left: h.x, right: h.x + h.el.clientWidth, top: h.y, floor, near: top + floor > PROFILE_PET + 40 && top + floor < window.innerHeight - 4,
+    spots: Object.fromEntries(CHORES.map((c) => [c, { x: h.x + h.map.spots[c].x, y: h.y + h.map.spots[c].y }])) as PetHome['spots']
+  }
+}
+
 /** O pet que passeia por cima das secções do perfil. Vai dentro da caixa das secções, que tem de ter espaço no fundo para ele (PAGE_PET_ROOM). */
 export const PAGE_PET_ROOM = PROFILE_PET + 24
 export function PagePet({ pet }: { pet: PetId }): JSX.Element {
-  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null), tub = useRef<HTMLImageElement>(null)
+  const read = useRef<{ text: string; map: HouseMap } | null>(null)
+  const house = useRef((): ReturnType<NonNullable<Spot['house']>> => {
+    const a = box.current, el = a?.parentElement?.querySelector<HTMLElement>('[data-casa]'), text = el?.dataset.casa
+    if (!a || !el || !text) return null
+    if (read.current?.text !== text) read.current = { text, map: JSON.parse(text) as HouseMap }
+    const r = a.getBoundingClientRect(), h = el.getBoundingClientRect()
+    return { el, map: read.current.map, x: h.left - r.left, y: h.top - r.top }
+  })
   const spot = useRef<Spot>({
     still: false,
+    tub,
+    house: house.current,
     view: () => {
       const top = box.current?.getBoundingClientRect().top ?? 0
       return { top: -top, bottom: window.innerHeight - top }
@@ -176,11 +228,16 @@ export function PagePet({ pet }: { pet: PetId }): JSX.Element {
         const b = s.getBoundingClientRect()
         return b.height > 0 && b.top > PROFILE_PET && b.top < window.innerHeight - 20 ? [{ id: `${s.dataset.section}-${i}`, x: b.left - r.left, y: b.top - r.top, w: b.width }] : []
       })
-      return { area: { left: 0, right: r.width, top: -PROFILE_PET * 2, bottom: r.height - 6 }, platforms, targets: [], game: false }
+      return { area: { left: 0, right: r.width, top: -PROFILE_PET * 2, bottom: r.height - 6 }, platforms, targets: [], game: false, home: homeOf(house.current(), r.top) }
     }
   })
   usePet(pet, box, canvas, body, spot)
-  return <div ref={box} aria-hidden="true" data-testid="pet-pagina" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6 }}><Stage canvas={canvas} body={body} /></div>
+  return (
+    <div ref={box} aria-hidden="true" data-testid="pet-pagina" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6 }}>
+      <img ref={tub} alt="" style={{ ...LAYER, display: 'none', maxWidth: 'none', imageRendering: 'pixelated', userSelect: 'none', zIndex: 1 }} />
+      <Stage canvas={canvas} body={body} />
+    </div>
+  )
 }
 
 /** O pet sentado na borda de cima do cartão. A caixa não tem altura: o chão dele é a borda. */

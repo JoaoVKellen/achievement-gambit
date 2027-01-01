@@ -118,7 +118,7 @@ export const MENUS: EditorMenu[] = [
     fields: ['cardStyle', 'cardPhrase', 'cardScene', 'cardFrame', 'cardShine', 'cardEntrance'], keeps: 'O cartão Novo fica guardado para quando o voltares a escolher.'
   },
   { key: 'lista', name: 'Lista de amigos', part: 'O que os amigos veem', groups: ['lista'], fields: ['plate'], also: 'placa banner gif' },
-  { key: 'pet', name: 'Pet', part: 'O que os amigos veem', groups: ['pet'], fields: ['pet', 'petAt'], also: 'pets shimeji companheiro' }
+  { key: 'pet', name: 'Pet', part: 'O que os amigos veem', groups: ['pet'], fields: ['pet', 'petAt'], also: 'pets shimeji companheiro casa' }
 ]
 /** o que se muda na própria secção, e o que se monta à mão (o cartão Novo e os blocos): nenhum Repor lhes mexe */
 export const ELSEWHERE: (keyof ProfileCustom)[] = ['song', 'topFive', 'shelf', 'cardFree', 'blocks']

@@ -1,6 +1,8 @@
 import { memo, useState, type CSSProperties, type ReactNode } from 'react'
 import { GENRE_NAMES, type GameCard, type Platform, type RecentActivity, type ShowcaseEntry } from '../../../shared/api'
-import { BLOCKS, BLOCK_PERIODS, formOf, isDrawnFrame, sourceStore, type BlockFacts, type ProfileBlock } from '../../../shared/profileBlocks'
+import { BLOCKS, BLOCK_PERIODS, formOf, houseRooms, isDrawnFrame, sourceStore, type BlockFacts, type ProfileBlock } from '../../../shared/profileBlocks'
+import { cleanRooms } from '../../../shared/pet/house'
+import type { PetId } from '../../../shared/pet/settings'
 import { ACCENT_SWATCHES, accentPalette } from '../../../shared/profileCustom'
 import { Cover, WideThumb } from '../components/GameArt'
 import { IconTrophy } from '../components/Icons'
@@ -10,6 +12,7 @@ import { softSrc } from '../cosmeticArt'
 import { api } from '../data'
 import { fmtAgo, fmtDuration, fmtNum, fmtPct } from '../format'
 import { glass } from '../glass'
+import { House } from '../pet/House'
 import { PLATFORM_SHORT, useTheme, withAccent, type Theme } from '../theme'
 
 const STORE_COLOR: Record<Platform, string> = {
@@ -285,6 +288,8 @@ function Body(d: Draw): JSX.Element | null {
     case 'som': return Song(d)
     case 'cinco': return Five(d)
     case 'cartao': return <div className="player">{d.card}</div>
+    // enche o bloco: desenha-se em View
+    case 'casa': return null
   }
 }
 
@@ -341,8 +346,10 @@ export interface BlockViewProps {
   /** na montagem, um toque escolhe o bloco em vez de o abrir */
   still?: boolean
   onOpenGame?: (id: number) => void
+  /** o pet que anda por esta página, e que vive na casa */
+  pet?: PetId | null
 }
-function View({ b, facts, px, card, still, onOpenGame }: BlockViewProps): JSX.Element {
+function View({ b, facts, px, card, still, onOpenGame, pet }: BlockViewProps): JSX.Element {
   const t = blockTheme(useTheme(), b, usePageTheme())
   const [note, setNote] = useState<string | null>(null)
   const f = facts ?? {}
@@ -355,6 +362,14 @@ function View({ b, facts, px, card, still, onOpenGame }: BlockViewProps): JSX.El
     api().playProfileSong(song)
       .then((r) => setNote(r === 'playing' ? 'A tocar no teu Spotify.' : 'Aberta no Spotify, no navegador.'))
       .catch(() => setNote('Não foi possível abrir a música.'))
+  }
+  if (b.kind === 'casa') {
+    return (
+      <>
+        <div className="bk-box"><House w={px.w - 2} h={px.h - 2} most={houseRooms(b)} rooms={cleanRooms(b.rooms)} pet={pet ?? null} named={b.title} still={!!still} /></div>
+        <BlockFrame kind={b.frame} />
+      </>
+    )
   }
   const open = b.kind === 'jogo' && f.game && onOpenGame ? f.game : null
   return (
@@ -376,5 +391,5 @@ function View({ b, facts, px, card, still, onOpenGame }: BlockViewProps): JSX.El
 const look = ({ x: _x, y: _y, ...b }: ProfileBlock): string => JSON.stringify(b)
 /** Mudar um bloco de sítio não volta a desenhar nenhum. */
 export const BlockView = memo(View, (a, b) =>
-  a.px.w === b.px.w && a.px.h === b.px.h && a.still === b.still && a.cardKey === b.cardKey && a.onOpenGame === b.onOpenGame &&
+  a.px.w === b.px.w && a.px.h === b.px.h && a.still === b.still && a.cardKey === b.cardKey && a.onOpenGame === b.onOpenGame && a.pet === b.pet &&
   (a.b === b.b || look(a.b) === look(b.b)) && (a.facts === b.facts || JSON.stringify(a.facts) === JSON.stringify(b.facts)))

@@ -174,7 +174,7 @@ describe('perfil por blocos', () => {
     for (const kind of BLOCK_KINDS) for (const f of BLOCKS[kind].forms) {
       const l = blocks([{ kind, form: f.key }])
       const { container, unmount } = render(<BlockGrid blocks={l} facts={{ [factKey(l[0])]: {} }} />)
-      if (!['jogos', 'media', 'cartao'].includes(kind)) expect(container.querySelector('.none')?.textContent, `${kind} ${f.key}`).toBeTruthy()
+      if (!['jogos', 'media', 'cartao', 'casa'].includes(kind)) expect(container.querySelector('.none')?.textContent, `${kind} ${f.key}`).toBeTruthy()
       unmount()
     }
   })

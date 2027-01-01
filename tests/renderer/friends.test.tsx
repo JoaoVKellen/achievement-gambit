@@ -131,6 +131,16 @@ describe('Amigos', () => {
     expect(container.querySelector('.bk-pull, .bk[tabindex]')).toBeNull()
   })
 
+  it('um amigo com casa do pet: vê-se com os cenários dele, e posso chamar o pet', async () => {
+    const mine = cleanBlocks([{ kind: 'casa', rooms: { dormir: 'vulcao' } }]) as ProfileBlock[]
+    const page = cleanFriendPage({ name: 'Dikatra', page: { bio: '' }, custom: { layout: 'blocos', blocks: mine, pet: 'fenix', petAt: 'pagina' }, blocks: {} })
+    installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)), getFriendPage: vi.fn(async () => page) })
+    const { container } = render(<Friends openId="222222222222" />)
+    expect(await screen.findByRole('button', { name: 'Fénix: tomar banho' })).toBeTruthy()
+    expect(container.querySelector('.ph-room img')?.getAttribute('src')).toContain('vulcao')
+    expect(screen.getByTestId('pet-pagina')).toBeTruthy()
+  })
+
   it('com o perfil aberto, o que o amigo muda aparece no sítio, sem voltar a carregar', async () => {
     let changed: () => void = () => undefined
     let pageAt = 1

@@ -195,7 +195,7 @@ export function blockFacts(db: Db, blocks: readonly ProfileBlock[], now: number,
         if (b.form === 'podio') f.games = [...new Set(custom.topFive.items.flatMap((n) => (n ? all.find((g) => plain(g.name) === plain(n)) ?? [] : [])))]
         break
       }
-      case 'cartao': break
+      case 'cartao': case 'casa': break
     }
     return f
   }
