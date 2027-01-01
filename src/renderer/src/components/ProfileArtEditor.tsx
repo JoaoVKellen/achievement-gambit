@@ -149,8 +149,8 @@ export function ArtTab({ data, custom, onCustom, upload, removeMedia }: EditorPr
       </Block>
 
       <Block title="Tens um código?" hint="Abre coisas que não estão à vista de todos. Ficam no teu perfil, em todos os teus aparelhos.">
-        <CodeField onOpen={(r) => { if (!r.scene) setGroup('sombrio'); reload() }}
-          opened={(r) => (r.scene ? `Abriste ${r.name}. Está em Cartão, Efeitos do cartão.` : `Abriste ${r.name}. Já o podes escolher.`)} />
+        <CodeField onOpen={(r) => { if (!r.scene && !r.theme) setGroup('sombrio'); reload() }}
+          opened={(r) => (r.theme ? `Abriste ${r.name}, um tema para a app. Está em Definições, Aparência.` : r.scene ? `Abriste ${r.name}. Está em Cartão, Efeitos do cartão.` : `Abriste ${r.name}. Já o podes escolher.`)} />
       </Block>
 
       <Block title="Cor da arte" hint="Pinta o banner, a moldura e o cartão de uma só cor.">

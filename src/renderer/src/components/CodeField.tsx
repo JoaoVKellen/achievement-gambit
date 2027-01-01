@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { CodeError, CodeResult } from '../../../shared/api'
+import { applyTheme, isOwnTheme } from '../../../shared/appStyle'
 import type { CardSceneKey } from '../../../shared/cosmetics'
 import { forgetScenes } from '../cartao/ficheiros'
 import { forgetSecrets } from '../cosmeticArt'
 import { api } from '../data'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
+import { pedirArte } from '../urso/arte'
 import { Row, Rows, rowButton } from './SettingRows'
 import { SectionTitle } from './ui'
 
@@ -58,6 +60,19 @@ export function CodeSection(): JSX.Element {
   const [done, setDone] = useState<Note>(null)
   /** muda para o campo voltar limpo, sem a mensagem de ter aberto */
   const [turn, setTurn] = useState(0)
+  const [theme, setTheme] = useState<Opened | null>(null)
+  const dress = async (): Promise<void> => {
+    if (!theme || !isOwnTheme(theme.key)) return
+    try {
+      const { appearance } = await api().getSettings()
+      await api().setAppearance(applyTheme(appearance, theme.key))
+      setTheme(null)
+      setTurn((n) => n + 1)
+      setDone({ ok: true, text: 'Já está na app. Podes mudá-lo em Definições, Aparência.' })
+    } catch {
+      setDone({ ok: false, text: 'Não foi possível mudar o tema. Tenta outra vez.' })
+    }
+  }
   const wear = async (): Promise<void> => {
     if (!scene) return
     try {
@@ -74,11 +89,12 @@ export function CodeSection(): JSX.Element {
     <section id="codigos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Códigos</SectionTitle>
       <Rows>
-        <Row title="Usar um código" help="Abre coisas para o teu perfil que não estão à vista. Precisa do Discord ligado."
+        <Row title="Usar um código" help="Abre coisas para o teu perfil e para a app que não estão à vista. Precisa do Discord ligado."
           below={<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10, maxWidth: 420 }}>
-            <CodeField key={turn} onTry={() => { setDone(null); setScene(null) }} onOpen={(r) => setScene(r.scene ? r : null)}
-              opened={(r) => (r.scene ? `Abriste ${r.name}, uma cena para o teu cartão.` : `Abriste ${r.name}. Escolhe-o em Perfil, Editar perfil, Arte.`)} />
+            <CodeField key={turn} onTry={() => { setDone(null); setScene(null); setTheme(null) }} onOpen={(r) => { setScene(r.scene ? r : null); setTheme(r.theme ? r : null); if (r.theme) pedirArte() }}
+              opened={(r) => (r.theme ? `Abriste ${r.name}, um tema para a app.` : r.scene ? `Abriste ${r.name}, uma cena para o teu cartão.` : `Abriste ${r.name}. Escolhe-o em Perfil, Editar perfil, Arte.`)} />
             {scene && <button type="button" className="ag-btn" onClick={() => void wear()} style={rowButton(t, 'principal')}>Pôr no meu cartão</button>}
+            {theme && <button type="button" className="ag-btn" onClick={() => void dress()} style={rowButton(t, 'principal')}>Usar este tema</button>}
             {done && <p role={done.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 12, color: done.ok ? t.green : t.warn }}>{done.text}</p>}
           </div>} />
       </Rows>

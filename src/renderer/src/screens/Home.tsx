@@ -11,6 +11,7 @@ import { isConsole, isPalco, type HomePiece } from '../../../shared/appStyle'
 import { useAppStyle, useSkin } from '../appStyle'
 import { ConsoleHome, homeHeight } from '../consolas/ConsoleHome'
 import { PalcoHome } from '../palcos/PalcoHome'
+import { UrsoHome } from '../urso/UrsoHome'
 import type { ScreenName } from '../components/Sidebar'
 import { GENERAL_ONLY, api, useData } from '../data'
 import { withElsewhere } from '../elsewhere'
@@ -32,7 +33,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   const { home, menu } = useAppStyle()
   const skin = useSkin()
   const [cur, setCur] = useState(0)
-  const needsProfile = skin === 'encaixe' || skin === 'prisma'
+  const needsProfile = skin === 'encaixe' || skin === 'prisma' || skin === 'urso'
   const profile = useData((a) => (needsProfile ? a.getProfile() : Promise.resolve(null)), [needsProfile], undefined, GENERAL_ONLY)
   // só se lê o que as peças à vista pedem
   const discord = useData((a) => (home.includes('amigos') ? a.getDiscord() : Promise.resolve(null)), [home.includes('amigos')], undefined, ['discord'])
@@ -41,7 +42,7 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
   if (!data) return <Screen>{null}</Screen>
   const items = news.data ?? []
   const openNews = (n: NewsItem): void => { void api().openNews(n.steamAppId, n.id).catch(() => undefined) }
-  const stage = isConsole(skin) ? withElsewhere(data.recentGames, data.elsewhere, 6) : isPalco(skin) ? withElsewhere(data.recentGames, data.elsewhere, 9) : []
+  const stage = isConsole(skin) ? withElsewhere(data.recentGames, data.elsewhere, 6) : isPalco(skin) ? withElsewhere(data.recentGames, data.elsewhere, 9) : skin === 'urso' ? withElsewhere(data.recentGames, data.elsewhere, 5) : []
   const slides = heroSlides(data.recentGames, items, data.elsewhere)
   // o jogo com que o destaque abre já se vê em grande: aqui ficam os outros
   const front = slides[0]?.kind === 'game' ? slides[0].game.id : null
@@ -91,6 +92,8 @@ export function Home({ onOpenGame, onNavigate, onOpenFriend, onOpenBacklog }: {
         />
       ) : isPalco(skin) && stage.length > 0 ? (
         <PalcoHome kind={skin} games={stage} cur={cur} onCur={setCur} onOpen={onOpenGame} onPlay={(g) => void launch.start(g)} height={homeHeight(menu)} profile={profile.data} />
+      ) : skin === 'urso' && stage.length > 0 ? (
+        <UrsoHome games={stage} cur={cur} onCur={setCur} onOpen={onOpenGame} onPlay={(g) => void launch.start(g)} profile={profile.data} />
       ) : slides.length > 0 ? (
         <Hero slides={slides} onPlay={(g) => void launch.start(g)} onOpenGame={onOpenGame} onOpenNews={openNews} />
       ) : (

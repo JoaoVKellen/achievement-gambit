@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { SkinMenu as Kind } from '../../../shared/appStyle'
+import { optsOf, type AppStyle, type SkinMenu as Kind } from '../../../shared/appStyle'
 import type { ProfileView } from '../../../shared/api'
 import { ConsoleMenu, isConsoleMenu } from '../consolas/ConsoleMenu'
 import { PalcoMenu, isPalcoMenu } from '../palcos/PalcoMenu'
@@ -7,14 +7,17 @@ import { SCENE_MENU_CSS } from '../skinsScene'
 import { LIGHT_MENU_CSS } from '../temas/luz'
 import { PAPER_MENU_CSS } from '../temas/papel'
 import { useTheme } from '../theme'
+import { UrsoMenu } from '../urso/UrsoMenu'
 import { ITEMS, type ScreenName } from './Sidebar'
 
 /** Menus por cima e por baixo do conteúdo; os outros ficam ao lado. */
-export const isTopMenu = (m: string): boolean => ['fitas', 'bolhas', 'cruzada', 'titulo', 'botoes'].includes(m)
+export const isTopMenu = (m: string): boolean => ['fitas', 'bolhas', 'cruzada', 'titulo', 'botoes', 'urso-cima'].includes(m)
 export const isLowMenu = (m: string): boolean => ['cartas', 'comandos', 'doca'].includes(m)
 /** ao lado, mas à direita */
 export const isRightMenu = (m: string): boolean => m === 'recortes' || m === 'anel'
-export const SKIN_MENU_WIDTH: Partial<Record<string, number>> = { recortes: 232, ambiente: 124, gravador: 252, fases: 218, letreiro: 284, anel: 236, coluna: 104 }
+export const SKIN_MENU_WIDTH: Partial<Record<string, number>> = { recortes: 232, ambiente: 124, gravador: 252, fases: 218, letreiro: 284, anel: 236, coluna: 104, urso: 76 }
+/** o menu do tema do urso fica ao lado ou em cima, conforme a opção "Menu" */
+export const placedMenu = (s: AppStyle): string => (s.menu === 'urso' && ['pequenas', 'placas'].includes(optsOf(s)[0]) ? 'urso-cima' : s.menu)
 /** altura que a barra de tarefas tapa no fim de cada ecrã */
 export const TASKBAR = 48
 
@@ -63,6 +66,7 @@ function useClock(): string {
 export function SkinMenu({ kind, active, onNavigate }: { kind: Kind; active: ScreenName; onNavigate: (s: ScreenName) => void }): JSX.Element {
   const t = useTheme()
   if (isConsoleMenu(kind)) return <ConsoleMenu kind={kind} active={active} onNavigate={onNavigate} />
+  if (kind === 'urso') return <UrsoMenu active={active} onNavigate={onNavigate} />
   if (isPalcoMenu(kind)) return <PalcoMenu kind={kind} active={active} onNavigate={onNavigate} />
   const vars = {
     '--sm-text': t.text, '--sm-sub': t.sub, '--sm-line': t.edge, '--sm-surface': t.surface, '--sm-side': t.side, '--sm-soft': t.accentSoft,

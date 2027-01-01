@@ -1463,6 +1463,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
     getSecretSet: async (key, owner) => (typeof key === 'string' && secretSet(secretKey(key)) ? deps.discord?.secretSet(key, typeof owner === 'string' ? owner : null) ?? null : null),
     listSecretSets: async () => deps.discord?.secretSets() ?? [],
     listCardScenes: async () => deps.discord?.cardScenes() ?? [],
+    listOwnThemes: async () => deps.discord?.ownThemes() ?? [],
+    getOwnTheme: async (key) => (typeof key === 'string' && deps.discord?.ownTheme(key)) || null,
     getCardScene: async (key, owner) => deps.discord?.cardScene(key, typeof owner === 'string' ? owner : null) ?? null,
     async capturePart(area) {
       const { x, y, width, height } = (area ?? {}) as Partial<WindowArea>

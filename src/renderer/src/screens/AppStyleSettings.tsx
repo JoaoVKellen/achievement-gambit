@@ -2,8 +2,8 @@ import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
 import {
-  ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, DIMS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, OPTIONS, PALETTE_NAMES, SOFTS, WALLPAPERS,
-  activePalette, applyTheme, applyThemeCode, bootLook, isConsole, isPalco, isScene, isWallpaper, optsOf, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
+  ALL_THEMES, ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, DIMS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, OPTIONS, OWN_THEMES, PALETTE_NAMES, SOFTS, WALLPAPERS,
+  activePalette, applyTheme, applyThemeCode, bootLook, isConsole, isOwnTheme, isPalco, isScene, isWallpaper, optsOf, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
 import { DARK_TONES, DEFAULT_DARK_TONE, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
@@ -23,6 +23,7 @@ import { borderUrl } from '../skins'
 import { readPhoto, savePhoto, usePhoto } from '../photo'
 import { colorIndex } from '../palcos/parts'
 import { useTheme } from '../theme'
+import { useArte } from '../urso/arte'
 
 const opts = <K extends string>(list: readonly { key: K; name: string }[]): { value: K; label: string }[] => list.map((o) => ({ value: o.key, label: o.name }))
 const nameOf = <K extends string>(list: readonly { key: K; name: string }[], key: K): string => list.find((o) => o.key === key)?.name ?? ''
@@ -62,11 +63,21 @@ const ABOUT: Record<PaletteKey, { groups: Group[]; text: string }> = {
   encaixe: { groups: ['consolas', 'claros'], text: 'Quadrados grandes e botões redondos, com a cor do jogo por trás. Tem claro e escuro.' },
   prisma: { groups: ['consolas'], text: 'Cartões altos de vidro com luz por trás, e quatro números de cada jogo.' },
   cinema: { groups: ['consolas', 'sombrios'], text: 'A arte do jogo enche a janela, com o logótipo dele e as capas em fila.' },
-  conves: { groups: ['consolas', 'sombrios'], text: 'O jogo escolhido maior na fila, e quatro números por baixo.' }
+  conves: { groups: ['consolas', 'sombrios'], text: 'O jogo escolhido maior na fila, e quatro números por baixo.' },
+  urso: { groups: ['retro'], text: 'O teu urso a pescar no rio. As conquistas são peixes, os jogos estão em prateleiras e a luz segue a hora do PC. Só existe na tua conta.' }
 }
 /** o de origem primeiro, depois os que mudam mais ecrãs */
+const themeName = (k: PaletteKey): string => nameOf(ALL_THEMES, k)
 const age = (k: PaletteKey): number => (k === 'sempre' ? 0 : isConsole(k) || isPalco(k) ? 1 : ['cartucho', 'abismo'].includes(k) ? 3 : 2)
 const GALLERY = [...PALETTE_NAMES].sort((a, b) => age(a.key) - age(b.key))
+
+/** A fotografia de um tema; nos de uma conta só, é a própria arte, que não vem com a app. */
+function Shot({ theme, alt, style, className }: { theme: PaletteKey; alt: string; style: CSSProperties; className?: string }): JSX.Element {
+  const own = isOwnTheme(theme)
+  const arte = useArte(own)
+  if (!own) return <img src={shotOf(theme)} alt={alt} loading="lazy" decoding="async" className={className} style={style} />
+  return <span role={alt ? 'img' : undefined} aria-label={alt || undefined} className={className} style={{ ...style, backgroundImage: arte ? `url("${arte.rio}")` : undefined, backgroundPosition: '100% 100%', backgroundSize: 'auto 124%' }} />
+}
 
 /** O tema já não é o de origem: a fotografia dele não chega para mostrar o que está em uso. */
 function isTweaked(a: Appearance, palette: PaletteKey): boolean {
@@ -158,7 +169,8 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   const current: PaletteKey = inTheme ? s.palette : 'sempre'
   const [group, setGroup] = useState<Group>('todos')
   const [peek, setPeek] = useState<PaletteKey | MyTheme | null>(null)
-  const list = GALLERY.filter((p) => group === 'todos' || ABOUT[p.key].groups.includes(group))
+  const own = useData((a) => a.listOwnThemes(), [], 'own-themes', ['discord']).data ?? []
+  const list = [...GALLERY.slice(0, 1), ...OWN_THEMES.filter((o) => own.includes(o.key)), ...GALLERY.slice(1)].filter((p) => group === 'todos' || ABOUT[p.key].groups.includes(group))
   return (
     <>
       <Stage appearance={appearance} current={current} peek={peek} onCustomize={onCustomize} />
@@ -177,7 +189,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
               onMouseEnter={() => setPeek(p.key)} onFocus={() => setPeek(p.key)} onBlur={() => setPeek(null)}
               style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: 0, border: 0, background: 'none', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
             >
-              <img src={shotOf(p.key)} alt="" loading="lazy" decoding="async" className="ag-lift" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', background: t.fill, borderRadius: rad(12), outline: on ? `3px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 3 : 0 }} />
+              <Shot theme={p.key} alt="" className="ag-lift" style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', background: t.fill, borderRadius: rad(12), outline: on ? `3px solid ${t.ring}` : `1px solid ${t.sep}`, outlineOffset: on ? 3 : 0 }} />
               <span style={{ alignSelf: 'stretch', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span>
                 {on && <span style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>Em uso</span>}
@@ -192,7 +204,10 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   )
 }
 
-const backdropName = (k: AppStyle['backdrop']): string => (k === 'foto' ? 'A tua fotografia' : nameOf([...BACKDROPS, ...WALLPAPERS], k))
+/** dentro de um tema de uma conta só, as peças dele também se escolhem */
+const withOwn = <K extends string>(list: readonly { key: K; name: string }[], palette: PaletteKey): { key: K; name: string }[] =>
+  [...list, ...OWN_THEMES.filter((o) => o.key === palette).map((o) => ({ key: o.key as string as K, name: o.name }))]
+const backdropName = (k: AppStyle['backdrop']): string => (k === 'foto' ? 'A tua fotografia' : nameOf(withOwn([...BACKDROPS, ...WALLPAPERS], 'urso'), k))
 
 /** O tema em grande: o que está em uso, ou aquele onde o rato está. */
 function Stage({ appearance, current, peek, onCustomize }: { appearance: Appearance; current: PaletteKey; peek: PaletteKey | MyTheme | null; onCustomize: () => void }): JSX.Element {
@@ -203,11 +218,11 @@ function Stage({ appearance, current, peek, onCustomize }: { appearance: Appeara
   const tweaked = inUse && isTweaked(appearance, current)
   const shown = mine ? applyThemeCode(appearance, mine.code, true) ?? appearance : inUse ? appearance : applyTheme(appearance, key)
   const parts = styleOf(shown)
-  const facts = [['Bordas', nameOf(BORDERS, parts.border)], ['Fundo', backdropName(parts.backdrop)], ['Letra', nameOf(FONTS, parts.font)], ['Menu', nameOf(MENUS, parts.menu)]]
-  const name = mine?.name ?? nameOf(PALETTE_NAMES, key)
+  const facts = [['Bordas', nameOf(BORDERS, parts.border)], ['Fundo', backdropName(parts.backdrop)], ['Letra', nameOf(withOwn(FONTS, parts.palette), parts.font)], ['Menu', nameOf(withOwn(MENUS, parts.palette), parts.menu)]]
+  const name = mine?.name ?? themeName(key)
   return (
     <section className="ag-pane fino ap-palco" aria-label="O tema em grande" style={{ padding: 16, borderRadius: rad(20), ...pane(t), background: t.surface }}>
-      {mine || tweaked ? <MiniApp appearance={shown} /> : <img src={shotOf(key)} alt={`O Início com o tema ${name}`} style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', borderRadius: rad(12) }} />}
+      {mine || tweaked ? <MiniApp appearance={shown} /> : <Shot theme={key} alt={`O Início com o tema ${name}`} style={{ display: 'block', width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', objectPosition: 'top', borderRadius: rad(12) }} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', minWidth: 0 }}>
         <span style={{ fontSize: 13, color: t.sub }}>{inUse ? (tweaked ? 'Em uso, com escolhas tuas' : 'Em uso') : 'A espreitar'}</span>
         <span style={{ fontSize: 34, lineHeight: 1.1, fontFamily: FONT_STACKS[parts.font].title, fontWeight: 700, fontSynthesis: 'none', overflowWrap: 'anywhere' }}>{name}</span>
@@ -367,7 +382,7 @@ function MenuSample({ menu }: { menu: MenuKey }): JSX.Element {
   const [bar, page] = isTopMenu(menu) ? [[4, 4, 64, 9], [4, 17, 64, 23]]
     : menu === 'baixo' || isLowMenu(menu) ? [[4, 31, 64, 9], [4, 4, 64, 23]]
       : isRightMenu(menu) ? [[46, 4, 22, 36], [4, 4, 38, 36]]
-        : menu === 'icones' ? [[4, 4, 9, 36], [17, 4, 51, 36]] : [[4, 4, 22, 36], [30, 4, 38, 36]]
+        : menu === 'icones' || menu === 'urso' ? [[4, 4, 9, 36], [17, 4, 51, 36]] : [[4, 4, 22, 36], [30, 4, 38, 36]]
   const rect = ([x, y, width, height]: number[], fill: string, opacity: number): JSX.Element => <rect x={x} y={y} width={width} height={height} rx="3" fill={fill} opacity={opacity} />
   return <svg width="72" height="44" viewBox="0 0 72 44">{rect(page, t.sub, 0.35)}{rect(bar, t.accentText, 1)}</svg>
 }
@@ -384,7 +399,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
     <div className="ap-medida">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 30, minWidth: 0 }}>
         {OPTIONS[s.palette] && activePalette(appearance) !== null || s.palette === 'sempre' ? (
-          <Group title="Opções do tema" help={`Só do tema ${nameOf(PALETTE_NAMES, s.palette)}. Se mudares de tema, voltam ao de origem.`}>
+          <Group title="Opções do tema" help={`Só do tema ${themeName(s.palette)}. Se mudares de tema, voltam ao de origem.`}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {OPTIONS[s.palette]!.map((o, i) => (
                 <div key={o.name} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -403,7 +418,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
         )}
         <Group title="Cor" help={appearance.windowsAccent ? 'Agora manda a cor de destaque do Windows. Escolher uma aqui passa a mandar essa.' : appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : appearance.colors === 'fundo' ? 'A cor vem do fundo em alta definição ou da tua fotografia.' : 'A cor dos botões e dos destaques.'}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-            {!ourox && mode}
+            {!ourox && s.palette !== 'urso' && mode}
             <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS.filter((o) => o.value !== 'fundo' || isImage(s.backdrop))} />
           </div>
           <div role="radiogroup" aria-label="Cor da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, padding: '4px 5px' }}>
@@ -429,15 +444,15 @@ function Customize({ appearance, change }: Props): JSX.Element {
           <span style={{ fontSize: 13, fontWeight: 600 }}>Em alta definição</span>
           <Samples label="Fundo em alta definição" list={WALLPAPERS} value={s.backdrop as 'montanha'} onPick={(backdrop) => set({ backdrop })} draw={(k) => <img src={wallpaperMini(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />} />
           <span style={{ fontSize: 13, fontWeight: 600 }}>Desenhados</span>
-          <Samples label="Fundo" list={BACKDROPS.filter((o) => o.key === s.backdrop || !THEME_ONLY.includes(o.key))} value={s.backdrop} onPick={(backdrop) => set({ backdrop })} draw={(k) => isScene(k) ? <img src={sceneUrl(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
+          <Samples label="Fundo" list={withOwn(BACKDROPS, s.palette).filter((o) => o.key === s.backdrop || !THEME_ONLY.includes(o.key))} value={s.backdrop} onPick={(backdrop) => set({ backdrop })} draw={(k) => k === 'urso' ? <Shot theme={k} alt="" style={{ width: '100%', height: '100%' }} /> : isScene(k) ? <img src={sceneUrl(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (
             <span style={{ flex: 'none', position: 'relative', isolation: 'isolate', width: 480, height: 288, transform: 'scale(.34)', overflow: 'hidden', background: t.bg }}><Backdrop kind={k} /></span>
           )} />
         </Group>
         <Group title="Letra" help="Algumas mudam só os títulos, para o texto pequeno se ler bem.">
-          <Samples label="Letra" list={FONTS} value={s.font} onPick={(font) => set({ font })} draw={(k) => <span style={{ fontFamily: FONT_STACKS[k].title, fontSize: 34, lineHeight: 1, fontWeight: 700, fontSynthesis: 'none', fontSizeAdjust: 'none' }}>Ag</span>} />
+          <Samples label="Letra" list={withOwn(FONTS, s.palette)} value={s.font} onPick={(font) => set({ font })} draw={(k) => <span style={{ fontFamily: FONT_STACKS[k].title, fontSize: 34, lineHeight: 1, fontWeight: 700, fontSynthesis: 'none', fontSizeAdjust: 'none' }}>Ag</span>} />
         </Group>
         <Group title="Menu" help="Onde fica o menu principal da app.">
-          <Samples label="Menu" list={MENUS} value={s.menu} onPick={(menu) => set({ menu })} draw={(k) => <MenuSample menu={k} />} />
+          <Samples label="Menu" list={withOwn(MENUS, s.palette)} value={s.menu} onPick={(menu) => set({ menu })} draw={(k) => <MenuSample menu={k} />} />
         </Group>
         <Group title="Forma" help="Cantos dos painéis, vidro fosco ou painéis sólidos, e painéis separados ou tudo num só com linhas.">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -455,7 +470,7 @@ function Customize({ appearance, change }: Props): JSX.Element {
         <span style={{ fontSize: 13, lineHeight: 1.5, color: t.sub }}>É o teu Início, com os teus jogos. O que escolheres aparece logo aqui e em toda a app.</span>
         <SaveTheme appearance={appearance} />
         {activePalette(appearance) && isTweaked(appearance, s.palette) && (
-          <button type="button" className="ag-btn" onClick={() => change(applyTheme({ ...appearance, custom: { ...s, opts: [] } }, s.palette))} style={{ ...rowButton(t), alignSelf: 'flex-start' }}>Repor o tema {nameOf(PALETTE_NAMES, s.palette)}</button>
+          <button type="button" className="ag-btn" onClick={() => change(applyTheme({ ...appearance, custom: { ...s, opts: [] } }, s.palette))} style={{ ...rowButton(t), alignSelf: 'flex-start' }}>Repor o tema {themeName(s.palette)}</button>
         )}
       </aside>
     </div>

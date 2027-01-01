@@ -21,6 +21,8 @@ import { GENERAL_ONLY, api, gameKey, nativeExeMessage, useData } from '../data'
 import { useAmbientArt } from '../ambient'
 import { isPalco, optsOf } from '../../../shared/appStyle'
 import { useAppStyle, useSkin } from '../appStyle'
+import { useDizer } from '../urso/arte'
+import { faltam, Numeros } from '../urso/UrsoHome'
 import { Logo, Numbers, palcoVars } from '../palcos/parts'
 import { OpenCase } from '../consolas/art'
 import { Sharper } from '../components/Sharper'
@@ -128,6 +130,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   // desligado nas Definições com o separador aberto
   useEffect(() => { if (saves.data && !hasSaves) setTab((v) => (v === 'saves' ? 'conquistas' : v)) }, [saves.data, hasSaves])
   const launch = useLauncher()
+  useDizer(skin === 'urso' && game ? faltam(game) : null)
   useAmbientArt(game ? (game.steamAppId !== null ? steamImg(game.steamAppId, 'header.jpg') : game.coverUrl) : undefined)
 
   if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
@@ -243,7 +246,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
 
       <NotePanel key={game.id} gameId={game.id} />
 
-      {palco ? <div className={`pc pc-${palco}`} style={palcoVars(palco, optsOf(style)[0])}><Numbers g={game} official={game.official} /></div> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      {palco ? <div className={`pc pc-${palco}`} style={palcoVars(palco, optsOf(style)[0])}><Numbers g={game} official={game.official} /></div> : skin === 'urso' ? <Numeros g={game} /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
         <StatTile label="Tempo de jogo" value={fmtHours(game.hoursPlayed)} />
         <StatTile label="Última sessão" value={game.lastPlayedAt === null ? 'Nunca' : capitalize(fmtDay(game.lastPlayedAt))} />
         <StatTile label="Conquistas oficiais" value={`${fmtNum(game.achievementsUnlocked)} / ${fmtNum(game.achievementsTotal)}`} />

@@ -159,6 +159,16 @@ describe('código nas Definições', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('um tema da app usa-se logo com um toque', async () => {
+    const api = installFakeApi({ useCode: vi.fn(async (): Promise<CodeResult> => ({ ok: true, key: 'urso', name: 'Dia de pesca', theme: true })) })
+    render(<CodeSection />)
+    type('uma palavra')
+    expect((await screen.findByRole('status')).textContent).toContain('um tema para a app')
+    expect(screen.queryByRole('button', { name: 'Pôr no meu cartão' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Usar este tema' }))
+    await waitFor(() => expect(api.setAppearance).toHaveBeenCalledWith(expect.objectContaining({ custom: expect.objectContaining({ palette: 'urso' }) })))
+  })
+
   it('um conjunto diz onde se escolhe, e um código errado diz porquê', async () => {
     let answer: CodeResult = { ok: false, error: 'espera' }
     installFakeApi({ useCode: vi.fn(async () => answer) })
