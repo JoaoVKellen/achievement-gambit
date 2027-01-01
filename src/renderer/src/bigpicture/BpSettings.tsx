@@ -198,7 +198,7 @@ export function BpRows({ title, note, alert = false, width, rows, on, item }: Ro
             const { ref, onMouseEnter } = item(i)
             return (
               <div key={r.id} ref={ref} style={{ display: 'flex', flexDirection: 'column', gap: 12, scrollMargin: 30 }}>
-                {r.group && <span style={{ fontSize: T(22), fontWeight: 700, color: '#C9D4FF', padding: `${i === 0 ? 0 : 20}px 8px 0` }}>{r.group}</span>}
+                {r.group && <h2 style={{ margin: 0, fontSize: T(22), fontWeight: 700, color: '#C9D4FF', padding: `${i === 0 ? 0 : 20}px 8px 0` }}>{r.group}</h2>}
                 <button
                   type="button" className="bp-btn bp-fx" aria-label={r.value ? `${r.title}: ${r.value}` : r.title} aria-current={foc || undefined}
                   onMouseEnter={onMouseEnter} onClick={r.press}

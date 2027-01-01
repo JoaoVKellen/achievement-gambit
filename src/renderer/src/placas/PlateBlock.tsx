@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { PLATES, PLATE_SIZE, type PlateKey } from '../../../shared/cosmetics'
 import { MAX_MEDIA_BYTES } from '../../../shared/profileLook'
-import { Block, selected, type EditorProps } from '../components/ProfileEditor'
+import { Block } from '../components/editor/Block'
+import { selected, type EditorProps } from '../components/ProfileEditor'
 import { rad } from '../glass'
 import { Avatar } from '../look'
 import { useTheme } from '../theme'
@@ -31,7 +32,7 @@ export function PlateBlock({ data, custom, onCustom, upload, removeMedia }: Pick
   }
   const small = { height: 32, padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const
   return (
-    <Block title="Na lista de amigos" hint="O fundo da tua linha na lista de Amigos deles.">
+    <Block id="lista" hint="O fundo da tua linha na lista de Amigos deles.">
       <style>{PLATE_CSS}</style>
       <div role="radiogroup" aria-label="Fundo na lista de amigos" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {PLATES.map((x) => (

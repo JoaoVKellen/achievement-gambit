@@ -1,28 +1,33 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { BlockGrid } from '../../src/renderer/src/blocos/BlockGrid'
 import { BLOCKS, BLOCK_KINDS, cleanBlocks, factKey, type BlockFacts, type ProfileBlock } from '../../src/shared/profileBlocks'
 import type { ProfileCustom } from '../../src/shared/profileCustom'
+import { editorPanel, openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
 const blocks = (l: object[]): ProfileBlock[] => cleanBlocks(l) as ProfileBlock[]
+const title = (): string | null => within(editorPanel()).getByRole('heading', { level: 2 }).textContent
+/** cada toque a sério é uma volta do programa */
+const tick = (): Promise<void> => act(async () => { await Promise.resolve() })
 const kinds = (c: HTMLElement): (string | null)[] => Array.from(c.querySelectorAll('.pf-wrap [data-section]')).map((e) => e.getAttribute('data-section'))
 
 describe('perfil por blocos', () => {
   it('a primeira vez começa com as secções de agora; voltar atrás não perde nada', async () => {
     const api = installFakeApi()
     const { container } = render(<Profile />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
+    await openMenu('Disposição')
     const before = kinds(container)
-    fireEvent.click(screen.getByRole('tab', { name: 'Disposição' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Por blocos' }))
+    await tick()
     expect(kinds(container)).toContain('jogo')
-    // tirar um bloco, desfazer e refazer
+    // tirar um bloco, anular e refazer
     const n = kinds(container).length
     const first = screen.getByRole('button', { name: 'Jogos na biblioteca, Número, 3 por 1' })
     fireEvent.keyDown(first, { key: 'Delete' })
+    await tick()
     expect(kinds(container)).toHaveLength(n - 1)
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
     expect(kinds(container)).toHaveLength(n)
@@ -39,11 +44,11 @@ describe('perfil por blocos', () => {
   it('juntar um bloco, mudar a forma, o tamanho e o estilo no painel', async () => {
     installFakeApi({ getProfile: async () => ({ ...profile, custom: { ...profile.custom, layout: 'blocos', blocks: [] } }) })
     render(<Profile />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Disposição' }))
+    const editor = await openMenu('Disposição')
     fireEvent.click(screen.getByRole('button', { name: 'Juntar um bloco' }))
+    expect(title()).toBe('Juntar um bloco')
     fireEvent.click(screen.getByRole('radio', { name: 'Horas jogadas' }))
-    const editor = screen.getByRole('complementary', { name: 'Editor do perfil' })
+    expect(title()).toBe('Horas jogadas')
     fireEvent.click(within(editor).getByRole('button', { name: 'Tamanho' }))
     fireEvent.click(within(editor).getByRole('radio', { name: 'Faixa' }))
     expect(screen.getByRole('button', { name: 'Horas jogadas, Número, 6 por 1' })).toBeTruthy()
@@ -59,6 +64,74 @@ describe('perfil por blocos', () => {
     expect(document.querySelector('.bk .bk-fr.linha')).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(within(editor).getByRole('radio', { name: 'Por blocos' })).toBeTruthy()
+    expect(title()).toBe('Disposição')
+  })
+
+  it('carregar num bloco do perfil abre o painel dele, e "Voltar" sai um passo de cada vez', async () => {
+    installFakeApi({ getProfile: async () => ({ ...profile, custom: { ...profile.custom, layout: 'blocos', blocks: blocks([{ kind: 'horas' }]) } }) })
+    render(<Profile />)
+    const editor = within(await openMenu('Foto'))
+    const block = (): HTMLElement => screen.getByRole('button', { name: /^Horas jogadas, Número/ })
+    fireEvent.keyDown(block(), { key: 'Enter' })
+    expect(title()).toBe('Horas jogadas')
+    // um só "Voltar", e um só sítio para anular
+    expect(editor.getAllByRole('button', { name: /^Voltar/ })).toHaveLength(1)
+    expect(editor.queryByRole('button', { name: 'Desfazer' })).toBeNull()
+    fireEvent.click(editor.getByRole('button', { name: 'Voltar a Disposição' }))
+    expect(title()).toBe('Disposição')
+    fireEvent.keyDown(block(), { key: 'Enter' })
+    const go = editor.getByRole('button', { name: 'Voltar a Disposição' })
+    go.focus()
+    fireEvent.keyDown(go, { key: 'Escape' })
+    expect(title()).toBe('Disposição')
+    fireEvent.keyDown(go, { key: 'Escape' })
+    expect(title()).toBe('Editar perfil')
+    // sair do menu larga o bloco: carregar outra vez nele volta a abri-lo
+    fireEvent.keyDown(block(), { key: 'Enter' })
+    expect(title()).toBe('Horas jogadas')
+  })
+
+  it('o Anular do painel apanha tudo pela ordem em que se fez, blocos e resto', async () => {
+    const api = installFakeApi({ getProfile: async () => ({ ...profile, custom: { ...profile.custom, layout: 'blocos', shape: 'circulo', blocks: blocks([{ kind: 'horas' }]) } }) })
+    const { container } = render(<Profile />)
+    const editor = within(await openMenu('Foto', 'Forma da foto'))
+    fireEvent.click(editor.getByRole('radio', { name: 'Hexágono' }))
+    await tick()
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Horas jogadas, Número/ }), { key: 'Delete' })
+    await tick()
+    expect(kinds(container)).toHaveLength(0)
+    fireEvent.click(editor.getByRole('button', { name: 'Anular' }))
+    expect(kinds(container)).toHaveLength(1)
+    fireEvent.click(editor.getByRole('button', { name: 'Anular' }))
+    await waitFor(() => expect(vi.mocked(api.setProfileCustom).mock.calls.at(-1)?.[0]).toMatchObject({ shape: 'circulo', layout: 'blocos' }))
+    fireEvent.click(editor.getByRole('button', { name: 'Refazer' }))
+    fireEvent.click(editor.getByRole('button', { name: 'Refazer' }))
+    expect(kinds(container)).toHaveLength(0)
+    expect(editor.queryByRole('button', { name: 'Refazer' })).toBeNull()
+  })
+
+  it('escolher uma cor no seletor de um bloco anula-se de uma vez', async () => {
+    installFakeApi({ getProfile: async () => ({ ...profile, custom: { ...profile.custom, layout: 'blocos', blocks: blocks([{ kind: 'horas' }]) } }) })
+    render(<Profile />)
+    const editor = within(await openMenu('Disposição'))
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Horas jogadas, Número/ }), { key: 'Enter' })
+    fireEvent.click(editor.getByRole('button', { name: 'Estilo' }))
+    for (const value of ['#112233', '#223344', '#334455']) { fireEvent.input(editor.getByLabelText('Outra cor para o bloco'), { target: { value } }); await tick() }
+    fireEvent.click(editor.getByRole('button', { name: 'Anular' }))
+    expect((editor.getByRole('button', { name: 'Anular' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('Ctrl+Z num campo de texto é do campo, não do perfil', async () => {
+    installFakeApi({ getProfile: async () => ({ ...profile, custom: { ...profile.custom, shape: 'circulo' } }) })
+    render(<Profile />)
+    const editor = within(await openMenu('Foto', 'Forma da foto'))
+    fireEvent.click(editor.getByRole('radio', { name: 'Hexágono' }))
+    await openMenu('Nome e título')
+    const undo = editor.getByRole('button', { name: 'Anular' }) as HTMLButtonElement
+    fireEvent.keyDown(editor.getByRole('textbox', { name: 'Nome a mostrar' }), { key: 'z', ctrlKey: true })
+    expect(undo.disabled).toBe(false)
+    fireEvent.keyDown(undo, { key: 'z', ctrlKey: true })
+    expect(undo.disabled).toBe(true)
   })
 
   it('todas as formas se desenham sem dados e dizem que não há nada, sem zeros', () => {

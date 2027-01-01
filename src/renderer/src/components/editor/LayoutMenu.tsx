@@ -12,10 +12,11 @@ import { GENERAL_ONLY, useData } from '../../data'
 import { rad } from '../../glass'
 import { PLATFORM_SHORT, useTheme } from '../../theme'
 import { Sample, Toggle } from '../ProfileArtEditor'
-import { Block, Choices, selected } from '../ProfileEditor'
+import { Choices, selected } from '../ProfileEditor'
 import { Soundtrack, TopFiveList } from '../ProfileExtras'
 import { NAME_STYLE } from '../ProfileHead'
 import { Pills, Showcase } from '../ProfileSections'
+import { Block, InnerScreen, Part } from './Block'
 
 export interface LayoutMenuProps {
   custom: ProfileCustom
@@ -38,7 +39,7 @@ export function LayoutMenu(p: LayoutMenuProps): JSX.Element {
   if (adding) return <AddPanel edit={edit} onBack={() => setAdding(false)} />
   return (
     <>
-      <Block title="Disposição" hint="Podes ir e voltar: cada maneira guarda as suas escolhas.">
+      <Block id="montagem" hint="Podes ir e voltar: cada maneira guarda as suas escolhas.">
         <Choices label="Disposição do perfil" value={custom.layout} options={PROFILE_LAYOUTS} onPick={edit.setLayout} />
       </Block>
       {custom.layout === 'agora' ? p.sections : <GridMenu edit={edit} onAdd={() => setAdding(true)} />}
@@ -46,10 +47,10 @@ export function LayoutMenu(p: LayoutMenuProps): JSX.Element {
   )
 }
 
-function Button({ children, strong, warn, onClick, disabled, label }: { children: ReactNode; strong?: boolean; warn?: boolean; onClick: () => void; disabled?: boolean; label?: string }): JSX.Element {
+function Button({ children, strong, warn, onClick, disabled }: { children: ReactNode; strong?: boolean; warn?: boolean; onClick: () => void; disabled?: boolean }): JSX.Element {
   const t = useTheme()
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
+    <button type="button" onClick={onClick} disabled={disabled}
       style={{ minHeight: 36, padding: '0 14px', borderRadius: rad(12), border: strong ? 0 : `1px solid ${t.sep}`, background: strong ? t.accentBtn : 'transparent', color: strong ? t.onAccent : warn ? t.warn : t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1 }}>
       {children}
     </button>
@@ -74,11 +75,9 @@ function GridMenu({ edit, onAdd }: { edit: BlockEditing; onAdd: () => void }): J
   const full = edit.blocks.length >= MAX_BLOCKS
   return (
     <>
-      <Block title="Blocos" hint="Toca num bloco do perfil para o mudares. Arrasta-o para outro sítio, ou puxa o canto para o esticar.">
+      <Part title="Blocos" hint="Toca num bloco do perfil para o mudares. Arrasta-o para outro sítio, ou puxa o canto para o esticar.">
         <div style={row}>
           <Button strong onClick={onAdd} disabled={full}>Juntar um bloco</Button>
-          <Button onClick={() => edit.undo?.()} disabled={!edit.undo}>Desfazer</Button>
-          <Button onClick={() => edit.redo?.()} disabled={!edit.redo}>Refazer</Button>
         </div>
         <span style={{ fontSize: 12, color: t.sub }}>{full ? `Chegaste aos ${MAX_BLOCKS} blocos. Tira um para juntares outro.` : `${edit.blocks.length} de ${MAX_BLOCKS} blocos.`}</span>
         {edit.blocks.length > 0 && (
@@ -88,8 +87,8 @@ function GridMenu({ edit, onAdd }: { edit: BlockEditing; onAdd: () => void }): J
             ))}
           </ul>
         )}
-      </Block>
-      <Block title="Começar de um modelo" hint="Troca os blocos que tens agora. Podes desfazer.">
+      </Part>
+      <Part title="Começar de um modelo" hint="Troca os blocos que tens agora. Podes anular.">
         <div style={cells(3)}>
           {BLOCK_TEMPLATES.map((m) => (
             <button key={m.key} type="button" aria-label={`Modelo ${m.name}`} onClick={() => edit.change(m.blocks)}
@@ -99,52 +98,42 @@ function GridMenu({ edit, onAdd }: { edit: BlockEditing; onAdd: () => void }): J
             </button>
           ))}
         </div>
-      </Block>
+      </Part>
     </>
   )
-}
-
-/** Título com "Voltar", igual para juntar e para mudar um bloco. */
-function Head({ title, onBack }: { title: string; onBack: () => void }): JSX.Element {
-  return <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Button onClick={onBack} label="Voltar à disposição">Voltar</Button><h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h3></div>
 }
 
 function AddPanel({ edit, onBack }: { edit: BlockEditing; onBack: () => void }): JSX.Element {
   return (
-    <>
-      <Head title="Juntar um bloco" onBack={onBack} />
-      <Block title="O que queres mostrar?">
+    <InnerScreen name="Juntar um bloco" onBack={onBack}>
+      <Part title="O que queres mostrar?">
         <Choices label="Blocos" value={'' as string} onPick={(k) => edit.add(k as ProfileBlock['kind'])}
           options={BLOCK_KINDS.map((key) => ({ key, name: BLOCKS[key].name, how: BLOCKS[key].forms.map((f, i) => (i ? f.name.toLowerCase() : f.name)).join(', ') }))} />
-      </Block>
-    </>
+      </Part>
+    </InnerScreen>
   )
 }
 
-type Part = 'conteudo' | 'tamanho' | 'estilo'
+type Tab = 'conteudo' | 'tamanho' | 'estilo'
 /** fica no separador em que se estava ao passar de um bloco para outro */
-let lastPart: Part = 'conteudo'
+let lastTab: Tab = 'conteudo'
 
 function BlockPanel(p: LayoutMenuProps & { b: ProfileBlock }): JSX.Element {
   const { b, blocks: edit } = p
-  const [part, setPart] = useState<Part>(lastPart)
+  const [part, setPart] = useState<Tab>(lastTab)
   const top = useRef<HTMLDivElement>(null)
-  useEffect(() => { lastPart = part; top.current?.scrollIntoView?.({ block: 'end' }) }, [part])
+  useEffect(() => { lastTab = part; top.current?.scrollIntoView?.({ block: 'end' }) }, [part])
   return (
-    <>
-      <div ref={top} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <Head title={BLOCKS[b.kind].name} onBack={() => edit.select(null)} />
-        <div style={{ alignSelf: 'flex-start' }}>
-          <Pills label="O que mudar no bloco" value={part} onChange={setPart} options={[{ value: 'conteudo', label: 'Conteúdo' }, { value: 'tamanho', label: 'Tamanho' }, { value: 'estilo', label: 'Estilo' }]} />
-        </div>
+    <InnerScreen name={BLOCKS[b.kind].name} onBack={() => edit.select(null)}>
+      <div ref={top} style={{ alignSelf: 'flex-start' }}>
+        <Pills label="O que mudar no bloco" value={part} onChange={setPart} options={[{ value: 'conteudo', label: 'Conteúdo' }, { value: 'tamanho', label: 'Tamanho' }, { value: 'estilo', label: 'Estilo' }]} />
       </div>
       {part === 'conteudo' ? <Content {...p} /> : part === 'tamanho' ? <Size {...p} /> : <Style {...p} />}
       <div style={row}>
-        <Button onClick={() => edit.undo?.()} disabled={!edit.undo}>Desfazer</Button>
         <Button onClick={() => edit.copy(b.id)} disabled={edit.blocks.length >= MAX_BLOCKS}>Duplicar</Button>
         <Button warn onClick={() => edit.remove(b.id)}>Tirar do perfil</Button>
       </div>
-    </>
+    </InnerScreen>
   )
 }
 
@@ -155,12 +144,12 @@ function Content({ b, blocks: edit, custom, onCustom, page }: LayoutMenuProps & 
   const set = (q: Partial<ProfileBlock>): void => edit.patch(b.id, q)
   return (
     <>
-      {info.forms.length > 1 && <Block title="Como se mostra"><Choices label="Como se mostra" value={b.form} options={info.forms} onPick={(form) => set({ form })} /></Block>}
+      {info.forms.length > 1 && <Part title="Como se mostra"><Choices label="Como se mostra" value={b.form} options={info.forms} onPick={(form) => set({ form })} /></Part>}
       {(info.game || info.source) && <Games b={b} set={set} favorite={page?.favorite?.name ?? null} />}
       {info.period && b.form !== 'calendario' && (
-        <Block title="Período" hint="As lojas dão as horas sem datas: um período só conta o que jogaste com o Ourox a medir.">
+        <Part title="Período" hint="As lojas dão as horas sem datas: um período só conta o que jogaste com o Ourox a medir.">
           <Choices label="Período" value={b.period} options={BLOCK_PERIODS} onPick={(period) => set({ period })} />
-        </Block>
+        </Part>
       )}
       {b.kind === 'som' && <Soundtrack song={custom.song} onChange={(song) => onCustom({ ...custom, song })} />}
       {b.kind === 'cinco' && <TopFiveList value={custom.topFive} onChange={(topFive) => onCustom({ ...custom, topFive })} />}
@@ -180,19 +169,19 @@ function Games({ b, set, favorite }: { b: ProfileBlock; set: (q: Partial<Profile
   const option = (id: number, value: string): JSX.Element | null => (id > 0 && data && !games.some((g) => g.id === id) ? <option value={value}>Jogo que já não está na biblioteca</option> : null)
   if (info.game) {
     return (
-      <Block title="Jogo">
+      <Part title="Jogo">
         <select aria-label="Jogo do bloco" value={String(b.game)} onChange={(e) => set({ game: Number(e.target.value) })} style={box}>
           <option value="0">{favorite ? `O favorito (${favorite})` : 'O favorito'}</option>
           {option(b.game, String(b.game))}
           {games.map((g) => <option key={g.id} value={String(g.id)}>{g.name}</option>)}
         </select>
-      </Block>
+      </Part>
     )
   }
   const mine = sourceStore(b.source)
   const stores = [...new Set<Platform>([...games.flatMap((g) => g.platforms), ...(mine ? [mine] : [])])].sort((x, y) => PLATFORM_SHORT[x].localeCompare(PLATFORM_SHORT[y]))
   return (
-    <Block title="De onde">
+    <Part title="De onde">
       <select aria-label="De onde vêm os dados" value={b.source} onChange={(e) => set({ source: e.target.value as BlockSource })} style={box}>
         <option value="tudo">Tudo</option>
         <optgroup label="Só uma loja">{stores.map((s) => <option key={s} value={`l:${s}`}>{PLATFORM_SHORT[s]}</option>)}</optgroup>
@@ -203,7 +192,7 @@ function Games({ b, set, favorite }: { b: ProfileBlock; set: (q: Partial<Profile
           </optgroup>
         )}
       </select>
-    </Block>
+    </Part>
   )
 }
 
@@ -218,7 +207,7 @@ function Size({ b, blocks: edit }: LayoutMenuProps & { b: ProfileBlock }): JSX.E
   const go = (dx: number, dy: number): void => edit.change(move(edit.blocks, b.id, [dx, dy], document.querySelector('.bk-grid[data-narrow]') !== null))
   return (
     <>
-      <Block title="Tamanho" hint="Ou puxa o canto do bloco para outro tamanho qualquer.">
+      <Part title="Tamanho" hint="Ou puxa o canto do bloco para outro tamanho qualquer.">
         <div role="radiogroup" aria-label="Tamanho do bloco" style={cells(3)}>
           {SIZES.map(([name, w, h]) => {
             const on = b.w === w && b.h === h
@@ -232,10 +221,10 @@ function Size({ b, blocks: edit }: LayoutMenuProps & { b: ProfileBlock }): JSX.E
             )
           })}
         </div>
-      </Block>
-      <Block title="Mudar de sítio">
+      </Part>
+      <Part title="Mudar de sítio">
         <div style={cells(2)}>{STEPS.map(([name, dx, dy]) => <Button key={name} onClick={() => go(dx, dy)}>{name}</Button>)}</div>
-      </Block>
+      </Part>
     </>
   )
 }
@@ -249,7 +238,7 @@ function Style({ b, blocks: edit, gameArt }: LayoutMenuProps & { b: ProfileBlock
   const dot = (on: boolean): CSSProperties => ({ position: 'relative', width: 34, height: 34, padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', boxShadow: on ? `0 0 0 2px ${t.bg}, 0 0 0 4px ${t.ring}` : `inset 0 0 0 1px ${t.edge}` })
   return (
     <>
-      <Block title="Cor">
+      <Part title="Cor">
         <div role="radiogroup" aria-label="Cor do bloco" style={{ ...row, gap: 10 }}>
           <button type="button" role="radio" aria-checked={b.color === ''} onClick={() => set({ color: '' })} style={{ ...dot(b.color === ''), width: 'auto', padding: '0 12px', borderRadius: rad(999), background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 12, fontWeight: 700 }}>A do perfil</button>
           {ACCENT_SWATCHES.map((s) => (
@@ -260,8 +249,8 @@ function Style({ b, blocks: edit, gameArt }: LayoutMenuProps & { b: ProfileBlock
             <input type="color" aria-label="Outra cor para o bloco" value={hex ? b.color.toLowerCase() : '#8ca9ff'} onChange={(e) => set({ color: e.target.value.toUpperCase() })} style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }} />
           </label>
         </div>
-      </Block>
-      <Block title="Material">
+      </Part>
+      <Part title="Material">
         <div role="radiogroup" aria-label="Material do bloco" style={cells(3)}>
           {blockMaterials().map((m) => {
             const look = blockTheme(t, { material: m.key, color: b.color })
@@ -273,9 +262,9 @@ function Style({ b, blocks: edit, gameArt }: LayoutMenuProps & { b: ProfileBlock
             )
           })}
         </div>
-      </Block>
-      <Block title="Letra"><Choices label="Letra do bloco" value={b.font} options={NAME_FONTS.map((f) => ({ ...f, style: NAME_STYLE[f.key] }))} onPick={(font) => set({ font })} /></Block>
-      <Block title="Moldura"><Choices label="Moldura do bloco" value={b.frame} options={BLOCK_FRAMES} onPick={(frame) => set({ frame })} /></Block>
+      </Part>
+      <Part title="Letra"><Choices label="Letra do bloco" value={b.font} options={NAME_FONTS.map((f) => ({ ...f, style: NAME_STYLE[f.key] }))} onPick={(font) => set({ font })} /></Part>
+      <Part title="Moldura"><Choices label="Moldura do bloco" value={b.frame} options={BLOCK_FRAMES} onPick={(frame) => set({ frame })} /></Part>
       <div style={row}>
         <Button onClick={() => edit.change(edit.blocks.map((x) => ({ ...x, material: b.material, color: b.color, font: b.font, frame: b.frame })))}>Usar este estilo em todos</Button>
       </div>

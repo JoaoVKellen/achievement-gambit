@@ -3,10 +3,7 @@ import { addBlock, blocksFromSections, copyBlock, factKey, place, removeBlock, t
 import type { ProfileCustom } from '../../../shared/profileCustom'
 import { GENERAL_ONLY, useData } from '../data'
 
-/** quantos passos se podem desfazer */
-const STEPS = 60
-
-/** A montagem da grelha: o bloco escolhido, as mudanças e desfazer. */
+/** A montagem da grelha: o bloco escolhido e as mudanças. Anulam-se no painel, com as do resto do perfil. */
 export interface BlockEditing {
   blocks: ProfileBlock[]
   selected: number | null
@@ -19,51 +16,37 @@ export interface BlockEditing {
   add(kind: BlockKind): void
   copy(id: number): void
   remove(id: number): void
-  undo: (() => void) | null
-  redo: (() => void) | null
+}
+
+const equal = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+/** O bloco a que se está a escolher a cor: o seletor manda muitas mudanças seguidas, que valem por uma. */
+export function coloring(a: readonly ProfileBlock[] | null, b: readonly ProfileBlock[] | null): number | null {
+  if (!a || !b || a.length !== b.length) return null
+  const moved = b.filter((x, i) => !equal(x, a[i]))
+  if (moved.length !== 1 || !moved[0].color.startsWith('#')) return null
+  const was = a.find((x) => x.id === moved[0].id)
+  return was && equal({ ...was, color: moved[0].color }, moved[0]) ? moved[0].id : null
 }
 
 export function useBlockEditing(custom: ProfileCustom | null, save: (c: ProfileCustom) => void, on: boolean): BlockEditing | null {
-  const [selected, setSelected] = useState<number | null>(null)
+  const [chosen, setSelected] = useState<number | null>(null)
   const [reveal, setReveal] = useState(0)
-  const [steps, setSteps] = useState<{ past: ProfileBlock[][]; next: ProfileBlock[][] }>({ past: [], next: [] })
   const active = on && custom?.layout === 'blocos'
-  useEffect(() => { if (!active) { setSelected(null); setSteps({ past: [], next: [] }) } }, [active])
+  useEffect(() => { if (!active) setSelected(null) }, [active])
   const blocks = custom?.blocks ?? []
-  const put = (l: ProfileBlock[]): void => { if (custom) save({ ...custom, blocks: l }) }
-  // escolher uma cor no seletor manda muitas mudanças seguidas: contam como um só passo
-  const last = useRef({ what: '', at: 0 })
-  const change = (next: ProfileBlock[], what = ''): void => {
-    if (JSON.stringify(next) === JSON.stringify(blocks)) return
-    const now = Date.now()
-    const same = what !== '' && last.current.what === what && now - last.current.at < 1000
-    last.current = { what, at: now }
-    if (!same) setSteps((s) => ({ past: [...s.past, blocks].slice(-STEPS), next: [] }))
-    put(next)
-  }
-  const go = (from: 'past' | 'next', to: 'past' | 'next') => (): void => {
-    const l = steps[from].at(-1)
-    if (!l) return
-    setSteps((s) => ({ ...s, [from]: s[from].slice(0, -1), [to]: [...s[to], blocks] }) as typeof s)
-    if (!l.some((b) => b.id === selected)) setSelected(null)
-    put(l)
-  }
+  // anular pode levar o bloco escolhido
+  const selected = blocks.some((b) => b.id === chosen) ? chosen : null
+  const change = (next: ProfileBlock[]): void => { if (custom && !equal(next, blocks)) save({ ...custom, blocks: next }) }
   const show = (id: number): void => { setSelected(id); setReveal((n) => n + 1) }
-  const undo = steps.past.length > 0 ? go('past', 'next') : null
-  const redo = steps.next.length > 0 ? go('next', 'past') : null
 
-  const keys = useRef({ undo, redo, selected })
-  keys.current = { undo, redo, selected }
+  const now = useRef(selected)
+  now.current = selected
   useEffect(() => {
     if (!active) return
     const onKey = (e: KeyboardEvent): void => {
-      const typing = e.target instanceof HTMLElement && e.target.matches('input, textarea, select')
-      const k = e.key.toLowerCase()
-      if (e.key === 'Escape' && keys.current.selected !== null) { setSelected(null); e.preventDefault() }
-      else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) {
-        e.preventDefault()
-        ;(k === 'y' || e.shiftKey ? keys.current.redo : keys.current.undo)?.()
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented || now.current === null) return
+      setSelected(null)
+      e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -71,12 +54,12 @@ export function useBlockEditing(custom: ProfileCustom | null, save: (c: ProfileC
 
   if (!on || !custom) return null
   return {
-    blocks, selected, reveal, undo, redo, change: (l) => change(l),
+    blocks, selected, reveal, change,
     select: setSelected,
     // da primeira vez começa com o perfil que já tinha; depois cada maneira guarda a sua
     setLayout: (layout) => save({ ...custom, layout, blocks: custom.blocks ?? (layout === 'blocos' ? blocksFromSections(custom.order, custom.hidden) : null) }),
     // outra forma pode precisar de mais espaço
-    patch: (id, p) => { const l = blocks.map((b) => (b.id === id ? { ...b, ...p } : b)); change(p.form ? place(l, id, {}) : l, p.color?.startsWith('#') ? `cor ${id}` : '') },
+    patch: (id, p) => { const l = blocks.map((b) => (b.id === id ? { ...b, ...p } : b)); change(p.form ? place(l, id, {}) : l) },
     add: (kind) => { const r = addBlock(blocks, kind); change(r.blocks); show(r.id) },
     copy: (id) => { const r = copyBlock(blocks, id); change(r.blocks); show(r.id) },
     remove: (id) => { if (selected === id) setSelected(null); change(removeBlock(blocks, id)) }
