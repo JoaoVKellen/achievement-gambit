@@ -21,10 +21,10 @@ export interface GameFrontDeps {
  * Só responde "não" depois de ter visto o jogo à frente uma vez: há jogos cuja janela é de um processo
  * que a app não reconhece, e nesses os fixos continuam sempre à vista, como antes.
  */
-export function createGameFront(deps: GameFrontDeps): () => boolean {
+export function createGameFront(deps: GameFrontDeps): (() => boolean) & { sure(): boolean } {
   let seen = false
   let front = true
-  return () => {
+  const read = (): boolean => {
     const games = deps.gamePids()
     if (games.length === 0) { seen = false; return (front = true) }
     const pid = deps.foregroundPid()
@@ -35,6 +35,8 @@ export function createGameFront(deps: GameFrontDeps): () => boolean {
     if (seen) front = false
     return front
   }
+  /** já se viu mesmo a janela do jogo; sem isso, "está à frente" é só um palpite */
+  return Object.assign(read, { sure: () => seen })
 }
 
 /** Lê do Windows o processo da janela da frente (custa microssegundos). Null fora do Windows ou se falhar. */
