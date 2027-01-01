@@ -5,7 +5,13 @@ import type { PetId } from './settings'
  * na cabeça, quadro a quadro. A chave de cada peça ("roupa:<peça>") é a que os desbloqueios usam.
  */
 export const OUTFITS = {
-  'kitsu-samurai': { pet: 'kitsu', name: 'Samurai' }
+  'kitsu-samurai': { pet: 'kitsu', name: 'Samurai' },
+  'ouro-feiticeiro': { pet: 'ouro', name: 'Feiticeiro' },
+  'fenix-astronauta': { pet: 'fenix', name: 'Astronauta' },
+  'gelatina-pirata': { pet: 'gelatina', name: 'Pirata' },
+  'sombra-cavaleiro': { pet: 'sombra', name: 'Cavaleiro negro' },
+  'geada-viking': { pet: 'geada', name: 'Viking' },
+  'grifo-detetive': { pet: 'grifo', name: 'Detetive' }
 } as const satisfies Record<string, { pet: PetId; name: string }>
 export type OutfitId = keyof typeof OUTFITS
 

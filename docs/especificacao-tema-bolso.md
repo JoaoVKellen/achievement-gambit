@@ -11,7 +11,7 @@ Menu em cruz, como nas consolas portáteis de 2005. Escolhe-se em Definições �
 
 ## Regras
 
-- Tudo é desenhado numa folha de 480×272 que cresce até encher o ecrã. Num ecrã mais alto ou mais largo a folha ganha espaço, sem barras pretas.
+- Tudo é desenhado numa folha de 480×272. Na Steam Deck, ou com a letra Grande, cresce até encher o ecrã. Num monitor cresce 55% disso (`FAR`), porque cheia punha ícones enormes; o menu fica no mesmo lugar do ecrã e a folha ganha espaço à volta, sem barras pretas.
 - O cursor fica parado: a categoria escolhida em x 110, y 70, e a entrada escolhida em y 136. As entradas andam de 65 em 65; os jogos, de 44 em 44.
 - Os ícones, os sons e as cores são nossos. Nenhum logótipo, som, imagem ou nome de uma consola entra no código nem nos textos.
 - Só se desenham as entradas à volta da escolhida, para uma biblioteca com milhares de jogos.

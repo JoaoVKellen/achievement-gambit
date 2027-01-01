@@ -18,7 +18,8 @@ export const PALCO_CSS = `
 .pc svg{display:block}
 .pc-janela button:focus-visible{outline:3px solid var(--f);outline-offset:3px}
 .pc-bp button:focus{outline:0}
-.pc-bp{position:absolute;left:0;top:0;height:800px}
+.pc-bp{position:absolute;left:0;top:0;height:800px;pointer-events:none}
+.pc-bp>*{pointer-events:auto}
 .pc-home{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:66px}
 .pc-bp.pc-prisma .pc-home{padding-bottom:128px}
 .pc-janela{position:relative;box-sizing:border-box;min-width:0;overflow:hidden}
@@ -141,7 +142,7 @@ export const PALCO_CSS = `
 .pc-conq strong{font-weight:600}
 .pc-conq small{font-size:${L(14)};opacity:.84}
 .pc-conq b{font-size:${L(14)};font-weight:600;white-space:nowrap}
-.pc-leg{position:absolute;right:34px;bottom:20px;z-index:4;display:flex;gap:18px;font-size:${L(16)};font-weight:600;text-shadow:0 1px 4px #000a}
+.pc-leg{pointer-events:none;position:absolute;right:34px;bottom:20px;z-index:4;display:flex;gap:18px;font-size:${L(16)};font-weight:600;text-shadow:0 1px 4px #000a}
 .pc-leg span{display:flex;gap:7px;align-items:center}
 .pc-leg kbd{min-width:24px;height:24px;box-sizing:border-box;padding:0 7px;border-radius:7px;border:1.5px solid #fff;display:grid;place-items:center;font:inherit;font-size:${L(13)};text-shadow:none}
 

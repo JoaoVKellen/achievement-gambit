@@ -53,6 +53,28 @@ describe.each(PALCOS)('Big Picture, tema %s', (theme) => {
     await ready()
   })
 
+  // a barra de cima e a legenda vivem cada uma num palco do tamanho do ecrã, por cima dos cartões:
+  // um clique a sério ficava nelas (fireEvent não dá por isso, porque vai direto ao botão)
+  it('os palcos por cima deixam passar o rato, e os botões todos recebem-no', async () => {
+    const { press } = setup()
+    await ready()
+    const takes = (el: Element): boolean => getComputedStyle(el).pointerEvents !== 'none'
+    const check = (where: string): void => {
+      const stages = [...document.querySelectorAll('.pc-bp')]
+      expect(stages.length, where).toBeGreaterThan(1)
+      expect(stages.filter(takes).map((s) => s.firstElementChild?.className), where).toEqual([])
+      const buttons = screen.getAllByRole('button')
+      expect(buttons.filter((b) => !takes(b)).map((b) => b.getAttribute('aria-label') ?? b.textContent), where).toEqual([])
+    }
+    check('Início')
+    press('confirm')
+    await screen.findByRole('region', { name: 'Hades' })
+    check('página do jogo')
+    press('back', 'search')
+    await screen.findByRole('group', { name: 'Teclado' })
+    check('Biblioteca')
+  })
+
   it('L1 e R1 passam entre Todos, Instalados e Por instalar na Biblioteca', async () => {
     const { press } = setup()
     await ready()
@@ -156,8 +178,8 @@ describe.each(PALCOS)('Janela normal, tema %s', (k: PalcoKey) => {
 })
 
 describe('Aparência: usar o tema também no Big Picture', () => {
-  const open = async (bp: 'ourox' | 'cinema' = 'ourox'): Promise<ReturnType<typeof installFakeApi>> => {
-    const api = installFakeApi({ ...base, getSettings: async () => ({ ...settings, appearance: { ...applyTheme(DEFAULT_APPEARANCE, 'cinema'), custom: { ...applyTheme(DEFAULT_APPEARANCE, 'cinema').custom!, opts: ['ouro'] } }, bigPicture: { ...settings.bigPicture, theme: bp } }) })
+  const open = async (bp: 'ourox' | 'cinema' = 'ourox', look: PalcoKey = 'cinema'): Promise<ReturnType<typeof installFakeApi>> => {
+    const api = installFakeApi({ ...base, getSettings: async () => ({ ...settings, appearance: { ...applyTheme(DEFAULT_APPEARANCE, look), custom: { ...applyTheme(DEFAULT_APPEARANCE, look).custom!, opts: ['ouro'] } }, bigPicture: { ...settings.bigPicture, theme: bp } }) })
     render(<App />)
     await screen.findByRole('region', { name: 'Últimos jogos' })
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Navegação principal' })).getByRole('button', { name: 'Definições' }))
@@ -182,6 +204,12 @@ describe('Aparência: usar o tema também no Big Picture', () => {
     expect(screen.queryByRole('button', { name: 'Usar também no Big Picture' })).toBeNull()
     expect(api.setBigPictureSettings).not.toHaveBeenCalled()
     expect(localStorage.length).toBeGreaterThan(0)
+  })
+
+  it('não pergunta com o Cristal, que saiu do Big Picture', async () => {
+    await open('ourox', 'prisma')
+    await act(async () => undefined)
+    expect(screen.queryByRole('button', { name: 'Usar também no Big Picture' })).toBeNull()
   })
 
   it('não pergunta quando o Big Picture já tem esse tema', async () => {

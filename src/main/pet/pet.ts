@@ -3,6 +3,7 @@ import { join } from 'path'
 import { PetBrain, type PetOptions, type PetWorld, type Platform, type Rect } from '../../shared/pet/brain'
 import { PET_EVENT_CHANNEL, type PetEvent } from '../../shared/pet/events'
 import { MISCHIEF_TEXT, PACE_SECONDS, PETS, PET_IDS, petAsks, petMay, type PetApp, type PetId, type PetPointer, type PetSettings } from '../../shared/pet/settings'
+import { Grip, type GripEvent } from './grip'
 import { coversScreen, ledges, mayTouch, visibleEnough, type DesktopWindow, type Screen } from './rules'
 import { loadWin32, type Win32 } from './win32'
 
@@ -64,9 +65,10 @@ export function createPet(opts: {
   let last = 0, scanned = 0
   let world: PetWorld = { area: { left: 0, top: 0, right: 1, bottom: 1 }, platforms: [], targets: [], game: false }
   let widgetRects: Rect[] = []
-  let busy = false, over = false, press: { x: number; y: number } | null = null, held = false, grabbed = false
-  /** o rato no corpo (visto aqui, sem esperar pelo desenho) e num ponto pintado do desenho; o botão já se viu em baixo */
-  let body = false, paint = false, down = false
+  let busy = false, over = false, raised = 0
+  const grip = new Grip()
+  /** o rato no corpo (visto aqui, sem esperar pelo desenho) e num ponto pintado do desenho */
+  let body = false, paint = false
   const state: PetState = { game: false, front: true, overlayOpen: false }
   const used = new Map<string, number>()
   let foreground = 0
@@ -331,14 +333,9 @@ export function createPet(opts: {
       } else if (p) world.platforms = world.platforms.filter((x) => x !== p)
     }
     brain.setWorld(world)
-    if (held) {
-      // com uma janela de administrador à frente o Windows não diz como está o botão: aí larga-se pelo aviso da janela
-      const pressed = !!w32?.mouseDown()
-      if (pressed) down = true
-      if (down && !pressed) release()
-      else if (press && !grabbed && Math.hypot(cur.x - press.x, cur.y - press.y) > 4) { grabbed = true; brain.pointer(cur.x, cur.y, false); brain.grab() }
-    }
-    brain.pointer(cur.x, cur.y, over && !held)
+    if (w32) feel(grip.look(cur, w32.mainDown(), w32.mouseDown(), now), cur)
+    else if (grip.held) feel(grip.look(cur, false, false, now), cur)
+    brain.pointer(cur.x, cur.y, over && !grip.held)
     // passos curtos: um atraso não faz o pet atravessar o chão
     for (let left = dt; left > 1e-4; left -= 0.04) brain.step(Math.min(left, 0.04))
     if (!brain.busy && moving) moving = null
@@ -353,7 +350,8 @@ export function createPet(opts: {
     const mine = !world.game || !!world.touch
     body = inside && mine && brain.touches(cur.x, cur.y)
     if (!inside || !mine) paint = false
-    if (!held) setOver(body || paint)
+    if (!grip.held) setOver(body || paint)
+    grip.aim(over && mine && mouseIsOurs(now) ? { x: cur.x, y: cur.y } : null, now)
     send(win, { k: 'quadro', frame: f, wear: s.wear[s.pet], ox, oy, cursor: inside && mine ? { x: cur.x - ox, y: cur.y - oy } : null })
     nap(now + (inside ? 1 / 60 : brain.wait) * 1000, inside, { x: ox, y: oy, width: b.w, height: b.h })
   }
@@ -381,19 +379,26 @@ export function createPet(opts: {
     if (fx && !fx.isDestroyed()) fx.destroy()
     win = fx = null
     brain = null
-    over = held = grabbed = body = paint = down = false
+    over = body = paint = false
+    grip.reset()
   }
   function setOver(on: boolean): void {
     if (on === over) return
     over = on
     if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on)
   }
-  function release(): void {
-    if (!held) return
-    held = false
-    if (grabbed) brain?.release()
-    else brain?.poke()
-    grabbed = false
+  /** o rato está em cima do pet: é a janela dele que apanha o clique, ou está outra por cima? */
+  function mouseIsOurs(now: number): boolean {
+    if (!w32 || !win || w32.underMouse() === handle(win)) return true
+    // um clique no overlay põe-no à frente do pet, que continua a ver-se através dele
+    if (state.overlayOpen && !grip.held && now - raised > 200) { raised = now; win.moveTop() }
+    return false
+  }
+  function feel(e: GripEvent | null, cur: { x: number; y: number }): void {
+    if (!brain || !e) return
+    if (e === 'arrasta') { brain.pointer(cur.x, cur.y, false); brain.grab() }
+    else if (e === 'largou') brain.release()
+    else brain.poke()
   }
 
   function menu(): void {
@@ -439,13 +444,10 @@ export function createPet(opts: {
     pointer(kind) {
       if (kind === 'gelo') return thaw(false)
       if (kind === 'menu') return menu()
-      if (kind === 'largar') return release()
-      if (!over) return
-      held = true
-      grabbed = down = false
-      press = screen.getCursorScreenPoint()
+      if (kind === 'largar') return feel(grip.released(!!w32?.mouseDown()), screen.getCursorScreenPoint())
+      grip.pressed(Date.now())
     },
-    over(on) { paint = on; if (!held) setOver(body || paint) },
+    over(on) { paint = on; if (!grip.held) setOver(body || paint) },
     apps() {
       const seen = new Map<string, string>()
       for (const w of windows()) if (w.exe && w.pid !== process.pid && !seen.has(w.exe)) seen.set(w.exe, w.title)

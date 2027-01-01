@@ -29,6 +29,12 @@ export const ITEMS: Record<ItemKey, Opens> = {
   'pet:geada': { by: 'etiqueta', tag: 'olho-de-lince' },
   'pet:grifo': { by: 'codigo' },
   'roupa:kitsu-samurai': { by: 'etiqueta', tag: 'semana-cheia' },
+  'roupa:ouro-feiticeiro': { by: 'etiqueta', tag: 'realeza' },
+  'roupa:fenix-astronauta': { by: 'etiqueta', tag: 'cem-horas' },
+  'roupa:gelatina-pirata': { by: 'etiqueta', tag: 'viajante' },
+  'roupa:sombra-cavaleiro': { by: 'etiqueta', tag: 'coruja' },
+  'roupa:geada-viking': { by: 'etiqueta', tag: 'um-em-cem' },
+  'roupa:grifo-detetive': { by: 'etiqueta', tag: 'semana-limpa' },
   'roupa:coroa': { by: 'etiqueta', tag: 'primeira-coroa' },
   'roupa:oculos': { by: 'livre' }
 }

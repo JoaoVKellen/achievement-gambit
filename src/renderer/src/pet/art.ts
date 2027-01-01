@@ -23,7 +23,13 @@ const SHEETS: Record<PetId, () => Promise<{ default: string }>> = {
   grifo: () => import('../assets/pets/grifo.webp?inline')
 }
 const OUTFIT_SHEETS: Record<OutfitId, () => Promise<{ default: string }>> = {
-  'kitsu-samurai': () => import('../assets/pets/roupas/kitsu-samurai.webp?inline')
+  'kitsu-samurai': () => import('../assets/pets/roupas/kitsu-samurai.webp?inline'),
+  'ouro-feiticeiro': () => import('../assets/pets/roupas/ouro-feiticeiro.webp?inline'),
+  'fenix-astronauta': () => import('../assets/pets/roupas/fenix-astronauta.webp?inline'),
+  'gelatina-pirata': () => import('../assets/pets/roupas/gelatina-pirata.webp?inline'),
+  'sombra-cavaleiro': () => import('../assets/pets/roupas/sombra-cavaleiro.webp?inline'),
+  'geada-viking': () => import('../assets/pets/roupas/geada-viking.webp?inline'),
+  'grifo-detetive': () => import('../assets/pets/roupas/grifo-detetive.webp?inline')
 }
 async function image(from: Promise<{ default: string }>): Promise<HTMLImageElement> {
   const img = new Image()

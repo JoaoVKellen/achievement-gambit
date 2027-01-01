@@ -100,7 +100,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'jogo', title: 'Só aparecem quando há novidades', words: 'overlay widgets fixos esconder', fold: WIDGETS },
   { tab: 'jogo', title: 'Encolher os fixos e abrir ao passar o rato', words: 'overlay widgets minimizar', fold: WIDGETS },
   { tab: 'jogo', title: 'Escolher o pet', words: 'pets kitsu ouro fénix gelatina sombra geada grifo boneco ecrã animal', when: onPets },
-  { tab: 'jogo', title: 'Vestir o pet', words: 'roupa roupas armadura samurai coroa óculos acessório vestir', when: onPets },
+  { tab: 'jogo', title: 'Vestir o pet', words: 'roupa roupas armadura samurai cavaleiro feiticeiro pirata viking astronauta detetive coroa óculos acessório vestir', when: onPets },
   { tab: 'jogo', title: 'Onde aparece o pet', words: 'pets sempre jogos overlay', when: (d) => !!d.pet?.pet },
   { tab: 'jogo', title: 'Tamanho do pet', words: 'pets grande pequeno', when: (d) => !!d.pet?.pet },
   { tab: 'jogo', title: 'Pet sossegado', words: 'pets dormir quieto canto', when: (d) => !!d.pet?.pet },
