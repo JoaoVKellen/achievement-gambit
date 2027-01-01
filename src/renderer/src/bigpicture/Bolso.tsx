@@ -422,6 +422,10 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
     return r?.step ? { value: r.value ?? '', step: r.step } : null
   }
 
+  /** está aberta uma janela por cima (editor, aparelhos, lojas): o Esc é dela */
+  const inside = useRef(false)
+  inside.current = !!shops.open || linking || editing
+
   const act = (a: PadEvent): void => {
     const v = st.current
     v.presses++
@@ -485,7 +489,7 @@ export function Bolso({ look, actionRef, padKind, padConnected, switchConfirm, d
       if (e.key === 'Escape') {
         if (e.repeat) return
         e.preventDefault()
-        const root0 = v.deep.length === 0 && !v.dialog && !v.panel && !v.gauge && !v.search
+        const root0 = !inside.current && v.deep.length === 0 && !v.dialog && !v.panel && !v.gauge && !v.search
         // na Deck o Esc pode vir de um botão da Steam: não pergunta se sai
         if (!root0) latest.current('back')
         else if (!deck) latest.current('menu')

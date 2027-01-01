@@ -143,6 +143,8 @@ export function processOwner(
 export class SessionWatcher {
   private watched = new Map<number, Watched>()
   private lastScan = Number.NEGATIVE_INFINITY
+  /** quantas vezes se leram os processos com sucesso */
+  private reads = 0
   /** segundos da última leitura dos processos com sessões abertas */
   private lastTickSec: number | null = null
   /** quando o sistema avisou que ia suspender (null = acordado) */
@@ -172,6 +174,14 @@ export class SessionWatcher {
     const w = this.watched.get(gameId)
     if (!w) return null
     return w.sessionId === null ? 'waiting' : 'running'
+  }
+
+  /** Vê já se o jogo está aberto ou a abrir; null se não deu para ler os processos. */
+  async isOpenNow(gameId: number): Promise<boolean | null> {
+    const before = this.reads
+    await this.tick({ scan: true })
+    if (this.status(gameId) !== null) return true
+    return this.reads === before ? null : false
   }
 
   /** Jogos com sessão aberta neste momento. */
@@ -221,6 +231,7 @@ export class SessionWatcher {
       } catch {
         return
       }
+      this.reads++
       const nowMs = this.deps.now()
       const nowSec = Math.floor(nowMs / 1000) // a BD guarda segundos
       // PC suspenso com o jogo aberto: as sessões abertas acabam na última leitura antes da pausa

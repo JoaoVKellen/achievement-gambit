@@ -44,9 +44,13 @@ const FORBIDDEN_DIRS = /[\\/](codex|cpy|rune|empress|ali213|3dm|skidrow|reloaded
 /** Emuladores da Steam e os seus ficheiros, em qualquer parte do caminho. */
 const FORBIDDEN_ANY = /goldberg|steamemu|steam_settings|gse saves|online-?fix|creamapi|cream_api|steam_emu|unsteam|steam_api(64)?\.ini$|valve\.ini$|(^|[\\/])ds\.ini$|(cpy|codex|rune|tenoke)\.ini$/i
 
+const USER_DIR = /^(?:[a-z]:[\\/]users|\/(?:var\/)?home)[\\/][^\\/]+/i
+
 /** Pastas e ficheiros de cracks e emuladores da Steam: nunca são lidos. */
 export function isForbidden(path: string): boolean {
-  return FORBIDDEN_DIRS.test(path) || FORBIDDEN_ANY.test(path)
+  // o nome do utilizador não conta: há quem se chame Rune
+  const p = path.replace(USER_DIR, '')
+  return FORBIDDEN_DIRS.test(p) || FORBIDDEN_ANY.test(p)
 }
 
 export type Parsed = { kind: 'json'; data: unknown } | { kind: 'ini'; data: Record<string, Record<string, string>> } | { kind: 'text'; data: string }

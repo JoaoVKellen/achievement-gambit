@@ -84,6 +84,7 @@ export async function loadWin32(): Promise<Win32 | null> {
     return {
       list() {
         const out: RawWindow[] = []
+        const alive = new Set<number>()
         // o limite evita um ciclo sem fim se a ordem das janelas mudar a meio
         for (let h = top(0) as number, i = 0; h && i < 3000; h = next(h, GW_NEXT) as number, i++) {
           if (!isVisible(h) || isIconic(h)) continue
@@ -93,8 +94,11 @@ export async function loadWin32(): Promise<Win32 | null> {
           if (!title || SHELL.has(text(className, h))) continue
           const r = rect(h), pid = new Uint32Array(1), style = longOf(h, GWL_STYLE) as number
           pidOf(h, pid)
+          alive.add(pid[0])
           if (r && r.w > 0 && r.h > 0) out.push({ hwnd: h, pid: pid[0], title, rect: r, maximized: (style & WS_MAXIMIZE) !== 0 && (style & WS_CAPTION) !== 0, topmost: (ex & EX_TOPMOST) !== 0 })
         }
+        // o Windows volta a dar o número de um processo que fechou: o nome do antigo não serve
+        for (const pid of names.keys()) if (!alive.has(pid)) names.delete(pid)
         return out
       },
       rect: (h) => (isVisible(h) && !isIconic(h) ? rect(h) : null),

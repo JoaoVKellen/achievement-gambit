@@ -113,4 +113,9 @@ export function placesOf(entry: SaveEntry, contexts: Context[]): Place[] {
 
 /** A pasta que o jogador escolheu. */
 export const CHOSEN = 'escolhida'
-export const chosenPlace = (dir: string): Place => ({ key: `|<${CHOSEN}>`, token: CHOSEN, scope: '', dir, segments: [], userIds: null })
+const CHOSEN_KEY = `|<${CHOSEN}>`
+/** a pasta vai na chave: uma cópia de outra pasta escolhida não é desta */
+const chosenKey = (dir: string): string => `${CHOSEN_KEY}${process.platform === 'win32' ? dir.toLowerCase() : dir}`
+/** Este sítio é o da cópia? As cópias até à 0.37.1 não diziam que pasta era. */
+export const isPlace = (p: Place, key: string): boolean => p.key === key || (p.token === CHOSEN && key === CHOSEN_KEY)
+export const chosenPlace = (dir: string): Place => ({ key: chosenKey(dir), token: CHOSEN, scope: '', dir, segments: [], userIds: null })

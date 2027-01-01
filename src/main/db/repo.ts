@@ -408,7 +408,8 @@ export function setFamilyLinks(db: Db, shared: Set<string>): number {
     const links = (db.prepare('SELECT COUNT(*) AS n FROM game_platforms WHERE game_id = ?').get(r.gameId) as { n: number }).n
     const played = db.prepare('SELECT 1 FROM sessions WHERE game_id = ? LIMIT 1').get(r.gameId) !== undefined
     const installed = isInstalled(db, r.gameId)
-    if (links === 1 && !played && !installed) {
+    const noted = db.prepare("SELECT 1 FROM game_notes WHERE game_id = ? AND text != ''").get(r.gameId) !== undefined
+    if (links === 1 && !played && !installed && !noted) {
       db.prepare('DELETE FROM games WHERE id = ?').run(r.gameId)
       removed++
     }
@@ -423,7 +424,7 @@ export function markAccountLost(db: Db, platform: Platform): void {
 
 /** Horas oficiais da loja (minutos), guardadas na ligação. */
 export function setPlaytimeMinutes(db: Db, platform: Platform, platformGameId: string, minutes: number | null): void {
-  db.prepare('UPDATE game_platforms SET playtime_minutes = ?, minutes_device = NULL WHERE platform = ? AND platform_game_id = ?').run(
+  db.prepare('UPDATE game_platforms SET playtime_minutes = ?, minutes_device = NULL, own_minutes = NULL WHERE platform = ? AND platform_game_id = ?').run(
     minutes,
     platform,
     platformGameId

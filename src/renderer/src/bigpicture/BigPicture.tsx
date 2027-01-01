@@ -250,6 +250,11 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     if (deck) void api().openSteamKeyboard().catch(() => undefined)
   }
 
+  // o teclado é da Biblioteca dos palcos: ao sair dela por onde for, fecha-se
+  if (keyboard !== null && (!palco || tab !== 1 || gameId !== null)) setKeyboard(null)
+  // no tema Ourox só há "Instalados": o "Por instalar" ficava ligado sem se ver
+  if (!palco && libFilter === 2) setLibFilter(0)
+
   const pressKey = (k: number): void => { setKeyboard(k); setQuery((q) => typeKey(q, KEYS[k].id)); setCur(1, 0) }
   const closeKeyboard = (): void => { setKeyboard(null); searchRef.current?.blur(); setZone('content') }
   const pickFilter = (f: number): void => { setLibFilter((f + 3) % 3); setCur(1, 0); setZone('content') }
@@ -337,7 +342,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     }
     if (tab === SETTINGS_TAB && (a === 'left' || a === 'right')) { settingRows[cur]?.step?.(a === 'left' ? -1 : 1); return }
     if (tab === SETTINGS_TAB && a === 'confirm') { settingRows[cur]?.press(); return }
-    if (tab === PROFILE_TAB && a === 'confirm' && cur === 0) { setEditing(true); return }
+    if (tab === PROFILE_TAB && a === 'confirm' && cur === 0) { if (home.data?.profile) setEditing(true); return }
     // o botão de editar fica por cima da vitrine, que é uma fila
     if (tab === PROFILE_TAB && (a === 'up' || a === 'down' || a === 'left' || a === 'right')) {
       if (a === 'up' && cur === 0) toTabs()
@@ -355,7 +360,7 @@ function OuroxBigPicture({ actionRef, padKind, padConnected, switchConfirm, soli
     else if (a === 'confirm') openGame(gameAt(tab, cur))
     else if (a === 'option' && tab === 1) { setLibFilter((v) => (v === 1 ? 0 : 1)); setCur(1, 0) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stores.open, cc, ccIdx, linking, editing, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit, query, behind, keyboard, libFilter, palco, items])
+  }, [stores.open, cc, ccIdx, linking, editing, home.data, gameId, gameBtn, zone, tab, cur, counts.join(','), allGames, recent, libList, unlocks, showcase, settingRows, launcher, media, exit, query, behind, keyboard, libFilter, palco, items])
 
   // com o desenho e não depois dele: um botão carregado logo que os jogos aparecem já os encontra
   useLayoutEffect(() => {

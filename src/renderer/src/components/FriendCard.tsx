@@ -150,14 +150,15 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
       closeTimer.current = 0
     }
     window.addEventListener('pointermove', onMove)
-    // a lista mexeu-se, ou o rato saiu da janela
-    window.addEventListener('scroll', close, true)
+    // a lista mexeu-se (rolar o verso do cartão não conta), ou o rato saiu da janela
+    const onScroll = (e: Event): void => { if (!(e.target instanceof Node && box.current?.contains(e.target))) close() }
+    window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', close)
     window.addEventListener('blur', close)
     document.documentElement.addEventListener('pointerleave', soon)
     return () => {
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
       window.removeEventListener('blur', close)
       document.documentElement.removeEventListener('pointerleave', soon)

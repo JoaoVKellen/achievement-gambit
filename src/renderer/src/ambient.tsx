@@ -7,9 +7,10 @@ import type { AmbientPalette } from '../../shared/api'
  */
 export const AmbientArtContext = createContext<(url: string | null) => void>(() => undefined)
 
+/** undefined = ainda não se sabe (fica a última); null = este jogo não tem imagem */
 export function useAmbientArt(url: string | null | undefined): void {
   const set = useContext(AmbientArtContext)
-  useEffect(() => { if (url) set(url) }, [url, set])
+  useEffect(() => { if (url !== undefined) set(url) }, [url, set])
 }
 
 /**
@@ -19,6 +20,8 @@ export function useAmbientArt(url: string | null | undefined): void {
 export interface ProfileScene {
   /** imagem por trás da janela; null = fundo liso; undefined = a do resto da app */
   art?: string | null
+  /** o fundo foi escolhido para o perfil (não é o de origem): passa à frente do fundo HD da app */
+  own?: boolean
   /** desfoque dessa imagem, em px */
   blur?: number
   /** acento do perfil (null = o da app) */

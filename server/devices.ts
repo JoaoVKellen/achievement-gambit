@@ -180,7 +180,7 @@ export class DeviceStore {
   }
 }
 
-const ROUTE = /^\/v1\/aparelhos\/([0-9a-f]{32})(?:\/(?:(convite|ouvir)|(dados|aparelho)\/[0-9a-f]{16}|(ficheiro)\/(?:banner|avatar|fundo|som|carta[1-6])\/[0-9a-f]{32}\/\d-\d))?$/
+const ROUTE = /^\/v1\/aparelhos\/([0-9a-f]{32})(?:\/(?:(convite|ouvir)|(dados|aparelho)\/[0-9a-f]{16}|(ficheiro)\/(?:banner|avatar|fundo|placa|faixa|som|carta[1-6])\/[0-9a-f]{32}\/\d-\d))?$/
 const METHODS: Record<string, string[]> = { conta: ['PUT', 'GET'], convite: ['PUT'], ouvir: ['GET'], dados: ['GET'], aparelho: ['DELETE'], ficheiro: ['PUT', 'GET'] }
 
 /** Os pedidos /v1/aparelhos/…: não usam a sessão do Discord, cada aparelho tem o seu acesso. */
