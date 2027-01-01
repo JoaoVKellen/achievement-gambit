@@ -2,6 +2,10 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.38.2
+
+- Em "Usar um código", nas Definições, um código também pode abrir coisas para a app, e não só para o perfil.
+
 ## 0.38.1
 
 - Pets: já se deixam agarrar à primeira. Com o rato em cima, o pet para de andar e espera por ti, e o corpo todo conta. Carrega com o botão esquerdo sem largar e arrasta; se largares em movimento, atiras o pet.
