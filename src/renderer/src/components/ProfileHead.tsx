@@ -359,10 +359,10 @@ function HeadText({ custom: c, name, title, titleEffect, level, xpIntoLevel, xpF
           {/* nome, título e nível na mesma linha de texto */}
           <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 12, rowGap: 4, flexWrap: 'wrap', ...row }}>
             <h1 className="pf-name" data-font={c.nameFont} style={NAME_STYLE[c.nameFont]}><NameText fx={c.nameFx}>{name}</NameText></h1>
-            {title && <TitleText text={title} effect={titleEffect} size={15} align="baseline" />}
+            {title && <span className="pf-titulo"><TitleText text={title} effect={titleEffect} size={15} align="baseline" /></span>}
             <span style={{ fontSize: 13, color: t.sub }}>Nível {level}</span>
           </div>
-          {tags.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', ...row }}>{tags.map((k) => <Tag key={k} k={k} fx={c.tagFx[k]} />)}</div>}
+          {tags.length > 0 && <div className="pf-tags" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', ...(mid ? {} : { alignSelf: 'flex-start' }), ...row }}>{tags.map((k) => <Tag key={k} k={k} fx={c.tagFx[k]} />)}</div>}
           {children}
         </div>
         <div className="pf-acts" style={{ paddingTop: 14, display: 'flex', gap: 12, ...(mid ? { paddingTop: 4, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' } : { flexDirection: 'column', alignItems: 'flex-end', marginLeft: 'auto' }) }}>{actions}</div>

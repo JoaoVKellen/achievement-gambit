@@ -7,7 +7,11 @@ import type { ScreenName } from '../components/Sidebar'
 import {
   ActivityMap, CompletedGames, Featured, NumbersRow, PROFILE_CSS, Pills, Rarest, RecentFeed, Showcase, StoreHours, artOf
 } from '../components/ProfileSections'
-import { BANNER_GRADIENTS, EDITOR_CSS, ProfileEditor, readAsBase64, type EditorTab } from '../components/ProfileEditor'
+import { ProfileEditor } from '../components/editor/EditorPanel'
+import { TouchParts, pointAt } from '../components/editor/TouchParts'
+import { place, type Place } from '../components/editor/menus'
+import { useUndo } from '../components/editor/undo'
+import { BANNER_GRADIENTS, EDITOR_CSS, readAsBase64 } from '../components/ProfileEditor'
 import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
 import { HEAD_CSS, Material, ProfileHead, bannerSize } from '../components/ProfileHead'
 import { PlayerCard } from '../components/PlayerCard'
@@ -44,13 +48,24 @@ export const GRID_CSS = `
 @container pfgrid (max-width: 720px){.pf-cell{grid-column:span 6 !important;grid-row:auto !important}}
 `
 
+interface Shot { custom: ProfileCustom; emblem: string | null; tags: string[]; title: string | null; titleCustom: boolean; titleEffect: string; /** null com uma imagem própria */ banner: string | null }
+const equal = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+/** o que se muda a arrastar: muitas mudanças seguidas que valem por uma */
+const SLIDERS = new Set<keyof ProfileCustom>(['bannerY', 'bannerDark', 'bannerHeight', 'blur', 'outlineForce', 'particlesAmount', 'particlesSpeed', 'stickers', 'accent'])
+const slid = (a: ProfileCustom, b: ProfileCustom): string | null => {
+  const k = (Object.keys(b) as (keyof ProfileCustom)[]).filter((x) => !equal(a[x], b[x]))
+  return k.length === 1 && SLIDERS.has(k[0]) ? k[0] : null
+}
+
 export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) => void; onNavigate?: (s: ScreenName) => void } = {}): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
   const page = useData((a) => a.getProfilePage(), [], 'profilePage', GENERAL_ONLY)
   const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const [editing, setEditing] = useState(false)
-  const [startTab, setStartTab] = useState<EditorTab>('arte')
+  /** o menu e o grupo abertos no editor; null é a lista */
+  const [at, setAt] = useState<Place | null>(null)
+  const head = useRef<HTMLDivElement>(null)
   const [sticker, setSticker] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [emblem, setEmblem] = useState<string | null>(null)
@@ -69,6 +84,10 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     const p = pending.current
     if (p) { window.clearTimeout(p.timer); void api().setProfileCustom(p.next).catch(() => undefined) }
   }, [])
+  // o que o Anular repõe: tudo o que se escolhe no editor, menos imagens, bio e estado
+  const undo = useUndo<Shot | null>(data && custom && {
+    custom, emblem, tags, title: data.title || null, titleCustom: data.titleCustom, titleEffect: data.titleEffect, banner: data.banner.kind === 'preset' ? data.banner.key : null
+  })
   const featured = page.data ? page.data.playing?.game ?? page.data.favorite : null
   const gameArt = featured ? artOf(featured) : null
   useAmbientArt(gameArt ?? undefined)
@@ -90,9 +109,10 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     const detail = e instanceof Error && e.message ? ` ${e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}` : ''
     setMessage(`Não foi possível guardar ${what}.${detail}`)
   }
-  const run = (p: Promise<void>, what: string): void => { setMessage(null); p.catch(fail(what)) }
+  const send = (p: Promise<void>, what: string): void => { setMessage(null); p.catch(fail(what)) }
+  const run = (p: Promise<void>, what: string): void => { undo.note(); send(p, what) }
 
-  const saveCustom = (next: ProfileCustom): void => {
+  const keepCustom = (next: ProfileCustom): void => {
     setCustom(next)
     setMessage(null)
     if (pending.current) window.clearTimeout(pending.current.timer)
@@ -102,7 +122,8 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     }, 350)
     pending.current = { timer, next }
   }
-  const saveLook = (nextEmblem: string | null, nextTags: string[]): void => {
+  const saveCustom = (next: ProfileCustom): void => { undo.note(slid(c, next)); keepCustom(next) }
+  const keepLook = (nextEmblem: string | null, nextTags: string[]): void => {
     const prev = { emblem, tags }
     setEmblem(nextEmblem)
     setTags(nextTags)
@@ -113,6 +134,18 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       setMessage('Não foi possível guardar a personalização.')
     })
   }
+  const saveLook = (nextEmblem: string | null, nextTags: string[]): void => { undo.note(); keepLook(nextEmblem, nextTags) }
+  const goBack = (): void => {
+    const s = undo.back()
+    if (!s) return
+    if (!equal(s.custom, c)) keepCustom(s.custom)
+    if (s.emblem !== emblem || !equal(s.tags, tags)) keepLook(s.emblem, s.tags)
+    if (s.title !== (data.title || null)) send(api().setTitle(s.title, s.titleCustom), 'o título')
+    if (s.titleEffect !== data.titleEffect) send(api().setTitleEffect(s.titleEffect), 'o efeito')
+    // uma imagem própria não se repõe: trocá-la já a apagou
+    if (s.banner && data.banner.kind === 'preset' && s.banner !== data.banner.key) send(api().setBannerPreset(s.banner), 'o banner')
+  }
+  const close = (): void => { setEditing(false); setAt(null); setMessage(null); undo.clear() }
   /**
    * Uma mudança da personalização por guardar segue antes da imagem: senão chegava depois e
    * repunha o fundo antigo por cima do que a imagem acabou de escolher.
@@ -128,10 +161,12 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   const upload = (kind: MediaKind, f: File): void => {
     if (f.size > MAX_MEDIA_BYTES) { setMessage('O ficheiro tem mais de 8 MB.'); return }
     setMessage(null)
+    undo.clear()
     readAsBase64(f).then(async (base64) => { await flushCustom(); await api().setProfileMedia(kind, { base64 }) }).catch(fail(mediaWhat(kind)))
   }
   const removeMedia = (kind: MediaKind): void => {
     setMessage(null)
+    undo.clear()
     flushCustom().then(() => api().setProfileMedia(kind, null)).catch(fail(mediaWhat(kind)))
   }
 
@@ -140,6 +175,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     for (const { kind, base64 } of images) await api().setProfileMedia(kind, { base64 })
     await api().setProfileCustom(next)
     setCustom(next)
+    undo.clear()
   }
 
   const name = data.name ?? 'Jogador'
@@ -180,23 +216,25 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           direct={data.newTags.length === 1 && tags.length < MAX_TAGS}
           onUse={(direct) => {
             if (direct) saveLook(emblem, [...tags, data.newTags[0]])
-            else { setStartTab('etiquetas'); setEditing(true) }
+            else { setAt(place('etiquetas')); setEditing(true) }
             void api().markTagsSeen().catch(() => undefined)
           }}
           onClose={() => void api().markTagsSeen().catch(() => undefined)}
         />
       )}
       <Material kind={c.material} corner={c.corner}>
+      <TouchParts editing={editing} box={head} onOpen={setAt}>
       <ProfileHead
         label="Cabeçalho do perfil" custom={c} name={name} title={shownTitle} titleEffect={data.titleEffect} level={data.level}
         xpIntoLevel={data.xpIntoLevel} xpForNext={data.xpForNext} avatarUrl={avatarUrl} emblem={emblem} tags={tags}
         banner={<Banner banner={data.banner} custom={c} editing={editing} onFrame={(y) => saveCustom({ ...c, bannerY: y })} />}
         sheet={page.data && sheetOf(page.data, data.stats.legendary, c.hidden)}
         stickers={editing ? { selected: sticker, onSelect: setSticker, onChange: (stickers) => saveCustom({ ...c, stickers }) } : undefined}
-        actions={<EditAndPlatforms editing={editing} settings={settings.data} onToggle={() => { setStartTab('arte'); setEditing((e) => !e); setMessage(null) }} />}
+        actions={<EditAndPlatforms editing={editing} settings={settings.data} onToggle={() => { if (editing) close(); else { setEditing(true); setMessage(null) } }} />}
       >
         {page.data && <BioAndStatus page={page.data} editing={editing} />}
       </ProfileHead>
+      </TouchParts>
 
       {page.data && (
         <div className="pf-wrap">
@@ -213,7 +251,8 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     {editing && (
       <ProfileEditor
         data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
-        run={run} upload={upload} removeMedia={removeMedia} saveCard={saveCard} page={page.data} gameArt={gameArt} startTab={startTab} sticker={sticker} onSticker={setSticker} onDone={() => { setEditing(false); setMessage(null) }}
+        run={run} upload={upload} removeMedia={removeMedia} saveCard={saveCard} page={page.data} gameArt={gameArt} sticker={sticker} onSticker={setSticker} onDone={close}
+        place={at} onPlace={setAt} onPoint={(m) => pointAt(head.current, m)} undo={{ can: undo.can, run: goBack }}
       />
     )}
     </>

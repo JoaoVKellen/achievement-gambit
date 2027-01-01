@@ -12,6 +12,7 @@ import { STARTERS, fromClassic } from '../../src/renderer/src/cartao/livre/model
 import { centerOf, realign } from '../../src/renderer/src/cartao/livre/FreeCard'
 import { shrink } from '../../src/renderer/src/cartao/livre/encolhe'
 import { Profile } from '../../src/renderer/src/screens/Profile'
+import { openGroup, openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
 vi.mock('../../src/renderer/src/cartao/livre/encolhe', () => ({ shrink: vi.fn(async () => 'data:image/webp;base64,QUJD') }))
@@ -116,8 +117,7 @@ describe('editar', () => {
   const open = async (custom: Partial<ProfileCustom> = {}, over: Partial<OuroxApi> = {}): Promise<OuroxApi> => {
     const api = installFakeApi({ getProfile: vi.fn(async () => ({ ...profile, custom: { ...DEFAULT_PROFILE_CUSTOM, ...custom } })), ...over })
     render(<Profile />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Cartão' }))
+    await openMenu('Cartão')
     return api
   }
   const mine = make([{ t: 'nome', id: 'a', x: 100, y: 100 }])
@@ -139,7 +139,9 @@ describe('editar', () => {
 
   it('quem abriu a cena do cavaleiro tem os dele', async () => {
     await open({}, { listCardScenes: vi.fn(async () => [{ key: 'tempestade', name: 'Tempestade' }]) })
+    openGroup('Efeito')
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Tempestade' })).toBeTruthy())
+    openGroup('Versão')
     fireEvent.click(screen.getByRole('radio', { name: 'Nova' }))
     expect(studio().getByText('Fim do mundo')).toBeTruthy()
   })
@@ -158,8 +160,9 @@ describe('editar', () => {
     fireEvent.click(studio().getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalled())
     expect(saved(api)).toMatchObject({ cardStyle: 'nova', cardFrame: 'gelo', cardFree: { frame: 'dragao' } })
-    // e a escolha de molduras do separador é a da versão que se está a usar
+    // e a escolha de molduras do menu é a da versão que se está a usar
     await waitFor(() => expect(screen.queryByTestId('cartao-editor')).toBeNull())
+    openGroup('Moldura')
     const frames = within(screen.getByRole('radiogroup', { name: 'Moldura do cartão' }))
     fireEvent.click(frames.getByRole('radio', { name: 'Nenhuma' }))
     await waitFor(() => expect(saved(api).cardFree?.frame).toBe('nenhuma'))

@@ -10,17 +10,12 @@ import { ProfileCard } from '../../src/renderer/src/components/ProfileCard'
 import { PAINT } from '../../src/renderer/src/openings'
 import { Friends } from '../../src/renderer/src/screens/Friends'
 import { Profile } from '../../src/renderer/src/screens/Profile'
+import { openGroup, openMenu } from './editor'
 import { discordView, installFakeApi, profile } from './fakeApi'
 
 const mine = (custom: Partial<ProfileCustom> = {}, more: Parameters<typeof installFakeApi>[0] = {}): ReturnType<typeof installFakeApi> =>
   installFakeApi({ getProfile: vi.fn(async (): Promise<ProfileView> => ({ ...profile, custom: { ...DEFAULT_PROFILE_CUSTOM, ...custom } })), ...more })
 const saved = (api: ReturnType<typeof installFakeApi>): ProfileCustom => vi.mocked(api.setProfileCustom).mock.calls.at(-1)?.[0] as ProfileCustom
-async function editor(tab = 'Arte'): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-  const panel = screen.getByRole('complementary', { name: 'Editor do perfil' })
-  fireEvent.click(within(panel).getByRole('tab', { name: tab }))
-  return panel
-}
 const secret: SecretInfo = {
   set: cleanSecretSet({ key: 'segredo', name: 'Segredo', colors: { acc: '#FF3344', ac2: '#330000', cd: '#111111', fd: '#000000' }, look: { shape: 'escudo', nameFx: 'cortado', outline: 'x:segredo' }, frame: { slice: '10', width: '20px', inset: 10, repeat: 'round', crest: 50 } })!,
   art: { parado: 'data:image/webp;base64,AAAA', mini: 'data:image/webp;base64,BBBB', moldura: 'data:image/webp;base64,CCCC', enfeite: 'data:image/webp;base64,DDDD', efeito: 'data:image/webp;base64,EEEE' }
@@ -41,7 +36,7 @@ describe('cosmética do perfil', () => {
   it('O véu é de todos, com a moldura gótica e o enfeite dela', async () => {
     const api = mine()
     const { container } = render(<Profile />)
-    const panel = await editor()
+    const panel = await openMenu('Temas')
     fireEvent.click(within(panel).getByRole('button', { name: 'Sombrio' }))
     fireEvent.click(within(panel).getByRole('radio', { name: 'O véu' }))
     await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'veu', outline: 'gotica', shape: 'escudo' }))
@@ -59,15 +54,17 @@ describe('cosmética do perfil', () => {
   it('um tema muda banner, cor, foto, nome e moldura de uma vez', async () => {
     const api = mine()
     render(<Profile />)
-    const panel = await editor()
+    const panel = await openMenu('Temas')
     fireEvent.click(within(panel).getByRole('button', { name: 'Sombrio' }))
     fireEvent.click(within(panel).getByRole('radio', { name: 'Trono de ossos' }))
     expect(screen.getAllByTestId('cena')[0].dataset.scene).toBe('trono')
     expect(screen.getByTestId('moldura').dataset.outline).toBe('chamas')
     await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'trono', accent: '#F0D9B0', shape: 'hexagono', nameFx: 'cromado', outline: 'chamas' }))
+    await openMenu('Cores e fundo', 'Cor da arte')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Roxo' }))
     expect(screen.getAllByTestId('cena')[0].style.filter).toContain('hue-rotate')
     await waitFor(() => expect(saved(api)).toMatchObject({ scene: 'trono', tint: 'roxo', accent: '#C79BFF' }))
+    await openMenu('Temas')
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Banner a mexer' }))
     expect(screen.getAllByTestId('cena')[0].dataset.moves).toBe('0')
   })
@@ -75,7 +72,7 @@ describe('cosmética do perfil', () => {
   it('escolher um banner dos antigos tira o desenhado', async () => {
     const api = mine({ scene: 'trono' })
     render(<Profile />)
-    const panel = await editor('Aspeto')
+    const panel = await openMenu('Banner e cabeçalho')
     fireEvent.click(within(panel).getByRole('button', { name: 'Ardósia' }))
     expect(api.setBannerPreset).toHaveBeenCalledWith('ardosia')
     await waitFor(() => expect(saved(api).scene).toBe('nenhum'))
@@ -97,9 +94,10 @@ describe('cosmética do perfil', () => {
       getSecretSet: vi.fn(async () => secret)
     })
     render(<Profile />)
-    const panel = await editor()
+    const panel = await openMenu('Temas')
     fireEvent.click(within(panel).getByRole('button', { name: 'Sombrio' }))
     expect((await within(panel).findByRole('radio', { name: 'Segredo: só com código' }) as HTMLButtonElement).disabled).toBe(true)
+    openGroup('Tens um código?')
     const field = within(panel).getByRole('textbox', { name: 'Código' })
     fireEvent.change(field, { target: { value: 'errado' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Abrir' }))

@@ -14,6 +14,7 @@ import { portraitArea } from '../../src/renderer/src/cartao/retrato'
 import { cardArt, frameArt } from '../../src/renderer/src/cosmeticArt'
 import { fitFrame } from '../../src/renderer/src/luz/molduras'
 import { Profile } from '../../src/renderer/src/screens/Profile'
+import { openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
 const FILES: SceneFiles = { video: new Uint8Array([1]), canto: new Uint8Array([2]) }
@@ -183,19 +184,12 @@ describe('código nas Definições', () => {
 })
 
 describe('escolher a cena no editor', () => {
-  const openCard = async (): Promise<HTMLElement> => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-    const panel = screen.getByRole('complementary', { name: 'Editor do perfil' })
-    fireEvent.click(within(panel).getByRole('tab', { name: 'Cartão' }))
-    return panel
-  }
-
   const names = (panel: HTMLElement): (string | null)[] => within(within(panel).getByRole('radiogroup', { name: 'Efeitos do cartão' })).getAllByRole('radio').map((b) => b.getAttribute('aria-label'))
 
   it('os efeitos de todos estão à vista, e nada denuncia os que abrem com código', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    const panel = await openCard()
+    const panel = await openMenu('Cartão', 'Efeito')
     await waitFor(() => expect(api.listCardScenes).toHaveBeenCalled())
     expect(names(panel)).toEqual(CARD_SCENES.filter((s) => !s.code).map((s) => s.name))
     expect(names(panel)).toHaveLength(10)
@@ -204,7 +198,7 @@ describe('escolher a cena no editor', () => {
   it('os que se abriram com código juntam-se aos outros', async () => {
     const api = installFakeApi({ listCardScenes: vi.fn(async () => [{ key: 'pesca', name: 'Dia de pesca' }]) })
     render(<Profile />)
-    const panel = await openCard()
+    const panel = await openMenu('Cartão', 'Efeito')
     fireEvent.click(await within(panel).findByRole('radio', { name: 'Dia de pesca' }))
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ cardScene: 'pesca' })))
     expect(names(panel)).not.toContain('Tempestade')
@@ -213,7 +207,7 @@ describe('escolher a cena no editor', () => {
   it('a moldura do cartão escolhe-se com um toque e aparece logo', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    const panel = await openCard()
+    const panel = await openMenu('Cartão', 'Moldura')
     fireEvent.click(within(within(panel).getByRole('radiogroup', { name: 'Moldura do cartão' })).getByRole('radio', { name: 'Ramos' }))
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ cardFrame: 'ramos' })))
   })
