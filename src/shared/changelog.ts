@@ -1,6 +1,24 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.40.0',
+    items: [
+      'O teu perfil por blocos: em Editar perfil, em Disposição, escolhes entre "Como agora" e "Por blocos". Nos blocos és tu que montas a página: arrastas cada um para onde quiseres e puxas o canto para o esticar. Cada maneira guarda as suas escolhas.',
+      'Cada bloco mostra o que tu quiseres: as horas como número, gráfico, calendário ou frase, de tudo, de uma loja ou de um só jogo, nos últimos 7 dias, 30 dias, 12 meses ou desde sempre. Podes ter vários do mesmo.',
+      'Cada bloco tem também o seu material, cor, letra e moldura. Podes começar pelas tuas secções de agora ou por um modelo já feito, e desfazer com Ctrl+Z.',
+      'As lojas dão as horas sem datas, por isso os períodos, os gráficos e os calendários só contam o que jogaste com o Ourox a medir.',
+      'No Big Picture vês os blocos e trocas de maneira; montam-se na janela normal. Um amigo que ainda não atualizou continua a ver o teu perfil como agora.'
+    ]
+  },
+  {
+    version: '0.39.0',
+    items: [
+      'Pets para abrir: o Kitsu é de todos, e o Ouro, a Gelatina, a Geada, a Fénix e a Sombra abrem com conquistas. Em Definições, No jogo, vês o que falta e quanto já fizeste. O Grifo abre com um código.',
+      'Quem já usava um pet fica com ele, e um pet aberto não volta a fechar.',
+      'Um pet no teu perfil: em Editar perfil, Aspeto, escolhes qual e onde vive, na página, no cartão ou nos dois. Os amigos podem agarrá-lo, e no perfil nunca faz traquinices.'
+    ]
+  },
+  {
     version: '0.38.2',
     items: [
       'Em "Usar um código", nas Definições, um código também pode abrir coisas para a app, e não só para o perfil.'

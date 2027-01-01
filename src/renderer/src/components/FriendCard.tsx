@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import type { FriendProfile, FriendStatus, FriendView, ReactionKind, ReactionResult } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { api } from '../data'
+import { petIn } from '../../../shared/profileCustom'
+import { PROFILE_PET } from '../pet/ProfilePet'
 import { freeRoom } from '../cartao/livre/FreeCard'
 import { frameRoom } from '../luz/molduras'
 import { ArtOwner } from './Cosmetics'
@@ -51,6 +53,8 @@ function CardFace({ friend, info, entering }: { friend: FriendView; info: CardIn
 }
 
 const NO_ROOM = { x: 0, top: 0, bottom: 0 }
+/** o pet senta-se na borda de cima */
+export const withPet = (pet: unknown, room: typeof NO_ROOM): typeof NO_ROOM => (pet ? { ...room, top: Math.max(room.top, PROFILE_PET + 6) } : room)
 /** Onde cabe: à direita do nome, à esquerda, ou por baixo (por cima, no fundo do ecrã). */
 export function placeCard(a: { left: number; right: number; top: number; bottom: number }, limit: number, height: number, view: { width: number; height: number }, room = NO_ROOM): { left: number; top: number } {
   // com moldura, o que se arruma é o cartão com ela à volta
@@ -175,8 +179,8 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
     const height = box.current.offsetHeight
     const next = placeCard(who, actions ? actions.getBoundingClientRect().left : window.innerWidth, height, { width: window.innerWidth, height: window.innerHeight },
       // no cartão Novo, a barra por baixo já deixa o espaço da moldura
-      look?.cardStyle === 'nova' && look.cardFree ? { ...freeRoom(look.cardFree), bottom: 0 }
-        : frame && frame !== 'nenhuma' ? frameRoom(frame, WIDTH, height) : NO_ROOM)
+      withPet(look && petIn(look, 'cartao'), look?.cardStyle === 'nova' && look.cardFree ? { ...freeRoom(look.cardFree), bottom: 0 }
+        : frame && frame !== 'nenhuma' ? frameRoom(frame, WIDTH, height) : NO_ROOM))
     if (next.left !== at?.left || next.top !== at?.top) setAt(next)
   })
 

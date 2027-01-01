@@ -2,6 +2,7 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import { evaluateAppAchievements, type GameStats } from '../xp/appAchievements'
 import { evaluateBadges, longestStreakDays } from '../xp/badges'
+import { refreshItems } from '../pet/unlocks'
 import { refreshTags } from '../xp/tags'
 import { levelFromXp, playtimeXp, xpFor } from '../xp/rules'
 import { levelTitlesFor } from '../../shared/profileLook'
@@ -421,5 +422,6 @@ export function recomputeProgress(db: Db, nowSec: number): void {
     }
     repo.saveProfile(db, patch)
     refreshTags(db)
+    refreshItems(db)
   })()
 }

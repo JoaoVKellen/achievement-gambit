@@ -1,6 +1,7 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 import type { PetEvent } from './pet/events'
 import type { PetApp, PetPointer, PetSettings } from './pet/settings'
+import type { PetUnlock } from './pet/unlocks'
 import type { InStartMenu, WindowsSettings } from './windows'
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
@@ -286,6 +287,8 @@ export interface ProfileView {
   tagProgress: Record<string, number>
   /** ganhas e ainda por ver no perfil */
   newTags: string[]
+  /** os pets, os que já se abriram e o que falta para os outros */
+  pets: PetUnlock[]
   /** true se o título foi escrito pelo jogador */
   titleCustom: boolean
   /** efeito aplicado ao título */
@@ -673,6 +676,7 @@ export interface SettingsView {
   windows?: WindowsSettings
   /** o pet do ecrã; não existe na Steam Deck */
   pet?: PetSettings
+  petUnlocks?: PetUnlock[]
   /** outra app já usa as teclas da procura rápida */
   quickTaken?: boolean
 }
@@ -760,7 +764,7 @@ export type ToastPayload =
   | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }
   | { kind: 'challenge'; title: string; xp: number; rewardTitle: string | null; dark: boolean }
   /** etiquetas do perfil ganhas (várias de uma vez juntam-se num só aviso) */
-  | { kind: 'tag'; names: string[]; dark: boolean }
+  | { kind: 'tag'; /** em vez de etiquetas, pets que se abriram */ what?: 'pet'; names: string[]; dark: boolean }
 
 export type LaunchResult = {
   ok: boolean
@@ -1430,6 +1434,8 @@ export interface OuroxApi {
   /** fotografia (PNG) de uma parte da janela, em píxeis da página; não sai deste PC */
   capturePart(area: WindowArea): Promise<Uint8Array | null>
   useCode(code: string): Promise<CodeResult>
+  /** pergunta ao servidor que pets já abri com código */
+  refreshItems(): Promise<void>
   sendReaction(friendId: string, kind: ReactionKind): Promise<ReactionResult>
   /** as reações só vêm uma vez */
   getPulse(): Promise<PulseView>
@@ -1603,8 +1609,8 @@ export interface WindowArea { x: number; y: number; width: number; height: numbe
 export type ThemeFiles = Record<string, Uint8Array<ArrayBuffer>>
 export type SceneFiles = Partial<Record<ScenePart, Uint8Array<ArrayBuffer>>>
 export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
-/** `scene`: o código abriu uma cena do cartão, e não um conjunto; `theme`: abriu um tema da app */
-export type CodeResult = { ok: true; key: string; name: string; scene?: true; theme?: true } | { ok: false; error: CodeError }
+/** `scene`: o código abriu uma cena do cartão, e não um conjunto; `theme`: abriu um tema da app; `item`: abriu um pet */
+export type CodeResult = { ok: true; key: string; name: string; scene?: true; theme?: true; item?: true } | { ok: false; error: CodeError }
 
 export { REACTION_KINDS as REACTIONS, type ReactionKind } from './reactions'
 /** Uma reação que um amigo mandou no meu cartão. */
@@ -1856,6 +1862,7 @@ export const INVOKE_METHODS = [
   'getPetApps',
   'petPointer',
   'petOver',
+  'refreshItems',
   'quickOpen',
   'quickClose',
   'getShareLink',

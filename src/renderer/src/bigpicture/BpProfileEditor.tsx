@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { CARD_STYLES } from '../../../shared/cardFree'
 import { PROFILE_STATUSES, type SecretInfo, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
-import {
+import { PET_SPOTS,
   ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EDGES, CARD_CORNERS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_BANNER_HEIGHT, MAX_PAGE_BLUR, MIN_BANNER_HEIGHT, NAME_FONTS, PAGE_BACKGROUNDS,
   PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, PROFILE_SECTIONS,
   accentPalette, sectionLayout, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
+import { PETS } from '../../../shared/pet/settings'
+import { openPets } from '../../../shared/pet/unlocks'
 import {
   CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, secretKey, secretSet, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
 import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
@@ -195,6 +197,9 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     pick('corner', 'Cantos dos cartões', CARD_CORNERS),
     pick('background', 'Fundo da página', PAGE_BACKGROUNDS.filter((b) => b.key !== 'imagem' || profile.backgroundUrl !== null)),
     ...(c.background === 'liso' ? [] : [slide('blur', 'Desfoque do fundo', MAX_PAGE_BLUR, ' px')]),
+    row('pet', 'Pet', c.pet ? PETS[c.pet].name : 'Nenhum', (dir) => custom((v) => ({ pet: cycle([null, ...openPets(profile.pets)], v.pet, dir) })),
+      { help: profile.pets.some((p) => !p.open) ? 'Vive no teu perfil. Os outros abrem com conquistas ou com um código.' : 'Vive no teu perfil.' }),
+    ...(c.pet ? [row('petAt', 'Onde vive o pet', nameOf(PET_SPOTS, c.petAt), (dir) => custom((v) => ({ petAt: cycle(keys(PET_SPOTS), v.petAt, dir) })))] : []),
     pick('entrance', 'Entrada', ENTRANCES, { help: 'O que os amigos veem ao abrir o teu perfil.' }),
 
     row('scene', 'Tema', setName, stepSet, { group: 'Arte', help: 'Muda o perfil todo de uma vez.' }),

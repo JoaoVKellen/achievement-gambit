@@ -65,6 +65,8 @@ export const BLOCK_CSS = `
 .bk .tile.won img{width:min(56px,40cqh);border-radius:12px}.bk .tile.won span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .bk .mosaic{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr}.bk .mosaic>:first-child{grid-row:1/3}
 .bk .mosaic[data-n="1"]{grid-template-columns:1fr}.bk .mosaic[data-n="2"]{grid-template-columns:2fr 1fr;grid-template-rows:1fr}.bk .mosaic[data-n="2"]>:first-child{grid-row:auto}.bk .mosaic[data-n="3"]{grid-template-columns:2fr 1fr}.bk .mosaic[data-n="4"]>:nth-child(2){grid-column:2/4}
+.bk .mosaic .won{container-type:size}
+@container (max-height:80px){.tile.won>:first-child:not(:only-child){display:none}}
 .bk .fan{flex:1;position:relative;min-height:0}
 .bk .fan>*{position:absolute;left:50%;top:50%;height:min(84%,74cqw);aspect-ratio:2/3;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.55);translate:-50% -50%;transform:translateX(calc(var(--k)*min(15cqw,34cqh))) rotate(calc(var(--k)*7deg)) translateY(calc(var(--k)*var(--k)*5px))}
 .bk .shelf{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;gap:2%;padding:0 2% 12px;border-bottom:12px solid color-mix(in srgb,var(--a) 45%,#2A1C10);border-radius:0 0 6px 6px;overflow:hidden}

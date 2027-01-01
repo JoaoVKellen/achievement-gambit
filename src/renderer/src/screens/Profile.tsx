@@ -17,7 +17,9 @@ import { SceneArt, useBannerArt } from '../components/Cosmetics'
 import { NO_SCENE } from '../../../shared/cosmetics'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { MAX_MEDIA_BYTES, MAX_TAGS } from '../../../shared/profileLook'
-import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
+import type { PetId } from '../../../shared/pet/settings'
+import { PAGE_PET_ROOM, PagePet } from '../pet/ProfilePet'
+import { accentPalette, petIn, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
 import { sheetOf } from '../../../shared/profileSheet'
 import { pane, rad } from '../glass'
 import { Tag, bannerImage } from '../look'
@@ -207,7 +209,9 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       </ProfileHead>
 
       {page.data && (
-        <div className="pf-wrap">
+        <div className="pf-wrap" style={petIn(c, 'pagina') ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
+          {/* na montagem dos blocos o pet sai, para não tapar o que se arrasta */}
+          {!(blockEdit && c.layout === 'blocos') && petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} />}
           {c.layout === 'blocos' ? (
             <BlockGrid blocks={c.blocks ?? []} facts={blockFacts} edit={blockEdit ?? undefined} onOpenGame={onOpenGame}
               card={<PlayerCardBlock {...playerCard(page.data)} />} cardKey={JSON.stringify(playerCard(page.data))} />

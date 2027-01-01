@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { friendKey, handle, type Env, type Kv } from '../../server/worker'
 import { ProfileStore } from '../../server/profiles'
+import { cleanBlocks, factKey, type ProfileBlock } from '../../src/shared/profileBlocks'
+import type { FriendPage } from '../../src/shared/friendPage'
 import { MAX_PLATE_BYTES } from '../../src/shared/profileLook'
 import { memObjects } from './memObject'
 
@@ -107,6 +109,16 @@ describe('perfis sem a espera do KV', () => {
     now += 6_000
     await pagina({})
     expect((await read(primo)).status).toBe(404)
+  })
+
+  it('o perfil por blocos chega ao amigo com os números já calculados', async () => {
+    await share(1)
+    const blocks = [{ id: 1, kind: 'horas', form: 'numero', x: 0, y: 0, w: 3, h: 2, period: 'mes' }]
+    const key = factKey((cleanBlocks(blocks) as ProfileBlock[])[0])
+    await call('PUT', '/v1/pagina', joao, { page: { bio: '' }, custom: { layout: 'blocos', blocks }, blocks: { [key]: { value: 12 } } })
+    const { pagina } = await (await call('GET', `/v1/pagina?id=${JOAO}`, primo)).json() as { pagina: FriendPage }
+    expect(pagina.custom).toMatchObject({ layout: 'blocos', blocks: [{ kind: 'horas', period: 'mes', w: 3 }] })
+    expect(pagina.blocks).toEqual({ [key]: { value: 12 } })
   })
 
   it('as imagens do cartão Novo guardam-se como as outras e saem quando deixam de se usar', async () => {
