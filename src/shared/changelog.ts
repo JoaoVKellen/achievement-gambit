@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.37.0',
+    items: [
+      'Os pets voltaram, agora a viver no teu ecrã e sem batalhas. São sete à escolha, desenhados de novo: Kitsu, Ouro, Fénix, Gelatina, Sombra, Geada e Grifo. Vêm desligados; escolhes o teu em Definições, No jogo, Pet no ecrã. Só no Windows.',
+      'Passeiam no fundo do ecrã, sentam-se em cima das janelas, dormem e tomam banho. Podes fazer-lhes festas, agarrá-los e atirá-los. O botão direito abre o menu deles.',
+      'Quatro são traquinas e mexem nas janelas, só se deixares: a Gelatina aspira-as e minimiza-as, a Sombra empurra-as, a Geada congela-as e o Grifo leva-as a voar. Nunca fecham nada, nem mexem na janela que estás a usar. "Repor janelas" põe tudo no sítio.',
+      'Escolhes se o pet fica sempre no ecrã, só nos jogos ou só com o overlay aberto, o tamanho, e se fica sossegado a um canto. Com um jogo aberto não há traquinices e os cliques passam para o jogo.'
+    ]
+  },
+  {
     version: '0.36.1',
     items: [
       'Com um jogo aberto, os banners, as partículas e os efeitos do perfil continuam a mexer enquanto estás no Ourox, também na lista de Amigos. Só param quando voltas ao jogo, para não lhe tirarem nada.'
