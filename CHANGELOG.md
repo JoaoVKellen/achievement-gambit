@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.41.2
+
+- Pet no ecrã: já o podes agarrar também com o PC ocupado. Antes, o clique chegava tarde e o pet ficava onde estava. Com o overlay aberto, continua a deixar-se agarrar depois de carregares num widget.
+- Pet no perfil: já se deixa agarrar por cima dos blocos e das capas dos jogos. Arrasta para o levares; um clique simples continua a abrir o que está por baixo. O pet do cartão também se agarra.
+
 ## 0.41.1
 
 - Big Picture com o rato e com o dedo: no Cinema e no Convés, carregar num jogo não fazia nada. Já o abre, e um cartão cortado pela borda já não foge do rato.
