@@ -146,10 +146,10 @@ export function PagePet({ pet }: { pet: PetId }): JSX.Element {
     world: () => {
       const el = box.current, r = el?.getBoundingClientRect()
       if (!el?.parentElement || !r || r.width < 200) return null
-      // só as secções com o topo à vista: assim não sobe para onde ninguém o vê
-      const platforms: Platform[] = [...el.parentElement.querySelectorAll<HTMLElement>('[data-section]')].flatMap((s) => {
+      // (a mesma secção pode aparecer mais de uma vez, por isso a chave leva a ordem) só as secções com o topo à vista: assim não sobe para onde ninguém o vê
+      const platforms: Platform[] = [...el.parentElement.querySelectorAll<HTMLElement>('[data-section]')].flatMap((s, i) => {
         const b = s.getBoundingClientRect()
-        return b.height > 0 && b.top > PROFILE_PET && b.top < window.innerHeight - 20 ? [{ id: s.dataset.section as string, x: b.left - r.left, y: b.top - r.top, w: b.width }] : []
+        return b.height > 0 && b.top > PROFILE_PET && b.top < window.innerHeight - 20 ? [{ id: `${s.dataset.section}-${i}`, x: b.left - r.left, y: b.top - r.top, w: b.width }] : []
       })
       return { area: { left: 0, right: r.width, top: -PROFILE_PET * 2, bottom: r.height - 6 }, platforms, targets: [], game: false }
     }
