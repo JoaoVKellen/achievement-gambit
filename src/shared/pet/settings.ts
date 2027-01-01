@@ -26,7 +26,7 @@ export const PETS: Record<PetId, PetInfo> = {
   gelatina: { name: 'Gelatina', art: 'a', mood: 'Traquina', move: 'salta', grip: 50, fit: 0.88, mischief: 'minimizar' },
   sombra: { name: 'Sombra', art: 'a', mood: 'Traquina', move: 'voa', grip: 70, fit: 0.84, mischief: 'empurrar' },
   geada: { name: 'Geada', art: 'a', mood: 'Traquina', move: 'anda', grip: 70, fit: 0.88, mischief: 'congelar' },
-  grifo: { name: 'Grifo', art: 'o', mood: 'Traquina', move: 'anda', grip: 70, fit: 1, mischief: 'levar' }
+  grifo: { name: 'Grifo', art: 'o', mood: 'Traquina', move: 'anda', grip: 70, fit: 0.86, mischief: 'levar' }
 }
 export const petNamed = (id: PetId): string => `${PETS[id].art} ${PETS[id].name}`
 
