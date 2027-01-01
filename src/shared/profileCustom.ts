@@ -2,6 +2,7 @@
  * Perfil à medida (proposta v14): cor do perfil, fundo da página, moldura da foto, enquadramento
  * do banner, nome a mostrar e ordem das secções. Guardado no PC (sync_state profile_custom).
  */
+import { KNIGHT_SCENE, cleanCardFree, usesKnight, type CardFree, type CardStyle } from './cardFree'
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, type LookItem } from './profileLook'
@@ -239,6 +240,9 @@ export interface ProfileCustom {
   cardScene: CardSceneKey
   /** moldura à volta do cartão */
   cardFrame: CardFrameKey
+  /** qual dos dois cartões os amigos veem; cada um guarda as suas escolhas */
+  cardStyle: CardStyle
+  cardFree: CardFree | null
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
@@ -246,7 +250,7 @@ export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   header: 'classico', medals: true, nameFont: 'atual', material: 'atual', corner: 'normal', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
   scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', outlineForce: 100, plate: 'nenhuma',
   particles: 'nenhuma', particlesAt: 'ambos', particlesTint: 'propria', particlesAmount: 100, particlesSpeed: 100, tagFx: {},
-  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma'
+  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica'
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -364,6 +368,7 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     ? OPT_IN_SECTIONS.filter((k) => (o.optIn as unknown[]).includes(k))
     : OPT_IN_SECTIONS.filter((k) => had[k] === true && !(Array.isArray(o.hidden) && o.hidden.includes(k)))
   const header = keyOr(HEADER_LAYOUTS, o.header, d.header)
+  const cardFree = cleanCardFree(o.cardFree)
   const hiddenSaved = Array.isArray(o.hidden) ? o.hidden.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey) && !isOptIn(k as SectionKey)) : []
   return {
     accent: isAccent(o.accent) ? (HEX.test(o.accent) ? o.accent.toUpperCase() : o.accent) : d.accent,
@@ -406,7 +411,9 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     cardFrame: keyOr(CARD_FRAMES, o.cardFrame, d.cardFrame),
     cardShine: keyOr(CARD_SHINES, o.cardShine, d.cardShine),
     cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
-    cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE)
+    cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE),
+    cardStyle: o.cardStyle === 'nova' && cardFree ? 'nova' : 'classica',
+    cardFree
   }
 }
 
@@ -461,6 +468,7 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   const out = parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
   if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este tema só abre com um código')
   if (needsCode(out.cardScene) && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
+  if (usesKnight(out.cardFree) && !scenes.includes(KNIGHT_SCENE)) throw new Error('O cavaleiro só abre com um código')
   return out
 }
 
@@ -536,3 +544,7 @@ export function shelfOrder<T extends { game: { id: number } }>(items: T[], shelf
   const place = (x: T): number => { const i = shelf.indexOf(x.game.id); return i < 0 ? shelf.length : i }
   return [...items].sort((a, b) => place(a) - place(b))
 }
+
+/** A moldura do cartão que se está a usar, e o que muda ao escolher outra: cada versão tem a sua. */
+export const cardFrameOf = (c: Pick<ProfileCustom, 'cardStyle' | 'cardFree' | 'cardFrame'>): CardFrameKey => (c.cardStyle === 'nova' && c.cardFree ? c.cardFree.frame : c.cardFrame)
+export const withCardFrame = (c: ProfileCustom, frame: CardFrameKey): Partial<ProfileCustom> => (c.cardStyle === 'nova' && c.cardFree ? { cardFree: { ...c.cardFree, frame } } : { cardFrame: frame })

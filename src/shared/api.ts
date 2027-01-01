@@ -10,6 +10,7 @@ import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
 import type { ScenePart, SecretArtKind, SecretSet } from './cosmetics'
+import type { CardChoices, CardImageKind, KnightPose } from './cardFree'
 import type { ShortLook } from './profileCustom'
 import type { ReactionKind } from './reactions'
 import type { FriendPage } from './friendPage'
@@ -58,7 +59,7 @@ export type BannerView = { kind: 'preset'; key: string } | { kind: 'file'; url: 
 /** fundo: imagem ou GIF por trás da página do perfil */
 export type PageMediaKind = 'banner' | 'avatar' | 'fundo'
 /** placa: a imagem própria da linha na lista de amigos; faixa: o banner do perfil cortado para essa linha */
-export type MediaKind = PageMediaKind | 'placa' | 'faixa'
+export type MediaKind = PageMediaKind | 'placa' | 'faixa' | CardImageKind
 export type SteamStatus = 'ok' | 'offline' | 'perfil-privado' | 'chave' | 'erro' | 'sem-chave' | 'sem-conta'
 
 export interface AchievementView {
@@ -301,6 +302,8 @@ export interface ProfileView {
   plateUrl: string | null
   /** já há uma faixa do banner cortada para a lista de amigos */
   hasStrip: boolean
+  /** as imagens próprias do cartão Novo que estão guardadas, com o que muda quando cada uma muda */
+  cardImages: Partial<Record<CardImageKind, string>>
   stats: { games: number; hoursPlayed: number; achievements: number; legendary: number }
 }
 
@@ -1360,6 +1363,12 @@ export interface OuroxApi {
   getFriendPage(friendId: string): Promise<FriendPage | null>
   /** a imagem que um amigo usa na linha dele (data: URL); null se não usar nenhuma ou ainda não tiver chegado */
   getFriendPlate(friendId: string): Promise<string | null>
+  /** uma imagem própria de um cartão Novo (data: URL): a minha (owner null) ou a de um amigo, nessa versão */
+  getCardImage(kind: CardImageKind, owner: string | null, version: string): Promise<string | null>
+  /** uma pose do cavaleiro, para quem abriu a cena dele (ou vê o cartão de quem a abriu) */
+  getCardFigure(pose: KnightPose, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
+  /** os jogos a 100% e os outros, para escolher o que aparece no cartão Novo */
+  getCardChoices(): Promise<CardChoices>
   setDiscordSettings(settings: Partial<DiscordSettings>): Promise<DiscordSettings>
   /** "Lembrar a escolha" da loja (null volta a perguntar) */
   setChosenPlatform(gameId: number, platform: Platform | null): Promise<void>
@@ -1771,6 +1780,9 @@ export const INVOKE_METHODS = [
   'getFriendProfile',
   'getFriendPage',
   'getFriendPlate',
+  'getCardImage',
+  'getCardFigure',
+  'getCardChoices',
   'refreshFriends',
   'setDiscordSettings',
   'setChosenPlatform',

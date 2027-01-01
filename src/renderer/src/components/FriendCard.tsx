@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { FriendProfile, FriendStatus, FriendView, ReactionKind, ReactionResult } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { api } from '../data'
+import { freeRoom } from '../cartao/livre/FreeCard'
 import { frameRoom } from '../luz/molduras'
 import { ArtOwner } from './Cosmetics'
 import { CARD_WIDTH as WIDTH, ProfileCard } from './ProfileCard'
@@ -168,10 +169,13 @@ export function useFriendCard(friends: FriendView[], onProfile: (id: string) => 
     if (!open || !box.current || !open.anchor.isConnected) return
     const who = (open.anchor.querySelector('[data-friend-who]') ?? open.anchor).getBoundingClientRect()
     const actions = open.anchor.parentElement?.querySelector(':scope > [data-friend-actions]')
-    const frame = friend && seen.current.get(friend.id)?.page?.custom.cardFrame
+    const look = friend && seen.current.get(friend.id)?.page?.custom
+    const frame = look?.cardFrame
     const height = box.current.offsetHeight
     const next = placeCard(who, actions ? actions.getBoundingClientRect().left : window.innerWidth, height, { width: window.innerWidth, height: window.innerHeight },
-      frame && frame !== 'nenhuma' ? frameRoom(frame, WIDTH, height) : NO_ROOM)
+      // no cartão Novo, a barra por baixo já deixa o espaço da moldura
+      look?.cardStyle === 'nova' && look.cardFree ? { ...freeRoom(look.cardFree), bottom: 0 }
+        : frame && frame !== 'nenhuma' ? frameRoom(frame, WIDTH, height) : NO_ROOM)
     if (next.left !== at?.left || next.top !== at?.top) setAt(next)
   })
 

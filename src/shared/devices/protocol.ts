@@ -1,9 +1,11 @@
+import { CARD_IMAGES } from '../cardFree'
+
 /** O que os aparelhos com o Ourox (PC e Steam Deck) e o servidor (server/devices.ts) combinam entre si. */
 export const MAX_LINKED = 5
 /** um valor do Durable Object vai até 2 MB */
 export const MAX_DATA_BYTES = 1_800_000
 /** Imagens do perfil e som dos avisos: um lugar de cada na conta, em partes que cabem num valor */
-export const MEDIA_SLOTS = ['banner', 'avatar', 'fundo', 'som'] as const
+export const MEDIA_SLOTS = ['banner', 'avatar', 'fundo', 'som', ...CARD_IMAGES] as const
 export type MediaSlot = (typeof MEDIA_SLOTS)[number]
 export const MAX_PARTS = 5
 export const mediaContext = (account: string, slot: MediaSlot): string => `ourox:ficheiro:${account}:${slot}`

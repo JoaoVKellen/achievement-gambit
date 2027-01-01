@@ -6,7 +6,8 @@ import type {
 } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import type { ExtrasServer } from './extrasServer'
-import { CARD_SCENES, cleanSecretSet } from '../../shared/cosmetics'
+import { CARD_SCENES, cleanSecretSet, type ScenePart } from '../../shared/cosmetics'
+import { CARD_IMAGES, KNIGHT_SCENE, type CardImageKind, type KnightPose } from '../../shared/cardFree'
 import type { SceneFileStore } from '../sceneFiles'
 import { REACTION_KINDS } from '../../shared/reactions'
 import { friendKeys, type ProfilePayload, type ProfileServer } from './profileServer'
@@ -401,6 +402,8 @@ export class DiscordService {
       else if (kind === 'avatar') out.avatarUrl = url
       else out.backgroundUrl = url
     }))
+    // as do cartão Novo só se pedem quando ele aparece
+    for (const kind of CARD_IMAGES) if (page.images?.[kind]) missing[kind] = page.images[kind]
     if (Object.keys(missing).length > 0) out.images = missing
     else delete out.images
     return out
@@ -562,6 +565,15 @@ export class DiscordService {
   /** os ficheiros de uma cena do cartão. Descem uma vez e ficam no PC; de quem a pode mostrar decide sempre o servidor. */
   async cardScene(key: string, owner: string | null): Promise<SceneFiles | null> {
     const parts = CARD_SCENES.find((s) => s.key === key)?.code ?? []
+    return this.sceneParts(key, parts, owner)
+  }
+
+  /** uma pose do cavaleiro: vem com a cena dele, e só para quem a pode mostrar */
+  async cardFigure(pose: KnightPose, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null> {
+    return (await this.sceneParts(KNIGHT_SCENE, [pose], owner))?.[pose] ?? null
+  }
+
+  private async sceneParts<P extends ScenePart | KnightPose>(key: string, parts: readonly P[], owner: string | null): Promise<Partial<Record<P, Uint8Array<ArrayBuffer>>> | null> {
     if (parts.length === 0) return null
     const x = this.extrasAccess()
     const friend = owner && owner !== x?.meId ? owner : null
@@ -569,7 +581,7 @@ export class DiscordService {
       const list = x && this.isFriend(friend) ? await x.server.scenes(x.token, friend) : null
       if (!list?.some((s) => s.key === key)) return null
     } else if (!this.openScenes().includes(key) && !(await this.cardScenes()).some((s) => s.key === key)) return null
-    const out: SceneFiles = {}
+    const out: Partial<Record<P, Uint8Array<ArrayBuffer>>> = {}
     for (const part of parts) {
       const name = `${key}-${part}`
       let bytes = this.deps.sceneFiles?.read(name) ?? null
@@ -645,6 +657,14 @@ export class DiscordService {
     const token = this.deps.social.accessToken()
     if (!look?.plateImage || !kind || !token || !this.deps.server) return null
     const bytes = await this.deps.server.getImage(token, id, kind, look.plateImage)
+    return bytes ? imageDataUrl(bytes) : null
+  }
+
+  /** uma imagem própria do cartão Novo de um amigo (data: URL) */
+  async friendCardImage(id: string, kind: CardImageKind, version: string): Promise<string | null> {
+    const token = this.deps.social.accessToken()
+    if (!this.isFriend(id) || !token || !this.deps.server) return null
+    const bytes = await this.deps.server.getImage(token, id, kind, version)
     return bytes ? imageDataUrl(bytes) : null
   }
 

@@ -1,3 +1,4 @@
+import { cleanCardFree } from '../src/shared/cardFree'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { openDatabase, type Db } from '../src/main/db/database'
 import { recomputeProgress } from '../src/main/steam/sync'
@@ -300,6 +301,32 @@ describe('perfil v2', () => {
     pf = await h.getProfile()
     expect(pf.backgroundUrl).toBeNull()
     expect(pf.custom.background).toBe('jogo')
+  })
+
+  it('cartão Novo: as imagens leem-se pelo lugar, saem quando deixam o cartão, e o cavaleiro precisa do código', async () => {
+    const { mkdtempSync, readdirSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const dir = join(mkdtempSync(join(tmpdir(), 'ag-')), 'perfil')
+    h = createHandlers({ ...deps, mediaDir: dir })
+    const gif = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'binary').toString('base64')
+    await h.setProfileMedia('carta1', { base64: gif })
+    await h.setProfileMedia('carta2', { base64: gif })
+    const put = async (pieces: object[], cardStyle: 'classica' | 'nova' = 'nova'): Promise<void> =>
+      h.setProfileCustom({ ...(await h.getProfile()).custom, cardStyle, cardFree: cleanCardFree({ front: { pieces } }) })
+    await put([{ t: 'st', img: 'carta1' }, { t: 'st', img: 'carta2' }])
+    await expect(put([{ t: 'per', img: 'cav-salto' }])).rejects.toThrow('só abre com um código')
+    let p = await h.getProfile()
+    expect(Object.keys(p.cardImages)).toEqual(['carta1', 'carta2'])
+    expect(await h.getCardImage('carta1', null, '')).toMatch(/^data:image\/gif/)
+    expect(await h.getCardImage('banner' as 'carta1', null, '')).toBeNull()
+    // passar para a Clássica guarda tudo; tirar a peça apaga a imagem
+    await put([{ t: 'st', img: 'carta1' }, { t: 'st', img: 'carta2' }], 'classica')
+    expect(readdirSync(dir).sort()).toEqual(['carta1.gif', 'carta2.gif'])
+    await put([{ t: 'st', img: 'carta2' }])
+    p = await h.getProfile()
+    expect(Object.keys(p.cardImages)).toEqual(['carta2'])
+    expect(readdirSync(dir)).toEqual(['carta2.gif'])
   })
 
   it('imagem da lista de amigos: carregar escolhe-a, apagar volta a Nenhuma, e não passa de 1,5 MB', async () => {

@@ -89,6 +89,10 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
   const refs = (raw: string): string => JSON.stringify(parse<number[]>(raw, []).map(ref).filter((r) => r !== null))
   const ids = (shared: string): number[] => parse<GameRef[]>(shared, []).map(idOf).filter((n): n is number => n !== null)
 
+  const swapGames = (raw: string, swap: (v: unknown) => unknown): string => {
+    const c = parse<Record<string, unknown> | null>(raw, null)
+    return c ? JSON.stringify({ ...c, platinum: swap(c.platinum), game: swap(c.game) }) : raw
+  }
   const custom = <K extends Exclude<keyof ProfileCustom, 'hidden' | 'optIn'>>(k: K): Field => ({
     key: `perfil:${k}`,
     read: () => {
@@ -96,7 +100,12 @@ function fieldsOf({ db, media }: PrefsContext): Field[] {
       return same(v, DEFAULT_PROFILE_CUSTOM[k]) ? '' : JSON.stringify(v)
     },
     put: (raw) => saveCustom({ [k]: parse<unknown>(raw, DEFAULT_PROFILE_CUSTOM[k]) }),
-    ...(k === 'shelf' && { share: refs, local: (s: string) => (s ? JSON.stringify(ids(s)) : '') })
+    ...(k === 'shelf' && { share: refs, local: (s: string) => (s ? JSON.stringify(ids(s)) : '') }),
+    // o id de um jogo só vale neste aparelho
+    ...(k === 'cardFree' && {
+      share: (raw: string) => swapGames(raw, (id) => (typeof id === 'number' ? ref(id) : null)),
+      local: (s: string) => swapGames(s, (r) => (r ? idOf(r as GameRef) : null))
+    })
   })
   const saveCustom = (patch: Record<string, unknown>): void =>
     set('profile_custom', JSON.stringify(parseProfileCustom(JSON.stringify({ ...parseProfileCustom(get('profile_custom')), ...patch }))))

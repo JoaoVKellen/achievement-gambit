@@ -1,5 +1,6 @@
 import type { CodeError, CodeResult, OwnerPanel, Reaction, ReactionKind, ReactionResult, SceneItem, SecretInfo, SecretListItem } from '../../shared/api'
 import { cleanSecretSet, SECRET_ART, type ScenePart } from '../../shared/cosmetics'
+import type { KnightPose } from '../../shared/cardFree'
 import { REACTION_KINDS } from '../../shared/reactions'
 import type { ProfileFetch } from './profileServer'
 
@@ -13,7 +14,7 @@ export interface ExtrasServer {
   /** as cenas do cartão abertas por mim (owner null) ou por um amigo; null se o servidor não respondeu */
   scenes(token: string, owner: string | null): Promise<SceneItem[] | null>
   /** um ficheiro de uma cena. owner: de quem é o cartão que se está a ver; null = meu */
-  scene(token: string, key: string, part: ScenePart, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
+  scene(token: string, key: string, part: ScenePart | KnightPose, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
   react(token: string, to: string, kind: ReactionKind): Promise<ReactionResult>
   /** leva as reações por mostrar (o servidor apaga-as); null se não respondeu */
   reactions(token: string): Promise<Reaction[] | null>
