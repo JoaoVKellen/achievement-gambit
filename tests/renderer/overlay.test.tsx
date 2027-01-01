@@ -8,6 +8,7 @@ import { defaultOverlayLayout, type OverlayLayout } from '../../src/shared/overl
 import type { OverlayEvent, OverlayView as OverlayViewData, TrackerItem, TrackerView } from '../../src/shared/api'
 import { TrackerWidget } from '../../src/renderer/src/components/TrackerWidget'
 import { PinnedView } from '../../src/renderer/src/Pinned'
+import { Settings } from '../../src/renderer/src/screens/Settings'
 
 describe('quick overlay', () => {
   it('só abre com ?overlay=1', () => {
@@ -127,7 +128,6 @@ describe('quick overlay', () => {
 
 describe('atalho do quick overlay em Definições', () => {
   it('muda o atalho com as teclas carregadas', async () => {
-    const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const api = installFakeApi()
     render(<Settings initialTab="jogo" />)
     expect((await screen.findByTestId('overlay-hotkey')).textContent).toBe('Ctrl+Shift+G')
@@ -144,7 +144,6 @@ describe('atalho do quick overlay em Definições', () => {
   })
 
   it('avisa quando outra app já usa o atalho', async () => {
-    const { Settings } = await import('../../src/renderer/src/screens/Settings')
     installFakeApi({ setOverlayHotkey: async () => ({ ok: false, hotkey: 'CommandOrControl+Shift+G' }) })
     render(<Settings initialTab="jogo" />)
     const btn = await screen.findByRole('button', { name: 'Mudar atalho' })
@@ -491,7 +490,6 @@ describe('widgets fixos que se encolhem (v15)', () => {
 
 describe('Definições › Overlay', () => {
   it('escolhe o que aparece, o que fica fixo, a opacidade e as mensagens', async () => {
-    const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const saved: OverlayLayout[] = []
     const api = installFakeApi({ setOverlayLayout: async (l) => { saved.push(l); return l } })
     render(<Settings initialTab="jogo" />)
@@ -524,7 +522,6 @@ describe('Definições › Overlay', () => {
   })
 
   it('liga e desliga o encolher dos fixos e mostra outra vez os minimizados', async () => {
-    const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const saved: OverlayLayout[] = []
     installFakeApi({
       getSettings: async () => ({ ...settings, overlayLayout: { ...defaultOverlayLayout(), minimized: ['musica', 'chat'] } }),
@@ -542,7 +539,6 @@ describe('Definições › Overlay', () => {
   })
 
   it('muda o atalho do chat', async () => {
-    const { Settings } = await import('../../src/renderer/src/screens/Settings')
     const api = installFakeApi()
     render(<Settings initialTab="musica" />)
     expect((await screen.findByTestId('chat-hotkey')).textContent).toBe('Ctrl+Shift+Enter')

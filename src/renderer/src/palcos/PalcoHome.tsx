@@ -34,7 +34,7 @@ export function PalcoHome({ kind, games, cur, onCur, onOpen, onPlay, height, pro
   const [ref, size] = useSize({ w: 1200, h: DESIGN_H[kind] })
   const at = Math.max(0, Math.min(cur, games.length - 1))
   const g = games[at]
-  useAmbientArt(g ? wideArt(g) : null)
+  useAmbientArt(g ? wideArt(g) : undefined)
   const view = useGameView(g?.id ?? null)
   const about = useAbout(g?.id ?? 0)
   const now = useNow()

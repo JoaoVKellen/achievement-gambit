@@ -26,8 +26,8 @@ import { glass, rad } from '../glass'
 import { DiscordSection } from './DiscordSettings'
 import { NotificationsSection } from './NotificationSettings'
 import { EmulationSection } from './EmulationSettings'
-import { BP_THEME_NAMES } from '../bigpicture/BpSettings'
-import type { BigPictureSettings, BpTheme, ControllerChoice, SwitchConfirm } from '../../../shared/api'
+import { BP_THEME_HELP, BP_THEME_NAMES } from '../bigpicture/BpSettings'
+import { BP_THEMES, type BigPictureSettings, type BpTheme, type ControllerChoice, type SwitchConfirm } from '../../../shared/api'
 import { DEFAULT_PAD_COMBO, PAD_BUTTONS, PAD_BUTTON_LABELS, padComboLabel, type PadButton, type PadCombo } from '../../../shared/padCombo'
 import { DEFAULT_OVERLAY_HOTKEY } from '../../../shared/hotkey'
 import { MIN_OPACITY, OVERLAY_WIDGETS, WIDGET_LABELS, type OverlayLayout, type OverlayWidgetId } from '../../../shared/overlayLayout'
@@ -56,21 +56,28 @@ const LOOK_WIDTH = 1180
 // o último separador aberto, para voltar a ele enquanto a app está aberta
 let lastTab: SettingsTab = 'geral'
 
-export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, initialTab }: {
+export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, initialTab, visit = 0 }: {
   appearance?: Appearance; onAppearanceChange?: (a: Appearance) => void; onBigPicture?: () => void
   /** abre neste separador (ex.: Lojas e contas, vindo do separador Comprar de um jogo) */
   initialTab?: SettingsTab
+  /** muda cada vez que alguém de fora pede esse separador, mesmo que seja o de há pouco */
+  visit?: number
 }): JSX.Element {
   const t = useTheme()
   const { data } = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const appearance = shown ?? data?.appearance ?? DEFAULT_APPEARANCE
   const change = onAppearanceChange ?? ((a: Appearance) => { void api().setAppearance(a) })
   const [tab, setTabState] = useState<SettingsTab>(initialTab ?? lastTab)
-  useEffect(() => { if (initialTab) setTabState(initialTab) }, [initialTab])
   useEffect(() => stopReveal, [])
   const setTab = (k: SettingsTab): void => { lastTab = k; setTabState(k) }
   const overlay = useOverlayEdit(data?.overlayLayout)
   const [query, setQuery] = useState('')
+  const [came, setCame] = useState(visit)
+  if (came !== visit) {
+    setCame(visit)
+    setQuery('')
+    if (initialTab) setTabState(initialTab)
+  }
   const openSetting = (e: SettingEntry): void => {
     prepareSetting(e)
     setQuery('')
@@ -413,10 +420,7 @@ const SWITCH_OPTIONS: { value: SwitchConfirm; label: string }[] = [
   { value: 'baixo', label: 'Botão de baixo (Xbox)' }
 ]
 
-const BP_THEME_OPTIONS: { value: BpTheme; label: string }[] = [
-  { value: 'ourox', label: BP_THEME_NAMES.ourox },
-  { value: 'bolso', label: BP_THEME_NAMES.bolso }
-]
+const BP_THEME_OPTIONS: { value: BpTheme; label: string }[] = BP_THEMES.map((value) => ({ value, label: BP_THEME_NAMES[value] }))
 
 /** Big Picture (0.12.0): o que fazer ao ligar um comando, o botão de confirmar na Switch e abrir já. */
 export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings; onOpen?: () => void }): JSX.Element {
@@ -434,7 +438,7 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
         Ecrã inteiro para a TV, tudo pelo comando (Xbox, PlayStation ou Switch). No comando, View + Menu juntos abrem o Big Picture.
       </p>
       <Rows>
-        <Row title="Tema do Big Picture" help="O Bolso é um menu em cruz com uma cor por mês. A cor e os sons escolhem-se lá dentro.">
+        <Row title="Tema do Big Picture" help={`${BP_THEME_HELP[v.theme]}${v.theme === 'bolso' ? ' A cor e os sons escolhem-se lá dentro.' : v.theme === 'ourox' ? '' : ' A cor escolhe-se lá dentro.'}`}>
           <Dropdown label="Tema do Big Picture" value={v.theme} onChange={(theme) => save({ theme })} options={BP_THEME_OPTIONS} width={220} />
         </Row>
         <Row title="Ao ligar um comando" help="Se a app muda sozinha para o Big Picture.">

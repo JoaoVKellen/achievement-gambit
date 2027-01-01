@@ -80,6 +80,23 @@ describe('nota "Onde fiquei"', () => {
     moveNote(pc, a, c)
     expect(text(pc, a)).toBe('nova')
   })
+  it('num repetido, uma nota apagada depois não ganha à que tem texto', () => {
+    const c = add(pc, 'Hades GOTY', '2')
+    setNote(pc, a, 'a chave está na torre', NOW)
+    setNote(pc, c, 'x', NOW + 1)
+    setNote(pc, c, '', NOW + 2)
+    moveNote(pc, a, c)
+    expect(text(pc, a)).toBe('a chave está na torre')
+    moveNote(pc, c, a)
+    expect(text(pc, c)).toBe('a chave está na torre')
+  })
+  it('um jogo da família que deixa de ser partilhado fica se tiver uma nota', () => {
+    repo.setFamilyLinks(pc, new Set(['1145360']))
+    setNote(pc, a, 'falta o fim', NOW)
+    pc.prepare('UPDATE games SET installed = 0').run()
+    expect(repo.setFamilyLinks(pc, new Set())).toBe(0)
+    expect(text(pc, a)).toBe('falta o fim')
+  })
   it('nunca vai no perfil partilhado', () => {
     setNote(pc, a, 'segredo-da-torre', NOW)
     repo.endSession(pc, repo.startSession(pc, a, NOW - 7200), NOW)

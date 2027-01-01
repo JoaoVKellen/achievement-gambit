@@ -109,6 +109,17 @@ describe('perfis sem a espera do KV', () => {
     expect((await read(primo)).status).toBe(404)
   })
 
+  it('outro aparelho que ainda não tem a imagem da linha não a apaga do servidor', async () => {
+    await share(1)
+    await call('PUT', `/v1/imagem?tipo=placa&v=${V1}`, joao, gif(1))
+    const status = async (): Promise<number> => (await call('GET', `/v1/imagem?id=${JOAO}&tipo=placa`, primo)).status
+    await call('PUT', '/v1/pagina', joao, { page: { bio: '' }, custom: { plate: 'minha' } })
+    expect(await status()).toBe(200)
+    now += 6_000
+    await call('PUT', '/v1/pagina', joao, { page: { bio: '' }, custom: { plate: 'nenhuma' } })
+    expect(await status()).toBe(404)
+  })
+
   it('o que já estava no KV passa na primeira vez, incluindo as imagens com o nome antigo', async () => {
     kv.data.set(`perfil:${JOAO}`, JSON.stringify({ level: 9, updatedAt: 1 }))
     kv.data.set(`amigos:${JOAO}`, JSON.stringify([await friendKey(JOAO, PRIMO)]))

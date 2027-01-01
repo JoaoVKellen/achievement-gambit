@@ -548,6 +548,8 @@ const deckOverlay: DeckOverlay | null = GAME_MODE
         return (handlers[method as keyof typeof handlers] as (...a: unknown[]) => unknown)(...args)
       },
       onShow: () => { if (watcher && watcher.runningGames().length === 0) void watchTick(true) },
+      // espera que o overlay saia: o gamescope pode aceitar um de cada vez
+      onHide: () => { setTimeout(showLateToasts, 600) },
       log: (m) => console.warn(m)
     })
   : null
@@ -597,12 +599,22 @@ function startChat(): void {
 }
 const windowToaster = createToaster({ position: () => readNotificationSettings(db).position, look: () => toastLook(readAppearance(db)), preload: join(__dirname, '../preload/index.js') })
 
+const lateToasts: ToastPayload[] = []
+function showLateToasts(): void {
+  if (lateToasts.length > 0) toaster.show(lateToasts.splice(0))
+}
 // no Modo de Jogo uma janela solta tapava o jogo: os avisos saem pela janela do overlay, por cima dele
 const toaster: ReturnType<typeof createToaster> = deckOverlay
   ? {
       show(items) {
         // com o overlay aberto, a conquista aparece na ilha dele
-        if (deckOverlay.isOpen()) return deckOverlay.send({ kind: 'news', items })
+        if (deckOverlay.isOpen()) {
+          const l = readOverlayLayout(db)
+          // sem ilha não havia onde a mostrar: fica para quando o overlay fechar
+          if (l.island && l.widgets.musica.overlay) deckOverlay.send({ kind: 'news', items })
+          else lateToasts.push(...items)
+          return
+        }
         const look = toastLook(readAppearance(db))
         const position = readNotificationSettings(db).position
         for (const payload of items) deckOverlay.toast({ payload, style: toastStyleFor(payload, look), color: look.color, position })
@@ -612,8 +624,6 @@ const toaster: ReturnType<typeof createToaster> = deckOverlay
 
 /** Com o overlay ou a ilha à vista, as conquistas aparecem nela; senão, no pop-up do canto. */
 function showUnlocks(items: ToastPayload[]): void {
-  pet?.celebrate()
-  desktop?.news()
   const l = readOverlayLayout(db)
   // com um estilo próprio, o aviso é sempre o pop-up desse estilo
   if (toastLook(readAppearance(db)).style !== 'ilha') toaster.show(items)
@@ -642,6 +652,11 @@ function flushNotifications(prime = false): void {
     // desafios cumpridos: marcados como vistos mesmo com os pop-ups desligados
     const done = takeNewlyCompleted(db)
     const tags = takeNewTags(db).map((k) => earnedTag(k)?.name ?? k)
+    // o ponto na barra de tarefas e a festa do pet têm as suas opções: não dependem dos pop-ups
+    if (items.length + done.length + tags.length > 0) {
+      pet?.celebrate()
+      desktop?.news()
+    }
     if (!readNotificationSettings(db).enabled) return
     const dark = readAppearance(db).mode !== 'claro'
     const toasts = [
@@ -728,11 +743,8 @@ function startSaves(): SaveCopies {
       heroicRoots: LINUX ? heroicRoots(homedir()) : []
     },
     dataDir: join(app.getPath('userData'), 'saves'),
-    isOpen: async (gameId) => {
-      // o vigia só procura jogos novos de 30 em 30 s: aqui vê-se já
-      await watcher.tick({ scan: true })
-      return watcher.status(gameId) !== null
-    },
+    // o vigia só procura jogos novos de 30 em 30 s: aqui vê-se já
+    isOpen: (gameId) => watcher.isOpenNow(gameId),
     now: Date.now,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: console.warn
@@ -1025,6 +1037,8 @@ function openMainWindow(): BrowserWindow {
   // o Windows a desligar ou a terminar a sessão fecha mesmo
   w.on('session-end', () => { quitting = true })
   w.on('show', () => pet?.refresh())
+  // uma janela que já nasce à vista não avisa, e o pet saiu com a anterior
+  setTimeout(() => pet?.refresh(), 0)
   w.on('close', (e) => {
     if (quitting || GAME_MODE || !db || !readCloseToTray(db)) return
     e.preventDefault()
@@ -1166,7 +1180,7 @@ if (!data) {
             await session.fromPartition(partition).clearStorageData()
           },
           updates: { state: updateState, install: installUpdate, check: () => checkNow() },
-          loginItem: app.isPackaged ? loginItem : undefined,
+          loginItem: app.isPackaged && !LINUX ? loginItem : undefined,
           pet: LINUX ? undefined : { changed: () => pet?.refresh(), apps: () => pet?.apps() ?? [], pointer: (k) => pet?.pointer(k), over: (on) => pet?.over(on) },
           windows: app.isPackaged && !LINUX
             ? {

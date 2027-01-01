@@ -187,7 +187,8 @@ export class PetBrain {
   /** acabou o que estava a fazer: escolhe outra coisa */
   private choose(): void {
     const { area: a, platforms } = this.world, W = a.right - a.left
-    if (this.goal?.k === 'janela' && !this.o.quiet) {
+    // sossegado só não as faz sozinho: a que lhe pediram acaba-se
+    if (this.goal?.k === 'janela') {
       const r = this.hands.rect(this.goal.id)
       if (r) return this.walkToWindow(r)
     }

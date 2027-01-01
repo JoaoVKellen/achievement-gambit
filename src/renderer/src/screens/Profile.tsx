@@ -71,7 +71,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   }, [])
   const featured = page.data ? page.data.playing?.game ?? page.data.favorite : null
   const gameArt = featured ? artOf(featured) : null
-  useAmbientArt(gameArt)
+  useAmbientArt(gameArt ?? undefined)
   const c = custom ?? data?.custom ?? null
   const bg = c?.background ?? 'jogo'
   const bannerArt = useBannerArt(data?.banner ?? null, c)
@@ -79,6 +79,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
   useProfileScene({
     // "Arte do jogo" é uma escolha do perfil: aparece mesmo com as cores "Da app" no resto da app
     art: !data ? undefined : bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerArt : data.backgroundUrl,
+    own: !!data && (bg === 'liso' || (bg === 'banner' ? !!bannerArt : bg === 'imagem' && !!data.backgroundUrl)),
     blur: c?.blur,
     accent: c && c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: editing

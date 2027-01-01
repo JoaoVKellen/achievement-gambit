@@ -131,7 +131,7 @@ export function Game({ id, onBack, backLabel = 'Biblioteca', onOpenSettings }: {
   useEffect(() => { if (saves.data && !hasSaves) setTab((v) => (v === 'saves' ? 'conquistas' : v)) }, [saves.data, hasSaves])
   const launch = useLauncher()
   useDizer(skin === 'urso' && game ? faltam(game) : null)
-  useAmbientArt(game ? (game.steamAppId !== null ? steamImg(game.steamAppId, 'header.jpg') : game.coverUrl) : null)
+  useAmbientArt(game ? (game.steamAppId !== null ? steamImg(game.steamAppId, 'header.jpg') : game.coverUrl) : undefined)
 
   if (error && !game) return <Screen><p style={{ color: t.sub }}>Não foi possível abrir este jogo.</p></Screen>
   if (!game) return <Screen>{null}</Screen>

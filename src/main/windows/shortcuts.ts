@@ -17,6 +17,16 @@ export interface LinkStore {
 const same = (a: Link, b: Link): boolean =>
   a.target.toLowerCase() === b.target.toLowerCase() && a.args === b.args && a.icon.toLowerCase() === b.icon.toLowerCase()
 
+/** Nome para um atalho novo sem passar por cima de um que a pessoa já tinha com esse nome (o da loja, por exemplo). */
+export function freeName(name: string, gameId: number, taken: (name: string) => Link | null | undefined): string {
+  for (const n of [name, `${name} (Ourox)`]) {
+    const now = taken(n)
+    // undefined = não há; null = há, mas não é um atalho que se consiga ler
+    if (now === undefined || (now && gameFromArgs([now.args]) === gameId)) return n
+  }
+  return `${name} (Ourox ${gameId})`
+}
+
 /** Deixa na pasta só os atalhos pedidos. Os que não abrem um jogo pelo Ourox foram lá postos pela pessoa e ficam. */
 export async function syncStartMenu(store: LinkStore, wanted: Map<string, Link>, log: (msg: string, e: unknown) => void = console.warn): Promise<void> {
   const names = new Map([...wanted.keys()].map((n) => [n.toLowerCase(), n]))
@@ -26,6 +36,8 @@ export async function syncStartMenu(store: LinkStore, wanted: Map<string, Link>,
       const now = store.read(name)
       const want = wanted.get(names.get(name.toLowerCase()) ?? '')
       if (now && want && same(now, want)) right.add(name.toLowerCase())
+      // a pessoa pôs lá um com o mesmo nome: fica o dela
+      else if (now && want && gameFromArgs([now.args]) === null) right.add(name.toLowerCase())
       else if (now && !want && gameFromArgs([now.args]) !== null) await store.remove(name)
     } catch (e) {
       log(`Atalho ${name}: não foi possível tirar`, e)

@@ -32,10 +32,16 @@ export function mediaFiles(mediaDir: string, soundDir: string, keepDir: string):
     read,
     write,
     hash: (slot) => {
-      const mark = stamp(slot)
+      let mark: string
+      try {
+        mark = stamp(slot)
+      } catch {
+        return null
+      }
       const old = hashes.get(slot)
       if (old?.mark === mark) return old.hash
       const bytes = mark ? read(slot) : null
+      if (mark && !bytes) return null
       const hash = bytes ? createHash('sha256').update(bytes).digest('hex') : ''
       hashes.set(slot, { mark, hash })
       return hash

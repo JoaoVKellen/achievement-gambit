@@ -153,11 +153,12 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
   const c = fp.custom
   // com a secção do jogo favorito escondida, a arte vem do perfil curto, que o traz na mesma
   const gameArt = pd.favorite ? artOf(pd.favorite) : profile.favorite ? artOf({ steamAppId: profile.favorite.steamAppId, coverUrl: null }) : null
-  useAmbientArt(gameArt)
+  useAmbientArt(gameArt ?? undefined)
   const bg = c.background
   const bannerArt = useBannerArt(fp.banner, c)
   useProfileScene({
     art: bg === 'jogo' ? gameArt ?? undefined : bg === 'liso' ? null : bg === 'banner' ? bannerArt : fp.backgroundUrl ?? undefined,
+    own: bg === 'liso' || (bg === 'banner' ? !!bannerArt : bg === 'imagem' && !!fp.backgroundUrl),
     blur: c.blur,
     accent: c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: false

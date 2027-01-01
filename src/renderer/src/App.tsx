@@ -242,6 +242,7 @@ export function App(): JSX.Element {
     return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('mouseup', onMouse) }
   }, [screen, bigPicture, prompt, backFromGame])
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined)
+  const [settingsVisit, setSettingsVisit] = useState(0)
   // carregar outra vez na Loja com a Loja aberta volta ao princípio dela (fecha a página de um jogo)
   const [lojaKey, setLojaKey] = useState(0)
   const go = useCallback((s: ScreenName) => {
@@ -276,7 +277,7 @@ export function App(): JSX.Element {
     if (e.kind === 'open-pet') {
       if (bpRef.current.bigPicture) exitBigPicture()
       const entry = settingEntry('Escolher o pet')
-      show('settings', () => { setSettingsTab(entry.tab); setScreen('settings') })
+      show('settings', () => { setSettingsTab(entry.tab); setSettingsVisit((n) => n + 1); setScreen('settings') })
       revealSetting(entry)
       return
     }
@@ -296,6 +297,7 @@ export function App(): JSX.Element {
     prepareSetting(key)
     show('settings', () => {
       setSettingsTab(key.tab)
+      setSettingsVisit((n) => n + 1)
       setScreen('settings')
     })
     revealSetting(key)
@@ -361,7 +363,7 @@ export function App(): JSX.Element {
           {screen === 'discover' && <Discover key={lojaKey} start={storeGame} onOpenGame={openGame} onOpenSettings={openPriceSettings} />}
           {screen === 'friends' && <Friends key={friendKey} openId={friendId} />}
           {screen === 'profile' && <Profile onOpenGame={openGame} onNavigate={go} />}
-          {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} />}
+          {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} visit={settingsVisit} />}
           </div>
         </div>
         <UrsoVivo screen={screen} />

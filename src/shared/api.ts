@@ -1161,7 +1161,7 @@ export interface SaveCopySettings {
 export type RestoreSaveResult =
   /** same = o save já era igual a esta cópia; undo = a cópia do que lá estava */
   | { ok: true; same: boolean; undo: string | null }
-  | { ok: false; error: 'aberto' | 'sem-copia' | 'estragada' | 'sem-lugar' | 'sem-pasta' | 'grande' | 'falhou' }
+  | { ok: false; error: 'aberto' | 'por-ver' | 'sem-copia' | 'estragada' | 'sem-lugar' | 'sem-pasta' | 'grande' | 'falhou' }
 export type CopySaveResult = 'ok' | 'igual' | 'sem-save' | 'aberto' | SaveProblem
 export type ChooseSaveFolderResult = { ok: true } | { ok: false; error: 'cancelado' | 'proibida' | 'larga' | 'ilegivel' }
 

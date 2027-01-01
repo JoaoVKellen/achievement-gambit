@@ -29,6 +29,8 @@ export interface Look {
   /** arte por trás; null = nenhuma */
   art: string | null
   blur: number
+  /** o perfil aberto tem um fundo escolhido: o fundo HD da app não se desenha */
+  own: boolean
   /** o jogo em destaque, mesmo com Cores: Da app */
   game: string | null
   /** os ecrãs dizem qual é a arte do jogo em destaque */
@@ -55,7 +57,8 @@ export function useLook(chosen: Appearance, scene: ProfileScene | null): Look {
   const wallInfo = useWallInfo(fromWall ? wall : null)
   const ambientOn = appearance.colors === 'jogo' || (appearance.colors === 'fundo' && !fromWall)
   useEffect(() => {
-    if (!ambientOn || !art) return
+    if (!ambientOn) return
+    if (!art) { setPalette(null); return }
     let live = true
     // fica com o acento anterior até chegar o novo, para não piscar
     void api().getArtPalette(art).then((p) => { if (live) setPalette(p) }).catch(() => undefined)
@@ -63,21 +66,22 @@ export function useLook(chosen: Appearance, scene: ProfileScene | null): Look {
   }, [art, ambientOn])
   const plain = makeTheme(appearance, fromWall ? wallInfo?.palette : ambientOn ? palette : null)
   // por cima de uma fotografia, o texto secundário fica mais perto do principal
-  const base = wall ? { ...plain, sub: nearer(plain.sub, plain.text) } : plain
+  const own = scene?.own === true
+  const base = wall && !own ? { ...plain, sub: nearer(plain.sub, plain.text) } : plain
   return {
     appearance, style, skin: activeSkin(appearance),
     theme: scene?.accent ? withAccent(base, scene.accent) : base,
     art: scene && scene.art !== undefined ? scene.art : ambientOn ? art : null,
-    blur: scene?.blur ?? 64, game: art, setArt
+    blur: scene?.blur ?? 64, game: art, own, setArt
   }
 }
 
 /** Atributos e variáveis de uma raiz (.ag-root): é por eles que o CSS dos temas se guia. */
-export function rootProps({ appearance: a, style: s, skin, theme }: Look, screen: string, label: string): { className: string; style: CSSProperties } & Record<`data-${string}`, string | undefined> {
+export function rootProps({ appearance: a, style: s, skin, theme, own }: Look, screen: string, label: string): { className: string; style: CSSProperties } & Record<`data-${string}`, string | undefined> {
   const [o1, o2, o3] = optsOf(s)
   return {
     className: 'ag-root', 'data-theme': theme.dark ? 'dark' : 'light', 'data-look': a.look, 'data-layout': a.layout, 'data-palette': s.palette,
-    'data-font': s.font, 'data-menu': s.menu, 'data-skin': skin ?? undefined, 'data-screen': screen, 'data-wall': isWallpaper(s.backdrop) || s.backdrop === 'foto' ? '' : undefined, 'data-border': s.border, 'data-o1': o1, 'data-o2': o2, 'data-o3': o3,
+    'data-font': s.font, 'data-menu': s.menu, 'data-skin': skin ?? undefined, 'data-screen': screen, 'data-wall': !own && (isWallpaper(s.backdrop) || s.backdrop === 'foto') ? '' : undefined, 'data-border': s.border, 'data-o1': o1, 'data-o2': o2, 'data-o3': o3,
     style: {
       ...rootStyle(s), ...borderVars(s.border), ...({ '--ag-edge': theme.edge, '--ag-bg': theme.bg, '--ag-side': theme.side, '--ag-text': theme.text, '--ag-sub': theme.sub, '--ag-surface': theme.surface, '--ag-field': theme.fill,
         '--ag-acc': theme.accentText, '--ag-btn': theme.accentBtn, '--ag-on': theme.onAccent, '--ag-bright': theme.accentBright, '--ag-duo': theme.duo, '--ag-screen': JSON.stringify(label) } as CSSProperties),
@@ -103,7 +107,7 @@ export function LookLayers({ look, screen = 'home' }: { look: Look; screen?: str
   const hour = useHora(river)
   const wall = useWallpaper(style.backdrop)
   if (river) return arte ? <Rio arte={arte} luz={riverLight(skin === 'urso' ? optsOf(style)[2] : 'pc', hour)} longe={screen !== 'home'} /> : null
-  if (wall) return <Wallpaper url={wall} dim={style.dim} soft={style.soft} />
+  if (wall && !look.own) return <Wallpaper url={wall} dim={style.dim} soft={style.soft} />
   // no tema Ourox escolhe-se quanto a cor do jogo enche a janela
   const tint = TINT[style.palette === 'sempre' ? optsOf(style)[2] : 'media'] ?? TINT.media
   const cover = (alpha: number): number => (ownTone(look.appearance) ? alpha + (1 - alpha) * TONE_PULL : alpha)
@@ -115,7 +119,8 @@ export function LookLayers({ look, screen = 'home' }: { look: Look; screen?: str
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, cover(tint.top))} 0%, ${veil(theme.bg, cover(tint.foot))} 100%)` }} />
         </>
       )}
-      <Backdrop kind={style.backdrop} skin={skin} opts={optsOf(style)} art={look.game} />
+      {/* com o tema em pausa no modo claro, o cenário escuro dele ficava por trás de letras escuras */}
+      {!(skin === null && !theme.dark && (style.backdrop === 'cena' || style.backdrop === 'prisma')) && <Backdrop kind={style.backdrop} skin={skin} opts={optsOf(style)} art={look.game} />}
     </>
   )
 }

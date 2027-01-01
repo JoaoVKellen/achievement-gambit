@@ -6,6 +6,9 @@ import { DEFAULT_PAD_COMBO, type PadButton, type PadCombo } from '../../shared/p
  * comando diretamente do Linux (evdev). Só interessa a combinação escolhida em Definições; o jogo também a recebe.
  */
 
+const EV_SYN = 0
+/** o Linux perdeu botões pelo caminho */
+const SYN_DROPPED = 3
 const EV_KEY = 1
 export const BTN_SOUTH = 0x130
 export const BTN_VIEW = 0x13a
@@ -53,8 +56,11 @@ export class ComboTracker {
   push(buf: Buffer, length: number): boolean {
     let fired = false
     for (let at = 0; at + EVENT_SIZE <= length; at += EVENT_SIZE) {
-      if (buf.readUInt16LE(at + 16) !== EV_KEY) continue
+      const type = buf.readUInt16LE(at + 16)
       const code = buf.readUInt16LE(at + 18)
+      // não se sabe o que ficou carregado: começa de novo, senão um botão ficava preso
+      if (type === EV_SYN && code === SYN_DROPPED) { this.held.clear(); this.on = false }
+      if (type !== EV_KEY) continue
       if (buf.readInt32LE(at + 20) === 0) this.held.delete(code)
       else this.held.add(code)
       const on = this.combo().every((b) => this.held.has(CODES[b]))

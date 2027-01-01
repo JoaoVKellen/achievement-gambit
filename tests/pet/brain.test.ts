@@ -51,6 +51,16 @@ describe('comportamento dos pets', () => {
     expect(hands.swallow).not.toHaveBeenCalled()
     expect(hands.ice).not.toHaveBeenCalled()
   })
+  it('sossegado em cima de uma janela, a traquinice pedida no menu acaba-se', () => {
+    const { b, until, run, hands } = setup('gelatina', { ...may('gelatina'), quiet: true })
+    until('dormir')
+    expect(b.mischief()).toBe(true)
+    b.y = 300 // estava no alto: primeiro cai
+    b.state = 'cair'
+    run(20)
+    expect(hands.swallow).toHaveBeenCalledOnce()
+    expect(until('dormir')).toBe(true)
+  })
   it('num jogo não há traquinices, e a que estiver a meio para', () => {
     const g = setup('grifo', may('grifo'), true)
     g.run(3)

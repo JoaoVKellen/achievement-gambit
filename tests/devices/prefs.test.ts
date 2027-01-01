@@ -164,6 +164,22 @@ describe('perfil e aparência entre aparelhos', () => {
     expect(pc.media.hash('banner')).toBe('')
     expect((await pc.api.getProfile()).banner.kind).toBe('preset')
   })
+  it('a imagem da linha de Amigos passa com a escolha, e um ficheiro que não se deixa ler não conta como tirado', async () => {
+    await link()
+    await pc.api.setProfileMedia('placa', { base64: image(300, 7).toString('base64') })
+    await setCustom(pc, { plate: 'minha' })
+    await trade()
+    expect(custom(deck).plate).toBe('minha')
+    expect(deck.media.hash('placa')).toBe(pc.media.hash('placa'))
+    const hash = pc.media.hash
+    pc.media.hash = () => null
+    await trade()
+    expect(deck.media.hash('placa')).not.toBe('')
+    pc.media.hash = hash
+    await trade()
+    expect(deck.media.hash('placa')).toBe(hash('placa'))
+  })
+
   it('uma imagem que não chega por falta de rede vem na troca seguinte', async () => {
     await pc.api.setProfileMedia('avatar', { base64: image(900, 3).toString('base64') } as never)
     drop = /ficheiro/

@@ -48,7 +48,7 @@ export function UrsoHome({ games, cur, onCur, onOpen, onPlay, profile }: {
   const g = games[at]
   const about = useAbout(g?.id ?? 0)
   const [noLogo, setNoLogo] = useState<string | null>(null)
-  useAmbientArt(g ? wideArt(g) : null)
+  useAmbientArt(g ? wideArt(g) : undefined)
   useDizer(g ? faltam(g) : null)
   if (!g) return null
   const logo = logoArt(g)

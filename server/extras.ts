@@ -183,8 +183,10 @@ export class ExtrasStore {
     const scene = scenes.find((x) => x.hash === hash)
     if (scene) {
       const open = await this.scenes()
-      if (!open[scene.key]?.includes(me)) await this.storage.put('cenas', { ...open, [scene.key]: [...(open[scene.key] ?? []), me] })
-      await this.storage.delete(key)
+      if (!open[scene.key]?.includes(me)) {
+        await this.storage.put('cenas', { ...open, [scene.key]: [...(open[scene.key] ?? []), me] })
+        await this.storage.delete(key)
+      }
       return json(200, { key: scene.key, name: scene.name, [scene.tema ? 'tema' : 'cena']: true })
     }
     const v = await this.vault()
@@ -200,8 +202,9 @@ export class ExtrasStore {
       c.people.push(me)
       s.people.push(me)
       await this.storage.put('cofre', v)
+      // repetir um código já usado não devolve as tentativas: dava para adivinhar sem limite
+      await this.storage.delete(key)
     }
-    await this.storage.delete(key)
     return json(200, { key: s.set.key, name: s.set.name })
   }
 
@@ -225,7 +228,7 @@ export class ExtrasStore {
       if (!same) {
         v.codes = v.codes.filter((x) => x.hash !== hash)
         if (!this.addCode(v, hash, set.key, (max as number | null) ?? 1)) return fail(409, 'cheio')
-      }
+      } else if (max !== null) same.max = max as number
     }
     const next: StoredSet = { set, blur: imageUrl(body.blur, MAX_BLUR_CHARS), art: art.map(([k]) => k), max: max as number | null, people: before?.people ?? [] }
     for (const [k, x] of art) await this.storage.put(`arte:${set.key}:${k}`, x)
@@ -308,25 +311,33 @@ interface ExtrasEnv { EXTRAS?: MobileNamespace; DONO?: string; FICHEIROS?: Priva
 /** a chave de cada conjunto de ficheiros, para não a pedir em cada vídeo */
 const fileKeys = new Map<string, string>()
 
+/** O servidor não conseguiu ler os seus ficheiros agora: não é o mesmo que não os ter. */
+class Unread extends Error {}
+
 /** Um ficheiro das cenas, já aberto; null se não estiver cá ou se não foi cifrado para este servidor. */
 async function privateFile(env: ExtrasEnv, name: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const { EXTRAS, FICHEIROS } = env
   if (!EXTRAS || !FICHEIROS) return null
   const read = (n: string): Promise<Response> => FICHEIROS.fetch(new Request(`https://ficheiros/v1/cenas/${n}`))
+  let uma: string, key: string | undefined, data: Uint8Array<ArrayBuffer>
   try {
     const [once, sealed] = await Promise.all([read(KEY_FILE), read(sealedName(name))])
-    if (!once.ok || !sealed.ok) return null
-    const uma = (await once.text()).trim()
-    let key = fileKeys.get(uma)
+    if (once.status === 404 || sealed.status === 404) return null
+    if (!once.ok || !sealed.ok) throw new Error(`${once.status} ${sealed.status}`)
+    uma = (await once.text()).trim()
+    key = fileKeys.get(uma)
     if (!key) {
       const r = await EXTRAS.get(EXTRAS.idFromName(STORE)).fetch(new Request('https://ourox/interno/cenas', { method: 'POST', body: JSON.stringify({ uma }) }))
+      if (!r.ok) throw new Error(String(r.status))
       key = ((await r.json()) as { chave: string }).chave
       fileKeys.set(uma, key)
     }
-    return await openScene(key, name, new Uint8Array(await sealed.arrayBuffer()))
-  } catch {
-    return null
+    data = new Uint8Array(await sealed.arrayBuffer())
+  } catch (e) {
+    throw new Unread(String(e))
   }
+  // cifrado para outro servidor, ou trocado: aqui nunca abre
+  return openScene(key, name, data).catch(() => null)
 }
 /** a lista das cenas; vazia se este servidor não as tiver */
 async function sceneList(env: ExtrasEnv): Promise<SceneFile[]> {
@@ -334,8 +345,18 @@ async function sceneList(env: ExtrasEnv): Promise<SceneFile[]> {
   return raw ? (JSON.parse(new TextDecoder().decode(raw)) as SceneFile[]) : []
 }
 
+const orBusy = async <T extends Response | null>(work: Promise<T>): Promise<T | Response> => {
+  try {
+    return await work
+  } catch (e) {
+    if (e instanceof Unread) return fail(503, 'tenta-outra-vez')
+    throw e
+  }
+}
+
 /** A chave pública das cenas (serve para cifrar, não para abrir, por isso não pede sessão) e quantas cenas este servidor consegue abrir. */
-export async function routeSceneKey(req: Request, env: ExtrasEnv): Promise<Response> {
+export const routeSceneKey = (req: Request, env: ExtrasEnv): Promise<Response> => orBusy(sceneKey(req, env))
+async function sceneKey(req: Request, env: ExtrasEnv): Promise<Response> {
   if (!env.EXTRAS) return fail(404, 'nao-existe')
   if (req.method !== 'GET') return fail(405, 'metodo')
   const r = await env.EXTRAS.get(env.EXTRAS.idFromName(STORE)).fetch(new Request('https://ourox/v1/cenas/chave'))
@@ -347,7 +368,8 @@ export async function routeSceneKey(req: Request, env: ExtrasEnv): Promise<Respo
 }
 
 /** Os pedidos deste ficheiro, já com a sessão do Discord confirmada; null se o endereço não for daqui. */
-export async function routeExtras(
+export const routeExtras = (...a: Parameters<typeof extras>): Promise<Response | null> => orBusy(extras(...a))
+async function extras(
   req: Request, env: ExtrasEnv, user: { id: string; name: string }, canRead: (owner: string, reader: string) => Promise<boolean>
 ): Promise<Response | null> {
   const url = new URL(req.url)

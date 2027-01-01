@@ -31,6 +31,17 @@ describe('View + Menu na Steam Deck', () => {
     expect(push(key(BTN_MENU, 0), key(BTN_MENU, 1))).toBe(true)
   })
 
+  it('se o Linux perder o largar de um botão, ele não fica preso', () => {
+    const c = new ComboTracker()
+    const dropped = Buffer.alloc(24)
+    dropped.writeUInt16LE(3, 18)
+    const push = (...b: Buffer[]): boolean => { const all = Buffer.concat(b); return c.push(all, all.length) }
+    push(key(BTN_VIEW, 1))
+    push(dropped)
+    expect(push(key(BTN_MENU, 1))).toBe(false)
+    expect(push(key(BTN_VIEW, 1))).toBe(true)
+  })
+
   it('com outros botões escolhidos, só esses disparam, mesmo mudados com a app aberta', () => {
     let combo: PadCombo = ['l3', 'r3']
     const c = new ComboTracker(() => combo)
