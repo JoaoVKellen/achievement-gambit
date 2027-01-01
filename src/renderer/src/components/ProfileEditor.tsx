@@ -1,3 +1,4 @@
+import { PetPicker } from './PetPicker'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { MediaKind, ProfilePageView, ProfileView } from '../../../shared/api'
@@ -298,6 +299,8 @@ function LookTab({ data, custom, onCustom, run, upload, removeMedia, gameArt, st
           </label>
         </div>
       </Block>
+
+      <PetPicker pets={data.pets} custom={custom} onCustom={onCustom} />
 
       <Block title="Cabeçalho">
         <Choices label="Cabeçalho" value={custom.header} options={HEADER_LAYOUTS} onPick={(header) => set({ header })} />

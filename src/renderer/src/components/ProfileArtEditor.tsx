@@ -5,9 +5,10 @@ import {
   needsCode, openingOf, sceneOf, secretKey, secretSet, tintOf, type ArtColors, type ParticleKey, type SceneGroup, type SetLook, type TintKey
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
-import {
+import { petIn,
   DEFAULT_PROFILE_CUSTOM, ENTRANCES, PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, themePatch, type Entrance, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
+import { withPet } from './FriendCard'
 import { CARD_STYLES, KNIGHT_SCENE, cardFacts, usesKnight, type CardChoices, type CardFree, type CardStyle } from '../../../shared/cardFree'
 import { CardStudio } from '../cartao/livre/CardStudio'
 import { freeRoom } from '../cartao/livre/FreeCard'
@@ -223,8 +224,9 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page, saveCard }
   const scenes = useCardScenes()
   const [turn, setTurn] = useState(0)
   const card = useRef<HTMLDivElement>(null)
-  const room = custom.cardStyle === 'nova' && custom.cardFree ? { ...freeRoom(custom.cardFree), bottom: 0 }
+  const frameSpace = custom.cardStyle === 'nova' && custom.cardFree ? { ...freeRoom(custom.cardFree), bottom: 0 }
     : custom.cardFrame === 'nenhuma' ? null : frameRoom(custom.cardFrame, CARD_WIDTH, 400)
+  const room = petIn(custom, 'cartao') ? withPet(true, frameSpace ?? { x: 0, top: 0, bottom: 0 }) : frameSpace
   const [legacy, setLegacy] = useState<{ kind: Entrance; n: number }>({ kind: 'nenhuma', n: 0 })
   const [phrase, setPhrase] = useState(custom.cardPhrase)
   useEffect(() => setPhrase(custom.cardPhrase), [custom.cardPhrase])

@@ -7,11 +7,13 @@ import { petPage } from '../../src/renderer/src/pet/PetWindow'
 import { Settings } from '../../src/renderer/src/screens/Settings'
 import { findSettings } from '../../src/renderer/src/settingsIndex'
 import type { OverlayEvent } from '../../src/shared/api'
-import { DEFAULT_PET, MISCHIEF_TEXT, type PetSettings } from '../../src/shared/pet/settings'
+import type { PetUnlock } from '../../src/shared/pet/unlocks'
+import { DEFAULT_PET, MISCHIEF_TEXT, PET_IDS, type PetSettings } from '../../src/shared/pet/settings'
 import { installFakeApi, settings } from './fakeApi'
 
+const ALL: PetUnlock[] = PET_IDS.map((pet) => ({ pet, open: true, goals: [] }))
 const setup = (p: Partial<PetSettings> = {}) => {
-  const api = installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: { ...DEFAULT_PET, ...p } })), getPetApps: vi.fn(async () => [{ exe: 'spotify.exe', title: 'Spotify' }]) })
+  const api = installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: { ...DEFAULT_PET, ...p }, petUnlocks: ALL })), getPetApps: vi.fn(async () => [{ exe: 'spotify.exe', title: 'Spotify' }]) })
   render(<Settings initialTab="jogo" />)
   return api
 }
@@ -51,6 +53,18 @@ describe('Definições › No jogo › Pet', () => {
     fireEvent.click(screen.getByRole('combobox', { name: 'Juntar uma app' }))
     fireEvent.click(screen.getByRole('option', { name: 'spotify.exe' }))
     await waitFor(() => expect(api.setPet).toHaveBeenLastCalledWith({ safeApps: ['spotify.exe'] }))
+  })
+  it('um pet fechado mostra o que falta e não se escolhe', async () => {
+    const petUnlocks = ALL.map((u) => (u.pet === 'ouro' ? { ...u, open: false, goals: [{ text: '10 jogos a 100%', now: 4, target: 10 }] } : u.pet === 'grifo' ? { ...u, open: false } : u))
+    const api = installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: DEFAULT_PET, petUnlocks })) })
+    render(<Settings initialTab="jogo" />)
+    const ouro = (await screen.findAllByRole('button', { name: /Ouro/ })).find((b) => b.className === 'ag-btn') as HTMLButtonElement
+    expect(ouro.disabled).toBe(true)
+    fireEvent.click(ouro)
+    expect(api.setPet).not.toHaveBeenCalled()
+    expect(screen.getByRole('progressbar', { name: 'Ouro: 10 jogos a 100%' }).getAttribute('aria-valuenow')).toBe('4')
+    expect(screen.getByText(/Abre com um código/)).toBeTruthy()
+    expect(api.refreshItems).toHaveBeenCalled()
   })
   it('o menu do pet abre as opções dele', async () => {
     let tell: (e: OverlayEvent) => void = () => undefined

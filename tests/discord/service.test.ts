@@ -576,7 +576,7 @@ describe('conjuntos com código e reações', () => {
       sets: async () => (online ? [{ key: 'veu', name: 'O véu', blur: null, open: open.has('veu') }] : null),
       set: async (_t, key, owner) => (online && (owner || open.has(key)) ? VEU : null),
       useCode: async (_t, code) => { if (code !== 'CERTO') return { ok: false, error: 'invalido' }; open.add('veu'); return { ok: true, key: 'veu', name: 'O véu' } },
-      scenes: async () => null, scene: async () => null,
+      scenes: async () => null, scene: async () => null, items: async () => null,
       react: async () => 'ok',
       reactions: async () => waiting.splice(0),
       owner: async () => null, createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined
