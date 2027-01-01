@@ -875,7 +875,7 @@ function startBackground(): void {
       ownPid: process.pid,
       appFocused: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()
     })
-    setInterval(() => { const front = gameFront(); pinned.update({ front }); pet?.update({ front }) }, FRONT_CHECK_MS)
+    setInterval(() => { const front = gameFront(); pinned.update({ front }); pet?.update({ front, sure: gameFront.sure() }) }, FRONT_CHECK_MS)
   })
 }
 

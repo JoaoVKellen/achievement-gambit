@@ -50,6 +50,7 @@ export function PetView(): JSX.Element {
       ref={ref} aria-label="Pet" style={{ ...FILL, cursor: 'grab', touchAction: 'none' }}
       onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture?.(e.pointerId); tell('agarrar') }}
       onPointerUp={(e) => { if (e.button === 0) tell('largar') }}
+      onPointerCancel={() => tell('largar')}
       onContextMenu={(e) => { e.preventDefault(); tell('menu') }}
     />
   )

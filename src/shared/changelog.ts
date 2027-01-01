@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.38.1',
+    items: [
+      'Pets: já se deixam agarrar à primeira. Com o rato em cima, o pet para de andar e espera por ti, e o corpo todo conta. Carrega com o botão esquerdo sem largar e arrasta; se largares em movimento, atiras o pet.',
+      'Os cliques só passam por trás do pet quando há mesmo um jogo à frente. Com um jogo aberto em segundo plano, podes agarrá-lo na mesma.'
+    ]
+  },
+  {
     version: '0.38.0',
     items: [
       'O cartão do perfil, o que os amigos veem ao passar o rato por ti, tem agora duas versões: a Clássica, que fica como estava, e a Nova. Escolhes em Editar perfil, em Cartão, e cada uma guarda as suas escolhas.',

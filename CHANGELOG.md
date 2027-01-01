@@ -2,6 +2,11 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.38.1
+
+- Pets: já se deixam agarrar à primeira. Com o rato em cima, o pet para de andar e espera por ti, e o corpo todo conta. Carrega com o botão esquerdo sem largar e arrasta; se largares em movimento, atiras o pet.
+- Os cliques só passam por trás do pet quando há mesmo um jogo à frente. Com um jogo aberto em segundo plano, podes agarrá-lo na mesma.
+
 ## 0.38.0
 
 - O cartão do perfil, o que os amigos veem ao passar o rato por ti, tem agora duas versões: a Clássica, que fica como estava, e a Nova. Escolhes em Editar perfil, em Cartão, e cada uma guarda as suas escolhas.

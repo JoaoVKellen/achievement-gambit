@@ -3,7 +3,7 @@ import { join } from 'path'
 import { PetBrain, type PetOptions, type PetWorld, type Platform, type Rect } from '../../shared/pet/brain'
 import { PET_EVENT_CHANNEL, type PetEvent } from '../../shared/pet/events'
 import { MISCHIEF_TEXT, PACE_SECONDS, PETS, PET_IDS, petAsks, petMay, type PetApp, type PetPointer, type PetSettings } from '../../shared/pet/settings'
-import { ledges, mayTouch, visibleEnough, type DesktopWindow, type Screen } from './rules'
+import { coversScreen, ledges, mayTouch, visibleEnough, type DesktopWindow, type Screen } from './rules'
 import { loadWin32, type Win32 } from './win32'
 
 export interface PetState {
@@ -11,6 +11,8 @@ export interface PetState {
   game: boolean
   /** e está à frente */
   front: boolean
+  /** viu-se mesmo a janela do jogo à frente; false: a app não a reconhece */
+  sure?: boolean
   overlayOpen: boolean
 }
 /** O pet está no ecrã? `busy`: vídeo, apresentação ou outro jogo em ecrã inteiro. */
@@ -61,6 +63,8 @@ export function createPet(opts: {
   let world: PetWorld = { area: { left: 0, top: 0, right: 1, bottom: 1 }, platforms: [], targets: [], game: false }
   let widgetRects: Rect[] = []
   let busy = false, over = false, press: { x: number; y: number } | null = null, held = false, grabbed = false
+  /** o rato no corpo (visto aqui, sem esperar pelo desenho) e num ponto pintado do desenho; o botão já se viu em baixo */
+  let body = false, paint = false, down = false
   const state: PetState = { game: false, front: true, overlayOpen: false }
   const used = new Map<string, number>()
   let foreground = 0
@@ -117,12 +121,19 @@ export function createPet(opts: {
     if (used.size > 400) for (const [id, t] of used) if (now - t > 60_000) used.delete(id)
   }
 
+  /** O jogo tapa mesmo o ambiente de trabalho? Quando a app não reconhece a janela dele, só conta um ecrã inteiro. */
+  function gameOnTop(full: Rect): boolean {
+    if (!state.game || !state.front) return false
+    if (state.sure || state.overlayOpen || !w32) return true
+    const f = w32.foreground(), w = w32.list().find((x) => x.hwnd === f)
+    return !!w && w.pid !== process.pid && !w.maximized && coversScreen(toDip(w.rect), full)
+  }
   function scan(now: number): void {
     scanned = now
     const s = prefs, inGame = state.game && state.front, scr = display()
     busy = !inGame && !!w32 && w32.busy()
     noteUse(now)
-    if (inGame) {
+    if (gameOnTop(scr.full)) {
       void opts.widgets().then((r) => { widgetRects = r }).catch(() => { widgetRects = [] })
       const platforms = widgetRects.filter((r) => r.w >= 60 && r.y - s.size * 1.1 > scr.full.y).map((r, i): Platform => ({ id: `widget${i}`, x: r.x, y: r.y, w: r.w }))
       const f = scr.full
@@ -303,7 +314,7 @@ export function createPet(opts: {
       timer = setTimeout(tick, 1000)
       return
     }
-    if (!win || win.isDestroyed()) { win = make('pet'); over = false }
+    if (!win || win.isDestroyed()) { win = make('pet'); over = body = paint = false }
     if (!brain) brain = new PetBrain(options(s), world, hands)
     const dt = Math.min(0.17, (now - last) / 1000 || 0.03), b = box(s.size), cur = screen.getCursorScreenPoint()
     last = now
@@ -319,7 +330,10 @@ export function createPet(opts: {
     }
     brain.setWorld(world)
     if (held) {
-      if (w32 && !w32.mouseDown()) release()
+      // com uma janela de administrador à frente o Windows não diz como está o botão: aí larga-se pelo aviso da janela
+      const pressed = !!w32?.mouseDown()
+      if (pressed) down = true
+      if (down && !pressed) release()
       else if (press && !grabbed && Math.hypot(cur.x - press.x, cur.y - press.y) > 4) { grabbed = true; brain.pointer(cur.x, cur.y, false); brain.grab() }
     }
     brain.pointer(cur.x, cur.y, over && !held)
@@ -335,10 +349,23 @@ export function createPet(opts: {
     if (!win.isVisible() && !win.webContents.isLoading()) { win.showInactive(); win.moveTop() }
     const inside = cur.x >= ox && cur.x < ox + b.w && cur.y >= oy && cur.y < oy + b.h
     const mine = !world.game || !!world.touch
-    if (over && !held && (!inside || !mine)) setOver(false)
+    body = inside && mine && brain.touches(cur.x, cur.y)
+    if (!inside || !mine) paint = false
+    if (!held) setOver(body || paint)
     send(win, { k: 'quadro', frame: f, ox, oy, cursor: inside && mine ? { x: cur.x - ox, y: cur.y - oy } : null })
-    const wait = inside ? 1 / 30 : brain.wait
-    timer = setTimeout(tick, Math.max(8, wait * 1000 - (Date.now() - now)))
+    nap(now + (inside ? 1 / 60 : brain.wait) * 1000, inside, { x: ox, y: oy, width: b.w, height: b.h })
+  }
+  /** espera pelo quadro seguinte, mas acorda logo que o rato chega ao pé do pet */
+  function nap(until: number, inside: boolean, b: Electron.Rectangle): void {
+    const left = until - Date.now()
+    timer = setTimeout(() => {
+      timer = null
+      if (left > 25 && !inside) {
+        const c = screen.getCursorScreenPoint()
+        if (c.x < b.x || c.x >= b.x + b.width || c.y < b.y || c.y >= b.y + b.height) return nap(until, inside, b)
+      }
+      tick()
+    }, Math.max(8, Math.min(left, 25)))
   }
   function wake(): void {
     if (timer) clearTimeout(timer)
@@ -352,9 +379,10 @@ export function createPet(opts: {
     if (fx && !fx.isDestroyed()) fx.destroy()
     win = fx = null
     brain = null
-    over = held = grabbed = false
+    over = held = grabbed = body = paint = down = false
   }
   function setOver(on: boolean): void {
+    if (on === over) return
     over = on
     if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on)
   }
@@ -412,10 +440,10 @@ export function createPet(opts: {
       if (kind === 'largar') return release()
       if (!over) return
       held = true
-      grabbed = false
+      grabbed = down = false
       press = screen.getCursorScreenPoint()
     },
-    over(on) { if (on !== over && !held) setOver(on) },
+    over(on) { paint = on; if (!held) setOver(body || paint) },
     apps() {
       const seen = new Map<string, string>()
       for (const w of windows()) if (w.exe && w.pid !== process.pid && !seen.has(w.exe)) seen.set(w.exe, w.title)

@@ -115,6 +115,7 @@ export class PetBrain {
   private parts: Particle[] = []
   private nextMischief: number
   private mouse = { x: -9999, y: -9999 }
+  private hover = false
 
   constructor(private o: PetOptions, private world: PetWorld, private hands: PetHands, private rnd: () => number = Math.random) {
     this.nextMischief = o.every
@@ -281,6 +282,9 @@ export class PetBrain {
     const { area: a, platforms } = this.world, k = this.k, S = this.o.size, move = PETS[this.o.pet].move
     this.now += dt
     this.T += dt
+    // com o rato em cima espera quieto, para se deixar agarrar
+    if (this.hover && this.state === 'andar' && this.goal?.k !== 'janela') { this.goal = null; this.set('parado', 1) }
+    if (this.hover && this.state === 'parado') this.T = Math.min(this.T, this.dur - 0.5)
     const over = this.T > this.dur
     switch (this.state) {
       case 'andar': {
@@ -433,9 +437,16 @@ export class PetBrain {
   pointer(x: number, y: number, over: boolean): void {
     const d = Math.hypot(x - this.mouse.x, y - this.mouse.y)
     this.mouse = { x, y }
+    this.hover = over
     if (!over || d > 400 || !['parado', 'andar', 'feliz', 'dormir', 'canta'].includes(this.state)) return
     this.stroke += d
     if (this.stroke > 110) { this.stroke = 0; if (this.state !== 'feliz') { this.goal = null; this.set('feliz', 1.7) } this.heart() }
+  }
+  /** o rato está em cima do corpo? Uma forma simples, com um pouco de folga, para não depender do desenho */
+  touches(x: number, y: number): boolean {
+    const f = this.frame(), S = this.o.size, low = this.state === 'dormir'
+    if (f.hang !== null) return false
+    return ((x - f.x) / (S * (low ? 0.48 : 0.42))) ** 2 + ((y - f.y + S * (low ? 0.32 : 0.5)) / (S * (low ? 0.36 : 0.54))) ** 2 <= 1
   }
   grab(): void {
     if (this.state === 'aspira') return
