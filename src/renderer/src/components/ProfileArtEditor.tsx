@@ -248,8 +248,8 @@ export function CardGroups({ data, custom, onCustom, emblem, tags, page, saveCar
   const art = useBannerArt(data.banner, custom)
   const scenes = useCardScenes()
   const [turn, setTurn] = useState(0)
-  /** a moldura sai para fora do cartão, e o pet senta-se em cima dele */
-  const room = withPet(petIn(custom, 'cartao'), custom.cardStyle === 'nova' && custom.cardFree ? freeRoom(custom.cardFree) : custom.cardFrame === 'nenhuma' ? { x: 0, top: 0, bottom: 0 } : frameRoom(custom.cardFrame, CARD_WIDTH, 400))
+  /** a moldura sai para fora do cartão, e o pet senta-se em cima dele; no Novo, a barra por baixo já deixa o espaço da moldura */
+  const room = withPet(petIn(custom, 'cartao'), custom.cardStyle === 'nova' && custom.cardFree ? { ...freeRoom(custom.cardFree), bottom: 0 } : custom.cardFrame === 'nenhuma' ? { x: 0, top: 0, bottom: 0 } : frameRoom(custom.cardFrame, CARD_WIDTH, 400))
   const card = useRef<HTMLDivElement>(null)
   const [tall, setTall] = useState(CARD_H)
   useLayoutEffect(() => {

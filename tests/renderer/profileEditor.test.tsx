@@ -7,6 +7,7 @@ import { Profile } from '../../src/renderer/src/screens/Profile'
 import type { ProfileView } from '../../src/shared/api'
 import { DEFAULT_PROFILE_CUSTOM, type ProfileCustom } from '../../src/shared/profileCustom'
 import { editorPanel, openGroup, openMenu } from './editor'
+import { panelHeight } from '../../src/renderer/src/components/editor/EditorPanel'
 import { installFakeApi, profile } from './fakeApi'
 
 const groups = (): string[] => [...editorPanel().querySelectorAll<HTMLElement>('[data-group]')].map((x) => x.dataset.group as string)
@@ -189,4 +190,15 @@ describe('o cartão em grande', () => {
   it('todos os grupos têm nome próprio', () => {
     for (const m of MENUS) expect(new Set(m.groups.map((g) => GROUPS[g].name)).size, m.name).toBe(m.groups.length)
   })
+})
+
+describe('altura do painel', () => {
+  const view = { top: 40, bottom: 760 }
+  it('vai até ao fundo do que se vê, mesmo com o menu da app por cima', () => {
+    expect(panelHeight(view, 40)).toBe(720)
+    // o menu em cima empurra o painel para baixo; ao deslizar, o painel ganha esse espaço
+    expect(panelHeight(view, 150)).toBe(610)
+    expect(panelHeight(view, -900)).toBe(720)
+  })
+  it('numa janela muito baixa não desaparece', () => expect(panelHeight({ top: 40, bottom: 200 }, 150)).toBe(320))
 })

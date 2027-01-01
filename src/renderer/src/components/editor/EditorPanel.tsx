@@ -69,6 +69,10 @@ const scroller = (from: HTMLElement | null): HTMLElement | null => {
   return null
 }
 
+const MIN_PANEL = 320
+/** Até ao fundo do que se vê da página. Nos temas com o menu em cima, o painel começa mais abaixo e ganha esse espaço ao deslizar. */
+export const panelHeight = (view: { top: number; bottom: number }, from: number): number => Math.max(MIN_PANEL, view.bottom - Math.max(view.top, from))
+
 /** Editar perfil: painel à direita com uma lista de menus, e o perfil à vista ao lado. */
 export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: PanelProps): JSX.Element {
   const t = useTheme()
@@ -95,6 +99,18 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
   useEffect(() => {
     if (M && ON_HEAD.has(M.key)) scroller(aside.current)?.scrollTo?.({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
   }, [M?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const fit = (): void => {
+      const el = aside.current
+      if (!el?.parentElement) return
+      const page = scroller(el)?.getBoundingClientRect()
+      el.style.height = `${panelHeight({ top: page?.top ?? TITLE_BAR_HEIGHT, bottom: Math.min(window.innerHeight, page?.bottom ?? window.innerHeight) }, el.parentElement.getBoundingClientRect().top)}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    document.addEventListener('scroll', fit, true)
+    return () => { window.removeEventListener('resize', fit); document.removeEventListener('scroll', fit, true) }
+  })
   // o grupo que se abre fica à vista
   useEffect(() => {
     const box = body.current
@@ -136,7 +152,7 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, ...p }: Panel
 
   return (
     <aside ref={aside} aria-label="Editor do perfil" onKeyDown={onKey}
-      style={{ flex: '0 0 376px', width: 376, minWidth: 0, position: 'sticky', top: 0, zIndex: M?.key === 'cartao' ? 5 : undefined, alignSelf: 'flex-start', height: `calc(100vh - ${TITLE_BAR_HEIGHT}px)`, boxSizing: 'border-box', padding: '16px 16px 16px 0', display: 'flex' }}>
+      style={{ flex: '0 0 376px', width: 376, minWidth: 0, position: 'sticky', top: 0, zIndex: M?.key === 'cartao' ? 5 : undefined, alignSelf: 'flex-start', boxSizing: 'border-box', padding: '16px 16px 16px 0', display: 'flex' }}>
       <style>{EDITOR_CSS + COSMETICS_CSS + CSS}</style>
       {M?.key === 'cartao' && <Stage onRoom={setRoom} />}
       <section id="personalizar" aria-labelledby="pers-h" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', borderRadius: rad(20), overflow: 'hidden', ...glass(t), ['--pf-acc' as string]: t.accentText, ['--pe-hover' as string]: t.fill }}>
