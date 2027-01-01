@@ -6,12 +6,15 @@ import { rarityIconColors, useTheme } from '../theme'
 import { IconCheck, IconClock, IconLock, IconTrophy } from './Icons'
 import { FollowStar, canFollow } from './FollowStar'
 import { OriginBadge } from './OriginBadge'
+import { useSkin } from '../appStyle'
+import { Peixe } from '../urso/Peixe'
 import { ProgressBar } from './ProgressBar'
 import { RarityPill } from './RarityPill'
 
 /** Linha da página do jogo (círculo de estado, nome, estado ou progresso, raridade, XP). */
 export const AchievementRow = memo(function AchievementRow({ a, last, showGame = false }: { a: AchievementView; last?: boolean; showGame?: boolean }): JSX.Element {
   const t = useTheme()
+  const skin = useSkin()
   const done = a.unlockedAt !== null
   const inProgress = !done && a.progress !== null && a.progress.total > 0 && a.progress.current > 0
   const circle = done ? { bg: t.greenSoft, fg: t.green } : { bg: t.fill, fg: t.sub }
@@ -25,7 +28,7 @@ export const AchievementRow = memo(function AchievementRow({ a, last, showGame =
         : `${showGame ? `${a.gameName} · ` : ''}Por desbloquear`
   return (
     <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
-      {a.iconUrl ? (
+      {skin === 'urso' ? <Peixe tier={a.rarityTier} falta={!done} /> : a.iconUrl ? (
         <span style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
           <img
             className={done ? 'ag-pop' : undefined} src={a.iconUrl} alt="" width={44} height={44}
@@ -79,10 +82,11 @@ export const AchievementRow = memo(function AchievementRow({ a, last, showGame =
 /** Linha compacta do Início (ícone de troféu com a cor da raridade). */
 export function RecentRow({ a, last }: { a: AchievementView; last?: boolean }): JSX.Element {
   const t = useTheme()
+  const skin = useSkin()
   const c = rarityIconColors(a.rarityTier, t)
   return (
     <div className="ag-row" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: last ? undefined : `1px solid ${t.sep}` }}>
-      {a.iconUrl ? (
+      {skin === 'urso' ? <Peixe tier={a.rarityTier} size={0.9} /> : a.iconUrl ? (
         <img className="ag-pop" src={a.iconUrl} alt="" width={40} height={40} style={{ borderRadius: rad(12), flexShrink: 0 }} />
       ) : (
         <div aria-hidden="true" className="ag-pop" style={{ width: 40, height: 40, flexShrink: 0, borderRadius: rad(12), background: c.bg, color: c.fg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

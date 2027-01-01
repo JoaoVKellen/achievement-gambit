@@ -338,6 +338,29 @@ describe('cenas do cartão com código', () => {
     expect(asked.filter((x) => x !== 'chave.txt' && x !== 'cenas.json.cifra')).toEqual([])
   })
 
+  it('um tema da app abre com o código dele, só na conta dona, e ninguém o pode ver', async () => {
+    const tema = { key: 'rio', name: 'Rio', hash: await sha256Hex('9999'), dono: true, tema: true, partes: { fundo: 'rio.webp' } }
+    sealed = await sealScenes(await serverKey(), { 'rio.webp': new Uint8Array([7, 8]), 'cenas.json': new TextEncoder().encode(JSON.stringify([tema])) as Uint8Array<ArrayBuffer> })
+    await befriend(JOAO, PRIMO)
+    // antes do código não existe, nem para o dono
+    expect(await app.themes(joao)).toEqual([])
+    expect(await app.scene(joao, 'rio', 'fundo', null)).toBeNull()
+    expect(await app.useCode(primo, '9999')).toEqual({ ok: false, error: 'invalido' })
+    expect(await app.useCode(joao, '9999')).toEqual({ ok: true, key: 'rio', name: 'Rio', theme: true })
+    expect(await app.themes(joao)).toEqual(['rio'])
+    expect(await app.scene(joao, 'rio', 'fundo', null)).toEqual(new Uint8Array([7, 8]))
+    // não é uma cena do cartão
+    expect(await app.scenes(joao, null)).toEqual([])
+    // um amigo não sabe que existe, nem a partir do perfil do dono
+    expect(await app.themes(primo)).toEqual([])
+    expect(await app.scenes(primo, JOAO)).toEqual([])
+    expect(await app.scene(primo, 'rio', 'fundo', null)).toBeNull()
+    expect(await app.scene(primo, 'rio', 'fundo', JOAO)).toBeNull()
+    env.DONO = ''
+    expect(await app.themes(joao)).toEqual([])
+    expect(await app.scene(joao, 'rio', 'fundo', null)).toBeNull()
+  })
+
   it('sem os ficheiros no servidor, os códigos dos conjuntos continuam a servir', async () => {
     env.FICHEIROS = undefined
     await app.uploadSet(joao, JSON.stringify(VEU))

@@ -1,6 +1,20 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.39.0',
+    items: [
+      'Pets para abrir: o Kitsu é de todos, e o Ouro, a Gelatina, a Geada, a Fénix e a Sombra abrem com conquistas. Em Definições, No jogo, vês o que falta e quanto já fizeste. O Grifo abre com um código.',
+      'Quem já usava um pet fica com ele, e um pet aberto não volta a fechar.',
+      'Um pet no teu perfil: em Editar perfil, Aspeto, escolhes qual e onde vive, na página, no cartão ou nos dois. Os amigos podem agarrá-lo, e no perfil nunca faz traquinices.'
+    ]
+  },
+  {
+    version: '0.38.2',
+    items: [
+      'Em "Usar um código", nas Definições, um código também pode abrir coisas para a app, e não só para o perfil.'
+    ]
+  },
+  {
     version: '0.38.1',
     items: [
       'Pets: já se deixam agarrar à primeira. Com o rato em cima, o pet para de andar e espera por ti, e o corpo todo conta. Carrega com o botão esquerdo sem largar e arrasta; se largares em movimento, atiras o pet.',

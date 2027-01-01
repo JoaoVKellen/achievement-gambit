@@ -6,8 +6,10 @@ import '@fontsource/cinzel/400.css'
 import '@fontsource/cinzel/700.css'
 import '@fontsource/pixelify-sans/400.css'
 import type { ToastPayload } from '../../shared/api'
-import { ACCENTS, TOAST_STYLES, isConsole, type ToastShape } from '../../shared/appStyle'
+import { ACCENTS, TOAST_STYLES, isConsole, isOwnTheme, type ToastShape } from '../../shared/appStyle'
 import { ConsoleToast } from './consolas/ConsoleToast'
+import { UrsoToast } from './urso/UrsoToast'
+import '@fontsource/jersey-20/400.css'
 import { IconFlag, IconTag, IconTrophy } from './components/Icons'
 import { fmtNum, fmtPrice } from './format'
 import { DEFAULT_APPEARANCE, RARITY, makeTheme, type Theme } from './theme'
@@ -35,7 +37,7 @@ export function readToastStyling(search: string): ToastStyling {
   const color = q.get('cor')
   const side = q.get('lado')
   return {
-    style: isConsole(style) ? style : TOAST_STYLES.map((o) => o.key).find((k): k is Exclude<typeof k, 'tema'> => k !== 'tema' && k === style) ?? 'ilha',
+    style: isConsole(style) || isOwnTheme(style) ? style : TOAST_STYLES.map((o) => o.key).find((k): k is Exclude<typeof k, 'tema'> => k !== 'tema' && k === style) ?? 'ilha',
     color: color && /^[0-9a-f]{6}$/i.test(color) ? `#${color}` : ACCENTS.ouro.dark,
     side: side === 'esquerdo' || side === 'centro' ? side : 'direito'
   }
@@ -56,6 +58,7 @@ const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellip
 
 function StyledToast({ toast, look }: { toast: Exclude<ToastPayload, { kind: 'price' }>; look: ToastStyling }): JSX.Element {
   const { title, line, xp } = toastLines(toast)
+  if (look.style === 'urso') return <><style>{TOAST_CSS}</style><UrsoToast toast={toast} title={title} line={line} /></>
   if (isConsole(look.style)) return <><style>{TOAST_CSS}</style><ConsoleToast kind={look.style} tint={look.color} toast={toast} title={title} line={line} /></>
   if (look.style === 'epico') {
     return (

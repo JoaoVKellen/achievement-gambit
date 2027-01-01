@@ -60,8 +60,8 @@ const NAME_HEADER = 'x-ourox-nome'
 interface StoredSet { set: SecretSet; blur: string | null; art: SecretArtKind[]; /** pessoas ao todo; null = sem limite */ max: number | null; people: string[] }
 interface StoredCode { id: string; hash: string; set: string; max: number; people: string[]; cancelled: boolean; at: number }
 interface Vault { sets: StoredSet[]; codes: StoredCode[] }
-/** uma cena do cartão, como vem em cenas.json */
-interface SceneFile { key: string; name: string; hash: string; dono: boolean; partes: Record<string, string> }
+/** uma cena do cartão, como vem em cenas.json. tema: em vez de uma cena, é um tema da app, que só se entrega a quem o abriu e nunca se mostra a mais ninguém */
+interface SceneFile { key: string; name: string; hash: string; dono: boolean; tema?: boolean; partes: Record<string, string> }
 /** onde estão os ficheiros que só o Worker lê */
 export interface PrivateFiles { fetch(req: Request): Promise<Response> }
 interface Tries { n: number; until: number }
@@ -202,7 +202,7 @@ export class ExtrasStore {
         await this.storage.put('cenas', { ...open, [scene.key]: [...(open[scene.key] ?? []), me] })
         await this.storage.delete(key)
       }
-      return json(200, { key: scene.key, name: scene.name, cena: true })
+      return json(200, { key: scene.key, name: scene.name, [scene.tema ? 'tema' : 'cena']: true })
     }
     const fixed = ITEM_CODES.find((x) => x.hash === hash)
     if (fixed) {
@@ -438,9 +438,12 @@ async function extras(
   const list = await sceneList(env)
   const whose = url.searchParams.get('dono') || user.id
   const open = ((await (await ask(whose, `${url.origin}/v1/cenas`)).json()) as { cenas: string[] }).cenas
-  const theirs = list.filter((c) => open.includes(c.key) && (!c.dono || isOwner(whose)))
-  if (url.pathname === '/v1/cenas') return json(200, { cenas: theirs.map((c) => ({ key: c.key, name: c.name })) })
-  const parts = theirs.find((c) => c.key === url.searchParams.get('chave'))?.partes ?? {}
+  const opened = list.filter((c) => open.includes(c.key) && (!c.dono || isOwner(whose)))
+  const theirs = opened.filter((c) => !c.tema)
+  // um tema só se entrega ao próprio: nem a um amigo que lhe veja o perfil
+  const themes = whose === user.id ? opened.filter((c) => c.tema) : []
+  if (url.pathname === '/v1/cenas') return json(200, { cenas: theirs.map((c) => ({ key: c.key, name: c.name })), ...(themes.length > 0 && { temas: themes.map((c) => c.key) }) })
+  const parts = [...theirs, ...themes].find((c) => c.key === url.searchParams.get('chave'))?.partes ?? {}
   const part = url.searchParams.get('parte') ?? ''
   const file = Object.hasOwn(parts, part) ? await privateFile(env, parts[part]) : null
   if (!file) return fail(404, 'nao-existe')

@@ -3,7 +3,7 @@ import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Appearance } from '../../shared/api'
 import type { ProfileScene } from './ambient'
 import { LookLayers, LookProvider, rootProps, useLook } from './themeArea'
@@ -12,8 +12,11 @@ import { CONSOLE_CSS } from './consolas/css'
 import { PALCO_CSS } from './palcos/css'
 import { CASE_CSS } from './caixas/css'
 import { forgetGrown } from './components/growing'
-import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './components/SkinMenu'
-import { readBoot, type SkinMenu as SkinMenuKey } from '../../shared/appStyle'
+import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu, placedMenu } from './components/SkinMenu'
+import { pedirArte, useArte } from './urso/arte'
+import { URSO_CSS } from './urso/css'
+import { UrsoVivo } from './urso/UrsoScreens'
+import { applyTheme, flipLight, readBoot, styleOf, type SkinMenu as SkinMenuKey } from '../../shared/appStyle'
 import { DOCK_SPACE, Dock, Sidebar, type ScreenName } from './components/Sidebar'
 import { Friends } from './screens/Friends'
 import { UpdateBanner, WhatsNew } from './components/UpdateBanner'
@@ -76,7 +79,13 @@ export function App(): JSX.Element {
 
   const settings = useData((a) => a.getSettings(), [], 'settings', GENERAL_ONLY)
   const profile = useData((a) => a.getProfile(), [], 'profile', GENERAL_ONLY)
-  const appearance: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
+  const chosen: Appearance = override ?? settings.data?.appearance ?? DEFAULT_APPEARANCE
+  const river = styleOf(chosen).palette === 'urso'
+  const arte = useArte(river)
+  // um tema de uma conta só, aberto noutra (ou antes de a arte descer): fica o Ourox
+  const appearance = useMemo(() => (river && arte === null ? applyTheme(chosen, 'sempre') : chosen), [chosen, river, arte])
+  // o Discord ligou-se agora: já pode haver arte para ir buscar
+  useEffect(() => (river && arte === null ? api().onDataChanged((about) => { if (!about || about.includes('discord')) pedirArte() }) : undefined), [river, arte])
 
   // o meu perfil pode ter fundo, cor e barra lateral próprios (só enquanto está aberto); o de um amigo tem a sua própria área (FriendLook)
   const [sceneRaw, setScene] = useState<ProfileScene | null>(null)
@@ -326,8 +335,8 @@ export function App(): JSX.Element {
       <PlatformLabelContext.Provider value={appearance.platformLabels ?? 'nome'}>
       <div {...root} data-testid="app-root" data-bp={bigPicture ? '' : undefined} style={{ ...root.style, height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <style>{GLASS_CSS}</style>
-        <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}{PAD_WINDOW_CSS}{PALCO_CSS}</style>
-        {!covered && <LookLayers look={look} />}
+        <style>{SKIN_CSS}{CONSOLE_CSS}{CASE_CSS}{PAD_WINDOW_CSS}{PALCO_CSS}{URSO_CSS}</style>
+        {!covered && <LookLayers look={look} screen={screen} />}
         <PadContext.Provider value={bigPicture && pads.connected ? glyphsFor(pads.kind ?? 'xbox', bp.switchConfirm, GAME_MODE) : null}>
         <LaunchProvider>
         {(bigPicture || bpMoving) && (
@@ -335,13 +344,13 @@ export function App(): JSX.Element {
         )}
         {(!bigPicture || bpMoving) && (<>
         <TitleBar
-          onToggleMode={() => changeAppearance({ ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
+          onToggleMode={() => changeAppearance(styleOf(appearance).palette === 'urso' ? flipLight(appearance) : { ...appearance, mode: appearance.mode === 'claro' ? 'escuro' : 'claro' })}
           onBigPicture={enterBigPicture} padConnected={pads.connected} onOpenGame={openGame}
         />
         {/* só o conteúdo desliza: a barra de deslocamento começa por baixo da barra de título e dos botões da janela */}
-        {skinMenu && isTopMenu(skinMenu) && <SkinMenu kind={skinMenu} active={screen} onNavigate={go} />}
+        {skinMenu && isTopMenu(placedMenu(style)) && <SkinMenu kind={skinMenu} active={screen} onNavigate={go} />}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: isRightMenu(style.menu) ? 'row-reverse' : 'row' }}>
-          {style.menu !== 'baixo' && !isTopMenu(style.menu) && !isLowMenu(style.menu) && (
+          {style.menu !== 'baixo' && !isTopMenu(placedMenu(style)) && !isLowMenu(style.menu) && (
             <div className="ag-scroll" data-testid="sidebar-scroll" style={{ flex: `0 0 ${rail ? 76 : SKIN_MENU_WIDTH[style.menu] ?? 248}px`, display: 'flex', overflowY: 'auto', overflowX: 'hidden', transition: 'flex-basis .2s ease' }}>
               {skinMenu && !rail ? <SkinMenu kind={skinMenu} active={screen} onNavigate={go} /> : <Sidebar profile={profile.data} active={screen} onNavigate={go} compact={rail} />}
             </div>
@@ -357,6 +366,7 @@ export function App(): JSX.Element {
           {screen === 'settings' && <Settings appearance={appearance} onAppearanceChange={changeAppearance} onBigPicture={enterBigPicture} initialTab={settingsTab} visit={settingsVisit} />}
           </div>
         </div>
+        <UrsoVivo screen={screen} />
         {skinMenu && isLowMenu(skinMenu) && <SkinMenu kind={skinMenu} active={screen} onNavigate={go} />}
         {style.menu === 'baixo' && <Dock profile={profile.data} active={screen} onNavigate={go} />}
         {style.menu === 'ambiente' && <Taskbar profile={profile.data} active={screen} onNavigate={go} />}

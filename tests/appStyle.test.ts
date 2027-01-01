@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../src/shared/ambient'
 import {
-  ACCENTS, ACCENT_NAMES, CODE_LISTS, CONSOLES, DEFAULT_APP_STYLE, OPTIONS, PALETTES, PALETTE_NAMES, SCENES, WALLPAPERS, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, optsOf, skinTint, parseAppStyle, parseMyThemes, styleOf, themeCode, toastLook, token, upgradeAppearance
+  ACCENTS, ACCENT_NAMES, CODE_LISTS, CONSOLES, DEFAULT_APP_STYLE, OPTIONS, PALETTES, PALETTE_NAMES, SCENES, WALLPAPERS, activePalette, activeSkin, applyTheme, applyThemeCode, checkAppStyle, isOwnTheme, optsOf, skinTint, parseAppStyle, parseMyThemes, styleOf, themeCode, toastLook, token, upgradeAppearance
 } from '../src/shared/appStyle'
 import { DEFAULT_APPEARANCE, makeTheme } from '../src/renderer/src/theme'
 import { cleanFriendPage } from '../src/shared/friendPage'
@@ -208,6 +208,8 @@ describe('opções de cada tema e fundos', () => {
 
   it('cada opção de cada tema vai no código, volta e o servidor aceita-a', () => {
     for (const [k, list] of Object.entries(OPTIONS)) {
+      // os temas de uma conta só não se partilham (temaProprio.test.ts)
+      if (isOwnTheme(k)) continue
       const base = applyTheme(DEFAULT_APPEARANCE, k as never)
       expect(themeCode(base).split('-').at(-1), k).not.toMatch(/^\d/)
       list!.forEach((o, i) => o.options.slice(1).forEach((c) => {

@@ -20,6 +20,8 @@ import { forge } from '../cenas/ouro'
 import { COMIC_TONE, comic, zine, type ComicPattern } from '../cenas/papel'
 import { blocks } from '../cenas/pixeis'
 import { meadow } from '../cenas/prado'
+import { abrir } from '../urso/agua'
+import { UrsoBoot } from '../urso/UrsoBoot'
 import { projector } from '../cenas/projetor'
 import { swirl } from '../cenas/remoinho'
 import { rooftop } from '../cenas/telhado'
@@ -211,12 +213,17 @@ export const BOOTS: Record<PaletteKey, BootDef> = {
     scene: ({ duo }) => projector(rgb(duo)),
     body: () => <><div className="bt-logo"><Mark size="36vmin" fill="#FFFFFF" /></div><i className="bt-barra a" /><i className="bt-barra b" /></>
   },
+  urso: {
+    font: 'urso', over: true, scene: () => abrir,
+    body: () => <div className="bt-logo"><Mark size="24vmin" fill="#F4C452" line="#3B2212" width={34} /><b>Ourox</b></div>
+  },
   conves: { font: 'conves', drawn: true, scene: ({ duo }) => swell(rgb(duo)) }
 }
 
 /** O que fica por baixo da cena em direto. */
 export function Under({ x, start }: { x: BootCtx; start: number }): JSX.Element | null {
   const k = x.look.palette
+  if (k === 'urso') return <UrsoBoot opts={x.look.opts} />
   if (k === 'prisma') return <div className="bt-cena" style={palcoVars('prisma', x.look.opts[0])}><PalcoBackdrop kind="prisma" color={x.look.opts[0]} art={null} /></div>
   if (k === 'encaixe') return <>{SIDES.map(({ s, draw }) => <div key={s} className={`bt-lado ${s}`}><LiveCanvas draw={draw} fps={60} start={start} /></div>)}</>
   return null
