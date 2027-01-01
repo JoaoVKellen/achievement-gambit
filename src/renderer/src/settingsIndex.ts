@@ -1,5 +1,5 @@
 import type { SettingsView } from '../../shared/api'
-import { OPTIONS, styleOf } from '../../shared/appStyle'
+import { OPTIONS, activePalette, styleOf } from '../../shared/appStyle'
 import { foldName } from '../../shared/search'
 import { openFold } from './components/SettingRows'
 import { openLookPart, type LookPart } from './screens/AppStyleSettings'
@@ -63,8 +63,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { tab: 'windows', title: 'Abrir em Big Picture ao ligar o PC', words: 'arranque tv ecrã inteiro iniciar', when: (d) => !!d.windows && d.openAtLogin !== null },
 
   { tab: 'aparencia', part: 'temas', title: 'Temas', words: 'tema skin cores visual' },
-  { tab: 'aparencia', part: 'temas', title: 'Tons do escuro e do claro', at: 'Tons', words: 'tom fundo cinzento modo noite dia' },
   { tab: 'aparencia', part: 'temas', title: 'Trocar temas com amigos', words: 'código partilhar tema' },
+  { tab: 'aparencia', part: 'medida', title: 'Tom', words: 'tons fundo cinzento base modo claro escuro noite dia', when: (d) => activePalette(d.appearance) === null },
   { tab: 'aparencia', part: 'medida', title: 'Cor', words: 'modo claro escuro destaque botões' },
   { tab: 'aparencia', part: 'medida', title: 'Bordas', words: 'moldura painéis' },
   { tab: 'aparencia', part: 'medida', title: 'Opções do tema', words: 'neon bd cena cenário luzes trama destaque efeitos tinta cor', when: (d) => !!OPTIONS[styleOf(d.appearance).palette] },

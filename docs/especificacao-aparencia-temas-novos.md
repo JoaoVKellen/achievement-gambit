@@ -8,10 +8,12 @@ Uma página comprida de grupos passou a quatro partes. Nenhuma opção saiu.
 
 | Parte | O que tem |
 |---|---|
-| Temas | O tema em grande (parar o rato ou o foco num tema espreita-o, carregar usa-o), os tons, os meus temas, a galeria com filtros e o código para amigos |
+| Temas | O tema em grande (parar o rato ou o foco num tema espreita-o, carregar usa-o), os meus temas, a galeria com filtros e o código para amigos |
 | À tua medida | As opções do tema, cor, bordas, fundo, letra, menu e forma, escolhidos pela imagem, com o Início do jogador ao lado a mudar em direto |
 | Início e Biblioteca | As peças do Início, a vista da Biblioteca, os jogos a 100% e as lojas |
 | Avisos e ícone | O aviso de conquista e o ícone da app |
+
+Os tons (Grafite, Ardósia…; Névoa, Pedra…) são a cor de base do tema Ourox e estão em À tua medida, no grupo Tom, com o botão Escuro/Claro. Só aparecem quando são eles que mandam na cor: no tema Ourox, ou noutro tema posto no modo que ele não tem. Com um tom que não o de origem, o véu por cima da cor do jogo é mais forte (`TONE_PULL` em `themeArea.tsx`). `tests/tones.test.ts` garante que se distinguem entre si e que o texto se lê.
 
 - `components/MiniApp.tsx` é o Início a sério, encolhido, com outra aparência (`useLook` e `LookProvider`, como no perfil de um amigo). Não recebe foco nem cliques.
 - O tema em grande mostra a fotografia; se o jogador mudou peças, ou se é um tema guardado, mostra o `MiniApp`.

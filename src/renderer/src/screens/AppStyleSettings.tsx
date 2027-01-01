@@ -6,7 +6,7 @@ import {
   activePalette, applyTheme, applyThemeCode, bootLook, isConsole, isPalco, isScene, isWallpaper, optsOf, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
 } from '../../../shared/appStyle'
 import { LIBRARY_VIEWS } from '../../../shared/libraryView'
-import { DARK_TONES, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
+import { DARK_TONES, DEFAULT_DARK_TONE, LIGHT_TONES, darkTone, lightTone, type Tone } from '../../../shared/tones'
 import { FONT_STACKS, appIconUrl } from '../appStyle'
 import { Backdrop, sceneUrl } from '../components/Backdrop'
 import { MiniApp } from '../components/MiniApp'
@@ -72,7 +72,7 @@ const GALLERY = [...PALETTE_NAMES].sort((a, b) => age(a.key) - age(b.key))
 function isTweaked(a: Appearance, palette: PaletteKey): boolean {
   const pure = applyTheme(a, palette)
   return JSON.stringify(styleOf(pure)) !== JSON.stringify(styleOf(a)) || pure.look !== a.look || pure.layout !== a.layout || pure.colors !== a.colors || pure.mode !== a.mode
-    || String(styleOf(a).opts) !== String(optsOf({ palette, opts: [] })) || (palette === 'sempre' && a.mode === 'claro')
+    || String(styleOf(a).opts) !== String(optsOf({ palette, opts: [] })) || (palette === 'sempre' && (a.mode === 'claro' || a.darkTone !== DEFAULT_DARK_TONE))
 }
 
 export type LookPart = 'temas' | 'medida' | 'inicio'
@@ -158,20 +158,11 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   const current: PaletteKey = inTheme ? s.palette : 'sempre'
   const [group, setGroup] = useState<Group>('todos')
   const [peek, setPeek] = useState<PaletteKey | MyTheme | null>(null)
-  /** um tom traz a app de sempre: com um tema posto, sai dele por inteiro (letra, cantos e menu também) */
-  const base = s.palette === 'sempre' ? appearance : applyTheme(appearance, 'sempre')
   const list = GALLERY.filter((p) => group === 'todos' || ABOUT[p.key].groups.includes(group))
   return (
     <>
       <Stage appearance={appearance} current={current} peek={peek} onCustomize={onCustomize} />
       {isPalco(current) && <BigPictureToo key={current} kind={current} color={optsOf(s)[0]} />}
-      <div data-setting="Tons" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px 28px' }}>
-          <ToneSwatches label="Tons do escuro" tones={DARK_TONES} value={inTheme ? '' : appearance.darkTone} active={t.dark} onChange={(darkTone) => change({ ...base, darkTone, mode: 'escuro' })} />
-          <ToneSwatches label="Tons do claro" tones={LIGHT_TONES} value={inTheme ? '' : appearance.lightTone} active={!t.dark} onChange={(lightTone) => change({ ...base, lightTone, mode: 'claro' })} />
-        </div>
-        {inTheme && <span style={{ fontSize: 13, lineHeight: 1.45, color: t.sub }}>Escolher um tom sai do tema {nameOf(PALETTE_NAMES, current)} e volta à app de sempre nessa cor.</span>}
-      </div>
       <MyThemes appearance={appearance} change={change} onPeek={setPeek} />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px 16px', flexWrap: 'wrap' }}>
         <Chips label="Tipo de tema" value={group} onChange={setGroup} options={GROUPS} />
@@ -302,6 +293,16 @@ function Samples<K extends string>({ label, list, value, onPick, draw }: { label
   )
 }
 
+/** Um tom em esquema: o menu, o fundo e um cartão. */
+function ToneSample({ tone }: { tone: Tone }): JSX.Element {
+  return (
+    <span style={{ display: 'flex', width: '100%', height: '100%', background: tone.bg }}>
+      <span style={{ width: '28%', background: tone.side }} />
+      <span style={{ flex: 1, margin: '16px 10px', borderRadius: rad(8), background: tone.surface, boxShadow: `inset 0 0 0 1px ${tone.field}` }} />
+    </span>
+  )
+}
+
 function BorderSample({ url }: { url: string | null }): JSX.Element {
   const t = useTheme()
   const frame: CSSProperties = url ? { border: '18px solid transparent', borderImage: `url("${url}") 25% / 24px round` } : { margin: 14, height: 44, border: `1px solid ${t.edge}`, borderRadius: rad(8) }
@@ -375,6 +376,10 @@ function Customize({ appearance, change }: Props): JSX.Element {
   const t = useTheme()
   const s = styleOf(appearance)
   const set = setter({ appearance, change })
+  const light = appearance.mode === 'claro'
+  /** no Ourox o modo escolhe-se junto aos tons; nos outros temas, junto à cor */
+  const ourox = s.palette === 'sempre'
+  const mode = <Segmented label="Modo" value={appearance.mode} onChange={(m) => change({ ...appearance, mode: m })} options={MODE_OPTIONS} />
   return (
     <div className="ap-medida">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 30, minWidth: 0 }}>
@@ -390,9 +395,15 @@ function Customize({ appearance, change }: Props): JSX.Element {
             </div>
           </Group>
         ) : null}
-        <Group title="Cor" help={appearance.windowsAccent ? 'Agora manda a cor de destaque do Windows. Escolher uma aqui passa a mandar essa.' : appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : appearance.colors === 'fundo' ? 'A cor vem do fundo em alta definição ou da tua fotografia.' : 'A cor dos botões e dos destaques. O modo também se muda na lua/sol da barra de cima.'}>
+        {activePalette(appearance) === null && (
+          <Group title="Tom" help="A cor de base do fundo, do menu e dos painéis. O escuro e o claro guardam um tom cada um; a lua/sol da barra de cima troca entre os dois.">
+            {ourox && mode}
+            <Samples label="Tom" list={light ? LIGHT_TONES : DARK_TONES} value={light ? appearance.lightTone : appearance.darkTone} onPick={(k) => change({ ...appearance, [light ? 'lightTone' : 'darkTone']: k })} draw={(k) => <ToneSample tone={light ? lightTone(k) : darkTone(k)} />} />
+          </Group>
+        )}
+        <Group title="Cor" help={appearance.windowsAccent ? 'Agora manda a cor de destaque do Windows. Escolher uma aqui passa a mandar essa.' : appearance.colors === 'jogo' ? 'Agora manda a cor do jogo em destaque. Escolher uma aqui passa para "Da app".' : appearance.colors === 'fundo' ? 'A cor vem do fundo em alta definição ou da tua fotografia.' : 'A cor dos botões e dos destaques.'}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-            <Segmented label="Modo" value={appearance.mode} onChange={(mode) => change({ ...appearance, mode })} options={MODE_OPTIONS} />
+            {!ourox && mode}
             <Segmented label="Cores" value={appearance.colors} onChange={(colors) => change({ ...appearance, colors })} options={COLORS_OPTIONS.filter((o) => o.value !== 'fundo' || isImage(s.backdrop))} />
           </div>
           <div role="radiogroup" aria-label="Cor da app" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, padding: '4px 5px' }}>
@@ -523,36 +534,6 @@ function HomeAndLibrary({ appearance, change }: Props): JSX.Element {
         </Row>
       </Rows>
     </>
-  )
-}
-
-/** Os tons de fundo da app de sempre: cada amostra mostra o fundo, a barra lateral e um cartão desse tom. */
-function ToneSwatches({ label, tones, value, active, onChange }: { label: string; tones: readonly Tone[]; value: string; active: boolean; onChange: (key: string) => void }): JSX.Element {
-  const t = useTheme()
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-      <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
-      <div role="radiogroup" aria-label={label} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 10 }}>
-        {tones.map((x) => {
-          const on = x.key === value
-          return (
-            <button
-              key={x.key} type="button" role="radio" aria-checked={on} aria-label={`${label}: ${x.name}`} onClick={() => onChange(x.key)}
-              style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, padding: 0, border: 0, background: 'transparent', color: t.text, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
-            >
-              {/* o tom do outro modo fica marcado mais ao de leve: é o que entra ao carregar na lua/sol */}
-              <span aria-hidden="true" style={{ display: 'flex', alignSelf: 'stretch', height: 44, borderRadius: rad(12), overflow: 'hidden', background: x.bg, outline: on ? `2px ${active ? 'solid' : 'dashed'} ${active ? t.ring : t.sub}` : `1px solid ${t.sep}`, outlineOffset: on ? 2 : 0 }}>
-                <span style={{ width: '28%', background: x.side }} />
-                <span style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 7px' }}>
-                  <span style={{ flex: 1, height: 18, borderRadius: rad(6), background: x.surface, boxShadow: `inset 0 0 0 1px ${x.field}` }} />
-                </span>
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
   )
 }
 

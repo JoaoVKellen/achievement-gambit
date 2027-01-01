@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
-import { activeSkin, applyThemeCode, isWallpaper, optsOf, styleOf, type AppStyle, type SkinKey } from '../../shared/appStyle'
+import { activePalette, activeSkin, applyThemeCode, isWallpaper, optsOf, styleOf, type AppStyle, type SkinKey } from '../../shared/appStyle'
+import { DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE } from '../../shared/tones'
 import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
 import { AppStyleContext, SkinContext, rootStyle } from './appStyle'
 import { AmbientLayer } from './components/AmbientLayer'
@@ -84,6 +85,10 @@ const TINT: Record<string, { dark: number; light: number; top: number; foot: num
   suave: { dark: 0.5, light: 0.3, top: 0.5, foot: 0.84 }, media: { dark: 0.8, light: 0.5, top: 0.34, foot: 0.7 }, forte: { dark: 1, light: 0.75, top: 0.14, foot: 0.42 }
 }
 
+/** com um tom escolhido o véu dele é mais forte, senão a cor do jogo tapava-o; com o de origem fica como sempre */
+const TONE_PULL = 0.6
+const ownTone = (a: Appearance): boolean => activePalette(a) === null && (a.mode === 'claro' ? a.lightTone !== DEFAULT_LIGHT_TONE : a.darkTone !== DEFAULT_DARK_TONE)
+
 /** A arte do jogo desfocada, com um véu do tom escolhido por cima, e o fundo vivo. */
 export function LookLayers({ look }: { look: Look }): JSX.Element {
   const { theme, art, blur, style, skin } = look
@@ -91,12 +96,13 @@ export function LookLayers({ look }: { look: Look }): JSX.Element {
   if (wall) return <Wallpaper url={wall} dim={style.dim} soft={style.soft} />
   // no tema Ourox escolhe-se quanto a cor do jogo enche a janela
   const tint = TINT[style.palette === 'sempre' ? optsOf(style)[2] : 'media'] ?? TINT.media
+  const cover = (alpha: number): number => (ownTone(look.appearance) ? alpha + (1 - alpha) * TONE_PULL : alpha)
   return (
     <>
       {art && (
         <>
           <AmbientLayer art={art} blur={blur} opacity={theme.dark ? tint.dark : tint.light} />
-          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, tint.top)} 0%, ${veil(theme.bg, tint.foot)} 100%)` }} />
+          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: `linear-gradient(180deg, ${veil(theme.bg, cover(tint.top))} 0%, ${veil(theme.bg, cover(tint.foot))} 100%)` }} />
         </>
       )}
       <Backdrop kind={style.backdrop} skin={skin} opts={optsOf(style)} art={look.game} />
