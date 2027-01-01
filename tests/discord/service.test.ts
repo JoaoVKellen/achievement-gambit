@@ -647,7 +647,7 @@ describe('cenas do cartão com código', () => {
     const extras = {
       sets: async () => [], set: async () => null, react: async () => 'ok', reactions: async () => [], owner: async () => null,
       createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined,
-      useCode: async (_t: string, code: string) => { if (code !== 'CENA') return { ok: true, key: 'veu', name: 'O véu' }; mine.push('pesca'); return { ok: true, key: 'pesca', name: NAMES.pesca, scene: true } },
+      useCode: async (_t: string, code: string) => { if (code === 'TEMA') { themes = ['urso']; return { ok: true, key: 'urso', name: 'Dia de pesca', theme: true } } if (code !== 'CENA') return { ok: true, key: 'veu', name: 'O véu' }; mine.push('pesca'); return { ok: true, key: 'pesca', name: NAMES.pesca, scene: true } },
       scenes: async (_t: string, owner: string | null) => (online ? (owner ? theirs : mine).map((key) => ({ key, name: NAMES[key] })) : null),
       themes: async () => (online ? themes : null),
       scene: async (_t: string, key: string, part: string, owner: string | null) => {
@@ -699,7 +699,9 @@ describe('cenas do cartão com código', () => {
   })
 
   it('o tema só meu desce uma vez e fica no PC, também sem rede', async () => {
-    themes = ['urso']
+    expect(await d.ownThemes()).toEqual([])
+    expect(await d.useCode('TEMA')).toMatchObject({ ok: true, theme: true })
+    expect(d.openSets()).toEqual([])
     expect(await d.ownThemes()).toEqual(['urso'])
     const files = await d.ownTheme('urso')
     expect(Object.keys(files!).sort()).toEqual([...OWN_THEMES[0].parts].sort())

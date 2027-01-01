@@ -526,7 +526,8 @@ export class DiscordService {
     if (!x) return { ok: false, error: 'sem-sessao' }
     if (typeof code !== 'string' || !code.trim() || code.length > 60) return { ok: false, error: 'invalido' }
     const r = await x.server.useCode(x.token, code)
-    if (r.ok && r.scene) this.saveScenes(x.meId, [...(this.savedScenes()[x.meId] ?? []).filter((s) => s.key !== r.key), { key: r.key, name: r.name }])
+    if (r.ok && r.theme) this.saveThemes(x.meId, [...new Set([...(this.savedThemes()[x.meId] ?? []), r.key])])
+    else if (r.ok && r.scene) this.saveScenes(x.meId, [...(this.savedScenes()[x.meId] ?? []).filter((s) => s.key !== r.key), { key: r.key, name: r.name }])
     else if (r.ok) this.saveSets(x.meId, [...new Set([...(this.savedSets()[x.meId] ?? []), r.key])])
     return r
   }
@@ -595,11 +596,15 @@ export class DiscordService {
     }
   }
 
+  private saveThemes(meId: string, list: string[]): void {
+    repo.setSyncState(this.deps.db, THEMES_KEY, JSON.stringify({ ...this.savedThemes(), [meId]: list }))
+  }
+
   /** os temas só meus; sem rede ou sem o Discord ligado valem os da última vez */
   async ownThemes(): Promise<OwnThemeKey[]> {
     const x = this.extrasAccess()
     const list = x ? await x.server.themes(x.token) : null
-    if (x && list) repo.setSyncState(this.deps.db, THEMES_KEY, JSON.stringify({ ...this.savedThemes(), [x.meId]: list }))
+    if (x && list) this.saveThemes(x.meId, list)
     return this.knownThemes()
   }
 

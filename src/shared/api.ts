@@ -1591,8 +1591,8 @@ export interface WindowArea { x: number; y: number; width: number; height: numbe
 export type ThemeFiles = Record<string, Uint8Array<ArrayBuffer>>
 export type SceneFiles = Partial<Record<ScenePart, Uint8Array<ArrayBuffer>>>
 export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
-/** `scene`: o código abriu uma cena do cartão, e não um conjunto */
-export type CodeResult = { ok: true; key: string; name: string; scene?: true } | { ok: false; error: CodeError }
+/** `scene`: o código abriu uma cena do cartão, e não um conjunto; `theme`: abriu um tema da app */
+export type CodeResult = { ok: true; key: string; name: string; scene?: true; theme?: true } | { ok: false; error: CodeError }
 
 export { REACTION_KINDS as REACTIONS, type ReactionKind } from './reactions'
 /** Uma reação que um amigo mandou no meu cartão. */

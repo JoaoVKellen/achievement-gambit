@@ -58,7 +58,7 @@ const NAME_HEADER = 'x-ourox-nome'
 interface StoredSet { set: SecretSet; blur: string | null; art: SecretArtKind[]; /** pessoas ao todo; null = sem limite */ max: number | null; people: string[] }
 interface StoredCode { id: string; hash: string; set: string; max: number; people: string[]; cancelled: boolean; at: number }
 interface Vault { sets: StoredSet[]; codes: StoredCode[] }
-/** uma cena do cartão, como vem em cenas.json. tema: em vez de uma cena, é um tema da app só do dono, que se abre sem código e nunca se mostra a mais ninguém */
+/** uma cena do cartão, como vem em cenas.json. tema: em vez de uma cena, é um tema da app, que só se entrega a quem o abriu e nunca se mostra a mais ninguém */
 interface SceneFile { key: string; name: string; hash: string; dono: boolean; tema?: boolean; partes: Record<string, string> }
 /** onde estão os ficheiros que só o Worker lê */
 export interface PrivateFiles { fetch(req: Request): Promise<Response> }
@@ -185,7 +185,7 @@ export class ExtrasStore {
       const open = await this.scenes()
       if (!open[scene.key]?.includes(me)) await this.storage.put('cenas', { ...open, [scene.key]: [...(open[scene.key] ?? []), me] })
       await this.storage.delete(key)
-      return json(200, { key: scene.key, name: scene.name, cena: true })
+      return json(200, { key: scene.key, name: scene.name, [scene.tema ? 'tema' : 'cena']: true })
     }
     const v = await this.vault()
     const c = v.codes.find((x) => x.hash === hash && !x.cancelled)
@@ -377,15 +377,16 @@ export async function routeExtras(
     store.fetch(new Request(path, { method: req.method, headers: { [USER_HEADER]: id, [NAME_HEADER]: encodeURIComponent(user.name) }, body }))
   // do pedido só segue o código: a lista das cenas é sempre a do servidor
   if (url.pathname === '/v1/codigo') {
-    body = JSON.stringify({ codigo: parse(body ?? '').codigo, cenas: (await sceneList(env)).filter((c) => !c.tema && (!c.dono || isOwner(user.id))) })
+    body = JSON.stringify({ codigo: parse(body ?? '').codigo, cenas: (await sceneList(env)).filter((c) => !c.dono || isOwner(user.id)) })
   }
   if (url.pathname !== '/v1/cena' && url.pathname !== '/v1/cenas') return ask(user.id)
   const list = await sceneList(env)
   const whose = url.searchParams.get('dono') || user.id
   const open = ((await (await ask(whose, `${url.origin}/v1/cenas`)).json()) as { cenas: string[] }).cenas
-  const theirs = list.filter((c) => !c.tema && open.includes(c.key) && (!c.dono || isOwner(whose)))
-  // um tema do dono só se entrega ao próprio: nem a um amigo que lhe veja o perfil
-  const themes = whose === user.id && isOwner(user.id) ? list.filter((c) => c.tema) : []
+  const opened = list.filter((c) => open.includes(c.key) && (!c.dono || isOwner(whose)))
+  const theirs = opened.filter((c) => !c.tema)
+  // um tema só se entrega ao próprio: nem a um amigo que lhe veja o perfil
+  const themes = whose === user.id ? opened.filter((c) => c.tema) : []
   if (url.pathname === '/v1/cenas') return json(200, { cenas: theirs.map((c) => ({ key: c.key, name: c.name })), ...(themes.length > 0 && { temas: themes.map((c) => c.key) }) })
   const parts = [...theirs, ...themes].find((c) => c.key === url.searchParams.get('chave'))?.partes ?? {}
   const part = url.searchParams.get('parte') ?? ''

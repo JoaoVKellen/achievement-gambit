@@ -59,8 +59,8 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
       try {
         const r = await call(token, 'codigo', 'POST', JSON.stringify({ codigo: code }))
         if (!r.ok) return { ok: false, error: CODE_ERRORS[r.status] ?? 'falhou' }
-        const { key, name, cena } = (await r.json()) as { key: string; name: string; cena?: boolean }
-        return { ok: true, key, name, ...(cena === true ? { scene: true as const } : {}) }
+        const { key, name, cena, tema } = (await r.json()) as { key: string; name: string; cena?: boolean; tema?: boolean }
+        return { ok: true, key, name, ...(cena === true ? { scene: true as const } : {}), ...(tema === true ? { theme: true as const } : {}) }
       } catch {
         return { ok: false, error: 'falhou' }
       }
