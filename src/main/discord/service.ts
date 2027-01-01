@@ -14,6 +14,7 @@ import { friendKeys, type ProfilePayload, type ProfileServer } from './profileSe
 import { PAGE_IMAGES, PAGE_MEDIA, type FriendPage } from '../../shared/friendPage'
 import { plateImageOf } from '../../shared/profileCustom'
 import { imageDataUrl } from '../profileMedia'
+import { openWithCode } from '../pet/unlocks'
 
 export const SETTINGS_KEY = 'discord_settings'
 const DEFAULTS: DiscordSettings = { presence: true, shareProfile: true, notifyMessages: true, reactions: true }
@@ -534,9 +535,17 @@ export class DiscordService {
     if (!x) return { ok: false, error: 'sem-sessao' }
     if (typeof code !== 'string' || !code.trim() || code.length > 60) return { ok: false, error: 'invalido' }
     const r = await x.server.useCode(x.token, code)
-    if (r.ok && r.scene) this.saveScenes(x.meId, [...(this.savedScenes()[x.meId] ?? []).filter((s) => s.key !== r.key), { key: r.key, name: r.name }])
+    if (r.ok && r.item) openWithCode(this.deps.db, [r.key])
+    else if (r.ok && r.scene) this.saveScenes(x.meId, [...(this.savedScenes()[x.meId] ?? []).filter((s) => s.key !== r.key), { key: r.key, name: r.name }])
     else if (r.ok) this.saveSets(x.meId, [...new Set([...(this.savedSets()[x.meId] ?? []), r.key])])
     return r
+  }
+
+  /** os pets abertos com código, noutro aparelho ou antes de reinstalar; true se abriu algum */
+  async fetchItems(): Promise<boolean> {
+    const x = this.extrasAccess()
+    const list = x ? await x.server.items(x.token) : null
+    return list ? openWithCode(this.deps.db, list) : false
   }
 
   private savedScenes(): Record<string, SceneItem[]> {

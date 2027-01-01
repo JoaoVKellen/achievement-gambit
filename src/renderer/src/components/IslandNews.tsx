@@ -89,8 +89,8 @@ function ToastFace({ news, view }: { news: IslandNews & { kind: 'toast' }; view:
   const [grow, setGrow] = useState(false)
   useEffect(() => { const h = setTimeout(() => setGrow(true), 350); return () => clearTimeout(h) }, [])
   if (toast.kind === 'price') return null
-  const title = toast.kind === 'tag' ? tagToastTitle(toast.names) : toast.kind === 'unlock' ? toast.name : toast.kind === 'challenge' ? toast.title : `E mais ${fmtNum(toast.count)} ${toast.count === 1 ? 'conquista' : 'conquistas'}`
-  const line = toast.kind === 'tag' ? `Etiqueta${toast.names.length === 1 ? ' nova' : 's novas'} no teu perfil` : toast.kind === 'unlock'
+  const title = toast.kind === 'tag' ? (toast.what ? toast.names.join(', ') : tagToastTitle(toast.names)) : toast.kind === 'unlock' ? toast.name : toast.kind === 'challenge' ? toast.title : `E mais ${fmtNum(toast.count)} ${toast.count === 1 ? 'conquista' : 'conquistas'}`
+  const line = toast.kind === 'tag' && toast.what === 'roupa' ? 'Roupa nova para os pets' : toast.kind === 'tag' && toast.what === 'pet' ? (toast.names.length === 1 ? 'Pet novo' : 'Pets novos') : toast.kind === 'tag' ? `Etiqueta${toast.names.length === 1 ? ' nova' : 's novas'} no teu perfil` : toast.kind === 'unlock'
     ? (toast.rarityPct !== null ? `${fmtPct(toast.rarityPct)} dos jogadores têm` : 'Conquista desbloqueada')
     : toast.kind === 'challenge' ? (toast.rewardTitle ? `Desafio cumprido · título «${toast.rewardTitle}»` : 'Desafio cumprido') : 'Conquistas desbloqueadas'
   const icon = toast.kind === 'unlock' ? toast.iconUrl : null

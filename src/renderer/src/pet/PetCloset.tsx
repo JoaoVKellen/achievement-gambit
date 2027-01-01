@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { HATS, OUTFITS, hatsOf, outfitsOf, type PetWear } from '../../../shared/pet/outfits'
+import { hatsOf, outfitsOf, pieceName, piecesOf, type PetWear, type PieceId } from '../../../shared/pet/outfits'
 import { PETS, type PetId } from '../../../shared/pet/settings'
+import { unlockText, type PieceUnlock } from '../../../shared/pet/unlocks'
 import { Fold } from '../components/SettingRows'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
@@ -46,14 +47,16 @@ function Preview({ pet, wear }: { pet: PetId; wear: PetWear }): JSX.Element {
 }
 
 /** A roupa e o acessório de um pet. Trocar vê-se logo aqui e no ecrã. */
-export function PetCloset({ pet, wear, onChange }: { pet: PetId; wear: PetWear; onChange(w: PetWear): void }): JSX.Element | null {
+export function PetCloset({ pet, wear, unlocks, onChange }: { pet: PetId; wear: PetWear; unlocks: PieceUnlock[]; onChange(w: PetWear): void }): JSX.Element | null {
   const t = useTheme()
   const outfits = outfitsOf(pet), hats = hatsOf(pet)
   if (!outfits.length && !hats.length) return null
-  const pill = (label: string, on: boolean, pick: () => void): JSX.Element => (
+  const isOpen = (id: PieceId): boolean => !!unlocks.find((u) => u.piece === id)?.open
+  const closed = unlocks.filter((u) => !u.open && [...outfits, ...hats].includes(u.piece as never))
+  const pill = (label: string, on: boolean, pick: () => void, open = true): JSX.Element => (
     <button
-      key={label} type="button" className="ag-btn" aria-pressed={on} onClick={pick}
-      style={{ minHeight: 40, padding: '8px 16px', borderRadius: rad(12), font: 'inherit', fontSize: 14, fontWeight: 600, color: t.text, cursor: 'pointer', background: on ? t.fill : 'transparent', border: `2px solid ${on ? t.accentBtn : t.fill}` }}
+      key={label} type="button" className="ag-btn" aria-pressed={on} disabled={!open} onClick={pick}
+      style={{ minHeight: 40, padding: '8px 16px', borderRadius: rad(12), font: 'inherit', fontSize: 14, fontWeight: 600, color: t.text, cursor: open ? 'pointer' : 'not-allowed', opacity: open ? 1 : 0.5, background: on ? t.fill : 'transparent', border: `2px solid ${on ? t.accentBtn : t.fill}` }}
     >{label}</button>
   )
   const group = (title: string, children: ReactNode): JSX.Element => (
@@ -62,7 +65,7 @@ export function PetCloset({ pet, wear, onChange }: { pet: PetId; wear: PetWear; 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{children}</div>
     </div>
   )
-  const worn = [wear.outfit && OUTFITS[wear.outfit].name, wear.hat && HATS[wear.hat].name].filter(Boolean).join(' e ')
+  const worn = piecesOf(wear).map(pieceName).join(' e ')
   return (
     <Fold id="pet-vestir" title="Vestir o pet" summary={worn || 'Como nasceu'}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 28px', padding: '8px 18px 18px' }}>
@@ -70,12 +73,17 @@ export function PetCloset({ pet, wear, onChange }: { pet: PetId; wear: PetWear; 
         <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 18 }}>
           {outfits.length > 0 && group('Roupa', [
             pill('Original', !wear.outfit, () => onChange({ ...wear, outfit: null })),
-            ...outfits.map((id) => pill(OUTFITS[id].name, wear.outfit === id, () => onChange({ ...wear, outfit: id })))
+            ...outfits.map((id) => pill(pieceName(id), wear.outfit === id, () => onChange({ ...wear, outfit: id }), isOpen(id)))
           ])}
           {hats.length > 0 && group('Na cabeça', [
             pill('Nada', !wear.hat, () => onChange({ ...wear, hat: null })),
-            ...hats.map((id) => pill(HATS[id].name, wear.hat === id, () => onChange({ ...wear, hat: id })))
+            ...hats.map((id) => pill(pieceName(id), wear.hat === id, () => onChange({ ...wear, hat: id }), isOpen(id)))
           ])}
+          {closed.length > 0 && (
+            <ul aria-label="Por abrir" style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, lineHeight: 1.45, color: t.sub }}>
+              {closed.map((u) => <li key={u.piece}><b style={{ color: t.text }}>{pieceName(u.piece)}.</b> {unlockText(u)}</li>)}
+            </ul>
+          )}
         </div>
       </div>
     </Fold>

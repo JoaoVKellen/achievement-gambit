@@ -178,7 +178,7 @@ export function Settings({ appearance: shown, onAppearanceChange, onBigPicture, 
         {tab === 'jogo' && (
           <>
             <OverlaySection hotkey={data.overlayHotkey} edit={overlay} padCombo={data.padCombo} />
-            {data.pet && <PetsSection value={data.pet} />}
+            {data.pet && <PetsSection value={data.pet} unlocks={data.petUnlocks ?? []} pieces={data.pieceUnlocks ?? []} />}
             {data.bigPicture && <BigPictureSection value={data.bigPicture} onOpen={onBigPicture} />}
           </>
         )}

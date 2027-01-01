@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AccountId, FriendProfile, FriendView } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
-import { accentPalette, sectionLayout, type SectionKey } from '../../../shared/profileCustom'
+import { accentPalette, petIn, sectionLayout, type SectionKey } from '../../../shared/profileCustom'
 import { sheetOf } from '../../../shared/profileSheet'
 import { Panel, Screen } from '../components/ui'
 import {
@@ -21,6 +21,7 @@ import { pane, rad } from '../glass'
 import { Avatar } from '../look'
 import { api } from '../data'
 import { fmtNum } from '../format'
+import { PAGE_PET_ROOM, PagePet } from '../pet/ProfilePet'
 import { useTheme } from '../theme'
 import { Banner, GRID_CSS, PlatformChips } from './Profile'
 
@@ -163,6 +164,7 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
     accent: c.accent !== 'jogo' ? accentPalette(c.accent) : undefined,
     rail: false
   })
+  const pet = petIn(c, 'pagina')
   const level = profile.level
   const name = fp.name ?? friend.name
   const avatarUrl = fp.avatarUrl ?? profile.discordAvatarUrl ?? friend.avatarUrl
@@ -208,7 +210,8 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
         <BioLine bio={pd.bio} status={statusText} dot={playing ? null : pd.status === 'ocupado' ? 'warn' : friend.status === 'offline' ? 'sub' : 'green'} />
       </ProfileHead>
 
-      <div className="pf-wrap">
+      <div className="pf-wrap" style={pet ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
+        {pet && <PagePet pet={pet} wear={c.petWear} />}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
           {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (
             <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}` }}>{section(key)}</div>

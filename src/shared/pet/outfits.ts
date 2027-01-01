@@ -14,13 +14,16 @@ export const HATS = {
   oculos: { name: 'Óculos', pets: ['kitsu', 'sombra'] }
 } as const satisfies Record<string, { name: string; pets: readonly PetId[] }>
 export type HatId = keyof typeof HATS
+export type PieceId = OutfitId | HatId
 
 /** null ou em falta: como nasceu */
 export interface PetWear { outfit?: OutfitId | null; hat?: HatId | null }
 /** Cada pet lembra-se do que tem vestido. */
 export type PetWardrobe = Partial<Record<PetId, PetWear>>
 
-export const pieceKey = (id: OutfitId | HatId): string => `roupa:${id}`
+export const PIECES = [...Object.keys(OUTFITS), ...Object.keys(HATS)] as PieceId[]
+export const pieceName = (id: PieceId): string => (id in OUTFITS ? OUTFITS[id as OutfitId] : HATS[id as HatId]).name
+export const piecesOf = (w: PetWear): PieceId[] => [w.outfit, w.hat].filter((x): x is PieceId => !!x)
 export const outfitsOf = (pet: PetId): OutfitId[] => (Object.keys(OUTFITS) as OutfitId[]).filter((id) => OUTFITS[id].pet === pet)
 export const hatsOf = (pet: PetId): HatId[] => (Object.keys(HATS) as HatId[]).filter((id) => (HATS[id].pets as readonly PetId[]).includes(pet))
 

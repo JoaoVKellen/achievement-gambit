@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { handle, friendKey, type Env } from '../../server/worker'
 import { ExtrasStore, MAX_REACTIONS_HOUR, REACTION_TTL_MS } from '../../server/extras'
 import { createExtrasServer, type ExtrasServer } from '../../src/main/discord/extrasServer'
+import { ITEM_CODES } from '../../server/itens'
 import { sealScenes } from '../../server/cifra'
 import { fromBase64, sha256Hex } from '../../src/shared/mobile/crypto'
 import { memObjects } from './memObject'
@@ -343,5 +344,25 @@ describe('cenas do cartão com código', () => {
     const code = await app.createCode(joao, 'veu', 1)
     expect(await app.useCode(primo, code)).toEqual({ ok: true, key: 'veu', name: 'O véu' })
     expect(await app.scenes(primo, null)).toEqual([])
+  })
+})
+
+describe('pets com código', () => {
+  it('o dono dá um pet: abre a quem usa o código, conta pessoas, e cancelar tira-o do servidor', async () => {
+    const code = await app.createCode(joao, 'pet:ouro', 1)
+    expect(await app.useCode(primo, code)).toMatchObject({ ok: true, key: 'pet:ouro', item: true })
+    expect(await app.useCode(primo, code)).toMatchObject({ ok: true })
+    expect(await app.useCode(outro, code)).toEqual({ ok: false, error: 'gasto' })
+    expect(await app.items(primo)).toEqual(['pet:ouro'])
+    expect(await app.items(outro)).toEqual([])
+    await app.cancelCode(joao, (await app.owner(joao))!.codes[0].id)
+    expect(await app.items(primo)).toEqual([])
+  })
+  it('não se dá o que já é de todos nem o que não existe', async () => {
+    await expect(app.createCode(joao, 'pet:kitsu', 1)).rejects.toThrow()
+    await expect(app.createCode(joao, 'pet:nada', 1)).rejects.toThrow()
+  })
+  it('o código fixo só existe em sha256', () => {
+    for (const c of ITEM_CODES) expect(c).toEqual({ hash: expect.stringMatching(/^[0-9a-f]{64}$/), item: expect.stringMatching(/^pet:/) })
   })
 })

@@ -133,7 +133,9 @@ import type { DeviceService } from './devices/service'
 import type { SaveCopies } from './copies/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { readPet, savePet } from './pet/settings'
-import { PET_POINTERS, type PetApp, type PetPointer } from '../shared/pet/settings'
+import { isPetOpen, isWearOpen, openItems, petUnlocks, pieceUnlocks } from './pet/unlocks'
+import { petKey } from '../shared/pet/unlocks'
+import { PET_IDS, PET_POINTERS, validPet, type PetApp, type PetPointer } from '../shared/pet/settings'
 import { readStartGames, readSystemLook, readWindows, saveStartGame, saveWindows } from './windows/settings'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
@@ -1469,6 +1471,9 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const ok = [x, y, width, height].every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 10_000) && !!width && !!height
       return ok ? deps.capture?.({ x, y, width, height } as WindowArea) ?? null : null
     },
+    async refreshItems() {
+      if (await deps.discord?.fetchItems()) deps.onChanged?.()
+    },
     async useCode(code) {
       const r = (await deps.discord?.useCode(code)) ?? { ok: false as const, error: 'sem-sessao' as const }
       if (r.ok) deps.onChanged?.()
@@ -1569,7 +1574,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         closeToTray: readCloseToTray(db),
         askNote: readAskNote(db),
         openAtLogin: deps.loginItem ? deps.loginItem.get() : null,
-        ...(deps.pet ? { pet: readPet(db) } : {}),
+        ...(deps.pet ? { pet: readPet(db), petUnlocks: petUnlocks(db), pieceUnlocks: pieceUnlocks(db) } : {}),
         ...(deps.windows ? { windows: readWindows(db), quickTaken: deps.windows.quickTaken?.() ?? false } : {})
       }
     },
@@ -1821,6 +1826,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
 
     async setPet(patch) {
       if (!deps.pet) throw new Error('Indisponível')
+      if (patch?.pet && PET_IDS.includes(patch.pet) && !isPetOpen(db, patch.pet)) throw new Error('Este pet ainda não está aberto')
+      if (patch?.wear && validPet('wear', patch.wear) && !isWearOpen(db, patch.wear)) throw new Error('Esta peça ainda não está aberta')
       savePet(db, patch)
       deps.pet.changed()
       deps.onChanged?.()
@@ -2101,7 +2108,8 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const before = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
       const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(before)]
       const scenes = [...(deps.discord?.openScenes() ?? []), before.cardScene, ...(usesKnight(before.cardFree) ? [KNIGHT_SCENE] : [])]
-      const next = checkProfileCustom(c, level(), earnedTags(db), sets, scenes)
+      const pets = [...openItems(db), ...(before.pet ? [petKey(before.pet)] : [])]
+      const next = checkProfileCustom(c, level(), earnedTags(db), sets, scenes, pets)
       repo.setSyncState(db, 'profile_custom', JSON.stringify(next))
       // as imagens que saíram do cartão Novo deixam de ocupar lugar
       const used = cardImagesOf(next.cardFree)

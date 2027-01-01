@@ -15,6 +15,8 @@ export interface ExtrasServer {
   scenes(token: string, owner: string | null): Promise<SceneItem[] | null>
   /** um ficheiro de uma cena. owner: de quem é o cartão que se está a ver; null = meu */
   scene(token: string, key: string, part: ScenePart | KnightPose, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
+  /** os pets que abri com código; null se o servidor não respondeu */
+  items(token: string): Promise<string[] | null>
   react(token: string, to: string, kind: ReactionKind): Promise<ReactionResult>
   /** leva as reações por mostrar (o servidor apaga-as); null se não respondeu */
   reactions(token: string): Promise<Reaction[] | null>
@@ -58,8 +60,8 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
       try {
         const r = await call(token, 'codigo', 'POST', JSON.stringify({ codigo: code }))
         if (!r.ok) return { ok: false, error: CODE_ERRORS[r.status] ?? 'falhou' }
-        const { key, name, cena } = (await r.json()) as { key: string; name: string; cena?: boolean }
-        return { ok: true, key, name, ...(cena === true ? { scene: true as const } : {}) }
+        const { key, name, cena, item } = (await r.json()) as { key: string; name: string; cena?: boolean; item?: boolean }
+        return { ok: true, key, name, ...(cena === true ? { scene: true as const } : {}), ...(item === true ? { item: true as const } : {}) }
       } catch {
         return { ok: false, error: 'falhou' }
       }
@@ -76,6 +78,10 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
       } catch {
         return null
       }
+    },
+    async items(token) {
+      const list = (await read(token, 'abertos'))?.abertos
+      return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : null
     },
     async react(token, to, kind) {
       try {

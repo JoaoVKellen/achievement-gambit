@@ -7,11 +7,15 @@ import { petPage } from '../../src/renderer/src/pet/PetWindow'
 import { Settings } from '../../src/renderer/src/screens/Settings'
 import { findSettings } from '../../src/renderer/src/settingsIndex'
 import type { OverlayEvent } from '../../src/shared/api'
-import { DEFAULT_PET, MISCHIEF_TEXT, type PetSettings } from '../../src/shared/pet/settings'
+import type { PetUnlock, PieceUnlock } from '../../src/shared/pet/unlocks'
+import { PIECES } from '../../src/shared/pet/outfits'
+import { DEFAULT_PET, MISCHIEF_TEXT, PET_IDS, type PetSettings } from '../../src/shared/pet/settings'
 import { installFakeApi, settings } from './fakeApi'
 
+const PIECES_ALL: PieceUnlock[] = PIECES.map((piece) => ({ piece, open: true, goals: [] }))
+const ALL: PetUnlock[] = PET_IDS.map((pet) => ({ pet, open: true, goals: [] }))
 const setup = (p: Partial<PetSettings> = {}) => {
-  const api = installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: { ...DEFAULT_PET, ...p } })), getPetApps: vi.fn(async () => [{ exe: 'spotify.exe', title: 'Spotify' }]) })
+  const api = installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: { ...DEFAULT_PET, ...p }, petUnlocks: ALL, pieceUnlocks: PIECES_ALL })), getPetApps: vi.fn(async () => [{ exe: 'spotify.exe', title: 'Spotify' }]) })
   render(<Settings initialTab="jogo" />)
   return api
 }
@@ -59,6 +63,27 @@ describe('Definições › No jogo › Pet', () => {
     await waitFor(() => expect(api.setPet).toHaveBeenLastCalledWith({ wear: { kitsu: { hat: 'coroa', outfit: 'kitsu-samurai' }, sombra: { hat: 'oculos' } } }))
     fireEvent.click(screen.getByRole('button', { name: 'Nada' }))
     await waitFor(() => expect(api.setPet).toHaveBeenLastCalledWith({ wear: { kitsu: { hat: null, outfit: 'kitsu-samurai' }, sombra: { hat: 'oculos' } } }))
+  })
+  it('um pet fechado mostra o que falta e não se escolhe', async () => {
+    const petUnlocks = ALL.map((u) => (u.pet === 'ouro' ? { ...u, open: false, goals: [{ text: '10 jogos a 100%', now: 4, target: 10 }] } : u.pet === 'grifo' ? { ...u, open: false } : u))
+    const api = installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: DEFAULT_PET, petUnlocks })) })
+    render(<Settings initialTab="jogo" />)
+    const ouro = (await screen.findAllByRole('button', { name: /Ouro/ })).find((b) => b.className === 'ag-btn') as HTMLButtonElement
+    expect(ouro.disabled).toBe(true)
+    fireEvent.click(ouro)
+    expect(api.setPet).not.toHaveBeenCalled()
+    expect(screen.getByRole('progressbar', { name: 'Ouro: 10 jogos a 100%' }).getAttribute('aria-valuenow')).toBe('4')
+    expect(screen.getByText(/Abre com um código/)).toBeTruthy()
+    expect(api.refreshItems).toHaveBeenCalled()
+  })
+  it('uma roupa fechada diz o que falta e não se veste', async () => {
+    const pieceUnlocks = PIECES_ALL.map((u) => (u.piece === 'kitsu-samurai' ? { ...u, open: false, goals: [{ text: '7 dias seguidos a jogar', now: 3, target: 7 }] } : u))
+    installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: { ...DEFAULT_PET, pet: 'kitsu' as const }, petUnlocks: ALL, pieceUnlocks })) })
+    render(<Settings initialTab="jogo" />)
+    await screen.findByText('Pet no ecrã')
+    if (!screen.queryByRole('button', { name: 'Samurai' })) fireEvent.click(screen.getByRole('button', { name: 'Vestir o pet' }))
+    expect((screen.getByRole('button', { name: 'Samurai' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/7 dias seguidos a jogar: 3 de 7/)).toBeTruthy()
   })
   it('o menu do pet abre as opções dele', async () => {
     let tell: (e: OverlayEvent) => void = () => undefined

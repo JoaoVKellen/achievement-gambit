@@ -67,6 +67,8 @@ import { setRockstarFetch } from './accounts/rockstar'
 import { createRockstarPage } from './accounts/rockstarPage'
 import { createPet, type Pet } from './pet/pet'
 import { readPet, savePet } from './pet/settings'
+import { isPetOpen, isWearOpen, takeNewItems } from './pet/unlocks'
+import { isPiece, itemName } from '../shared/pet/unlocks'
 import type { PetSettings } from '../shared/pet/settings'
 import { DATA_CHANGED_CHANNEL, INVOKE_METHODS, OVERLAY_EVENT_CHANNEL, type Appearance, type DataTopic, type MediaKind, type PageMediaKind, type ToastPayload, type OverlayEvent } from '../shared/api'
 import { DiscordService } from './discord/service'
@@ -575,6 +577,7 @@ const pinned = createPinned({ preload: join(__dirname, '../preload/index.js'), k
 // o pet do ecrã (Definições › No jogo); só no Windows, e só existe depois de a base de dados abrir
 let pet: Pet | null = null
 function savePetFrom(patch: Partial<PetSettings>): void {
+  if ((patch.pet && !isPetOpen(db, patch.pet)) || (patch.wear && !isWearOpen(db, patch.wear))) return
   savePet(db, patch)
   pet?.refresh()
   notifyDataChanged()
@@ -651,9 +654,10 @@ function flushNotifications(prime = false): void {
     const items = takeNewUnlocks(db, Math.floor(Date.now() / 1000), { prime })
     // desafios cumpridos: marcados como vistos mesmo com os pop-ups desligados
     const done = takeNewlyCompleted(db)
+    const opened = takeNewItems(db), clothes = opened.filter(isPiece).map(itemName), pets = opened.filter((k) => !isPiece(k)).map(itemName)
     const tags = takeNewTags(db).map((k) => earnedTag(k)?.name ?? k)
     // o ponto na barra de tarefas e a festa do pet têm as suas opções: não dependem dos pop-ups
-    if (items.length + done.length + tags.length > 0) {
+    if (items.length + done.length + tags.length + opened.length > 0) {
       pet?.celebrate()
       desktop?.news()
     }
@@ -662,7 +666,9 @@ function flushNotifications(prime = false): void {
     const toasts = [
       ...(items.length > 0 ? toastsFor(items, dark) : []),
       ...done.map((c) => ({ kind: 'challenge' as const, title: c.title, xp: c.xp, rewardTitle: c.rewardTitle, dark })),
-      ...(tags.length > 0 ? [{ kind: 'tag' as const, names: tags, dark }] : [])
+      ...(tags.length > 0 ? [{ kind: 'tag' as const, names: tags, dark }] : []),
+      ...(pets.length > 0 ? [{ kind: 'tag' as const, what: 'pet' as const, names: pets, dark }] : []),
+      ...(clothes.length > 0 ? [{ kind: 'tag' as const, what: 'roupa' as const, names: clothes, dark }] : [])
     ]
     if (toasts.length > 0) showUnlocks(toasts)
   } catch (e) {
@@ -1353,6 +1359,7 @@ if (!data) {
             settings: () => readPet(db),
             save: savePetFrom,
             alive: () => !quitting && !needsWindow(mainWindow),
+            isOpen: (id) => isPetOpen(db, id),
             openSettings: () => tellApp({ kind: 'open-pet' }),
             widgets: () => pinned.widgets()
           })

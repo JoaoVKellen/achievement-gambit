@@ -2,7 +2,7 @@ import { BrowserWindow, Menu, nativeImage, screen, systemPreferences, type MenuI
 import { join } from 'path'
 import { PetBrain, type PetOptions, type PetWorld, type Platform, type Rect } from '../../shared/pet/brain'
 import { PET_EVENT_CHANNEL, type PetEvent } from '../../shared/pet/events'
-import { MISCHIEF_TEXT, PACE_SECONDS, PETS, PET_IDS, petAsks, petMay, type PetApp, type PetPointer, type PetSettings } from '../../shared/pet/settings'
+import { MISCHIEF_TEXT, PACE_SECONDS, PETS, PET_IDS, petAsks, petMay, type PetApp, type PetId, type PetPointer, type PetSettings } from '../../shared/pet/settings'
 import { coversScreen, ledges, mayTouch, visibleEnough, type DesktopWindow, type Screen } from './rules'
 import { loadWin32, type Win32 } from './win32'
 
@@ -46,6 +46,8 @@ export function createPet(opts: {
   preload: string
   settings(): PetSettings
   save(p: Partial<PetSettings>): void
+  /** já se abriu este pet */
+  isOpen(id: PetId): boolean
   /** a janela principal existe (à vista ou escondida); sem ela, o pet não segura a app aberta */
   alive(): boolean
   openSettings(): void
@@ -406,7 +408,7 @@ export function createPet(opts: {
       { type: 'separator' },
       { label: 'Repor janelas', enabled: homes.size > 0 || !!ice, click: restore },
       { label: 'Sossegado', type: 'checkbox', checked: s.quiet, click: () => opts.save({ quiet: !s.quiet }) },
-      { label: 'Trocar de pet', submenu: PET_IDS.map((id) => ({ label: PETS[id].name, type: 'radio' as const, checked: id === s.pet, click: () => opts.save({ pet: id }) })) },
+      { label: 'Trocar de pet', submenu: PET_IDS.filter((id) => opts.isOpen(id)).map((id) => ({ label: PETS[id].name, type: 'radio' as const, checked: id === s.pet, click: () => opts.save({ pet: id }) })) },
       { type: 'separator' },
       { label: 'Opções do pet', click: opts.openSettings },
       { label: 'Tirar do ecrã', click: () => opts.save({ pet: null }) }

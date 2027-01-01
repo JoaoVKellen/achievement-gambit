@@ -3,6 +3,7 @@ import type { CodeError, CodeResult } from '../../../shared/api'
 import type { CardSceneKey } from '../../../shared/cosmetics'
 import { forgetScenes } from '../cartao/ficheiros'
 import { forgetSecrets } from '../cosmeticArt'
+import { isPiece } from '../../../shared/pet/unlocks'
 import { api } from '../data'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
@@ -74,10 +75,10 @@ export function CodeSection(): JSX.Element {
     <section id="codigos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Códigos</SectionTitle>
       <Rows>
-        <Row title="Usar um código" help="Abre coisas para o teu perfil que não estão à vista. Precisa do Discord ligado."
+        <Row title="Usar um código" help="Abre coisas que não estão à vista, como pets, roupas e cenas do cartão. Precisa do Discord ligado."
           below={<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10, maxWidth: 420 }}>
             <CodeField key={turn} onTry={() => { setDone(null); setScene(null) }} onOpen={(r) => setScene(r.scene ? r : null)}
-              opened={(r) => (r.scene ? `Abriste ${r.name}, uma cena para o teu cartão.` : `Abriste ${r.name}. Escolhe-o em Perfil, Editar perfil, Arte.`)} />
+              opened={(r) => (r.item && isPiece(r.key) ? `Abriste uma roupa: ${r.name}. Veste-a em No jogo, Vestir o pet, ou no teu perfil.` : r.item ? `Abriste um pet: ${r.name}. Escolhe-o em No jogo, Pet no ecrã, ou no teu perfil.` : r.scene ? `Abriste ${r.name}, uma cena para o teu cartão.` : `Abriste ${r.name}. Escolhe-o em Perfil, Editar perfil, Arte.`)} />
             {scene && <button type="button" className="ag-btn" onClick={() => void wear()} style={rowButton(t, 'principal')}>Pôr no meu cartão</button>}
             {done && <p role={done.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 12, color: done.ok ? t.green : t.warn }}>{done.text}</p>}
           </div>} />

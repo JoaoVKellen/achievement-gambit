@@ -3,12 +3,13 @@ import type { FriendProfile, ReactionKind } from '../../../shared/api'
 import { REACTIONS } from '../../../shared/api'
 import type { FriendPage } from '../../../shared/friendPage'
 import { NO_SCENE } from '../../../shared/cosmetics'
-import { DEFAULT_PROFILE_CUSTOM, accentPalette, artFrameOf, type ProfileCustom } from '../../../shared/profileCustom'
+import { DEFAULT_PROFILE_CUSTOM, accentPalette, artFrameOf, petIn, type ProfileCustom } from '../../../shared/profileCustom'
 import { CARD_SCENE_CSS, CardScene } from '../cartao/CardScene'
 import { FREE_CARD_CSS, FreeCard } from '../cartao/livre/FreeCard'
 import { CardImagesContext, type CardImages } from '../cartao/livre/imagens'
 import { fxSrc, useSecret } from '../cosmeticArt'
 import { fmtNum } from '../format'
+import { CardPet } from '../pet/ProfilePet'
 import { rad } from '../glass'
 import { Avatar, Tag, TitleText } from '../look'
 import { ThemeContext, themes, useTheme, withAccent, type Theme } from '../theme'
@@ -122,6 +123,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   const [taps, setTaps] = useState(0)
   const photo = useRef<HTMLSpanElement>(null)
   const lively = isLively(c)
+  const pet = page ? petIn(c, 'cartao') : null
   const level = profile?.level ?? 0
   const frame = frameLook(c.frame, t, level)
   const shape = photoShape(c)
@@ -173,6 +175,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
         <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS + FREE_CARD_CSS}</style>
         <CardImagesContext.Provider value={images ?? { versions: page.images ?? {} }}>
           <div className={entering && c.cardEntrance !== 'simples' ? `fc fc-in-${c.cardEntrance}` : 'fc'} data-entrance={c.cardEntrance} style={{ width: CARD_WIDTH, ...colorVars(colors, '#FFFFFF') }}>
+            {pet && <CardPet pet={pet} wear={c.petWear} width={CARD_WIDTH} />}
             <FreeCard free={free} banner={art} side={back ? 'back' : 'front'}
               data={{
                 name, title: profile?.title ?? null, titleEffect: page.titleEffect ?? profile?.titleEffect ?? '', level: profile ? level : null, status: who.status, dot,
@@ -195,6 +198,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
     <ThemeContext.Provider value={t}>
       <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS}</style>
       <div className="fc" data-lively={lively ? '1' : undefined} {...(lively ? followMouse : {})} style={{ width: CARD_WIDTH, ...colorVars(colors, t.text, t.dark) }}>
+        {pet && <CardPet pet={pet} wear={c.petWear} width={CARD_WIDTH} />}
         <div className={entering && c.cardEntrance !== 'simples' ? `fc-in-${c.cardEntrance}` : undefined} data-entrance={c.cardEntrance}>
           <div className="fc-tilt">
             <div className="fc-flip" data-back={turned ? '1' : undefined}>
