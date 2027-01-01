@@ -8,16 +8,12 @@ import { EntranceFx, materialTheme } from '../../src/renderer/src/components/Pro
 import { lifeText } from '../../src/renderer/src/components/ProfileExtras'
 import { contrast } from '../../src/shared/ambient'
 import { themes } from '../../src/renderer/src/theme'
+import { openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
 const withCustom = (c: Partial<ProfileCustom>, extra: Parameters<typeof installFakeApi>[0] = {}): ReturnType<typeof installFakeApi> =>
   installFakeApi({ getProfile: async () => ({ ...profile, level: 42, custom: { ...DEFAULT_PROFILE_CUSTOM, ...c } }), ...extra })
 const all = { hidden: [], optIn: [...OPT_IN_SECTIONS] }
-const edit = async (): Promise<HTMLElement> => {
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-  fireEvent.click(screen.getByRole('tab', { name: 'Aspeto' }))
-  return screen.getByRole('complementary', { name: 'Editor do perfil' })
-}
 const lastSaved = (api: ReturnType<typeof installFakeApi>): ProfileCustom => vi.mocked(api.setProfileCustom).mock.calls.at(-1)![0]
 
 describe('personalização do perfil', () => {
@@ -33,10 +29,11 @@ describe('personalização do perfil', () => {
   it('cabeçalho, material e letra do nome guardam-se e mudam logo', async () => {
     const api = withCustom({})
     const { container } = render(<Profile />)
-    const panel = await edit()
+    const panel = await openMenu('Banner e cabeçalho', 'Forma do cabeçalho')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Cartaz' }))
+    await openMenu('Cores e fundo', 'Painéis')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Papel' }))
-    fireEvent.click(within(panel).getByRole('tab', { name: 'Título' }))
+    await openMenu('Nome e título', 'Letra do nome')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Brasão' }))
     expect(container.querySelector('.pf-head')!.getAttribute('data-h')).toBe('cartaz')
     expect(container.querySelector('[data-material=papel]')).toBeTruthy()
@@ -47,7 +44,7 @@ describe('personalização do perfil', () => {
   it('autocolantes: colam-se no editor, movem-se com as setas e tiram-se com Delete', async () => {
     const api = withCustom({})
     render(<Profile />)
-    const panel = await edit()
+    const panel = await openMenu('Banner e cabeçalho', 'Autocolantes')
     fireEvent.click(within(panel).getByRole('button', { name: 'Autocolante Troféu' }))
     const onBanner = screen.getByRole('button', { name: /^Autocolante Troféu: arrasta/ })
     const x = onBanner.style.left
@@ -61,7 +58,7 @@ describe('personalização do perfil', () => {
   it('arrastar um autocolante guarda o sítio novo e não mexe no enquadramento do banner', async () => {
     const api = withCustom({ stickers: [{ key: 'coroa', x: 50, y: 50, size: 84, turn: 0 }] })
     render(<Profile />)
-    await edit()
+    await openMenu('Banner e cabeçalho', 'Autocolantes')
     const s = screen.getByRole('button', { name: /^Autocolante Coroa: arrasta/ })
     // o jsdom não tem ponteiros a sério
     s.setPointerCapture = () => undefined
@@ -91,7 +88,7 @@ describe('personalização do perfil', () => {
   it('a música que está a tocar passa a banda sonora', async () => {
     const api = withCustom(all)
     render(<Profile />)
-    await edit()
+    await openMenu('Disposição')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar a que está a tocar' }))
     await waitFor(() => expect(lastSaved(api).song).toEqual({ title: 'Midnight Drive', artist: 'Neon Coast', cover: null, uri: null }))
   })

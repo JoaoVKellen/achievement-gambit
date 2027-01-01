@@ -7,7 +7,8 @@ import { api } from '../data'
 import { rad } from '../glass'
 import { PET_ICON } from '../pet/art'
 import { useTheme } from '../theme'
-import { Block, Choices, selected } from './ProfileEditor'
+import { Block } from './editor/Block'
+import { Choices, selected } from './ProfileEditor'
 
 /** O desenho de um pet; fechado, só a silhueta. */
 export function PetPicture({ pet, open, size }: { pet: PetUnlock['pet']; open: boolean; size: number }): JSX.Element {
@@ -15,7 +16,7 @@ export function PetPicture({ pet, open, size }: { pet: PetUnlock['pet']; open: b
   return <img src={PET_ICON[pet]} alt="" width={size} height={size} style={{ objectFit: 'contain', ...(open ? {} : { filter: `brightness(0)${t.dark ? ' invert(1)' : ''}`, opacity: 0.28 }) }} />
 }
 
-/** Editor do perfil › Aspeto: o pet que os amigos veem no perfil e no cartão. */
+/** Editor do perfil › Pet: o pet que os amigos veem no perfil e no cartão. */
 export function PetPicker({ pets, pieces, custom, onCustom }: { pets: PetUnlock[]; pieces: PieceUnlock[]; custom: ProfileCustom; onCustom: (c: ProfileCustom) => void }): JSX.Element {
   const t = useTheme()
   // os que se abriram com código noutro aparelho
@@ -29,7 +30,7 @@ export function PetPicker({ pets, pieces, custom, onCustom }: { pets: PetUnlock[
     </button>
   )
   return (
-    <Block title="Pet" hint="Vive no teu perfil e os amigos podem agarrá-lo. Não tem de ser o do teu ecrã.">
+    <Block id="pet" hint="Vive no teu perfil e os amigos podem agarrá-lo. Não tem de ser o do teu ecrã.">
       <div role="radiogroup" aria-label="Pet do perfil" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
         {tile(null, 'Nenhum', true)}
         {PET_IDS.map((id) => { const u = pets.find((p) => p.pet === id); return tile(id, PETS[id].name, !!u?.open, u && !u.open ? unlockText(u) : undefined) })}

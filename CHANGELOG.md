@@ -2,6 +2,22 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.41.0
+
+- Editar perfil está arrumado: os separadores deram lugar a uma lista de menus, e cada linha mostra uma miniatura e o que tens escolhido. Dentro de cada menu, os grupos abrem um de cada vez.
+- Podes procurar qualquer opção pelo nome, como "moldura" ou "dragão", ou carregar na foto, no nome, nas etiquetas ou no banner do teu perfil para abrir logo o menu certo.
+- Anular e Refazer, também com Ctrl+Z e Ctrl+Y, valem para o editor todo, com os blocos incluídos. Cada menu tem o seu Repor, e Repor tudo fica no fim da lista.
+- Em Cartão, vês o teu cartão em grande enquanto o mudas.
+- Nenhuma opção saiu. Os "Cartões" da página chamam-se agora "Painéis", para não se confundirem com o teu cartão, e as Partículas estão em "Moldura e efeitos". No Big Picture, os menus têm os mesmos nomes e a mesma ordem.
+
+## 0.40.0
+
+- O teu perfil por blocos: em Editar perfil, em Disposição, escolhes entre "Como agora" e "Por blocos". Nos blocos és tu que montas a página: arrastas cada um para onde quiseres e puxas o canto para o esticar. Cada maneira guarda as suas escolhas.
+- Cada bloco mostra o que tu quiseres: as horas como número, gráfico, calendário ou frase, de tudo, de uma loja ou de um só jogo, nos últimos 7 dias, 30 dias, 12 meses ou desde sempre. Podes ter vários do mesmo.
+- Cada bloco tem também o seu material, cor, letra e moldura. Podes começar pelas tuas secções de agora ou por um modelo já feito, e desfazer com Ctrl+Z.
+- As lojas dão as horas sem datas, por isso os períodos, os gráficos e os calendários só contam o que jogaste com o Ourox a medir.
+- No Big Picture, em Editar perfil, trocas de maneira e vês como fica; os blocos montam-se na janela normal. Um amigo que ainda não atualizou continua a ver o teu perfil como agora.
+
 ## 0.39.0
 
 - Pets para abrir: o Kitsu é de todos, e o Ouro, a Gelatina, a Geada, a Fénix e a Sombra abrem com conquistas. Em Definições, No jogo, vês o que falta e quanto já fizeste. O Grifo abre com um código.

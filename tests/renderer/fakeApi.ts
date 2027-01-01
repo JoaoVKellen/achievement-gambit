@@ -169,6 +169,7 @@ export function installFakeApi(over: Partial<OuroxApi> = {}): OuroxApi {
     getChallenges: vi.fn(async () => challenges),
     swapChallenge: vi.fn(async () => challenges),
     getProfilePage: vi.fn(async () => profilePage),
+    getProfileBlocks: vi.fn(async () => ({})),
     setProfileBio: vi.fn(async () => undefined),
     setProfileStatus: vi.fn(async () => undefined),
     setFavoriteGame: vi.fn(async () => undefined),

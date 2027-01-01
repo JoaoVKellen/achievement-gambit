@@ -4,26 +4,21 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { completedLayout } from '../../src/renderer/src/components/ProfileSections'
 import { OPT_IN_SECTIONS } from '../../src/shared/profileCustom'
+import { editorPanel as editor, openGroup, openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
-/** A personalização só aparece depois de carregar em "Editar perfil". */
-async function openEditor(tab?: 'Aspeto' | 'Título' | 'Etiquetas' | 'Secções'): Promise<void> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-  fireEvent.click(screen.getByRole('tab', { name: 'Aspeto' }))
-  if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }))
-}
-const editor = (): HTMLElement => screen.getByRole('complementary', { name: 'Editor do perfil' })
+const openEditor = async (): Promise<void> => { fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' })) }
 
 describe('Profile', () => {
   it('a personalização fica escondida até carregar em Editar perfil', async () => {
     installFakeApi()
     render(<Profile />)
     await screen.findByRole('button', { name: 'Editar perfil' })
-    expect(screen.queryByRole('heading', { name: 'Personalizar perfil' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Editar perfil' })).toBeNull()
     await openEditor()
-    expect(screen.getByRole('heading', { name: 'Personalizar perfil' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Editar perfil' })).toBeTruthy()
     fireEvent.click(within(editor()).getByRole('button', { name: 'Concluir' }))
-    expect(screen.queryByRole('heading', { name: 'Personalizar perfil' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Editar perfil' })).toBeNull()
   })
   it('já não há distintivos no perfil', async () => {
     installFakeApi()
@@ -48,7 +43,7 @@ describe('Profile com refresco', () => {
     })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir perfil' }))
-    await openEditor('Título')
+    await openMenu('Nome e título', 'Título')
     // a editar, a barra lateral fica só com os ícones
     expect(screen.getByRole('button', { name: 'Abrir perfil' }).textContent).not.toContain('Nível')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Aprendiz' }))
@@ -64,7 +59,7 @@ describe('Profile com refresco', () => {
       setTitle: async () => { throw new Error('x') }
     })
     render(<Profile />)
-    await openEditor('Título')
+    await openMenu('Nome e título', 'Título')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o título Aprendiz' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Não foi possível guardar o título.'))
   })
@@ -74,7 +69,7 @@ describe('Profile v2', () => {
   it('títulos de nível: abertos até ao nível atual, bloqueados acima', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor('Título')
+    await openMenu('Nome e título', 'Título')
     const aprendiz = await screen.findByRole('button', { name: 'Usar o título Aprendiz' })
     expect((screen.getByRole('button', { name: 'Aventureiro: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(aprendiz)
@@ -83,7 +78,7 @@ describe('Profile v2', () => {
   it('título escrito pelo jogador vai com custom = true', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor('Título')
+    await openMenu('Nome e título', 'Título')
     fireEvent.change(await screen.findByLabelText('O meu título'), { target: { value: '  Rei dos Souls ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Usar este' }))
     expect(api.setTitle).toHaveBeenCalledWith('Rei dos Souls', true)
@@ -91,7 +86,7 @@ describe('Profile v2', () => {
   it('efeitos abrem com o nível', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor('Título')
+    await openMenu('Nome e título', 'Efeito do título')
     fireEvent.click(await screen.findByRole('button', { name: 'Usar o efeito Metálico' }))
     expect(api.setTitleEffect).toHaveBeenCalledWith('metal')
     expect((screen.getByRole('button', { name: 'Efeito Halo: abre no nível 20' }) as HTMLButtonElement).disabled).toBe(true)
@@ -106,7 +101,7 @@ describe('Profile v2', () => {
   it('banner: escolher um pré-definido e mostrar o ficheiro do jogador', async () => {
     const api = installFakeApi({ getProfile: async () => ({ ...profile, banner: { kind: 'file', url: 'data:image/gif;base64,R0lGODlh' } }) })
     render(<Profile />)
-    await openEditor()
+    await openMenu('Banner e cabeçalho')
     fireEvent.click(await screen.findByRole('button', { name: 'Ardósia' }))
     expect(api.setBannerPreset).toHaveBeenCalledWith('ardosia')
     expect(screen.getByTestId('profile-banner').querySelector('img')?.getAttribute('src')).toBe('data:image/gif;base64,R0lGODlh')
@@ -231,10 +226,11 @@ describe('Perfil à medida (v14)', () => {
   it('cor do perfil, fundo e desfoque guardam-se', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openMenu('Cores e fundo')
     expect(screen.getByRole('radio', { name: 'Do jogo favorito' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('radio', { name: 'Violeta' }))
     expect(screen.getByRole('radio', { name: 'Violeta' }).getAttribute('aria-checked')).toBe('true')
+    openGroup('Fundo da página')
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Fundo da página' })).getByRole('radio', { name: 'Liso' }))
     // liso: o desfoque não conta
     expect((screen.getByRole('slider', { name: /Desfoque/ }) as HTMLInputElement).disabled).toBe(true)
@@ -251,7 +247,7 @@ describe('Perfil à medida (v14)', () => {
       setProfileMedia: vi.fn(async () => void order.push('media'))
     })
     render(<Profile />)
-    await openEditor()
+    await openMenu('Cores e fundo', 'Fundo da página')
     fireEvent.change(screen.getByRole('slider', { name: /Desfoque/ }), { target: { value: '20' } })
     fireEvent.click(screen.getByRole('button', { name: 'Remover a minha imagem' }))
     await waitFor(() => expect(order).toEqual(['custom', 'media']))
@@ -264,7 +260,7 @@ describe('Perfil à medida (v14)', () => {
   it('outra cor: o seletor de cor manda a cor escrita em maiúsculas', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openMenu('Cores e fundo')
     fireEvent.input(screen.getByLabelText('Outra cor'), { target: { value: '#12ab34' } })
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ accent: '#12AB34' })))
   })
@@ -272,7 +268,7 @@ describe('Perfil à medida (v14)', () => {
   it('molduras abrem com o nível (nível 12: metal sim, aura não)', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openMenu('Foto', 'Moldura da foto')
     const group = screen.getByRole('radiogroup', { name: 'Moldura da foto' })
     expect((within(group).getByRole('radio', { name: 'Aura animada: abre no nível 50' }) as HTMLButtonElement).disabled).toBe(true)
     expect(within(group).getByRole('radio', { name: 'Metal do nível' }).textContent).toContain('Bronze')
@@ -284,7 +280,7 @@ describe('Perfil à medida (v14)', () => {
   it('nome a mostrar: aparece no cabeçalho; vazio volta ao da Steam', async () => {
     const api = installFakeApi()
     render(<Profile />)
-    await openEditor('Título')
+    await openMenu('Nome e título')
     const input = screen.getByRole('textbox', { name: 'Nome a mostrar' })
     expect(input.getAttribute('placeholder')).toBe('João')
     fireEvent.change(input, { target: { value: '  Kellen ' } })
@@ -298,7 +294,7 @@ describe('Perfil à medida (v14)', () => {
     await screen.findByRole('region', { name: 'Vitrine' })
     const order = (): (string | null)[] => Array.from(container.querySelectorAll('[data-section]')).map((e) => e.getAttribute('data-section'))
     expect(order()).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
-    await openEditor('Secções')
+    await openMenu('Disposição')
     // o Companheiro (pet) saiu na 0.19.4
     expect(screen.queryByRole('button', { name: 'Mostrar Companheiro' })).toBeNull()
     expect(screen.queryByText(/Companheiro/)).toBeNull()
@@ -308,14 +304,14 @@ describe('Perfil à medida (v14)', () => {
     expect(order()).toEqual(['destaque', 'numeros', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
     expect((screen.getByRole('button', { name: 'Subir Jogo favorito' }) as HTMLButtonElement).disabled).toBe(true)
     await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ hidden: [...OPT_IN_SECTIONS, 'vitrine'] })))
-    fireEvent.click(screen.getByRole('button', { name: 'Repor a ordem original' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Repor' }))
     expect(order()).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
   })
 
   it('enquadrar e escurecer o banner', async () => {
     installFakeApi({ getProfile: async () => ({ ...profile, banner: { kind: 'file', url: 'data:image/gif;base64,R0lGODlh' } }) })
     render(<Profile />)
-    await openEditor()
+    await openMenu('Banner e cabeçalho')
     fireEvent.change(screen.getByRole('slider', { name: /Enquadrar/ }), { target: { value: '80' } })
     expect((screen.getByTestId('profile-banner').querySelector('img') as HTMLImageElement).style.objectPosition).toBe('center 80%')
     fireEvent.change(screen.getByRole('slider', { name: /Escurecer/ }), { target: { value: '40' } })
@@ -325,7 +321,7 @@ describe('Perfil à medida (v14)', () => {
   it('fundo com imagem própria: sem imagem, a opção abre a escolha do ficheiro', async () => {
     installFakeApi()
     render(<Profile />)
-    await openEditor()
+    await openMenu('Cores e fundo', 'Fundo da página')
     expect(screen.getByLabelText('Fundo da página: carregar imagem ou GIF').getAttribute('type')).toBe('file')
   })
 })
@@ -334,10 +330,12 @@ describe('etiquetas ganhas a jogar', () => {
   it('o editor mostra o que falta, tapa as secretas e deixa escolher as ganhas', async () => {
     const api = installFakeApi({ getProfile: async () => ({ ...profile, earnedTags: ['coroado'], tagProgress: { coroado: 10, realeza: 12 } }) })
     render(<Profile />)
-    await openEditor('Etiquetas')
+    await openMenu('Etiquetas', 'Completar jogos')
     expect((screen.getByRole('checkbox', { name: 'Realeza: 25 jogos a 100%, 12 de 25' }) as HTMLButtonElement).disabled).toBe(true)
+    openGroup('Secretas')
     expect(screen.getAllByRole('checkbox', { name: 'Etiqueta secreta, por descobrir' })).toHaveLength(3)
     expect(editor().textContent).not.toContain('Meia-Noite')
+    openGroup('Completar jogos')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Coroado' }))
     expect(api.setProfileLook).toHaveBeenCalledWith({ emblem: 'coroa', tags: ['ouro-coroa', 'coroado'] })
   })
@@ -345,7 +343,7 @@ describe('etiquetas ganhas a jogar', () => {
   it('com três no perfil, a nova entra e sai a mais antiga', async () => {
     const api = installFakeApi({ getProfile: async () => ({ ...profile, tags: ['ouro-coroa', 'coruja', 'coroado'], earnedTags: ['coruja', 'coroado', 'viajante'] }) })
     render(<Profile />)
-    await openEditor('Etiquetas')
+    await openMenu('Etiquetas', 'Coleção')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Viajante' }))
     expect(api.setProfileLook).toHaveBeenCalledWith({ emblem: 'coroa', tags: ['coruja', 'coroado', 'viajante'] })
   })
@@ -362,6 +360,6 @@ describe('etiquetas ganhas a jogar', () => {
     installFakeApi({ getProfile: async () => ({ ...profile, earnedTags: ['coruja', 'coroado'], newTags: ['coruja', 'coroado'] }) })
     render(<Profile />)
     fireEvent.click(await screen.findByRole('button', { name: 'Escolher para o perfil' }))
-    expect(within(editor()).getByRole('tab', { name: 'Etiquetas' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(editor()).getByRole('heading', { name: 'Etiquetas' })).toBeTruthy()
   })
 })

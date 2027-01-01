@@ -6,6 +6,7 @@ import { Profile } from '../../src/renderer/src/screens/Profile'
 import { cutImage, fitCrop, webpAnimation } from '../../src/renderer/src/placas/corta'
 import type { FriendLook, ProfileView } from '../../src/shared/api'
 import { DEFAULT_PROFILE_CUSTOM, type ProfileCustom } from '../../src/shared/profileCustom'
+import { openMenu } from './editor'
 import { discordView, installFakeApi, profile } from './fakeApi'
 
 vi.mock('../../src/renderer/src/placas/corta', async (real) => ({ ...(await real<typeof import('../../src/renderer/src/placas/corta')>()), cutImage: vi.fn() }))
@@ -83,7 +84,7 @@ describe('banner na lista de amigos: editor', () => {
   const open = async (over: Partial<ProfileView>, custom: Partial<ProfileCustom> = {}): Promise<{ api: ReturnType<typeof installFakeApi>; group: HTMLElement }> => {
     const api = installFakeApi({ getProfile: vi.fn(async () => ({ ...profile, ...over, custom: { ...DEFAULT_PROFILE_CUSTOM, ...custom } })) })
     render(<Profile onOpenGame={() => undefined} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
+    await openMenu('Lista de amigos')
     return { api, group: await screen.findByRole('radiogroup', { name: 'Fundo na lista de amigos' }) }
   }
 

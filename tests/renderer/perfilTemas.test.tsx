@@ -12,17 +12,12 @@ import { ThemeContext, themes } from '../../src/renderer/src/theme'
 import { Friends } from '../../src/renderer/src/screens/Friends'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { cleanFriendPage } from '../../src/shared/friendPage'
+import { openGroup, openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
 const mine = (custom: Partial<ProfileCustom> = {}, more: Partial<ProfileView> = {}): ReturnType<typeof installFakeApi> =>
   installFakeApi({ getProfile: vi.fn(async (): Promise<ProfileView> => ({ ...profile, ...more, custom: { ...DEFAULT_PROFILE_CUSTOM, ...custom } })) })
 const saved = (api: ReturnType<typeof installFakeApi>): ProfileCustom => vi.mocked(api.setProfileCustom).mock.calls.at(-1)?.[0] as ProfileCustom
-async function editor(tab: string): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-  const panel = screen.getByRole('complementary', { name: 'Editor do perfil' })
-  fireEvent.click(within(panel).getByRole('tab', { name: tab }))
-  return panel
-}
 const head = (): HTMLElement => screen.getByRole('region', { name: 'Cabeçalho do perfil' })
 const slide = (panel: HTMLElement, name: string | RegExp, value: number): void => { fireEvent.change(within(panel).getByRole('slider', { name }), { target: { value: String(value) } }) }
 
@@ -38,7 +33,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('um tema muda o perfil todo, e tirá-lo volta ao de origem', async () => {
     const api = mine({ stickers: [{ key: 'coroa', x: 50, y: 50, size: 84, turn: 0 }] })
     const { container } = render(<Profile />)
-    const panel = await editor('Arte')
+    const panel = await openMenu('Temas')
     expect(within(panel).queryByText(/conjunto/i)).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: 'Natureza' }))
     fireEvent.click(within(within(panel).getByRole('radiogroup', { name: 'Tema' })).getByRole('radio', { name: 'Vulcão' }))
@@ -54,18 +49,19 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('partículas: escolhem-se com lugar, cor, quantidade e velocidade', async () => {
     const api = mine()
     render(<Profile />)
-    const panel = await editor('Cartão')
+    const panel = await openMenu('Moldura e efeitos', 'Partículas')
     expect(screen.queryByTestId('particulas')).toBeNull()
     fireEvent.click(within(panel).getByRole('radio', { name: 'Nevão' }))
-    // no cabeçalho e no cartão da amostra
-    expect(screen.getAllByTestId('particulas').map((x) => x.dataset.kind)).toEqual(['neve', 'neve'])
+    expect(head().querySelector('[data-testid=particulas]')?.getAttribute('data-kind')).toBe('neve')
     fireEvent.click(within(panel).getByRole('radio', { name: 'No cartão' }))
-    expect(screen.getAllByTestId('particulas')).toHaveLength(1)
     expect(head().querySelector('[data-testid=particulas]')).toBeNull()
     fireEvent.click(within(panel).getByRole('radio', { name: 'A do perfil' }))
     slide(panel, /^Quantidade/, 150)
     slide(panel, /^Velocidade/, 60)
     await waitFor(() => expect(saved(api)).toMatchObject({ particles: 'neve', particlesAt: 'cartao', particlesTint: 'tema', particlesAmount: 150, particlesSpeed: 60 }))
+    // e estão no cartão grande, que se vê a editar o cartão
+    await openMenu('Cartão')
+    expect(screen.getAllByTestId('particulas').map((x) => x.dataset.kind)).toEqual(['neve'])
   })
 
   it('com "reduzir movimento" não há partículas', async () => {
@@ -81,7 +77,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
     render(<Profile />)
     const sheet = await screen.findByRole('group', { name: 'Ficha de personagem' })
     expect(within(sheet).getAllByRole('meter').map((m) => m.getAttribute('aria-label'))).toEqual(['Dedicação', 'Raridade', 'Variedade', 'Ritmo', 'Coleção'])
-    const panel = await editor('Aspeto')
+    const panel = await openMenu('Banner e cabeçalho', 'Forma do cabeçalho')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Cinema' }))
     expect(screen.queryByRole('group', { name: 'Ficha de personagem' })).toBeNull()
   })
@@ -89,11 +85,13 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('banner com outra altura e outro fim, cartões com outros cantos, e medalhas que se escondem', async () => {
     const api = mine({}, { level: 42 })
     const { container } = render(<Profile />)
-    const panel = await editor('Aspeto')
+    const panel = await openMenu('Banner e cabeçalho', 'Forma do cabeçalho')
     expect(screen.getByRole('group', { name: 'Medalhas de nível' })).toBeTruthy()
-    fireEvent.click(within(panel).getByRole('radio', { name: 'Onda' }))
     slide(panel, /^Altura/, 260)
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Medalhas de nível' }))
+    openGroup('Como o banner acaba')
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Onda' }))
+    await openMenu('Cores e fundo', 'Painéis')
     fireEvent.click(within(panel).getByRole('radio', { name: 'Mármore' }))
     fireEvent.click(within(panel).getByRole('radio', { name: 'Bilhete' }))
     expect(container.querySelector('.pf-head')!.getAttribute('data-b')).toBe('onda')
@@ -106,7 +104,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('moldura que se desfaz: escolhe-se e tem força', async () => {
     const api = mine()
     render(<Profile />)
-    const panel = await editor('Arte')
+    const panel = await openMenu('Moldura e efeitos', 'Moldura do perfil')
     const list = within(panel).getByRole('radiogroup', { name: 'Moldura do perfil' })
     fireEvent.click(within(list).getByRole('radio', { name: 'Galáxia' }))
     slide(panel, /^Força/, 50)
@@ -122,7 +120,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('autocolantes: o escolhido muda de tamanho e roda', async () => {
     const api = mine()
     render(<Profile />)
-    const panel = await editor('Aspeto')
+    const panel = await openMenu('Banner e cabeçalho', 'Autocolantes')
     fireEvent.click(within(panel).getByRole('button', { name: 'Autocolante Gato rei' }))
     expect(screen.getByRole('button', { name: /^Autocolante Gato rei: arrasta/ }).getAttribute('aria-pressed')).toBe('true')
     slide(panel, /^Tamanho/, 120)
@@ -137,7 +135,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
     const full = STICKER_ART.slice(0, 12).map((s, i) => ({ key: s.key, x: 10 + i * 6, y: 50, size: 84, turn: 0 }))
     mine({ stickers: full })
     render(<Profile />)
-    const panel = await editor('Aspeto')
+    const panel = await openMenu('Banner e cabeçalho', 'Autocolantes')
     expect((within(panel).getByRole('button', { name: `Autocolante ${STICKER_ART[12].name}` }) as HTMLButtonElement).disabled).toBe(true)
     const second = screen.getByRole('button', { name: new RegExp(`^Autocolante ${STICKER_ART[1].name}: arrasta`) })
     second.setPointerCapture = () => undefined
@@ -150,7 +148,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('sugestões de título: um toque guarda-o como meu', async () => {
     const api = mine()
     render(<Profile />)
-    const panel = await editor('Título')
+    const panel = await openMenu('Nome e título', 'Sugestões de título')
     fireEvent.click(within(panel).getByRole('button', { name: 'Épicos' }))
     fireEvent.click(within(panel).getByRole('button', { name: 'Usar o título Sombra Errante' }))
     expect(api.setTitle).toHaveBeenCalledWith('Sombra Errante', true)
@@ -159,7 +157,7 @@ describe('temas, partículas e cabeçalhos do perfil', () => {
   it('cada etiqueta tem o seu efeito, e os fechados dizem com que abrem', async () => {
     const api = mine({}, { tags: ['bronze-folha'], earnedTags: ['coruja'] })
     render(<Profile />)
-    const panel = await editor('Etiquetas')
+    const panel = await openMenu('Etiquetas', 'Efeito de cada etiqueta')
     const list = within(panel).getByRole('radiogroup', { name: /^Efeito da etiqueta/ })
     expect((within(list).getByRole('radio', { name: 'Galáxia' }) as HTMLButtonElement).disabled).toBe(false)
     expect((within(list).getByRole('radio', { name: /^Fogo: abre com Etiqueta/ }) as HTMLButtonElement).disabled).toBe(true)

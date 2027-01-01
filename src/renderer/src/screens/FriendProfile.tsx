@@ -10,7 +10,8 @@ import {
 import { EDITOR_CSS } from '../components/ProfileEditor'
 import { GenreDna, LifeLine, Soundtrack, TopFiveList, TrophyShelf } from '../components/ProfileExtras'
 import { EntranceFx, HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
-import { PlayerCard } from '../components/PlayerCard'
+import { PlayerCard, PlayerCardBlock, type CardData } from '../components/PlayerCard'
+import { BlockGrid } from '../blocos/BlockGrid'
 import { ArtOwner, useBannerArt } from '../components/Cosmetics'
 import { NO_SCENE } from '../../../shared/cosmetics'
 import { playOpening } from '../openings'
@@ -175,6 +176,10 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
   const statusText = playing ? `A jogar ${playing.name} · ${since(playing.since, now)}` : pd.status === 'ocupado' ? 'Ocupado' : friend.status === 'offline' ? 'Offline' : 'Disponível'
   const linked = (id: 'steam' | AccountId): boolean => fp.linked.includes(id)
 
+  const playerCard: CardData = {
+    name, title: profile.title, level, achievements: pd.numbers.achievements, complete: pd.numbers.complete, avatarUrl, banner: fp.banner,
+    scene: c.scene === NO_SCENE ? null : bannerArt, custom: { nameFont: c.nameFont, bannerY: c.bannerY }
+  }
   const section = (k: SectionKey): JSX.Element | null => {
     switch (k) {
       case 'numeros': return <NumbersRow n={pd.numbers} />
@@ -186,7 +191,7 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
       case 'atividade': return <RecentFeed items={pd.recent} />
       case 'completos': return <CompletedGames items={pd.completed} near={pd.nearComplete} />
       case 'estante': return <TrophyShelf level={level} items={pd.completed} shelf={c.shelf} />
-      case 'cartao': return <PlayerCard name={name} title={profile.title} level={level} achievements={pd.numbers.achievements} complete={pd.numbers.complete} avatarUrl={avatarUrl} banner={fp.banner} scene={c.scene === NO_SCENE ? null : bannerArt} custom={{ nameFont: c.nameFont, bannerY: c.bannerY }} />
+      case 'cartao': return <PlayerCard {...playerCard} />
       case 'linha': return <LifeLine items={pd.timeline} />
       case 'som': return <Soundtrack song={c.song} />
       case 'adn': return <GenreDna genres={pd.genres} />
@@ -212,11 +217,11 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
 
       <div className="pf-wrap" style={pet ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
         {pet && <PagePet pet={pet} wear={c.petWear} />}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
+        {c.layout === 'blocos' && fp.blocks ? <BlockGrid blocks={c.blocks ?? []} facts={fp.blocks} card={<PlayerCardBlock {...playerCard} />} cardKey={JSON.stringify(playerCard)} /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
           {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (
             <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}` }}>{section(key)}</div>
           ))}
-        </div>
+        </div>}
       </div>
       </Material>
     </Screen>

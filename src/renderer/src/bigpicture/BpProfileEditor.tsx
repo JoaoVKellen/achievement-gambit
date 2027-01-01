@@ -1,20 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { CARD_STYLES } from '../../../shared/cardFree'
 import { PROFILE_STATUSES, type SecretInfo, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
-import { PET_SPOTS,
+import {
   ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EDGES, CARD_CORNERS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_BANNER_HEIGHT, MAX_PAGE_BLUR, MIN_BANNER_HEIGHT, NAME_FONTS, PAGE_BACKGROUNDS,
-  PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, PROFILE_SECTIONS,
+  PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, PET_SPOTS, PROFILE_SECTIONS,
   accentPalette, sectionLayout, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
-import { PETS } from '../../../shared/pet/settings'
+import { PETS, type PetId } from '../../../shared/pet/settings'
+import { hatsOf, outfitsOf, pieceName, type PieceId } from '../../../shared/pet/outfits'
 import { openPets } from '../../../shared/pet/unlocks'
 import {
   CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, secretKey, secretSet, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
 import { BANNER_PRESETS, EMBLEMS, MAX_TAGS, TAGS, TITLE_EFFECTS } from '../../../shared/profileLook'
 import { EARNED_TAGS, TAG_FX, isOpen, type Unlockable } from '../../../shared/profileTags'
 import { sheetOf } from '../../../shared/profileSheet'
+import { PROFILE_LAYOUTS, blocksFromSections } from '../../../shared/profileBlocks'
+import { BlockGrid } from '../blocos/BlockGrid'
+import { useBlockFacts } from '../blocos/editing'
 import { sceneSrc, softSrc } from '../cosmeticArt'
 import { noTheme, pickTheme } from '../components/ProfileArtEditor'
+import { GROUPS, MENUS, bannerFades, menuName, type GroupId, type MenuKey } from '../components/editor/menus'
 import { EDITOR_CSS } from '../components/ProfileEditor'
 import { HEAD_CSS, Material, ProfileHead } from '../components/ProfileHead'
 import { artOf } from '../components/ProfileSections'
@@ -130,6 +135,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   }, [])
 
   const c = d.custom
+  const blockFacts = useBlockFacts(c)
   // a cor escolhida só pinta a amostra; o resto do Big Picture fica como está
   const palette = accentPalette(c.accent)
   const t = palette ? withAccent(base, palette) : base
@@ -182,73 +188,97 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     return { tint, ...(k ? { accent: k.acc.toUpperCase() } : {}) }
   })
 
-  const rows: BpRow[] = [
-    row('status', 'Estado', STATUS_NAME[d.status], (dir) => change('status', { status: cycle(PROFILE_STATUSES, latest.current.status, dir) }), { group: 'Aspeto', help: 'O que os teus amigos veem.' }),
-    row('accent', 'Cor do perfil', c.accent === 'jogo' ? 'Do jogo favorito' : c.accent.startsWith('#') ? 'A tua cor' : nameOf(ACCENT_SWATCHES, c.accent), (dir) => custom((v) => ({ accent: cycle(accents, v.accent, dir) }))),
-    pick('header', 'Cabeçalho', HEADER_LAYOUTS),
-    slide('bannerHeight', 'Altura do banner', MAX_BANNER_HEIGHT, ' px', MIN_BANNER_HEIGHT),
-    ...(c.header === 'cinema' || c.header === 'faixa' ? [] : [pick('bannerEdge', 'Como o banner acaba', BANNER_EDGES)]),
-    row('medals', 'Medalhas de nível', onOff(c.medals), () => custom((v) => ({ medals: !v.medals }))),
-    pick('material', 'Cartões', CARD_MATERIALS),
-    pick('corner', 'Cantos dos cartões', CARD_CORNERS),
-    pick('background', 'Fundo da página', PAGE_BACKGROUNDS.filter((b) => b.key !== 'imagem' || profile.backgroundUrl !== null)),
-    ...(c.background === 'liso' ? [] : [slide('blur', 'Desfoque do fundo', MAX_PAGE_BLUR, ' px')]),
-    row('pet', 'Pet', c.pet ? PETS[c.pet].name : 'Nenhum', (dir) => custom((v) => ({ pet: cycle([null, ...openPets(profile.pets)], v.pet, dir), petWear: {} })),
-      { help: profile.pets.some((p) => !p.open) ? 'Vive no teu perfil. Os outros abrem com conquistas ou com um código.' : 'Vive no teu perfil.' }),
-    ...(c.pet ? [row('petAt', 'Onde vive o pet', nameOf(PET_SPOTS, c.petAt), (dir) => custom((v) => ({ petAt: cycle(keys(PET_SPOTS), v.petAt, dir) })))] : []),
-    pick('entrance', 'Entrada', ENTRANCES, { help: 'O que os amigos veem ao abrir o teu perfil.' }),
-
-    row('scene', 'Tema', setName, stepSet, { group: 'Arte', help: 'Muda o perfil todo de uma vez.' }),
-    ...(c.scene === NO_SCENE ? [] : [row('sceneMoves', 'Banner a mexer', onOff(c.sceneMoves), () => custom((v) => ({ sceneMoves: !v.sceneMoves })))]),
-    row('tint', 'Cor da arte', nameOf(TINTS, c.tint), stepTint),
-    pick('outline', 'Moldura do perfil', [...OUTLINES, ...secretChoices((x) => (x.set.frame ? x.set.name : null))]),
-    ...(softSrc(c.outline) ? [slide('outlineForce', 'Força da moldura', 100, '%', 20)] : []),
-    pick('plate', 'Na lista de amigos', PLATES.filter((x) => x.key !== 'minha' || profile.plateUrl !== null)),
-
-    d.banner.kind === 'preset'
-      ? row('banner', 'Banner', nameOf(BANNER_PRESETS, d.banner.key), (dir) => {
-          const b = latest.current.banner
-          if (b.kind === 'preset') change('banner', { banner: { kind: 'preset', key: cycle(keys(BANNER_PRESETS), b.key, dir) } })
-        }, { group: 'Banner' })
-      // trocar por um pré-definido obrigava a carregar outra vez a imagem dele
-      : { id: 'banner', group: 'Banner', title: 'Banner', value: 'A tua imagem', help: 'Para a trocar, usa o perfil do modo normal.', press: () => undefined },
-    ...(bannerImage(d.banner) ? [slide('bannerY', 'Enquadrar', 100, '%')] : []),
-    slide('bannerDark', 'Escurecer', 70, '%'),
-
-    pick('frame', 'Moldura da foto', AVATAR_FRAMES.filter(open), { group: 'Foto e nome', ...locked(AVATAR_FRAMES) }),
-    pick('shape', 'Forma da foto', SHAPES),
-    row('emblem', 'Emblema', d.emblem ? emblemName(d.emblem) : 'Nenhum', (dir) => change('look', { emblem: cycle(emblems, latest.current.emblem, dir) }), locked(EMBLEMS)),
-    pick('nameFont', 'Letra do nome', NAME_FONTS),
-    pick('nameFx', 'Efeito do nome', NAME_FX),
-    row('title', 'Título', d.title ?? 'Sem título', (dir) => {
-      const title = cycle(titles, latest.current.title, dir)
-      change('title', { title, titleCustom: title !== null && title === own.title })
-    }, { help: 'Ganhas um novo a cada 10 níveis.' }),
-    row('effect', 'Efeito do título', nameOf(TITLE_EFFECTS, d.titleEffect), (dir) => change('effect', { titleEffect: cycle(keys(TITLE_EFFECTS.filter(open)), latest.current.titleEffect, dir) }), locked(TITLE_EFFECTS)),
-
+  /** as linhas de um menu, com os nomes e a ordem do modo normal (menus.ts) */
+  const menu = (key: MenuKey, list: BpRow[]): BpRow[] => list.map((r, i) => (i === 0 ? { ...r, group: menuName(key) } : r))
+  const named = (id: GroupId): string => GROUPS[id].name
+  const wearRows = (pet: PetId): BpRow[] => ([['outfit', 'Roupa do pet', 'Original', outfitsOf(pet)], ['hat', 'Na cabeça do pet', 'Nada', hatsOf(pet)]] as const).flatMap(([slot, title, none, all]) => {
+    const open = (all as PieceId[]).filter((id) => profile.pieces.some((p) => p.piece === id && p.open)), now = c.petWear[slot]
+    return open.length === 0 ? [] : [row(slot, title, now ? pieceName(now) : none, (dir) => custom((v) => ({ petWear: { ...v.petWear, [slot]: cycle([null, ...open], v.petWear[slot] ?? null, dir) } })))]
+  })
+  const menus: Record<MenuKey, BpRow[]> = {
+    temas: [
+      row('scene', 'Tema', setName, stepSet, { help: 'Muda o perfil todo de uma vez.' }),
+      ...(c.scene === NO_SCENE ? [] : [row('sceneMoves', 'Banner a mexer', onOff(c.sceneMoves), () => custom((v) => ({ sceneMoves: !v.sceneMoves })))])
+    ],
+    foto: [
+      pick('shape', named('forma-foto'), SHAPES),
+      pick('frame', named('moldura-foto'), AVATAR_FRAMES.filter(open), locked(AVATAR_FRAMES)),
+      row('emblem', named('emblema'), d.emblem ? emblemName(d.emblem) : 'Nenhum', (dir) => change('look', { emblem: cycle(emblems, latest.current.emblem, dir) }), locked(EMBLEMS))
+    ],
+    nome: [
+      pick('nameFont', named('letra'), NAME_FONTS),
+      pick('nameFx', named('efeito-nome'), NAME_FX),
+      row('title', named('titulo'), d.title ?? 'Sem título', (dir) => {
+        const title = cycle(titles, latest.current.title, dir)
+        change('title', { title, titleCustom: title !== null && title === own.title })
+      }, { help: 'Ganhas um novo a cada 10 níveis.' }),
+      row('effect', named('efeito-titulo'), nameOf(TITLE_EFFECTS, d.titleEffect), (dir) => change('effect', { titleEffect: cycle(keys(TITLE_EFFECTS.filter(open)), latest.current.titleEffect, dir) }), locked(TITLE_EFFECTS))
+    ],
     // uma linha por etiqueta escolhida e mais uma para juntar outra
-    ...Array.from({ length: Math.min(MAX_TAGS, d.tags.length + 1) }, (_, i) => [
-      row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { group: 'Etiquetas', help: `Tens ${openTags.length} para escolher.` } : {}),
+    etiquetas: Array.from({ length: Math.min(MAX_TAGS, d.tags.length + 1) }, (_, i) => [
+      row(`tag${i}`, `Etiqueta ${i + 1}`, d.tags[i] ? tagName(d.tags[i]) : 'Nenhuma', (dir) => setTag(i, dir), i === 0 ? { help: `Tens ${openTags.length} para escolher.` } : {}),
       ...(d.tags[i] ? [row(`tagfx${i}`, `Efeito da etiqueta ${i + 1}`, nameOf(TAG_FX, c.tagFx[d.tags[i]] ?? 'liso'), (dir) => setTagFx(d.tags[i], dir), i === 0 ? locked(TAG_FX) : {})] : [])
     ]).flat(),
-
-    pick('particles', 'Partículas', [...PARTICLES, ...secretChoices((x) => x.set.fx)], { group: 'Partículas', help: 'Vivem no cartão e no cabeçalho.' }),
-    ...(c.particles === 'nenhuma' ? [] : [pick('particlesAt', 'Onde', PARTICLES_AT)]),
-    ...(c.particles === 'nenhuma' || secretSet(c.particles) ? [] : [
-      pick('particlesTint', 'Cor', PARTICLES_TINTS), slide('particlesAmount', 'Quantidade', PARTICLES_MAX, '%', PARTICLES_MIN), slide('particlesSpeed', 'Velocidade', PARTICLES_MAX, '%', PARTICLES_MIN)
-    ]),
-
-    // as que abrem com código só aparecem a quem já as abriu
-    row('cardStyle', 'Versão', nameOf(CARD_STYLES, c.cardStyle), () => { if (c.cardFree) custom((v) => ({ cardStyle: v.cardStyle === 'nova' ? 'classica' : 'nova' })) },
-      { group: 'Cartão', help: c.cardFree ? 'O cartão que os amigos veem ao passar o rato por ti. A Nova edita-se no modo normal.' : 'O cartão que os amigos veem ao passar o rato por ti. Faz primeiro a Nova no modo normal, em Editar perfil, Cartão.' }),
-    pick('cardScene', 'Efeito', CARD_SCENES.filter((s) => !s.code || mine.includes(s.key))),
-    row('cardFrame', 'Moldura', nameOf(CARD_FRAMES, cardFrameOf(c)), (dir) => custom((v) => withCardFrame(v, cycle(keys(CARD_FRAMES), cardFrameOf(v), dir)))),
-    pick('cardShine', 'Brilho', CARD_SHINES),
-    pick('cardEntrance', 'Como aparece', CARD_ENTRANCES),
-
-    ...c.order.map((k, i) => row(`sec-${k}`, nameOf(PROFILE_SECTIONS, k), onOff(!c.hidden.includes(k)),
-      () => custom((v) => ({ hidden: v.hidden.includes(k) ? v.hidden.filter((x) => x !== k) : [...v.hidden, k] })), i === 0 ? { group: 'Secções' } : {})),
-
+    banner: [
+      d.banner.kind === 'preset'
+        ? row('banner', named('banner'), nameOf(BANNER_PRESETS, d.banner.key), (dir) => {
+            const b = latest.current.banner
+            if (b.kind === 'preset') change('banner', { banner: { kind: 'preset', key: cycle(keys(BANNER_PRESETS), b.key, dir) } })
+          })
+        // trocar por um pré-definido obrigava a carregar outra vez a imagem dele
+        : { id: 'banner', title: named('banner'), value: 'A tua imagem', help: 'Para a trocar, usa o perfil do modo normal.', press: () => undefined },
+      ...(bannerImage(d.banner) ? [slide('bannerY', 'Enquadrar o banner', 100, '%')] : []),
+      slide('bannerDark', 'Escurecer o banner', 70, '%'),
+      pick('header', named('cabecalho'), HEADER_LAYOUTS),
+      slide('bannerHeight', 'Altura do banner', MAX_BANNER_HEIGHT, ' px', MIN_BANNER_HEIGHT),
+      row('medals', 'Medalhas de nível', onOff(c.medals), () => custom((v) => ({ medals: !v.medals }))),
+      ...(bannerFades(c) ? [] : [pick('bannerEdge', named('fim-banner'), BANNER_EDGES)])
+    ],
+    cores: [
+      row('accent', named('cor'), c.accent === 'jogo' ? 'Do jogo favorito' : c.accent.startsWith('#') ? 'A tua cor' : nameOf(ACCENT_SWATCHES, c.accent), (dir) => custom((v) => ({ accent: cycle(accents, v.accent, dir) }))),
+      row('tint', named('cor-arte'), nameOf(TINTS, c.tint), stepTint),
+      pick('background', named('fundo'), PAGE_BACKGROUNDS.filter((b) => b.key !== 'imagem' || profile.backgroundUrl !== null)),
+      ...(c.background === 'liso' ? [] : [slide('blur', 'Desfoque do fundo', MAX_PAGE_BLUR, ' px')]),
+      pick('material', named('paineis'), CARD_MATERIALS, { help: 'O material do cabeçalho e das secções.' }),
+      pick('corner', 'Cantos dos painéis', CARD_CORNERS)
+    ],
+    efeitos: [
+      pick('outline', named('moldura'), [...OUTLINES, ...secretChoices((x) => (x.set.frame ? x.set.name : null))]),
+      ...(softSrc(c.outline) ? [slide('outlineForce', 'Força da moldura', 100, '%', 20)] : []),
+      pick('particles', named('particulas'), [...PARTICLES, ...secretChoices((x) => x.set.fx)], { help: 'Vivem no cartão e no cabeçalho.' }),
+      ...(c.particles === 'nenhuma' ? [] : [pick('particlesAt', 'Onde há partículas', PARTICLES_AT)]),
+      ...(c.particles === 'nenhuma' || secretSet(c.particles) ? [] : [
+        pick('particlesTint', 'Cor das partículas', PARTICLES_TINTS), slide('particlesAmount', 'Quantidade de partículas', PARTICLES_MAX, '%', PARTICLES_MIN),
+        slide('particlesSpeed', 'Velocidade das partículas', PARTICLES_MAX, '%', PARTICLES_MIN)
+      ]),
+      pick('entrance', named('abertura'), ENTRANCES, { help: 'O que os amigos veem ao abrir o teu perfil.' })
+    ],
+    disposicao: [
+      row('layout', named('montagem'), nameOf(PROFILE_LAYOUTS, c.layout), () => custom((v) => (v.layout === 'blocos' ? { layout: 'agora' } : { layout: 'blocos', blocks: v.blocks ?? blocksFromSections(v.order, v.hidden) })),
+        { help: 'Cada maneira guarda as suas escolhas. Os blocos montam-se no modo normal, em Editar perfil, Disposição.' }),
+      ...(c.layout === 'blocos' ? [] : c.order).map((k) => row(`sec-${k}`, nameOf(PROFILE_SECTIONS, k), onOff(!c.hidden.includes(k)),
+        () => custom((v) => ({ hidden: v.hidden.includes(k) ? v.hidden.filter((x) => x !== k) : [...v.hidden, k] }))))
+    ],
+    cartao: [
+      row('cardStyle', named('cartao-versao'), nameOf(CARD_STYLES, c.cardStyle), () => { if (c.cardFree) custom((v) => ({ cardStyle: v.cardStyle === 'nova' ? 'classica' : 'nova' })) },
+        { help: c.cardFree ? 'O cartão que os amigos veem ao passar o rato por ti. A Nova edita-se no modo normal.' : 'O cartão que os amigos veem ao passar o rato por ti. Faz primeiro a Nova no modo normal, em Editar perfil, Cartão.' }),
+      // as que abrem com código só aparecem a quem já as abriu
+      pick('cardScene', named('cartao-efeito'), CARD_SCENES.filter((s) => !s.code || mine.includes(s.key))),
+      row('cardFrame', named('cartao-moldura'), nameOf(CARD_FRAMES, cardFrameOf(c)), (dir) => custom((v) => withCardFrame(v, cycle(keys(CARD_FRAMES), cardFrameOf(v), dir)))),
+      pick('cardShine', named('cartao-brilho'), CARD_SHINES),
+      pick('cardEntrance', named('cartao-entrada'), CARD_ENTRANCES)
+    ],
+    lista: [pick('plate', named('lista'), PLATES.filter((x) => x.key !== 'minha' || profile.plateUrl !== null))],
+    pet: [
+      row('pet', named('pet'), c.pet ? PETS[c.pet].name : 'Nenhum', (dir) => custom((v) => ({ pet: cycle([null, ...openPets(profile.pets)], v.pet, dir), petWear: {} })),
+        { help: profile.pets.some((p) => !p.open) ? 'Vive no teu perfil. Os outros abrem com conquistas ou com um código.' : 'Vive no teu perfil.' }),
+      ...(c.pet ? [row('petAt', 'Onde vive o pet', nameOf(PET_SPOTS, c.petAt), (dir) => custom((v) => ({ petAt: cycle(keys(PET_SPOTS), v.petAt, dir) })))] : []),
+      ...(c.pet ? wearRows(c.pet) : [])
+    ]
+  }
+  const rows: BpRow[] = [
+    row('status', 'Estado', STATUS_NAME[d.status], (dir) => change('status', { status: cycle(PROFILE_STATUSES, latest.current.status, dir) }), { group: 'O teu estado', help: 'O que os teus amigos veem.' }),
+    ...MENUS.flatMap((m) => menu(m.key, menus[m.key])),
     { id: 'mais', group: 'Mais', title: 'Nome, bio e imagens', help: 'Abre o perfil no modo normal; usa o ecrã tátil ou o rato.', press: onOpenProfile }
   ]
   const at = Math.min(cur, rows.length - 1)
@@ -280,7 +310,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     <ThemeContext.Provider value={t}>
       <style>{EDITOR_CSS + HEAD_CSS}</style>
       <BpRows
-        title="Editar perfil" note={error ?? (groupHint ? `${groupHint} saltam de grupo.` : undefined)} alert={error !== null} width={760} rows={rows} on={(i) => at === i}
+        title="Editar perfil" note={error ?? (groupHint ? `${groupHint} saltam de menu.` : undefined)} alert={error !== null} width={760} rows={rows} on={(i) => at === i}
         item={(i) => ({ onMouseEnter: () => setCur(i), ref: at === i ? (el) => { focused.current = el } : undefined })}
       />
       <div role="img" aria-label="Como fica o teu perfil" style={{ position: 'absolute', left: 920, top: 150, width: 904, height: 790, borderRadius: 32, overflow: 'hidden', background: t.bg, color: t.text, boxShadow: '0 30px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.14)' }}>
@@ -295,7 +325,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
             >
               {page?.bio && <p style={{ margin: 0, fontSize: T(14), lineHeight: 1.45 }}>{page.bio}</p>}
             </ProfileHead>
-            <Sections custom={c} />
+            {c.layout === 'blocos' ? <div style={{ marginTop: 14 }}><BlockGrid blocks={c.blocks ?? []} facts={blockFacts} /></div> : <Sections custom={c} />}
           </Material>
         </div>
       </div>

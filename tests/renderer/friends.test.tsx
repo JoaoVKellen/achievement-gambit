@@ -5,6 +5,7 @@ import { App } from '../../src/renderer/src/App'
 import { Friends } from '../../src/renderer/src/screens/Friends'
 import { DiscordSection } from '../../src/renderer/src/screens/DiscordSettings'
 import { discordView, installFakeApi } from './fakeApi'
+import { cleanBlocks, factKey, type ProfileBlock } from '../../src/shared/profileBlocks'
 import { cleanFriendPage } from '../../src/shared/friendPage'
 import { INVITE_TEXT } from '../../src/renderer/src/screens/FriendProfile'
 
@@ -114,6 +115,20 @@ describe('Amigos', () => {
     expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '← Amigos' }))
     expect(await screen.findByRole('region', { name: 'Online' })).toBeTruthy()
+  })
+
+  it('um amigo com o perfil por blocos: a grelha dele, com os números que ele enviou e sem nada para editar', async () => {
+    const mine = cleanBlocks([{ kind: 'horas', period: 'mes' }, { kind: 'jogo', form: 'frase', x: 3 }]) as ProfileBlock[]
+    const page = cleanFriendPage({
+      name: 'Dikatra', page: { bio: '' }, custom: { layout: 'blocos', blocks: mine },
+      blocks: { [factKey(mine[0])]: { value: 31 }, [factKey(mine[1])]: { game: { id: 1, name: 'Peggle', hoursPlayed: 9 } } }
+    })
+    installFakeApi({ getFriendProfile: vi.fn(async (id: string) => diogoProfile(id)), getFriendPage: vi.fn(async () => page) })
+    const { container } = render(<Friends openId="222222222222" />)
+    expect((await screen.findByRole('region', { name: 'Horas jogadas' })).textContent).toContain('31horas, nos últimos 30 dias')
+    expect(screen.getByRole('region', { name: 'Um jogo' }).textContent).toContain('9 horas em Peggle')
+    expect(container.querySelector('[data-section="numeros"]')).toBeNull()
+    expect(container.querySelector('.bk-pull, .bk[tabindex]')).toBeNull()
   })
 
   it('com o perfil aberto, o que o amigo muda aparece no sítio, sem voltar a carregar', async () => {

@@ -1,4 +1,5 @@
 import { cleanCardFree } from '../../src/shared/cardFree'
+import { cleanBlocks } from '../../src/shared/profileBlocks'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -128,7 +129,7 @@ describe('perfil e aparência entre aparelhos', () => {
     repo.unlock(pc.db, a, 1_700_000_000)
     await pc.api.setFavoriteGame(hades)
     await pc.api.setShowcase([{ kind: 'achievement', id: a }, { kind: 'game', id: celeste }])
-    await setCustom(pc, { shelf: [celeste, hades], cardStyle: 'nova', cardFree: cleanCardFree({ platinum: hades, game: celeste, front: { pieces: [{ t: 'nome' }] } }) })
+    await setCustom(pc, { shelf: [celeste, hades], cardStyle: 'nova', cardFree: cleanCardFree({ platinum: hades, game: celeste, front: { pieces: [{ t: 'nome' }] } }), layout: 'blocos', blocks: cleanBlocks([{ kind: 'jogo', game: celeste }, { kind: 'horas', source: `j:${hades}` }, { kind: 'jogo' }]) })
     setBacklogHidden(pc.db, celeste, true)
     await link()
     await trade()
@@ -139,6 +140,7 @@ describe('perfil e aparência entre aparelhos', () => {
     expect(page.showcase.map((s) => (s.kind === 'game' ? s.game.name : s.achievement.name))).toEqual(['Fim', 'Celeste'])
     expect(custom(deck).shelf).toEqual([id('2'), id('1')])
     expect(custom(deck)).toMatchObject({ cardStyle: 'nova', cardFree: { platinum: id('1'), game: id('2'), front: { pieces: [{ t: 'nome' }] } } })
+    expect(custom(deck)).toMatchObject({ layout: 'blocos', blocks: [{ kind: 'jogo', game: id('2') }, { kind: 'horas', source: `j:${id('1')}` }, { kind: 'jogo', game: 0 }] })
     expect([...backlogHidden(deck.db)]).toEqual([id('2')])
     // e continuam a ser as do PC
     expect(repo.getSyncState(pc.db, 'profile_favorite')).toBe(String(hades))

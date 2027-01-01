@@ -9,6 +9,7 @@ import { App } from '../../src/renderer/src/App'
 import { LaunchProvider } from '../../src/renderer/src/launch'
 import { SkinContext } from '../../src/renderer/src/appStyle'
 import type { PadEvent } from '../../src/renderer/src/gamepad'
+import { MENUS } from '../../src/renderer/src/components/editor/menus'
 import { card, game, installFakeApi, profile, settings } from './fakeApi'
 
 const recent = [
@@ -138,13 +139,6 @@ describe('Big Picture', () => {
     press('confirm')
     expect(await screen.findByRole('img', { name: 'Como fica o teu perfil' })).toBeTruthy()
     const focus = (name: RegExp): void => { for (let i = 0; i < 60 && !screen.getByRole('button', { name }).getAttribute('aria-current'); i++) press('down') }
-    focus(/^Cor do perfil/)
-    press('right')
-    press('right')
-    expect(screen.getByRole('button', { name: 'Cor do perfil: Violeta' })).toBeTruthy()
-    // dois toques seguidos guardam uma vez só, com o último valor
-    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledTimes(1))
-    expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ accent: 'violeta' }))
     // a moldura do nível 20 ainda está fechada no nível 12: a lista passa por cima dela
     focus(/^Moldura da foto/)
     press('right')
@@ -153,22 +147,45 @@ describe('Big Picture', () => {
     expect(screen.getByRole('button', { name: 'Moldura da foto: Chifres de ouro' })).toBeTruthy()
     for (let i = 0; i < 3; i++) press('left')
     expect(screen.getByRole('button', { name: 'Moldura da foto: Nenhuma' })).toBeTruthy()
-    // os ombros saltam de grupo: Etiquetas, Partículas, Cartão, Secções
+    // as mudanças seguidas guardam-se uma vez só, com o último valor
+    await waitFor(() => expect(api.setProfileCustom).toHaveBeenCalledTimes(1))
+    expect(api.setProfileCustom).toHaveBeenCalledWith(expect.objectContaining({ frame: 'nenhuma' }))
+    focus(/^Cor do perfil/)
+    press('right')
+    press('right')
+    expect(screen.getByRole('button', { name: 'Cor do perfil: Violeta' })).toBeTruthy()
+    // os ombros saltam de menu: Moldura e efeitos, Disposição
     press('nextTab')
     press('nextTab')
-    press('nextTab')
-    press('nextTab')
+    expect(screen.getByRole('button', { name: 'Montagem: Como agora' }).getAttribute('aria-current')).toBe('true')
+    // por blocos e de volta: as secções continuam como estavam
+    press('confirm')
+    expect(screen.getByRole('button', { name: 'Montagem: Por blocos' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Números/ })).toBeNull()
+    press('confirm')
+    press('down')
     expect(screen.getByRole('button', { name: /^Números/ }).getAttribute('aria-current')).toBe('true')
     press('confirm')
     // fechar com mudanças por guardar guarda-as
     press('back')
-    expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ frame: 'nenhuma', hidden: expect.arrayContaining(['numeros']) }))
+    expect(api.setProfileCustom).toHaveBeenLastCalledWith(expect.objectContaining({ frame: 'nenhuma', accent: 'violeta', hidden: expect.arrayContaining(['numeros']) }))
     expect(await screen.findByRole('button', { name: 'Editar perfil' })).toBeTruthy()
     expect(onExit).not.toHaveBeenCalled()
     // por baixo do botão está a vitrine
     press('down')
     press('confirm')
     await waitFor(() => expect(api.getGame).toHaveBeenCalledWith(1))
+  })
+
+  it('Perfil: os menus são os mesmos do modo normal, pela mesma ordem', async () => {
+    const { press } = setup()
+    await screen.findByRole('button', { name: 'Hades' })
+    for (let i = 0; i < 3; i++) press('nextTab')
+    await screen.findByRole('button', { name: 'Editar perfil' })
+    press('confirm')
+    await screen.findByRole('img', { name: 'Como fica o teu perfil' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['O teu estado', ...MENUS.map((m) => m.name), 'Mais'])
+    for (const name of ['Forma do cabeçalho', 'Imagem do banner', 'Painéis', 'Cantos dos painéis', 'Abertura do perfil']) expect(screen.getByRole('button', { name: new RegExp(`^${name}: `) })).toBeTruthy()
   })
 
   it('Perfil: um tema muda tudo com um botão, e os abertos com código também aparecem', async () => {

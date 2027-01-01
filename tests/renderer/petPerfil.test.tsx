@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it, vi } from 'vitest'
 import { Profile } from '../../src/renderer/src/screens/Profile'
 import { DEFAULT_PROFILE_CUSTOM } from '../../src/shared/profileCustom'
+import { openMenu } from './editor'
 import { installFakeApi, profile } from './fakeApi'
 
 describe('pet no perfil', () => {
@@ -24,8 +25,7 @@ describe('pet no perfil', () => {
   it('no editor, um fechado diz o que falta e não se escolhe', async () => {
     const api = installFakeApi({ getProfile: vi.fn(async () => ({ ...profile, pets: profile.pets.map((u) => (u.pet === 'gelatina' ? { ...u, open: false, goals: [{ text: '10 conquistas no mesmo dia', now: 3, target: 10 }] } : u)) })) })
     render(<Profile />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Aspeto' }))
+    await openMenu('Pet')
     const group = await screen.findByRole('radiogroup', { name: 'Pet do perfil' })
     expect((within(group).getByRole('radio', { name: 'Gelatina: 10 conquistas no mesmo dia: 3 de 10' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(within(group).getByRole('radio', { name: 'Ouro' }))
