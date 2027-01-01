@@ -34,6 +34,11 @@ export const BOOT_CSS = `
 @keyframes btEscreve{from{clip-path:inset(0 100% 0 0)}}
 @keyframes btPisca{50%{opacity:0}}
 
+/* Dia de pesca: o rio abre-se aos quadrados e o logótipo cai do céu */
+.bt-urso .bt-logo{justify-self:start;align-self:start;margin:11vh 0 0 24vw;gap:2vmin;animation:btCai 1.5s cubic-bezier(.3,.7,.4,1) .35s both}
+.bt-urso b{font:400 13vmin/1 var(--bt-t);color:#FFF3D6;text-shadow:0 5px 0 #3B2212,5px 0 0 #3B2212,-5px 0 0 #3B2212,0 -5px 0 #3B2212,0 11px 0 #3B2212}
+@keyframes btCai{from{transform:translateY(-75vh)}55%{transform:none}72%{transform:translateY(-3.5vh)}}
+
 /* BD */
 .bt-bd .bt-logo{gap:1.4vmin;filter:drop-shadow(9px 11px 0 var(--bt-tinta));animation:btPum .34s cubic-bezier(.2,1.6,.4,1) .5s both}
 .bt-bd b{font:400 8.5vmin/1 var(--bt-t);letter-spacing:.04em;color:#fff;-webkit-text-stroke:1.5vmin var(--bt-tinta);paint-order:stroke fill;transform:rotate(-4deg)}

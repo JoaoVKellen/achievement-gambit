@@ -7,9 +7,11 @@ import { DARK_TONES, LIGHT_TONES } from './tones'
  */
 export interface Named<K extends string> { key: K; name: string }
 
+/** Temas de uma conta só: a arte vem do servidor (server/extras.ts) e sem ela a app fica com o Ourox. Não entram em PALETTE_NAMES. */
+export type OwnThemeKey = 'urso'
 export type PaletteKey = 'sempre' | 'neon' | 'terminal' | 'bd' | 'cartucho' | 'abismo' | SkinKey
 /** Temas que mudam também a disposição do Início, o menu e as bordas. */
-export type SkinKey = 'terminal' | 'bd' | 'neon' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | ConsoleKey | PalcoKey
+export type SkinKey = 'terminal' | 'bd' | 'neon' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | ConsoleKey | PalcoKey | OwnThemeKey
 /** Dos temas acima, os que têm um cenário e uma letra só deles, com o mesmo nome. */
 export type SceneKey = 'eclipse' | 'espectro' | 'tarot' | 'novela' | 'aero'
 /** Os inspirados em consolas: mudam todos os ecrãs e têm aviso próprio (src/renderer/src/consolas). */
@@ -18,19 +20,19 @@ export type ConsoleKey = 'torres' | 'onda' | 'encaixe'
 export type PalcoKey = 'prisma' | 'cinema' | 'conves'
 export type AccentKey = 'sempre' | 'ouro' | 'coral' | 'rosa' | 'violeta' | 'azul' | 'agua' | 'verde'
 /** 'foto': a fotografia do jogador, que nunca sai deste PC (saveOwnPhoto) */
-export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'colagem' | 'livro' | 'fita' | SceneKey | 'torres' | 'seda' | 'encaixe' | 'prisma' | 'cena' | WallpaperKey | 'foto'
+export type BackdropKey = 'nenhum' | 'dunas' | 'grelha' | 'ondas' | 'estrelas' | 'pontos' | 'ecra' | 'colagem' | 'livro' | 'fita' | SceneKey | 'torres' | 'seda' | 'encaixe' | 'prisma' | 'cena' | OwnThemeKey | WallpaperKey | 'foto'
 /** Fundos em alta definição (src/renderer/src/assets/fundos). */
 export type WallpaperKey = 'montanha' | 'nebulosa' | 'cidade' | 'prado' | 'cerejeira' | 'oceano' | 'aurora'
 /** quanto se escurece (ou clareia, nos temas claros) um fundo HD ou uma fotografia, para o texto se ler */
 export type DimKey = 'pouco' | 'medio' | 'muito'
 export type SoftKey = 'nitido' | 'leve' | 'forte'
-export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'recorte' | 'sistema' | 'gotica' | 'video' | SceneKey | ConsoleKey | 'prisma' | 'conves'
+export type FontKey = 'atual' | 'redonda' | 'tecnica' | 'maquina' | 'pixel' | 'cartaz' | 'recorte' | 'sistema' | 'gotica' | 'video' | SceneKey | ConsoleKey | 'prisma' | 'conves' | OwnThemeKey
 export type CornersKey = 'suaves' | 'retos' | 'redondos'
 export type MenuKey = 'lado' | 'icones' | 'baixo' | SkinMenu
 export type SkinMenu = 'recortes' | 'ambiente' | 'fitas' | 'gravador'
   | 'fases' | 'letreiro' | 'cartas' | 'comandos' | 'bolhas'
   | 'anel' | 'cruzada' | 'doca'
-  | 'coluna' | 'titulo' | 'botoes'
+  | 'coluna' | 'titulo' | 'botoes' | OwnThemeKey
 /** Moldura desenhada à volta dos painéis, dos cartões e das janelas. */
 export type BorderKey = 'nenhuma' | 'fanzine' | 'secretaria' | 'grimorio' | 'cassete' | SceneKey | 'caveiras' | 'morcegos'
 /** 'tema': o do tema de consola em uso; nos outros temas é igual a 'ilha' */
@@ -108,6 +110,10 @@ export const PALETTES: Record<Exclude<PaletteKey, 'sempre'>, Palette> = {
   },
   prisma: { mode: 'escuro', bg: '#1B0C45', side: '#14083A', surface: '#2A1358', field: '#3B1D73', text: '#FFFFFF', sub: '#DCCBF2', edge: 'rgba(255,255,255,0.42)', line: 1, accent: { text: '#FFB3E6', btn: '#FFFFFF', bright: '#FFC4EC' }, duo: '#E63AC4' },
   cinema: { mode: 'escuro', bg: '#0D0F12', side: '#08090B', surface: '#16191E', field: '#252A31', text: '#F5F6F8', sub: '#C3C8D0', edge: 'rgba(255,255,255,0.16)', line: 1, accent: { text: '#D9D9D6', btn: '#FFFFFF', bright: '#FFFFFF' }, duo: '#D9D9D6' },
+  urso: {
+    mode: 'claro', bg: '#F3DCAE', side: '#E8C98F', surface: '#FFF3D6', field: '#F3DCAE', text: '#3B2212', sub: '#6D4A2C', edge: '#4A2C17', line: 1, wall: '#97B9CF', accent: { text: '#A3270F', btn: '#C2351C', bright: '#E39A33' }, duo: '#E39A33',
+    alt: { mode: 'escuro', bg: '#47301F', side: '#2A1B12', surface: '#33231A', field: '#47301F', text: '#FFEBC8', sub: '#DCB98A', edge: '#150C07', line: 1, wall: '#26305F', accent: { text: '#F0B04E', btn: '#C2351C', bright: '#F0B04E' }, duo: '#F0B04E' }
+  },
   conves: { mode: 'escuro', bg: '#0B1114', side: '#070B0D', surface: '#111A1E', field: '#1E2A30', text: '#F3F6F7', sub: '#BFCBD1', edge: 'rgba(255,255,255,0.16)', line: 1, accent: { text: '#7DEB98', btn: '#5BE07A', bright: '#93F0A8' }, duo: '#5BE07A' }
 }
 
@@ -138,6 +144,12 @@ export const OPTIONS: Partial<Record<PaletteKey, ThemeOption[]>> = {
   prisma: [opt('Cor', ['magenta', 'Magenta'], ['lagoa', 'Lagoa'], ['brasa', 'Brasa'], ['jogo', 'Cor do jogo'])],
   cinema: [opt('Cor', ['prata', 'Prata'], ['ouro', 'Ouro'], ['azul', 'Azul'])],
   conves: [opt('Cor', ['verde', 'Verde'], ['ouro', 'Ouro'], ['azul', 'Azul'])],
+  urso: [
+    opt('Menu', ['icones', 'Só ícones'], ['pequenas', 'Placas pequenas'], ['placas', 'Placas grandes']),
+    opt('Cor dos ícones', ['madeira', 'Castanho'], ['mel', 'Mel'], ['creme', 'Creme'], ['neon', 'Néon']),
+    opt('Luz do rio', ['pc', 'Hora do PC'], ['manha', 'Manhã'], ['tarde', 'Tarde'], ['por', 'Pôr do sol'], ['noite', 'Noite']),
+    opt('O urso fala', ['sim', 'Sim'], ['nao', 'Não'])
+  ],
   secretaria: [opt('Janelas', ['azul', 'Azul'], ['agua', 'Verde-água'], ['ameixa', 'Ameixa'], ['preto', 'Preto'])],
   grimorio: [opt('Tinta', ['vermelha', 'Vermelha'], ['azul', 'Azul'], ['verde', 'Verde'])]
 }
@@ -223,6 +235,14 @@ export const PALETTE_NAMES: Named<PaletteKey>[] = [
   { key: 'torres', name: 'Torres' }, { key: 'onda', name: 'Onda' }, { key: 'encaixe', name: 'Encaixe' },
   { key: 'prisma', name: 'Cristal' }, { key: 'cinema', name: 'Cinema' }, { key: 'conves', name: 'Convés' }
 ]
+/** parts: os ficheiros da arte. version: sobe quando a arte muda, para os PCs a irem buscar outra vez. */
+export const OWN_THEMES: (Named<OwnThemeKey> & { version: number; parts: string[] })[] = [
+  { key: 'urso', name: 'Dia de pesca', version: 1, parts: ['rio', 'pesca', 'puxa', 'peixe', 'ri'] }
+]
+export const isOwnTheme = (k: string | null | undefined): k is OwnThemeKey => OWN_THEMES.some((o) => o.key === k)
+/** peças dos temas de uma conta só: leem-se sempre, mas só se oferecem dentro deles */
+const OWN_PARTS: Named<OwnThemeKey>[] = OWN_THEMES.map(({ key, name }) => ({ key, name }))
+export const ALL_THEMES: Named<PaletteKey>[] = [...PALETTE_NAMES, ...OWN_PARTS]
 export const ACCENT_NAMES: Named<AccentKey>[] = [
   { key: 'sempre', name: 'De sempre' }, { key: 'ouro', name: 'Ouro' }, { key: 'coral', name: 'Coral' }, { key: 'rosa', name: 'Rosa' },
   { key: 'violeta', name: 'Violeta' }, { key: 'azul', name: 'Azul' }, { key: 'agua', name: 'Água' }, { key: 'verde', name: 'Verde' }
@@ -305,7 +325,8 @@ const PARTS: Record<PaletteKey, ThemeParts> = {
   encaixe: { accent: 'sempre', backdrop: 'encaixe', font: 'encaixe', corners: 'suaves', menu: 'doca', border: 'nenhuma' },
   prisma: { accent: 'sempre', backdrop: 'prisma', font: 'prisma', corners: 'redondos', menu: 'coluna', border: 'nenhuma' },
   cinema: { accent: 'sempre', backdrop: 'cena', font: 'encaixe', corners: 'retos', menu: 'titulo', border: 'nenhuma' },
-  conves: { accent: 'sempre', backdrop: 'cena', font: 'conves', corners: 'suaves', menu: 'botoes', border: 'nenhuma' }
+  conves: { accent: 'sempre', backdrop: 'cena', font: 'conves', corners: 'suaves', menu: 'botoes', border: 'nenhuma' },
+  urso: { accent: 'sempre', backdrop: 'urso', font: 'urso', corners: 'retos', menu: 'urso', border: 'nenhuma' }
 }
 
 export const SCENES: readonly SceneKey[] = ['eclipse', 'espectro', 'tarot', 'novela', 'aero']
@@ -314,7 +335,7 @@ export const CONSOLES: readonly ConsoleKey[] = ['torres', 'onda', 'encaixe']
 export const isConsole = (k: string | null | undefined): k is ConsoleKey => (CONSOLES as readonly string[]).includes(k ?? '')
 export const PALCOS: readonly PalcoKey[] = ['prisma', 'cinema', 'conves']
 export const isPalco = (k: string | null | undefined): k is PalcoKey => (PALCOS as readonly string[]).includes(k ?? '')
-const SKINS: readonly string[] = ['terminal', 'bd', 'neon', 'fanzine', 'secretaria', 'grimorio', 'cassete', ...SCENES, ...CONSOLES, ...PALCOS]
+const SKINS: readonly string[] = ['terminal', 'bd', 'neon', 'fanzine', 'secretaria', 'grimorio', 'cassete', ...SCENES, ...CONSOLES, ...PALCOS, 'urso']
 /** O tema que manda na disposição agora; null nos outros e quando a lua/sol pôs os tons do outro modo. */
 export function activeSkin(a: Appearance): SkinKey | null {
   const k = styleOf(a).palette
@@ -333,6 +354,21 @@ export function activePalette(a: Appearance): Palette | null {
   const s = styleOf(a)
   const p = { ...PALETTES[k], ...TINTS[k]?.[optsOf(s)[0]] }
   return p.mode === a.mode ? p : p.alt?.mode === a.mode ? p.alt : null
+}
+
+/** A luz do rio no tema do urso. */
+export type RiverLight = 'manha' | 'tarde' | 'por' | 'noite'
+export const riverLight = (option: string, hour: number): RiverLight =>
+  option !== 'pc' ? (option as RiverLight) : hour >= 7 && hour < 11 ? 'manha' : hour >= 11 && hour < 17 ? 'tarde' : hour >= 17 && hour < 20 ? 'por' : 'noite'
+/** No tema do urso, claro ou escuro não se escolhe: segue a luz do rio. Nos outros temas não muda nada. */
+export function litAppearance(a: Appearance, hour = new Date().getHours()): Appearance {
+  const s = styleOf(a)
+  return s.palette === 'urso' ? { ...a, mode: riverLight(optsOf(s)[2], hour) === 'noite' ? 'escuro' : 'claro' } : a
+}
+/** A lua/sol da barra de cima, no tema do urso: passa o rio para a noite ou para a tarde. */
+export function flipLight(a: Appearance, hour = new Date().getHours()): Appearance {
+  const s = styleOf(a)
+  return { ...a, custom: { ...s, opts: optsOf(s).map((o, i) => (i === 2 ? (litAppearance(a, hour).mode === 'escuro' ? 'tarde' : 'noite') : o)) } }
 }
 
 /** O que o arranque precisa de saber do tema. A janela abre antes de os dados da app chegarem, por isso isto vai no endereço dela. */
@@ -358,7 +394,7 @@ export function bootQuery(a: Appearance): string | null {
 export function readBoot(search: string): BootLook | null {
   const q = new URLSearchParams(search)
   const palette = q.get('arranque')
-  if (!has(PALETTE_NAMES, palette)) return null
+  if (!has(ALL_THEMES, palette)) return null
   const accent = q.get('cor')
   return { palette, opts: optsOf({ palette, opts: (q.get('op') ?? '').split('.') }), accent: has(ACCENT_NAMES, accent) ? accent : 'sempre', mode: q.get('modo') === 'claro' ? 'claro' : 'escuro' }
 }
@@ -369,7 +405,7 @@ export function skinTint(a: Appearance): string | null {
 }
 
 /** Os temas de consola trazem o seu aviso, e levam-no ao sair; um aviso escolhido à mão fica. */
-const toastWith = (now: ToastStyle, palette: PaletteKey): ToastStyle => (now === 'ilha' || now === 'tema' ? (isConsole(palette) ? 'tema' : 'ilha') : now)
+const toastWith = (now: ToastStyle, palette: PaletteKey): ToastStyle => (now === 'ilha' || now === 'tema' ? (isConsole(palette) || isOwnTheme(palette) ? 'tema' : 'ilha') : now)
 
 /** Aplica um tema completo. As peças do Início, o ícone, os 100% e um aviso escolhido à mão não mudam. */
 export function applyTheme(a: Appearance, palette: PaletteKey): Appearance {
@@ -387,7 +423,7 @@ export function iconFile(s: AppStyle): string | null {
 }
 
 /** Estilo com que o aviso se desenha: 'tema' já resolvido. */
-export type ToastShape = Exclude<ToastStyle, 'tema'> | ConsoleKey
+export type ToastShape = Exclude<ToastStyle, 'tema'> | ConsoleKey | OwnThemeKey
 export interface ToastLook {
   style: ToastShape
   /** cor do aviso Mínimo e Cartucho (#RRGGBB) */
@@ -396,7 +432,7 @@ export interface ToastLook {
 export function toastLook(a: Appearance): ToastLook {
   const s = styleOf(a)
   const skin = activeSkin(a)
-  return { style: s.toast !== 'tema' ? s.toast : isConsole(skin) ? skin : 'ilha', color: (s.toast === 'tema' && skinTint(a)) || ACCENTS[s.accent === 'sempre' ? 'ouro' : s.accent].dark }
+  return { style: s.toast !== 'tema' ? s.toast : isConsole(skin) || isOwnTheme(skin) ? skin : 'ilha', color: (s.toast === 'tema' && skinTint(a)) || ACCENTS[s.accent === 'sempre' ? 'ouro' : s.accent].dark }
 }
 
 const has = <K extends string>(list: readonly Named<K>[], v: unknown): v is K => list.some((o) => o.key === v)
@@ -414,14 +450,14 @@ export function parseAppStyle(raw: unknown): AppStyle {
   const o: Record<string, unknown> = gone ? { ...saved, palette: 'sempre', ...PARTS.sempre, toast: toastWith((saved.toast ?? 'ilha') as ToastStyle, 'sempre') } : saved
   const pick = <K extends string>(list: readonly Named<K>[], v: unknown, d: K): K => (has(list, v) ? v : d)
   const d = DEFAULT_APP_STYLE
-  const palette = pick(PALETTE_NAMES, o.palette, d.palette)
+  const palette = pick(ALL_THEMES, o.palette, d.palette)
   return {
     palette,
     accent: pick(ACCENT_NAMES, o.accent, d.accent),
-    backdrop: o.backdrop === 'foto' ? 'foto' : pick([...BACKDROPS, ...WALLPAPERS], o.backdrop, d.backdrop),
-    font: pick(FONTS, o.font, d.font),
+    backdrop: o.backdrop === 'foto' ? 'foto' : pick([...BACKDROPS, ...WALLPAPERS, ...OWN_PARTS], o.backdrop, d.backdrop),
+    font: pick([...FONTS, ...OWN_PARTS], o.font, d.font),
     corners: pick(CORNERS, o.corners, d.corners),
-    menu: pick(MENUS, o.menu, d.menu),
+    menu: pick([...MENUS, ...OWN_PARTS], o.menu, d.menu),
     border: pick(BORDERS, o.border, d.border),
     home: Array.isArray(o.home) ? [...new Set(o.home.filter((p): p is HomePiece => has(HOME_PIECES, p)))] : [...d.home],
     toast: pick(TOAST_STYLES, o.toast, d.toast),
@@ -460,7 +496,7 @@ export const token = (key: string): string => key.slice(0, 3).toUpperCase()
 const LOOKS: Named<Appearance['look']>[] = [{ key: 'vidro', name: '' }, { key: 'solido', name: '' }]
 const COLORS: Named<Appearance['colors']>[] = [{ key: 'jogo', name: '' }, { key: 'app', name: '' }, { key: 'fundo', name: '' }]
 const LAYOUTS: Named<Appearance['layout']>[] = [{ key: 'blocos', name: '' }, { key: 'continuo', name: '' }]
-export const CODE_LISTS: readonly (readonly { key: string }[])[] = [PALETTE_NAMES, ACCENT_NAMES, [...BACKDROPS, ...WALLPAPERS], FONTS, CORNERS, MENUS, LOOKS, COLORS, LAYOUTS, [...DARK_TONES, ...LIGHT_TONES], BORDERS]
+export const CODE_LISTS: readonly (readonly { key: string }[])[] = [ALL_THEMES, ACCENT_NAMES, [...BACKDROPS, ...WALLPAPERS, ...OWN_PARTS], [...FONTS, ...OWN_PARTS], CORNERS, [...MENUS, ...OWN_PARTS], LOOKS, COLORS, LAYOUTS, [...DARK_TONES, ...LIGHT_TONES], BORDERS]
 
 /** O que saiu na 0.33, pela ordem de CODE_LISTS: um código antigo com estas letras ainda se lê. */
 const GONE_PARTS: Partial<Record<number, readonly string[]>> = {
@@ -475,9 +511,11 @@ const BACKDROP_AT = 2
 /**
  * OUROX-NEO-ROS-GRE-TEC-RET-ICO-SOL-APP-BLO-GRA: só a aparência, nada da conta nem dos jogos.
  * Com borda leva mais um grupo; com opções fora das de origem leva a borda e um grupo de algarismos (escurecer, desfoque e as opções do tema).
+ * Um tema de uma conta só nunca sai dela: o código para os outros é o do Ourox.
  * own: para guardar em "os meus temas". Fora disso, a fotografia do jogador nunca é referida: vai o fundo do tema.
  */
 export function themeCode(a: Appearance, own = false): string {
+  if (!own && isOwnTheme(styleOf(a).palette)) return themeCode(applyTheme(a, 'sempre'))
   const s = styleOf(a)
   const palette = activePalette(a) ? s.palette : 'sempre'
   const tone = a.mode === 'claro' ? a.lightTone : a.darkTone
@@ -500,7 +538,7 @@ export function themeCode(a: Appearance, own = false): string {
 export function applyThemeCode(a: Appearance, code: string, own = false): Appearance | null {
   const parts = code.trim().toUpperCase().split('-')
   if (parts.shift() !== 'OUROX') return null
-  const chosen = parts.length === CODE_LISTS.length + 1 && /^\d{2,5}$/.test(parts[CODE_LISTS.length]) ? [...(parts.pop() as string)].map(Number) : []
+  const chosen = parts.length === CODE_LISTS.length + 1 && /^\d{2,6}$/.test(parts[CODE_LISTS.length]) ? [...(parts.pop() as string)].map(Number) : []
   if (parts.length === CODE_LISTS.length - 1) parts.push(token('nenhuma'))
   if (parts.length !== CODE_LISTS.length) return null
   const gone = GONE_THEMES.some((k) => token(k) === parts[0])
@@ -508,7 +546,7 @@ export function applyThemeCode(a: Appearance, code: string, own = false): Appear
   if (gone || gold) parts[0] = token('sempre')
   const keys = CODE_LISTS.map((list, i) => list.find((o) => token(o.key) === parts[i])?.key
     ?? (GONE_PARTS[i]?.some((k) => token(k) === parts[i]) ? OLD_PARTS[i] : i === BACKDROP_AT && own && parts[i] === token('foto') ? 'foto' : undefined))
-  if (keys.some((k) => k === undefined)) return null
+  if (keys.some((k) => k === undefined) || (!own && keys.some(isOwnTheme))) return null
   const [palette, accent, backdrop, font, corners, menu, look, colors, layout, tone, border] = keys as [PaletteKey, ...string[]]
   const light = LIGHT_TONES.some((t) => t.key === tone)
   const p = palette === 'sempre' ? null : PALETTES[palette]
