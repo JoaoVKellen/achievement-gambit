@@ -45,10 +45,25 @@ async function attempt(name, hold) {
   if (!held) bad++
   console.log(held ? 'OK   ' : 'FALHA', name, hold, 'ex=0x' + ex.toString(16), JSON.stringify(i.b), held ? '' : JSON.stringify(await page.evaluate(() => [window.__l, window.__m])))
 }
-await attempt('sem nada à frente', 800); await attempt('sem nada à frente', 120); await attempt('sem nada à frente', 40)
-await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => !x.webContents.getURL().includes('pet=')); w.show(); w.focus(); w.maximize() }); await sleep(1500)
-await attempt('Ourox maximizado à frente', 800); await attempt('Ourox maximizado à frente', 120)
-const np = spawn('notepad.exe'); await sleep(2500)
-await attempt('Bloco de notas à frente', 800); await attempt('Bloco de notas à frente', 120)
-np.kill()
+const key = u.func('void __stdcall keybd_event(uint8_t k, uint8_t s, uint32_t f, uintptr_t e)')
+const combo = () => { for (const k of [0x11, 0x10, 0x47]) key(k, 0, 0, 0); for (const k of [0x47, 0x10, 0x11]) key(k, 0, 2, 0) }
+const over = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((x) => x.webContents.getURL().includes('overlay=1') && x.isVisible()))
+const only = process.env.PARTE
+if (only !== 'lento') {
+  await attempt('normal', 300); await attempt('normal', 40)
+  combo(); await sleep(3000); console.log('overlay aberto', await over())
+  await attempt('overlay aberto', 400); console.log('overlay aberto', await over())
+  go(40, 400); await sleep(100); ev(2, 0, 0, 0, 0); await sleep(40); ev(4, 0, 0, 0, 0); await sleep(700); console.log('depois do clique, overlay aberto', await over())
+  await attempt('overlay aberto, já se carregou nele', 400); await attempt('overlay aberto, já se carregou nele', 60)
+  console.log('overlay aberto', await over()); if (await over()) combo(); await sleep(1500)
+  await attempt('overlay fechado outra vez', 300)
+}
+if (only !== 'overlay') {
+  await page.evaluate(() => { window.__i = setInterval(() => { const e = performance.now() + 220; while (performance.now() < e); }, 240) })
+  for (const h of [800, 300, 120, 40]) await attempt('página do pet lenta', h)
+  await page.evaluate(() => clearInterval(window.__i)); await sleep(500)
+  await app.evaluate(() => { globalThis.__i = setInterval(() => { const e = Date.now() + 180; while (Date.now() < e); }, 200) })
+  for (const h of [800, 300, 120, 40]) await attempt('app lenta', h)
+  await app.evaluate(() => clearInterval(globalThis.__i))
+}
 console.log('falhas', bad); await Promise.race([app.close(), sleep(5000)]); process.exit(0)

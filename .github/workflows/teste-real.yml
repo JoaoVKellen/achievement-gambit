@@ -7,7 +7,11 @@ permissions:
 jobs:
   real:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [overlay, lento]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,11 +20,5 @@ jobs:
       - run: npm run build
       - run: npm i --no-save playwright-core
       - shell: bash
-        continue-on-error: true
-        run: node scripts/teste-real.mjs 2>&1
-      - shell: bash
-        continue-on-error: true
-        run: node scripts/teste-real.mjs --use-angle=d3d11-warp --ignore-gpu-blocklist --enable-gpu-rasterization 2>&1
-      - shell: bash
-        continue-on-error: true
-        run: node scripts/teste-real.mjs --use-angle=d3d11-warp --ignore-gpu-blocklist --force-device-scale-factor=1.25 --high-dpi-support=1 2>&1
+        env: { PARTE: "${{ matrix.parte }}" }
+        run: node scripts/teste-real.mjs --use-angle=d3d11-warp --ignore-gpu-blocklist 2>&1
