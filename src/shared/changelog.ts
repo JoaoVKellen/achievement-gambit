@@ -7,7 +7,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'Cada bloco mostra o que tu quiseres: as horas como número, gráfico, calendário ou frase, de tudo, de uma loja ou de um só jogo, nos últimos 7 dias, 30 dias, 12 meses ou desde sempre. Podes ter vários do mesmo.',
       'Cada bloco tem também o seu material, cor, letra e moldura. Podes começar pelas tuas secções de agora ou por um modelo já feito, e desfazer com Ctrl+Z.',
       'As lojas dão as horas sem datas, por isso os períodos, os gráficos e os calendários só contam o que jogaste com o Ourox a medir.',
-      'No Big Picture vês os blocos e trocas de maneira; montam-se na janela normal. Um amigo que ainda não atualizou continua a ver o teu perfil como agora.'
+      'No Big Picture, em Editar perfil, trocas de maneira e vês como fica; os blocos montam-se na janela normal. Um amigo que ainda não atualizou continua a ver o teu perfil como agora.'
     ]
   },
   {
