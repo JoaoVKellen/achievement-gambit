@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.41.0',
+    items: [
+      'Editar perfil está arrumado: os separadores deram lugar a uma lista de menus, e cada linha mostra uma miniatura e o que tens escolhido. Dentro de cada menu, os grupos abrem um de cada vez.',
+      'Podes procurar qualquer opção pelo nome, como "moldura" ou "dragão", ou carregar na foto, no nome, nas etiquetas ou no banner do teu perfil para abrir logo o menu certo.',
+      'Anular e Refazer, também com Ctrl+Z e Ctrl+Y, valem para o editor todo, com os blocos incluídos. Cada menu tem o seu Repor, e Repor tudo fica no fim da lista.',
+      'Em Cartão, vês o teu cartão em grande enquanto o mudas.',
+      'Nenhuma opção saiu. Os "Cartões" da página chamam-se agora "Painéis", para não se confundirem com o teu cartão, e as Partículas estão em "Moldura e efeitos". No Big Picture, os menus têm os mesmos nomes e a mesma ordem.'
+    ]
+  },
+  {
     version: '0.40.0',
     items: [
       'O teu perfil por blocos: em Editar perfil, em Disposição, escolhes entre "Como agora" e "Por blocos". Nos blocos és tu que montas a página: arrastas cada um para onde quiseres e puxas o canto para o esticar. Cada maneira guarda as suas escolhas.',
