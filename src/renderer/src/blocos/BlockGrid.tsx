@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BLOCKS, BLOCK_COLS, BLOCK_GAP, BLOCK_ROW, MAX_BLOCK_ROWS, bottomOf, factKey, formOf, inReadingOrder, nudge, place, type BlockFacts, type ProfileBlock } from '../../../shared/profileBlocks'
+import type { PetId } from '../../../shared/pet/settings'
 import { usePageTheme } from '../components/ProfileHead'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
@@ -53,7 +54,7 @@ const EDGE = 70
 /** a barra de cima da janela tapa o princípio da página */
 const HEAD = 60
 
-export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
+export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame, pet }: {
   blocks: ProfileBlock[]
   /** por factKey; null enquanto se calcula */
   facts: Record<string, BlockFacts> | null
@@ -61,6 +62,8 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   cardKey?: string
   edit?: BlockEditing
   onOpenGame?: (id: number) => void
+  /** o pet que anda pela página, para a casa dele */
+  pet?: PetId | null
 }): JSX.Element {
   const t = useTheme()
   const page = usePageTheme()
@@ -213,7 +216,7 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
               : { role: 'region', 'aria-label': info.name })}
             style={{ ...blockVars(t, b, page), ...(held?.at ?? spot) }}>
             <BlockView b={held?.pull ? old : b} facts={facts?.[factKey(b)]} px={held ? { w: Math.round((grab.current?.start ?? spot).width), h: Math.round((grab.current?.start ?? spot).height) } : { w: Math.round(spot.width), h: Math.round(spot.height) }}
-              card={b.kind === 'cartao' ? card : undefined} cardKey={b.kind === 'cartao' ? cardKey : undefined} still={!!edit} onOpenGame={onOpenGame} />
+              card={b.kind === 'cartao' ? card : undefined} cardKey={b.kind === 'cartao' ? cardKey : undefined} still={!!edit} onOpenGame={onOpenGame} pet={pet} />
             {edit && selected === b.id && <span className="bk-pull" aria-hidden="true"><i /></span>}
           </div>
         )

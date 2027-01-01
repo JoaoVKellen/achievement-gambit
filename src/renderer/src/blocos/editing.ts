@@ -3,6 +3,15 @@ import { addBlock, blocksFromSections, copyBlock, factKey, place, removeBlock, t
 import type { ProfileCustom } from '../../../shared/profileCustom'
 import { GENERAL_ONLY, useData } from '../data'
 
+/**
+ * Junta a casa do pet, que é só uma: o perfil passa a blocos, se ainda não era, e há um pet na página para lá viver.
+ * O Kitsu é livre para todos, por isso serve a quem ainda não tem nenhum.
+ */
+export function withHouse(c: ProfileCustom): { custom: ProfileCustom; id: number } {
+  const { blocks, id } = addBlock(c.blocks ?? blocksFromSections(c.order, c.hidden), 'casa')
+  return { id, custom: { ...c, layout: 'blocos', blocks, pet: c.pet ?? 'kitsu', petAt: c.pet && c.petAt === 'cartao' ? 'ambos' : c.petAt === 'cartao' ? 'pagina' : c.petAt } }
+}
+
 /** A montagem da grelha: o bloco escolhido e as mudanças. Anulam-se no painel, com as do resto do perfil. */
 export interface BlockEditing {
   blocks: ProfileBlock[]
@@ -64,7 +73,10 @@ export function useBlockEditing(custom: ProfileCustom | null, save: (c: ProfileC
     setLayout: (layout) => save({ ...custom, layout, blocks: custom.blocks ?? (layout === 'blocos' ? blocksFromSections(custom.order, custom.hidden) : null) }),
     // outra forma pode precisar de mais espaço
     patch: (id, p) => { const l = blocks.map((b) => (b.id === id ? { ...b, ...p } : b)); change(p.form ? place(l, id, {}) : l) },
-    add: (kind) => { const r = addBlock(blocks, kind); change(r.blocks); show(r.id) },
+    add: (kind) => {
+      if (kind === 'casa') { const r = withHouse(custom); if (!equal(r.custom, custom)) save(r.custom); show(r.id); return }
+      const r = addBlock(blocks, kind); change(r.blocks); show(r.id)
+    },
     copy: (id) => { const r = copyBlock(blocks, id); change(r.blocks); show(r.id) },
     remove: (id) => { if (selected === id) setSelected(null); change(removeBlock(blocks, id)) }
   }

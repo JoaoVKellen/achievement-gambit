@@ -1,3 +1,4 @@
+import { CHORES, type Chore } from './house'
 import { PETS, type Mischief, type PetId } from './settings'
 
 /**
@@ -15,6 +16,17 @@ export interface Platform {
   from?: number
   to?: number
 }
+/** A casa do pet, no perfil: anda lá dentro e vai à cama, à taça, à banheira e à bola. */
+export interface PetHome {
+  left: number
+  right: number
+  top: number
+  floor: number
+  /** onde assenta os pés (dormir e banho) ou o que tem ao lado (comer e brincar) */
+  spots: Record<Chore, { x: number; y: number }>
+  /** está à vista: só então lá vai sozinho */
+  near: boolean
+}
 const seen = (p: Platform): [number, number] => [p.from ?? p.x, p.to ?? p.x + p.w]
 export interface PetWorld {
   /** onde pode andar; o fundo é o chão */
@@ -24,6 +36,8 @@ export interface PetWorld {
   targets: ({ id: string } & Rect)[]
   /** por cima de um jogo: os cliques são do jogo e não há traquinices */
   game: boolean
+  /** só no perfil */
+  home?: PetHome
   /** num jogo com o overlay aberto: o rato é nosso e o pet não se esbate */
   touch?: boolean
 }
@@ -52,7 +66,7 @@ export type PetState =
   | 'parado' | 'andar' | 'dormir' | 'feliz' | 'festa' | 'canta' | 'comer' | 'banho' | 'salto' | 'cair' | 'aterra' | 'tonto' | 'trepar' | 'agarrado'
   | 'aspira' | 'cheio' | 'sopra' | 'voar' | 'empurra' | 'busca' | 'leva'
 
-export interface Particle { k: 'z' | 'po' | 'h' | 'n' | 'c'; x: number; y: number; vx: number; vy: number; t: number; d: number; s: number; c?: string }
+export interface Particle { k: 'z' | 'po' | 'h' | 'n' | 'c' | 'b' | 'm'; x: number; y: number; vx: number; vy: number; t: number; d: number; s: number; c?: string }
 /** O que a janela do pet desenha. x e y são do ecrã. */
 export interface PetFrame {
   pet: PetId
@@ -75,6 +89,12 @@ export interface PetFrame {
   /** a bolacha a cair, de 0 a 1 */
   snack: number | null
   parts: Particle[]
+  /** o que está a fazer em casa */
+  chore: Chore | null
+  /** está em casa, ou a meio de um salto lá dentro ou para lá */
+  home: boolean
+  /** a parte da frente da banheira tapa-o */
+  tub: boolean
 }
 
 /** altura do pet sentado no desenho */
@@ -85,7 +105,17 @@ const FREE: PetState[] = ['parado', 'andar', 'dormir', 'feliz', 'festa', 'canta'
 const NAUGHTY: PetState[] = ['aspira', 'sopra', 'voar', 'empurra', 'busca', 'leva']
 const AIR: PetState[] = ['cair', 'trepar', 'agarrado', 'voar', 'empurra', 'busca', 'leva']
 
-type Goal = { k: 'subir'; id: string; off: number } | { k: 'parede'; d: 1 | -1 } | { k: 'janela'; id: string } | { k: 'empurrar'; id: string; d: 1 | -1 } | { k: 'levar'; id: string; x: number; y: number }
+type Goal = { k: 'subir'; id: string; off: number } | { k: 'parede'; d: 1 | -1 } | { k: 'janela'; id: string } | { k: 'empurrar'; id: string; d: 1 | -1 } | { k: 'levar'; id: string; x: number; y: number } | { k: 'casa'; z: Chore; run: boolean }
+
+/** o chão da casa, como sítio onde se pode estar */
+const HOME = 'casa'
+/** o chão de tudo, como destino de um salto */
+const GROUND = 'chao'
+/** dentro da cama ou da banheira; comer e brincar faz-se de pé, ao lado */
+const onTop = (z: Chore): boolean => z === 'dormir' || z === 'banho'
+const DO: Record<Chore, { state: PetState; time: [number, number] }> = {
+  dormir: { state: 'dormir', time: [14, 26] }, comer: { state: 'comer', time: [6, 7.5] }, banho: { state: 'banho', time: [7, 9] }, brincar: { state: 'feliz', time: [5, 7] }
+}
 
 export class PetBrain {
   x = 0
@@ -116,18 +146,31 @@ export class PetBrain {
   private nextMischief: number
   private mouse = { x: -9999, y: -9999 }
   private hover = false
+  private chore: Chore | null = null
+  /** o que faz em casa, a começar pelo que não faz há mais tempo */
+  private turns: Chore[] = [...CHORES]
+  /** em cima da cama ou dentro da banheira */
+  private perch: Chore | null = null
+  /** a meio de um salto: só pousa aqui, e em cima disto */
+  private only: string | null = null
+  private hopTo: Chore | null = null
+  /** a sair da banheira */
+  private leaving = false
 
   constructor(private o: PetOptions, private world: PetWorld, private hands: PetHands, private rnd: () => number = Math.random) {
     this.nextMischief = o.every
     this.x = (world.area.left + world.area.right) / 2
     this.y = world.area.top
+    const h = world.home
+    // se a casa estiver à vista, é lá que o encontram
+    if (h?.near) { this.on = HOME; this.x = (h.left + h.right) / 2; this.off = this.x - h.left; this.y = h.floor; this.set('parado', 0.8) }
   }
 
   private get k(): number { return this.o.size / SIT }
   private R(a: number, b: number): number { return a + this.rnd() * (b - a) }
   private pick<T>(l: T[]): T | undefined { return l[Math.floor(this.rnd() * l.length)] }
-  private set(s: PetState, dur = 1): void { this.state = s; this.T = 0; this.dur = dur }
-  private drop(vx = 0, vy = 0): void { this.goal = null; this.on = null; this.vx = vx; this.vy = vy; this.set('cair') }
+  private set(s: PetState, dur = 1, chore: Chore | null = null): void { this.state = s; this.T = 0; this.dur = dur; this.chore = chore }
+  private drop(vx = 0, vy = 0): void { this.goal = null; this.on = this.perch = this.only = this.hopTo = null; this.leaving = false; this.vx = vx; this.vy = vy; this.set('cair') }
   get busy(): boolean { return NAUGHTY.includes(this.state) || this.goal?.k === 'janela' }
   /** segundos a que se pode voltar a desenhar: a dormir quase para */
   get wait(): number { return this.parts.length > 0 ? 1 / 30 : this.state === 'dormir' ? 1 / 6 : this.state === 'parado' && Math.abs(this.squash) < 0.004 ? 1 / 15 : 1 / 30 }
@@ -178,8 +221,8 @@ export class PetBrain {
     this.walk(clamp(r.x + (side > 0 ? r.w + 70 : -70), a.left + 70, a.right - 70), true)
   }
   private walk(x: number, run: boolean): void {
-    const a = this.world.area
-    this.tx = clamp(x, a.left + 40, a.right - 40)
+    const a = this.world.area, h = this.on === HOME ? this.world.home : undefined, m = this.o.size * 0.4
+    this.tx = h ? clamp(x, h.left + m, h.right - m) : clamp(x, a.left + 40, a.right - 40)
     this.run = run
     this.dir = this.tx > this.x ? 1 : -1
     this.set('andar', 40)
@@ -193,13 +236,16 @@ export class PetBrain {
       const r = this.hands.rect(this.goal.id)
       if (r) return this.walkToWindow(r)
     }
+    if (this.goal?.k === 'casa') return this.toChore(this.goal.z, this.goal.run)
     this.goal = null
+    if (this.on === HOME && this.world.home) return this.atHome(this.world.home)
     if (this.o.quiet) {
       if (this.on || this.x < a.left + 130 || this.x > a.right - 130) return this.set('dormir', 1e9)
       return this.walk(this.x < a.left + W / 2 ? a.left + 90 : a.right - 90, false)
     }
     if (this.o.calm) return this.set('parado', 6)
     if (this.now >= this.nextMischief && this.mischief()) return
+    if (this.world.home?.near && this.rnd() < 0.3) return this.toChore(this.wish())
     const r = this.rnd()
     const p = this.on ? platforms.find((x) => x.id === this.on) : undefined
     if (p) {
@@ -229,8 +275,83 @@ export class PetBrain {
     this.walk(this.R(a.left + 60, a.right - 60), this.rnd() < 0.4)
   }
 
+  // ---- a casa
+
+  /** o que lhe apetece fazer em casa: um dos dois que não faz há mais tempo */
+  private wish(): Chore { return this.pick(this.turns.slice(0, 2)) as Chore }
+  /** vai à cama, à taça, à banheira ou à bola, de onde estiver */
+  private toChore(z: Chore, run = false): void {
+    const h = this.world.home
+    if (!h) { this.goal = null; return this.set('parado', 1) }
+    if (this.perch === z) return this.begin(z)
+    this.goal = { k: 'casa', z, run }
+    if (this.on !== HOME) { this.dir = (h.left + h.right) / 2 > this.x ? 1 : -1; return this.set('salto', 0.32) }
+    if (this.perch) return this.hopDown(h)
+    this.walk(this.beside(h, z), run)
+  }
+  /** onde se põe de pé para subir à cama ou à banheira, ou para comer e brincar */
+  private beside(h: PetHome, z: Chore): number {
+    const s = h.spots[z], S = this.o.size
+    if (onTop(z)) return s.x + (this.x < s.x ? -1 : 1) * S * 0.55
+    return s.x + (s.x - S * 0.75 < h.left + S * 0.4 ? 1 : -1) * S * 0.72
+  }
+  private begin(z: Chore): void {
+    const { state, time } = DO[z]
+    this.goal = null
+    this.turns = [...this.turns.filter((c) => c !== z), z]
+    this.set(state, this.R(...time), z)
+  }
+  /** sai da cama ou da banheira para o chão da casa, para o lado que tiver espaço */
+  private hopDown(h: PetHome): void {
+    const S = this.o.size, d = this.x + S > h.right - S * 0.4 ? -1 : this.x - S < h.left + S * 0.4 ? 1 : this.rnd() < 0.5 ? 1 : -1
+    this.leapTo(this.x + d * S * 0.85, h.floor, HOME)
+  }
+  /** acabou o que fazia em casa */
+  private atHome(h: PetHome): void {
+    if (this.o.calm) return this.set('parado', 6)
+    if (this.perch) return this.hopDown(h)
+    const S = this.o.size, r = this.rnd()
+    if (r < 0.22) return this.set('parado', this.R(2, 5))
+    if (r < 0.58) return this.toChore(this.wish())
+    if (r < 0.7) return this.walk(this.R(h.left + S * 0.5, h.right - S * 0.5), false)
+    // sai a passear: para um dos blocos mais perto, sem ser o telhado da casa, ou para o chão da página
+    const far = (p: Platform): number => Math.hypot(clamp(this.x, seen(p)[0], seen(p)[1]) - this.x, p.y - this.y)
+    const p = this.pick(this.world.platforms.filter((q) => !(q.y > h.top - 4 && q.y < h.floor && q.x < h.right && q.x + q.w > h.left)).sort((p, q) => far(p) - far(q)).slice(0, 4))
+    if (!p) { const a = this.world.area; return this.leapTo(clamp(this.x + this.R(-160, 160), a.left + S, a.right - S), a.bottom, GROUND) }
+    const [l, e] = seen(p)
+    this.leapTo(this.R(l + (e - l) * 0.2, l + (e - l) * 0.8), p.y, p.id)
+  }
+  /** em que sítio está quem cai dentro de casa */
+  private spotAt(h: PetHome): Chore | null { return CHORES.find((z) => Math.abs(h.spots[z].x - this.x) < this.o.size * 0.5) ?? null }
+  get atHomeNow(): boolean { return this.on === HOME }
+
+  /** Chamado para a cama, a taça, a banheira ou a bola. */
+  call(z: Chore): void {
+    const h = this.world.home
+    if (!h || this.state === 'agarrado') return
+    if (this.o.calm) {
+      // com o movimento reduzido aparece lá, sem andar nem saltar
+      if (!onTop(z)) { this.x = this.beside(h, z); this.dir = h.spots[z].x > this.x ? 1 : -1 }
+      this.goal = null
+      this.on = HOME
+      this.off = this.x - h.left
+      this.perch = onTop(z) ? z : null
+      return this.begin(z)
+    }
+    if (this.chore === z) { this.T = 0; return }
+    if (this.state === 'trepar') this.drop()
+    if (FREE.includes(this.state)) this.toChore(z, true)
+    else this.goal = { k: 'casa', z, run: true }
+  }
+
   private arrive(): void {
-    const g = this.goal, a = this.world.area
+    const g = this.goal, a = this.world.area, home = this.world.home
+    if (g?.k === 'casa' && home && this.on === HOME) {
+      const s = home.spots[g.z]
+      if (onTop(g.z)) { this.hopTo = g.z; return this.leapTo(s.x, s.y, HOME) }
+      this.dir = s.x > this.x ? 1 : -1
+      return this.begin(g.z)
+    }
     if (g?.k === 'subir') {
       const p = this.world.platforms.find((x) => x.id === g.id)
       if (p) { this.dir = p.x + g.off > this.x ? 1 : -1; return this.set('salto', 0.32) }
@@ -248,24 +369,52 @@ export class PetBrain {
     this.set('parado', this.R(2, 5))
   }
 
-  private leap(p: Platform, off: number): void {
-    const up = Math.max(60, this.y - p.y + 60)
+  private leapTo(x: number, y: number, only: string | null): void {
+    const up = Math.max(60, this.y - y + 60)
     this.vy = -Math.sqrt(2 * GRAVITY * up)
-    const t = -this.vy / GRAVITY + Math.sqrt((2 * Math.max(1, p.y - this.y + up)) / GRAVITY)
-    this.vx = (p.x + off - this.x) / t
+    const t = -this.vy / GRAVITY + Math.sqrt((2 * Math.max(1, y - this.y + up)) / GRAVITY)
+    this.vx = (x - this.x) / t
     this.dir = this.vx >= 0 ? 1 : -1
-    this.on = null
+    this.leaving = this.perch === 'banho'
+    this.on = this.perch = null
+    this.only = only
     this.set('cair')
   }
 
+  /** onde pousa quem vai a cair; before: a altura dos pés no passo anterior */
+  private landing(before: number): { id: string; x: number; y: number } | undefined {
+    const h = this.world.home, hit = (y: number): boolean => before <= y + 3 && this.y >= y
+    if (this.only === HOME) {
+      if (!h) return undefined
+      const y = this.hopTo ? h.spots[this.hopTo].y : h.floor
+      return hit(y) ? { id: HOME, x: h.left, y } : undefined
+    }
+    const p = this.goal?.k === 'janela' || (this.only === null && this.vy >= 1900) ? undefined
+      : this.world.platforms.find((q) => (this.only === null || q.id === this.only) && hit(q.y) && this.x > seen(q)[0] + 6 && this.x < seen(q)[1] - 6)
+    if (!h || this.only !== null || this.x < h.left + 10 || this.x > h.right - 10) return p
+    // largado dentro de casa: em cima da cama ou da banheira fica lá
+    const z = this.spotAt(h), top = z && onTop(z) && before <= h.spots[z].y + 3 ? z : null, y = top ? h.spots[top].y : h.floor
+    if (!hit(y) || (p && p.y <= y)) return p
+    if (z) this.goal = { k: 'casa', z, run: false }
+    this.hopTo = top
+    return { id: HOME, x: h.left, y }
+  }
+
   private land(y: number, on: string | null): void {
-    const v = this.vy, k = this.k
+    const v = this.vy, k = this.k, meant = this.only !== null, z = on === HOME ? this.hopTo : null
     this.y = y
     this.vx = this.vy = 0
     this.on = on
+    this.only = this.hopTo = null
+    this.leaving = false
+    this.perch = z
     this.spring = clamp(v / 260, 1.5, 6)
     if (v > 500) for (let i = 0; i < 7; i++) this.parts.push({ k: 'po', x: this.x + this.R(-60, 60) * k, y: y - 3, vx: this.R(-70, 70), vy: this.R(-40, -8), t: 0, d: this.R(0.35, 0.7), s: this.R(3, 6) })
-    if (v > 1500) this.set('tonto', 2.2)
+    const g = this.goal
+    // chamado para outro sítio a meio do salto: segue para lá
+    if (z && g?.k === 'casa' && g.z !== z) this.toChore(g.z, g.run)
+    else if (z) this.begin(z)
+    else if (v > 1500 && !meant) this.set('tonto', 2.2)
     else this.set('aterra', 0.26)
   }
 
@@ -283,7 +432,7 @@ export class PetBrain {
     this.now += dt
     this.T += dt
     // com o rato em cima espera quieto, para se deixar agarrar
-    if (this.hover && this.state === 'andar' && this.goal?.k !== 'janela') { this.goal = null; this.set('parado', 1) }
+    if (this.hover && this.state === 'andar' && this.goal?.k !== 'janela' && this.goal?.k !== 'casa') { this.goal = null; this.set('parado', 1) }
     if (this.hover && this.state === 'parado') this.T = Math.min(this.T, this.dur - 0.5)
     const over = this.T > this.dur
     switch (this.state) {
@@ -310,7 +459,7 @@ export class PetBrain {
         this.y += this.vy * dt
         if (this.x < a.left + m || this.x > a.right - m) { this.x = clamp(this.x, a.left + m, a.right - m); this.vx *= -0.45; this.dir = this.dir > 0 ? -1 : 1 }
         if (this.vy > 0) {
-          const p = this.goal?.k === 'janela' || this.vy >= 1900 ? undefined : platforms.find((q) => before <= q.y + 3 && this.y >= q.y && this.x > seen(q)[0] + 6 && this.x < seen(q)[1] - 6)
+          const p = this.landing(before)
           if (p) { this.off = this.x - p.x; this.land(p.y, p.id) } else if (this.y >= a.bottom) this.land(a.bottom, null)
         }
         break
@@ -377,9 +526,11 @@ export class PetBrain {
         break
       }
       case 'salto': if (over) {
-        const g = this.goal, p = g?.k === 'subir' ? platforms.find((x) => x.id === g.id) : undefined
+        const g = this.goal, p = g?.k === 'subir' ? platforms.find((x) => x.id === g.id) : undefined, h = this.world.home
+        // o que ia fazer em casa fica para quando lá chegar
+        if (g?.k === 'casa' && h) { this.leapTo(clamp(this.x, h.left + S * 0.6, h.right - S * 0.6), h.floor, HOME); break }
         this.goal = null
-        if (p && g?.k === 'subir') this.leap(p, clamp(g.off, 10, Math.max(10, p.w - 10)))
+        if (p && g?.k === 'subir') this.leapTo(p.x + clamp(g.off, 10, Math.max(10, p.w - 10)), p.y, null)
         else this.choose()
       }
         break
@@ -403,6 +554,15 @@ export class PetBrain {
   /** acompanha a janela em cima da qual está, ou cai se ela saiu */
   private stand(): void {
     if (!this.on) { this.y = this.world.area.bottom; return }
+    if (this.on === HOME) {
+      const h = this.world.home, s = h && this.perch ? h.spots[this.perch] : null, m = this.o.size * 0.4
+      if (!h) return this.drop()
+      if (s) { this.x = s.x; this.y = s.y; this.off = s.x - h.left; return }
+      if (this.state === 'andar') this.off = this.x - h.left
+      this.x = clamp(h.left + this.off, h.left + m, Math.max(h.left + m, h.right - m))
+      this.y = h.floor
+      return
+    }
     const p = this.world.platforms.find((x) => x.id === this.on)
     // acabada de pousar pelo Grifo, a janela só entra na lista na leitura seguinte
     const r = p ?? (this.state === 'feliz' && this.T < 1.2 ? this.hands.rect(this.on) : null)
@@ -423,11 +583,15 @@ export class PetBrain {
     this.rot += (lean - this.rot) * (1 - Math.exp(-dt * 9))
     if (this.state === 'dormir' && this.rnd() < dt * 0.3) this.parts.push({ k: 'z', x: this.x + this.dir * 60 * k, y: this.y - 190 * k, vx: this.dir * 8, vy: -20, t: 0, d: 2.4, s: 15 })
     if (this.state === 'canta' && this.rnd() < dt * 4) this.parts.push({ k: 'n', x: this.x + this.dir * 60 * k, y: this.y - 200 * k, vx: this.dir * this.R(10, 30), vy: this.R(-40, -22), t: 0, d: 1.6, s: this.R(17, 25) })
+    const S = this.o.size
+    if (this.chore === 'banho' && this.rnd() < dt * 6) this.parts.push({ k: 'b', x: this.x + this.R(-0.6, 0.6) * S, y: this.y - this.R(0.45, 0.8) * S, vx: this.R(-10, 10), vy: this.R(-40, -18), t: 0, d: 1.7, s: this.R(2, 4.9) })
+    if (this.chore === 'comer' && this.T % 1.6 > 0.5 && this.rnd() < dt * 5) this.parts.push({ k: 'm', x: this.x + this.dir * S * 0.4, y: this.y - S * 0.3, vx: this.R(-30, 30), vy: this.R(-60, -20), t: 0, d: 0.7, s: 4 })
+    if (this.chore === 'brincar' && this.rnd() < dt * 1.2) this.heart()
     const near = this.world.game && !this.world.touch && Math.hypot(this.mouse.x - this.x, this.mouse.y - this.y + this.o.size / 2) < this.o.size
     this.alpha += ((near ? 0.18 : 1) - this.alpha) * Math.min(1, dt * 10)
     this.blink -= dt
     if (this.blink < 0) this.blink = this.R(2.5, 6)
-    for (const p of this.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.k === 'c') p.vy += 520 * dt }
+    for (const p of this.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.k === 'c' || p.k === 'm') p.vy += (p.k === 'c' ? 520 : 260) * dt }
     this.parts = this.parts.filter((p) => p.t < p.d)
   }
 
@@ -438,7 +602,7 @@ export class PetBrain {
     const d = Math.hypot(x - this.mouse.x, y - this.mouse.y)
     this.mouse = { x, y }
     this.hover = over
-    if (!over || d > 400 || !['parado', 'andar', 'feliz', 'dormir', 'canta'].includes(this.state)) return
+    if (!over || d > 400 || this.goal?.k === 'casa' || !['parado', 'andar', 'feliz', 'dormir', 'canta'].includes(this.state)) return
     this.stroke += d
     if (this.stroke > 110) { this.stroke = 0; if (this.state !== 'feliz') { this.goal = null; this.set('feliz', 1.7) } this.heart() }
   }
@@ -451,7 +615,8 @@ export class PetBrain {
   grab(): void {
     if (this.state === 'aspira') return
     this.goal = null
-    this.on = null
+    this.on = this.perch = this.only = this.hopTo = null
+    this.leaving = false
     this.vx = this.vy = 0
     this.hang = this.mouse.y
     this.set('agarrado')
@@ -461,6 +626,9 @@ export class PetBrain {
     this.vx = clamp(this.vx, -1500, 1500)
     this.vy = clamp(this.vy, -1500, 1200)
     this.y = Math.min(this.y, this.world.area.bottom - 1)
+    const h = this.world.home
+    // largado com os pés um pouco abaixo do chão da casa: é lá que fica
+    if (h && this.x > h.left + 10 && this.x < h.right - 10 && this.y > h.floor && this.y < h.floor + this.o.size * 0.6) this.y = h.floor - 1
     this.set('cair')
   }
   /** um clique sem arrastar */
@@ -516,7 +684,8 @@ export class PetBrain {
       case 'agarrado': return [4, f(T * 7) % 4]
       case 'dormir': return [1, f(T * 0.8) % 2]
       case 'feliz': case 'festa': return [0, 2]
-      case 'comer': return [0, T < 0.7 ? 0 : T < 2.2 ? 3 : 2]
+      case 'comer': if (this.chore) return [0, T % 1.6 < 0.5 ? 0 : 3]
+        return [0, T < 0.7 ? 0 : T < 2.2 ? 3 : 2]
       case 'banho': return [1, (f(T * 2.5) % 2) + 2]
       default: return [0, this.blink < 0.18 ? 1 : 0]
     }
@@ -536,9 +705,13 @@ export class PetBrain {
       pet: id, row, col, x: this.x, y: hanging ? this.hang : this.y - up * k, dir: this.dir, scale: k, fit: PETS[id].fit,
       sx: hanging ? 1 : (1 + this.squash * 0.6) * full, sy: hanging ? 1 : (1 - this.squash + breath) * full, rot: this.rot, alpha: this.alpha,
       hang: hanging ? PETS[id].grip : null,
-      shadow: this.on || hanging || s === 'trepar' ? null : Math.max(0, this.world.area.bottom - this.y),
-      snack: s === 'comer' && T < 0.95 ? Math.min(1, T / 0.85) : null,
-      parts: this.parts
+      shadow: this.on === HOME && !this.perch ? 0 : this.on || hanging || s === 'trepar' ? null : Math.max(0, this.world.area.bottom - this.y),
+      snack: s === 'comer' && !this.chore && T < 0.95 ? Math.min(1, T / 0.85) : null,
+      parts: this.parts,
+      chore: this.chore,
+      home: this.on === HOME || this.only === HOME,
+      // ao entrar e ao sair, só quando os pés já estão abaixo da borda
+      tub: this.perch === 'banho' || (this.hopTo === 'banho' && this.vy > 0) || (this.leaving && this.vy < -250)
     }
   }
 }

@@ -35,7 +35,7 @@ const BODY: Record<MenuKey, (p: EditorProps) => JSX.Element> = {
   disposicao: (p) => <LayoutMenu {...p} sections={<SectionsGroup {...p} />} />,
   cartao: (p) => <CardGroups {...p} />,
   lista: (p) => <PlateBlock {...p} />,
-  pet: ({ data, custom, onCustom }) => <PetPicker pets={data.pets} pieces={data.pieces} custom={custom} onCustom={onCustom} />
+  pet: ({ data, custom, onCustom, blocks }) => <PetPicker pets={data.pets} pieces={data.pieces} custom={custom} onCustom={onCustom} blocks={blocks} />
 }
 /** mexem no cabeçalho: ao entrar, o perfil volta ao cimo para se ver o que muda */
 const ON_HEAD = new Set<MenuKey>(['temas', 'foto', 'nome', 'etiquetas', 'banner', 'cores', 'efeitos'])
@@ -100,13 +100,13 @@ export function ProfileEditor({ place: at, onPlace, onPoint, undo, redo, ...p }:
     const moved = inside.current
     inside.current = null
     if (!moved) return
-    if (M) back.current?.focus()
+    if (M) back.current?.focus({ preventScroll: true })
     else body.current?.querySelector<HTMLElement>(`[data-menu="${moved.from}"]`)?.focus()
   }, [M?.key]) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     body.current?.scrollTo?.({ top: 0 })
-    // quem carregou no botão que abriu este ecrã já não o tem
-    if (inner && (!document.activeElement || document.activeElement === document.body)) back.current?.focus()
+    // quem carregou no botão que abriu este ecrã já não o tem; sem andar com a página, que pode ir a caminho de um bloco
+    if (inner && (!document.activeElement || document.activeElement === document.body)) back.current?.focus({ preventScroll: true })
   }, [inner?.name]) // eslint-disable-line react-hooks/exhaustive-deps
   // carregar num bloco do perfil abre o painel dele; sair do menu larga-o
   useEffect(() => { if (blocks.selected !== null && M?.key !== 'disposicao') onPlace(place('disposicao')) }, [blocks.selected]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -26,4 +26,17 @@ Aprovado pelo João a 1 de janeiro de 2027.
 - **Roupas**: uma conquista por roupa, escolha do João. Samurai (Kitsu) com 7 dias seguidos a jogar, Cavaleiro negro (Sombra) com 25 conquistas entre a meia-noite e as 5h, Feiticeiro (Ouro) com 25 jogos a 100%, Pirata (Gelatina) com conquistas em 4 lojas, Viking (Geada) com 1 conquista que menos de 1% têm, Astronauta (Fénix) com 100 horas num jogo, Detetive (Grifo) com os 3 desafios da mesma semana, coroa com 1 jogo a 100%; óculos livres. No perfil, o pet tem a sua roupa, escolhida no editor.
 - A lista do que se abre é `src/shared/pet/unlocks.ts`; o registo de cada pessoa é `src/main/pet/unlocks.ts`. Outras coisas entram com outro tipo de chave na mesma lista.
 
+## Casa no perfil
+
+Aprovada pelo João a 1 de janeiro de 2027, com a página de experiência. A casa é em pixel art; os pets mantêm o desenho deles.
+
+- É um bloco do perfil por blocos (`casa`), só um por perfil, de 2 por 2 a 6 por 4; entra com 3 por 3. Põe-se no menu Pet ou em "Juntar um bloco". Se o perfil ainda não for por blocos, passa a ser; sem pet na página, entra o Kitsu. Um só Anular desfaz tudo.
+- Tem quatro sítios: cama, taça, banheira e bola. Uma casa larga reparte-os por duas ou quatro divisões, cada uma com um de seis cenários (`rooms` no bloco). As contas de onde fica cada coisa são de `houseLayout`, em `src/shared/pet/house.ts`.
+- O pet continua a passear pela página e vai a casa quando ela está à vista. Carregar num móvel chama-o. Largado em cima da cama dorme, e na banheira toma banho. Comer e dormir são só animações: não há fome, sono nem castigo.
+- Os amigos veem a mesma casa e também o podem chamar; não se guarda nada do que lá fazem.
+- Cada píxel do desenho ocupa um número inteiro de píxeis do ecrã, por isso há móveis em dois tamanhos (`fino` e `largo`). Nunca esticar os desenhos para encaixar.
+- Com o movimento reduzido, o pet aparece no sítio pedido, sem andar.
+- A casa (`House.tsx`) e o pet (`ProfilePet.tsx`) falam por dois eventos da página: `pet-casa` chama-o e `pet-faz` diz o que ele está a fazer.
+- Um amigo com uma versão antiga não vê o bloco. O servidor tem de conhecer a casa antes da app.
+
 Código: `src/shared/pet/brain.ts` (comportamento), `src/main/pet/rules.ts` (em que janelas se pode mexer), `src/main/pet/win32.ts` (Windows), `src/main/pet/pet.ts` (as duas janelas) e `src/renderer/src/pet/`. As roupas estão em `src/shared/pet/outfits.ts` (catálogo) e `src/renderer/src/pet/heads.ts` (posição da cabeça em cada quadro).

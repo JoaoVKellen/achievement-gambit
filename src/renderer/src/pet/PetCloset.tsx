@@ -26,7 +26,7 @@ function Preview({ pet, wear }: { pet: PetId; wear: PetWear }): JSX.Element {
       shown = `${row},${col}`
       c.width = W * r; c.height = H * r
       g.setTransform(r, 0, 0, r, 0, 0)
-      drawPet(g, sheet, { pet, row, col, x: W / 2, y: H - 12, dir: 1, scale: 0.68, fit: PETS[pet].fit, sx: 1, sy: 1, rot: 0, alpha: 1, hang: null, shadow: 0, snack: null, parts: [] }, 0, 0)
+      drawPet(g, sheet, { pet, row, col, x: W / 2, y: H - 12, dir: 1, scale: 0.68, fit: PETS[pet].fit, sx: 1, sy: 1, rot: 0, alpha: 1, hang: null, shadow: 0, snack: null, chore: null, home: false, tub: false, parts: [] }, 0, 0)
     }
     loadSheet(pet, { outfit, hat }).then((sheet) => {
       if (gone) return

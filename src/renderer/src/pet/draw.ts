@@ -9,6 +9,16 @@ function particle(g: CanvasRenderingContext2D, p: Particle): void {
   g.translate(p.x, p.y)
   if (p.k === 'po') { g.fillStyle = '#ffe6c4'; g.beginPath(); g.arc(0, 0, p.s * (1 + p.t), 0, TAU); g.fill() } else if (p.k === 'c') {
     g.fillStyle = p.c ?? '#fff'; g.rotate(p.t * 7 + p.s); g.fillRect(-4, -2.5, 8, 5)
+  } else if (p.k === 'b') {
+    // bola de sabão em pixel art, como a banheira
+    const r = Math.round(p.s)
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const d = Math.hypot(i, j)
+      if (d <= r + 0.3) { g.fillStyle = d > r - 0.7 ? '#DFF6FF' : 'rgba(191,234,255,.24)'; g.fillRect(i * 2, j * 2, 2, 2) }
+    }
+    if (r > 2) { g.fillStyle = '#FFF'; g.fillRect((2 - r) * 2, (2 - r) * 2, 2, 2) }
+  } else if (p.k === 'm') {
+    g.fillStyle = '#C98244'; g.fillRect(-2, -2, p.s, p.s)
   } else if (p.k === 'h') {
     const k = (p.s / 20) * Math.min(1, p.t * 6)
     g.translate(Math.sin(p.t * 4) * 4, 0); g.scale(k, k)

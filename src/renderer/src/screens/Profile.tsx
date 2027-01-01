@@ -252,7 +252,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
           {/* na montagem dos blocos o pet sai, para não tapar o que se arrasta */}
           {!(blockEdit && c.layout === 'blocos') && petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} wear={c.petWear} />}
           {c.layout === 'blocos' ? (
-            <BlockGrid blocks={c.blocks ?? []} facts={blockFacts} edit={blockEdit ?? undefined} onOpenGame={onOpenGame}
+            <BlockGrid blocks={c.blocks ?? []} facts={blockFacts} edit={blockEdit ?? undefined} onOpenGame={onOpenGame} pet={petIn(c, 'pagina')}
               card={<PlayerCardBlock {...playerCard(page.data)} />} cardKey={JSON.stringify(playerCard(page.data))} />
           ) : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
             {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (

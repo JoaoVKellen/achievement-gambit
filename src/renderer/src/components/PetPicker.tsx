@@ -7,7 +7,9 @@ import { api } from '../data'
 import { rad } from '../glass'
 import { PET_ICON } from '../pet/art'
 import { useTheme } from '../theme'
-import { Block } from './editor/Block'
+import { MAX_BLOCKS, only } from '../../../shared/profileBlocks'
+import type { BlockEditing } from '../blocos/editing'
+import { Block, Part } from './editor/Block'
 import { Choices, selected } from './ProfileEditor'
 
 /** O desenho de um pet; fechado, só a silhueta. */
@@ -17,11 +19,12 @@ export function PetPicture({ pet, open, size }: { pet: PetUnlock['pet']; open: b
 }
 
 /** Editor do perfil › Pet: o pet que os amigos veem no perfil e no cartão. */
-export function PetPicker({ pets, pieces, custom, onCustom }: { pets: PetUnlock[]; pieces: PieceUnlock[]; custom: ProfileCustom; onCustom: (c: ProfileCustom) => void }): JSX.Element {
+export function PetPicker({ pets, pieces, custom, onCustom, blocks }: { pets: PetUnlock[]; pieces: PieceUnlock[]; custom: ProfileCustom; onCustom: (c: ProfileCustom) => void; blocks: BlockEditing }): JSX.Element {
   const t = useTheme()
   // os que se abriram com código noutro aparelho
   useEffect(() => { void api().refreshItems().catch(() => undefined) }, [])
   const closed = pets.filter((p) => !p.open)
+  const grid = custom.layout === 'blocos', house = grid && only(blocks.blocks, 'casa'), full = !house && blocks.blocks.length >= MAX_BLOCKS
   const tile = (id: ProfileCustom['pet'], name: string, open: boolean, help?: string): JSX.Element => (
     <button key={id ?? 'nenhum'} type="button" role="radio" aria-checked={custom.pet === id} disabled={!open} title={help} aria-label={open ? name : `${name}: ${help}`} onClick={() => onCustom({ ...custom, pet: id, petWear: {} })}
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, minHeight: 84, padding: 6, borderRadius: rad(12), ...selected(t, custom.pet === id), color: t.text, font: 'inherit', fontSize: 12, cursor: open ? 'pointer' : 'not-allowed' }}>
@@ -30,6 +33,7 @@ export function PetPicker({ pets, pieces, custom, onCustom }: { pets: PetUnlock[
     </button>
   )
   return (
+    <>
     <Block id="pet" hint="Vive no teu perfil e os amigos podem agarrá-lo. Não tem de ser o do teu ecrã.">
       <div role="radiogroup" aria-label="Pet do perfil" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
         {tile(null, 'Nenhum', true)}
@@ -49,5 +53,13 @@ export function PetPicker({ pets, pieces, custom, onCustom }: { pets: PetUnlock[
         </ul>
       )}
     </Block>
+    <Part title="Casa do pet" hint={`Um bloco do perfil em pixel art, onde ele dorme, come, toma banho e brinca.${grid ? '' : ' O perfil passa a montar-se por blocos. Podes anular.'}`}>
+      <button type="button" disabled={full} onClick={() => blocks.add('casa')}
+        style={{ alignSelf: 'flex-start', minHeight: 36, padding: '0 14px', borderRadius: rad(12), border: 0, background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: full ? 'default' : 'pointer', opacity: full ? 0.4 : 1 }}>
+        {house ? 'Mudar a casa' : 'Pôr uma casa no perfil'}
+      </button>
+      {full && <span style={{ fontSize: 12, color: t.sub }}>Chegaste aos {MAX_BLOCKS} blocos. Tira um para a pores.</span>}
+    </Part>
+    </>
   )
 }

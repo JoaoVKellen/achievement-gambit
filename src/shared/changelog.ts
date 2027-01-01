@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.42.0',
+    items: [
+      'Casa do pet: um bloco novo para o teu perfil, em pixel art, onde ele dorme, come, toma banho e brinca. Põe-se em Editar perfil › Pet; se o perfil ainda não for por blocos, passa a ser, e podes anular.',
+      'Carrega na cama, na taça, na banheira ou na bola para o chamares. Se o arrastares e o largares na cama, adormece; na banheira, toma banho. No resto do tempo continua a passear pela página.',
+      'Há seis cenários: Cabana, Floresta, Gruta de cristal, Recife, Vulcão e Observatório. Uma casa mais larga tem duas ou quatro divisões, cada uma com o seu.',
+      'Os teus amigos veem a casa no teu perfil e também podem chamar o pet. Precisam desta versão.',
+      'Ao juntar um bloco ao perfil, a página vai agora até ele, e mudar de separador no painel já não a tira do sítio.'
+    ]
+  },
+  {
     version: '0.41.2',
     items: [
       'Pet no ecrã: já o podes agarrar também com o PC ocupado. Antes, o clique chegava tarde e o pet ficava onde estava. Com o overlay aberto, continua a deixar-se agarrar depois de carregares num widget.',
