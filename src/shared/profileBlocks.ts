@@ -5,6 +5,7 @@
  */
 import type { AchievementView, GameCard, GenreKey, LifeMark, Platform, RecentActivity, ShowcaseEntry } from './api'
 import { OUTLINES } from './cosmetics'
+import { cleanRooms, type HouseRooms } from './pet/house'
 import {
   ACCENT_SWATCHES, CARD_MATERIALS, NAME_FONTS, sectionLayout,
   type CardMaterial, type NameFont, type ProfileSong, type SectionKey, type TopFive
@@ -29,7 +30,7 @@ const MAX_Y = MAX_BLOCKS * MAX_BLOCK_ROWS
 
 export type BlockKind =
   | 'horas' | 'conquistas' | 'jogos' | 'media' | 'jogo' | 'rara' | 'vitrine' | 'lojas' | 'completos'
-  | 'atividade' | 'dias' | 'adn' | 'linha' | 'som' | 'cinco' | 'cartao'
+  | 'atividade' | 'dias' | 'adn' | 'linha' | 'som' | 'cinco' | 'cartao' | 'casa'
 export interface BlockForm { key: string; name: string; /** tamanho mínimo, em colunas e linhas */ min: [number, number]; /** a arte do jogo enche o bloco */ art?: 'larga' | 'alta' }
 export interface BlockInfo {
   name: string
@@ -41,6 +42,10 @@ export interface BlockInfo {
   period?: true
   /** mostra um jogo à escolha */
   game?: true
+  /** altura máxima em linhas, se for menos do que MAX_BLOCK_ROWS */
+  max?: number
+  /** só pode haver um no perfil */
+  one?: true
 }
 const NUMBER: BlockForm = { key: 'numero', name: 'Número', min: [2, 1] }
 const PHRASE: BlockForm = { key: 'frase', name: 'Frase', min: [2, 1] }
@@ -68,7 +73,8 @@ export const BLOCKS: Record<BlockKind, BlockInfo> = {
   linha: { name: 'Linha da vida', forms: [{ key: 'linha', name: 'Linha', min: [3, 2] }, { key: 'lista', name: 'Lista', min: [2, 2] }], size: [6, 2] },
   som: { name: 'Banda sonora', forms: [{ key: 'disco', name: 'Disco', min: [2, 2] }, { key: 'faixa', name: 'Faixa', min: [2, 1] }], size: [3, 2] },
   cinco: { name: 'Os meus cinco', forms: [{ key: 'lista', name: 'Lista', min: [2, 2] }, { key: 'podio', name: 'Pódio', min: [2, 2] }], size: [3, 3] },
-  cartao: { name: 'Cartão de jogador', forms: [{ key: 'cartao', name: 'Cartão', min: [2, 3] }], size: [2, 4] }
+  cartao: { name: 'Cartão de jogador', forms: [{ key: 'cartao', name: 'Cartão', min: [2, 3] }], size: [2, 4] },
+  casa: { name: 'Casa do pet', forms: [{ key: 'casa', name: 'Casa', min: [2, 2] }], size: [3, 3], max: 4, one: true }
 }
 export const BLOCK_KINDS = Object.keys(BLOCKS) as BlockKind[]
 const isKind = (v: unknown): v is BlockKind => typeof v === 'string' && Object.hasOwn(BLOCKS, v)
@@ -120,6 +126,8 @@ export interface ProfileBlock {
   frame: string
   /** mostra o nome do bloco */
   title: boolean
+  /** só na casa do pet: o cenário de cada sítio, se não forem os de origem */
+  rooms?: HouseRooms
 }
 export type BlockStyle = Pick<ProfileBlock, 'material' | 'color' | 'font' | 'frame'>
 
@@ -185,7 +193,7 @@ export const compact = (l: readonly ProfileBlock[]): ProfileBlock[] => sameOrder
 export function fit(b: ProfileBlock): ProfileBlock {
   const [minW, minH] = formOf(b).min
   const w = Math.min(BLOCK_COLS, Math.max(minW, b.w))
-  return { ...b, w, h: Math.min(MAX_BLOCK_ROWS, Math.max(minH, b.h)), x: Math.max(0, Math.min(BLOCK_COLS - w, b.x)), y: Math.max(0, b.y) }
+  return { ...b, w, h: Math.min(BLOCKS[b.kind].max ?? MAX_BLOCK_ROWS, Math.max(minH, b.h)), x: Math.max(0, Math.min(BLOCK_COLS - w, b.x)), y: Math.max(0, b.y) }
 }
 
 /**
@@ -220,14 +228,22 @@ export function nudge(l: ProfileBlock[], id: number, dx: number, dy: number): Pr
   return l
 }
 
+/** Quantas divisões tem uma casa deste tamanho; quem a desenha põe menos se não houver largura para elas. */
+export const houseRooms = (b: Pick<ProfileBlock, 'w' | 'h'>): number =>
+  Math.min(4, Math.max(1, Math.round((b.w * 164 - BLOCK_GAP) / ((b.h * (BLOCK_ROW + BLOCK_GAP) - BLOCK_GAP) * 1.3))))
+
 export const bottomOf = (l: readonly Spot[]): number => l.reduce((n, b) => Math.max(n, b.y + b.h), 0)
 const nextId = (l: readonly ProfileBlock[]): number => l.reduce((n, b) => Math.max(n, b.id), 0) + 1
 
 const PLAIN: Omit<ProfileBlock, 'id' | 'kind' | 'form' | 'x' | 'y' | 'w' | 'h'> = {
   source: 'tudo', period: 'sempre', game: 0, material: 'atual', color: '', font: 'atual', frame: 'nenhuma', title: true
 }
+/** O bloco que já lá está e de que só pode haver um. */
+export const only = (l: readonly ProfileBlock[], kind: BlockKind): ProfileBlock | undefined => (BLOCKS[kind].one ? l.find((b) => b.kind === kind) : undefined)
 /** Junta um bloco ao fundo, com o tamanho de entrada. */
 export function addBlock(l: readonly ProfileBlock[], kind: BlockKind): { blocks: ProfileBlock[]; id: number } {
+  const there = only(l, kind)
+  if (there) return { id: there.id, blocks: [...l] }
   const id = nextId(l)
   const [w, h] = BLOCKS[kind].size
   return { id, blocks: compact([...l, { ...PLAIN, id, kind, form: BLOCKS[kind].forms[0].key, x: 0, y: bottomOf(l), w, h }]) }
@@ -235,7 +251,7 @@ export function addBlock(l: readonly ProfileBlock[], kind: BlockKind): { blocks:
 /** Uma cópia igual, logo a seguir ao bloco. */
 export function copyBlock(l: readonly ProfileBlock[], id: number): { blocks: ProfileBlock[]; id: number } {
   const b = l.find((x) => x.id === id)
-  if (!b) return { blocks: [...l], id }
+  if (!b || BLOCKS[b.kind].one) return { blocks: [...l], id }
   const copy = nextId(l)
   return { id: copy, blocks: place([...l, { ...b, id: copy, y: b.y + b.h }], copy, {}) }
 }
@@ -261,7 +277,7 @@ export function cleanBlocks(v: unknown): ProfileBlock[] | null {
   for (const raw of v) {
     if (out.length === MAX_BLOCKS) break
     const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-    if (!isKind(o.kind)) continue
+    if (!isKind(o.kind) || only(out, o.kind)) continue
     const info = BLOCKS[o.kind]
     const id = Number.isSafeInteger(o.id) && (o.id as number) > 0 && !out.some((b) => b.id === o.id) ? (o.id as number) : nextId(out)
     const color = typeof o.color === 'string' && (ACCENT_SWATCHES.some((s) => s.key === o.color) || HEX.test(o.color)) ? o.color : ''
@@ -275,7 +291,8 @@ export function cleanBlocks(v: unknown): ProfileBlock[] | null {
       color: color.startsWith('#') ? color.toUpperCase() : color,
       font: known(NAME_FONTS, o.font, PLAIN.font),
       frame: known(BLOCK_FRAMES, o.frame, PLAIN.frame),
-      title: o.title !== false
+      title: o.title !== false,
+      ...(o.kind === 'casa' && o.rooms ? { rooms: cleanRooms(o.rooms) } : {})
     }))
   }
   return compact(out)

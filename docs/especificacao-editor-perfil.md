@@ -27,7 +27,7 @@ Pedido do João (1 de janeiro de 2027): «na edição de perfil, creio que os me
 | A tua página | Disposição | Montagem (Como agora ou Por blocos), Secções do perfil ou os blocos |
 | O que os amigos veem | Cartão | Versão, Frase, Efeito, Moldura, Brilho, Como aparece |
 | O que os amigos veem | Lista de amigos | Na lista de amigos |
-| O que os amigos veem | Pet | Pet do perfil |
+| O que os amigos veem | Pet | Pet do perfil, Casa do pet (abre o bloco dela) |
 
 «Painéis» eram os «Cartões» da página: confundiam-se com o Cartão que os amigos veem.
 
