@@ -426,6 +426,10 @@ describe('Discord: jogo aberto no perfil', () => {
       expect(await paged.friendPlate('444444444444')).toBeNull()
       expect(await paged.friendPlate('999999999999')).toBeNull()
       expect(asked).toEqual([`222222222222:placa:${v}`, `333333333333:faixa:${v}`])
+      // as do cartão Novo pedem-se uma a uma, só as de amigos
+      expect(await paged.friendCardImage('222222222222', 'carta2', v)).toMatch(/^data:image\/gif;base64,/)
+      expect(await paged.friendCardImage('999999999999', 'carta2', v)).toBeNull()
+      expect(asked.splice(2)).toEqual([`222222222222:carta2:${v}`])
       // a página do perfil não usa essa imagem: nem a pede nem fica à espera dela
       expect((await paged.friendPage('222222222222'))?.images).toBeUndefined()
       expect(asked).toHaveLength(2)
@@ -722,6 +726,17 @@ describe('cenas do cartão com código', () => {
     themes = []
     expect(await d.ownThemes()).toEqual([])
     expect(await d.ownTheme('urso')).toBeNull()
+  })
+
+  it('as poses do cavaleiro vêm com a cena dele, e no cartão de um amigo só se ele a abriu', async () => {
+    expect(await d.cardFigure('cav-salto', null)).toBeNull()
+    mine = ['tempestade']
+    expect(await d.cardFigure('cav-salto', null)).toEqual(VIDEO)
+    expect(asked).toContain('tempestade-cav-salto')
+    expect(await d.cardFigure('cav-salto', FRIEND)).toBeNull()
+    theirs = ['tempestade']
+    expect(await d.cardFigure('cav-salto', FRIEND)).toEqual(VIDEO)
+    expect(await d.cardFigure('cav-salto', '999999999999')).toBeNull()
   })
 
   it('uma chave que a app não conhece não vai ao servidor', async () => {

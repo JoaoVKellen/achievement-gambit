@@ -1,7 +1,9 @@
+import type { MediaKind } from '../src/shared/api'
 import { describe, it, expect } from 'vitest'
 import { cleanFriendPage, imageUrl } from '../src/shared/friendPage'
 import { CODE_LISTS, themeCode, token } from '../src/shared/appStyle'
 import { DEFAULT_APPEARANCE } from '../src/renderer/src/theme'
+import { cleanCardFree } from '../src/shared/cardFree'
 import { OPT_IN_SECTIONS } from '../src/shared/profileCustom'
 import { openDatabase } from '../src/main/db/database'
 import * as repo from '../src/main/db/repo'
@@ -105,24 +107,24 @@ describe('buildFriendPage', () => {
     const db = openDatabase(':memory:')
     repo.setSyncState(db, 'profile_banner', 'file')
     repo.setSyncState(db, 'profile_custom', JSON.stringify({ background: 'imagem' }))
-    const v = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null, placa: 'c'.repeat(32), faixa: 'd'.repeat(32) }
-    const p = buildFriendPage(db, Date.now(), () => null, [], (k) => v[k])
+    const v: Partial<Record<MediaKind, string | null>> = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null, placa: 'c'.repeat(32), faixa: 'd'.repeat(32) }
+    const p = buildFriendPage(db, Date.now(), () => null, [], (k) => v[k] ?? null)
     expect(p.images).toEqual({ banner: v.banner, fundo: v.fundo })
     expect(cleanFriendPage(JSON.parse(JSON.stringify(p)))).toEqual(p)
     // um banner predefinido não leva a imagem que ficou guardada
     repo.setSyncState(db, 'profile_banner', 'aurora')
-    expect(buildFriendPage(db, Date.now(), () => null, [], (k) => v[k]).images).toEqual({ fundo: v.fundo })
+    expect(buildFriendPage(db, Date.now(), () => null, [], (k) => v[k] ?? null).images).toEqual({ fundo: v.fundo })
   })
 
   it('o banner da lista de amigos leva só a imagem que usa', () => {
     const db = openDatabase(':memory:')
-    const v = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null, placa: 'c'.repeat(32), faixa: 'd'.repeat(32) }
+    const v: Partial<Record<MediaKind, string | null>> = { banner: 'a'.repeat(32), fundo: 'b'.repeat(32), avatar: null, placa: 'c'.repeat(32), faixa: 'd'.repeat(32) }
     const share = (custom: object, banner: string): { look: unknown; images: unknown } => {
       repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
       repo.setSyncState(db, 'profile_banner', banner)
       return {
-        look: buildProfilePayload(db, Date.now(), (k) => v[k]).look,
-        images: buildFriendPage(db, Date.now(), () => 'data:image/jpeg;base64,BBBB', [], (k) => v[k]).images
+        look: buildProfilePayload(db, Date.now(), (k) => v[k] ?? null).look,
+        images: buildFriendPage(db, Date.now(), () => 'data:image/jpeg;base64,BBBB', [], (k) => v[k] ?? null).images
       }
     }
     const look = { scene: 'nenhum', shape: 'circulo', tint: 'original' }
@@ -146,7 +148,8 @@ describe('buildFriendPage', () => {
       song: { title: 'A', artist: 'B', cover: null, uri: null }, topFive: { title: 'finais', items: ['Celeste'] }, shelf: [3, 1],
       scene: 'trono', sceneMoves: false, tint: 'roxo', shape: 'escudo', nameFx: 'cromado', outline: 'galaxia', outlineForce: 60, plate: 'cena',
       particles: 'x:segredo', particlesAt: 'cartao', particlesTint: 'tema', particlesAmount: 140, particlesSpeed: 50, tagFx: { 'bronze-folha': 'neon' },
-      cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca', cardFrame: 'dragao'
+      cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca', cardFrame: 'dragao', cardStyle: 'nova',
+      cardFree: cleanCardFree({ frame: 'gelo', flip: 'cima', front: { scene: 'vulcao', pieces: [{ t: 'nome', id: 'a', x: 40, y: 90, r: 12 }] }, back: {} })
     }
     repo.setSyncState(db, 'profile_custom', JSON.stringify(custom))
     repo.setSyncState(db, 'profile_banner', 'aurora')
@@ -156,6 +159,36 @@ describe('buildFriendPage', () => {
     const p = cleanFriendPage(JSON.parse(JSON.stringify(buildFriendPage(db, Date.now(), () => null, []))))!
     expect(p.custom).toEqual(custom)
     expect(p).toMatchObject({ name: 'Kellen', emblem: 'coroa', tags: ['bronze-folha'], titleEffect: 'halo', banner: { kind: 'preset', key: 'aurora' } })
+  })
+
+  it('o cartão Novo só segue quando é o escolhido, sem as peças escondidas, e com o que elas mostram', () => {
+    const db = openDatabase(':memory:')
+    const game = Number(db.prepare("INSERT INTO games (name) VALUES ('Hades')").run().lastInsertRowid)
+    const a = repo.upsertAchievement(db, { gameId: game, origin: 'platform', platform: 'steam', apiName: 'fim', name: 'Sem um arranhão', description: null, iconUrl: null, rarityPct: 1.8, xp: 100 })
+    repo.unlock(db, a, 1_700_000_000)
+    const cardFree = cleanCardFree({
+      frame: 'gelo', platinum: game, game,
+      front: { scene: 'imagem', img: 'carta1', pieces: [{ t: 'nome' }, { t: 'nums' }, { t: 'texto', text: 'só para mim', hide: true }] },
+      back: { pieces: [{ t: 'platina' }, { t: 'st', img: 'carta3' }, { t: 'st', img: 'carta4', hide: true }] }
+    })
+    const share = (custom: object): ReturnType<typeof buildFriendPage> => {
+      repo.setSyncState(db, 'profile_custom', JSON.stringify({ cardFree, ...custom }))
+      return buildFriendPage(db, Date.now(), () => null, [], (k) => (k.startsWith('carta') ? 'e'.repeat(32) : null))
+    }
+    const classic = share({ cardStyle: 'classica' })
+    expect(classic.custom.cardFree).toBeNull()
+    expect(classic.images).toBeUndefined()
+    expect(classic).not.toHaveProperty('card')
+
+    const nova = share({ cardStyle: 'nova', hidden: ['numeros'] })
+    expect(nova.custom.cardFree).toMatchObject({ frame: 'gelo', platinum: null, game: null })
+    expect(nova.custom.cardFree?.front.pieces.map((p) => p.t)).toEqual(['nome'])
+    expect(JSON.stringify(nova)).not.toContain('só para mim')
+    expect(nova.images).toEqual({ carta1: 'e'.repeat(32), carta3: 'e'.repeat(32) })
+    // a platina tem peça; o jogo não, e por isso não segue
+    expect(nova.card).toMatchObject({ platinum: { id: 0, name: 'Hades', achievement: 'Sem um arranhão', rarityPct: 1.8 }, game: null })
+    expect(cleanFriendPage(JSON.parse(JSON.stringify(nova)))).toEqual(nova)
+    expect(share({ cardStyle: 'nova', hidden: ['completos'] }).card?.platinum).toBeNull()
   })
 
   it('as secções escondidas não saem do PC e as imagens grandes saem primeiro', () => {

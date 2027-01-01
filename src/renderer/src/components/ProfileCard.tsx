@@ -5,6 +5,8 @@ import type { FriendPage } from '../../../shared/friendPage'
 import { NO_SCENE } from '../../../shared/cosmetics'
 import { DEFAULT_PROFILE_CUSTOM, accentPalette, artFrameOf, type ProfileCustom } from '../../../shared/profileCustom'
 import { CARD_SCENE_CSS, CardScene } from '../cartao/CardScene'
+import { FREE_CARD_CSS, FreeCard } from '../cartao/livre/FreeCard'
+import { CardImagesContext, type CardImages } from '../cartao/livre/imagens'
 import { fxSrc, useSecret } from '../cosmeticArt'
 import { fmtNum } from '../format'
 import { rad } from '../glass'
@@ -88,7 +90,7 @@ export interface CardPerson {
 }
 
 /** O cartão de alguém: ao parar o rato num amigo, e no editor com o meu. */
-export function ProfileCard({ who, page, profile, statsKnown, entering = false, onReact }: {
+export function ProfileCard({ who, page, profile, statsKnown, entering = false, onReact, images }: {
   who: CardPerson
   page: FriendPage | null
   profile: Pick<FriendProfile, 'level' | 'title' | 'titleEffect' | 'stats' | 'discordAvatarUrl'> | null
@@ -98,6 +100,8 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   entering?: boolean
   /** manda uma reação; sem isto, os botões não aparecem */
   onReact?: (kind: ReactionKind) => Promise<string | null>
+  /** imagens próprias ainda por guardar, no editor do cartão Novo */
+  images?: CardImages
 }): JSX.Element {
   const base = useTheme()
   const c = page?.custom ?? DEFAULT_PROFILE_CUSTOM
@@ -130,6 +134,8 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
   const showcase = page && !c.hidden.includes('vitrine') ? page.page.showcase : []
   const rarest = page && !c.hidden.includes('rara') ? page.page.rarest : null
   const hasBack = showcase.length > 0 || rarest !== null
+  // vinha virado da versão Nova, ou o verso ficou vazio: sem verso está sempre de frente
+  const turned = back && hasBack
 
   const side: CSSProperties = {
     borderRadius: rad(16), border: `1px solid ${t.edge}`, color: t.text, boxShadow: '0 18px 44px rgba(8,10,20,.42)',
@@ -151,14 +157,48 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
     void onReact?.(kind).then(setNote).finally(() => setSending(false))
   })
 
+  const reactions = onReact && REACTIONS.map((k) => (
+    <button key={k} type="button" className="fc-react" disabled={sending} aria-label={`${REACTION_NAME[k]} a ${name}`} title={REACTION_NAME[k]} onClick={react(k)}
+      style={{ border: `1px solid ${t.sep}`, background: t.fill }}>
+      <img src={fxSrc(k)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+    </button>
+  ))
+
+  if (page && c.cardStyle === 'nova' && c.cardFree) {
+    const free = c.cardFree
+    // por cima de arte de qualquer cor: as letras são sempre claras
+    const light: Theme = { ...themes.escuro, accentText: colors.acc, ring: colors.acc }
+    return (
+      <ThemeContext.Provider value={light}>
+        <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS + FREE_CARD_CSS}</style>
+        <CardImagesContext.Provider value={images ?? { versions: page.images ?? {} }}>
+          <div className={entering && c.cardEntrance !== 'simples' ? `fc fc-in-${c.cardEntrance}` : 'fc'} data-entrance={c.cardEntrance} style={{ width: CARD_WIDTH, ...colorVars(colors, '#FFFFFF') }}>
+            <FreeCard free={free} banner={art} side={back ? 'back' : 'front'}
+              data={{
+                name, title: profile?.title ?? null, titleEffect: page.titleEffect ?? profile?.titleEffect ?? '', level: profile ? level : null, status: who.status, dot,
+                avatarUrl: page.avatarUrl ?? profile?.discordAvatarUrl ?? who.avatarUrl, emblem: page.emblem, tags: page.tags, stats, facts: page.card ?? null, custom: c
+              }}
+              bar={
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 999, background: 'rgba(16,15,20,.88)', border: '1px solid rgba(255,255,255,.14)', color: '#FFFFFF' }}>
+                  {reactions}
+                  <button type="button" onClick={own(() => setBack((b) => !b))} style={{ ...small, marginLeft: 'auto', color: '#FFFFFF', border: '1px solid rgba(255,255,255,.22)', background: 'rgba(255,255,255,.1)' }}>{back ? 'Voltar à frente' : 'Virar'}</button>
+                  {note && <span role="status" style={{ flex: '1 0 100%', fontSize: 12, padding: '0 6px' }}>{note}</span>}
+                </div>
+              } />
+          </div>
+        </CardImagesContext.Provider>
+      </ThemeContext.Provider>
+    )
+  }
+
   return (
     <ThemeContext.Provider value={t}>
       <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS}</style>
       <div className="fc" data-lively={lively ? '1' : undefined} {...(lively ? followMouse : {})} style={{ width: CARD_WIDTH, ...colorVars(colors, t.text, t.dark) }}>
         <div className={entering && c.cardEntrance !== 'simples' ? `fc-in-${c.cardEntrance}` : undefined} data-entrance={c.cardEntrance}>
           <div className="fc-tilt">
-            <div className="fc-flip" data-back={back ? '1' : undefined}>
-              <div className="fc-side" aria-hidden={back} style={side}>
+            <div className="fc-flip" data-back={turned ? '1' : undefined}>
+              <div className="fc-side" aria-hidden={turned} style={side}>
                 {who.hasOurox && (
                   <div data-testid="friend-card-banner" style={{ position: 'relative', height: c.scene === NO_SCENE ? 104 : 138, overflow: 'hidden', background: preset ?? BANNER_GRADIENTS.ardosia }}>
                     {c.scene !== NO_SCENE
@@ -196,12 +236,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
                   )}
                   {(onReact || hasBack) && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {onReact && REACTIONS.map((k) => (
-                        <button key={k} type="button" className="fc-react" disabled={sending} aria-label={`${REACTION_NAME[k]} a ${name}`} title={REACTION_NAME[k]} onClick={react(k)}
-                          style={{ border: `1px solid ${t.sep}`, background: t.fill }}>
-                          <img src={fxSrc(k)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
-                        </button>
-                      ))}
+                      {reactions}
                       {hasBack && <button type="button" onClick={own(() => setBack(true))} style={{ ...small, marginLeft: 'auto' }}>Virar</button>}
                     </div>
                   )}

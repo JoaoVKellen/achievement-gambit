@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas uma vez ao abrir a app depois de atualizar. A mais recente primeiro. */
 export const CHANGELOG: { version: string; items: string[] }[] = [
   {
+    version: '0.38.0',
+    items: [
+      'O cartão do perfil, o que os amigos veem ao passar o rato por ti, tem agora duas versões: a Clássica, que fica como estava, e a Nova. Escolhes em Editar perfil, em Cartão, e cada uma guarda as suas escolhas.',
+      'Na Nova pões tudo onde quiseres: arrastas a foto, o nome, as etiquetas e os números, rodas, mudas o tamanho, a letra e a cor, e juntas texto, autocolantes e até 6 imagens ou GIFs teus. Podes partir do teu cartão de agora ou de um já feito.',
+      'O fundo, a personagem, as peças e a frente mexem-se separados quando o rato passa, e escolhes a força de cada camada.',
+      'O verso também é teu: a platina mais difícil, um jogo, uma frase, um segredo que o amigo raspa para ler e a tua assinatura, que se desenha sozinha.',
+      'No Big Picture escolhes a versão; o editor fica na janela normal. Um amigo que ainda não atualizou continua a ver o teu cartão Clássico.'
+    ]
+  },
+  {
     version: '0.37.2',
     items: [
       'Cópias dos saves: repor uma cópia já não pode apagar a única que tens quando falta espaço, e o Ourox avisa quando não consegue ver se o jogo está aberto. Mudar a pasta das cópias ou desligar o disco a meio também já não as perde.',

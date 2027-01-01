@@ -331,6 +331,7 @@ export function profileView(db: Db): ProfileView {
     backgroundUrl: null,
     plateUrl: null,
     hasStrip: false,
+    cardImages: {},
     stats: {
       games: games.length,
       hoursPlayed: Math.round((seconds / 3600) * 10) / 10,

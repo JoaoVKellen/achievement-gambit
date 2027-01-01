@@ -6,8 +6,12 @@ import {
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
 import {
-  DEFAULT_PROFILE_CUSTOM, ENTRANCES, PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, themePatch, type Entrance, type ProfileCustom
+  DEFAULT_PROFILE_CUSTOM, ENTRANCES, PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, themePatch, type Entrance, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
+import { CARD_STYLES, KNIGHT_SCENE, cardFacts, usesKnight, type CardChoices, type CardFree, type CardStyle } from '../../../shared/cardFree'
+import { CardStudio } from '../cartao/livre/CardStudio'
+import { freeRoom } from '../cartao/livre/FreeCard'
+import { fromClassic } from '../cartao/livre/modelos'
 import { cardArt, forgetSecrets, outlineSrc, sceneSrc, softSrc, useSecret } from '../cosmeticArt'
 import { api } from '../data'
 import { frameRoom } from '../luz/molduras'
@@ -211,7 +215,7 @@ function SecretOutline({ item, on, onClick }: { item: SecretListItem; on: boolea
 
 /* ───────────── Cartão e abertura ───────────── */
 
-export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorProps): JSX.Element {
+export function CardTab({ data, custom, onCustom, emblem, tags, page, saveCard }: EditorProps): JSX.Element {
   const t = useTheme()
   const set = (patch: Partial<ProfileCustom>): void => onCustom({ ...custom, ...patch })
   const art = useBannerArt(data.banner, custom)
@@ -219,16 +223,32 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
   const scenes = useCardScenes()
   const [turn, setTurn] = useState(0)
   const card = useRef<HTMLDivElement>(null)
-  const room = custom.cardFrame === 'nenhuma' ? null : frameRoom(custom.cardFrame, CARD_WIDTH, 400)
+  const room = custom.cardStyle === 'nova' && custom.cardFree ? { ...freeRoom(custom.cardFree), bottom: 0 }
+    : custom.cardFrame === 'nenhuma' ? null : frameRoom(custom.cardFrame, CARD_WIDTH, 400)
   const [legacy, setLegacy] = useState<{ kind: Entrance; n: number }>({ kind: 'nenhuma', n: 0 })
   const [phrase, setPhrase] = useState(custom.cardPhrase)
   useEffect(() => setPhrase(custom.cardPhrase), [custom.cardPhrase])
   const savePhrase = (): void => { if (phrase.trim() !== custom.cardPhrase) set({ cardPhrase: phrase.trim() }) }
   const how = PARTICLES.find((x) => x.key === custom.particles)?.how
   const avatarUrl = data.customAvatarUrl ?? data.avatarUrl
+  const nova = custom.cardStyle === 'nova'
+  const [choices, setChoices] = useState<CardChoices | null>(null)
+  /** com o que o editor abre: o cartão que já há, ou os pontos de partida */
+  const [studio, setStudio] = useState<{ draft: CardFree; tab: 'pecas' | 'modelos' } | null>(null)
+  useEffect(() => {
+    let live = true
+    api().getCardChoices().then((x) => { if (live) setChoices(x) }).catch(() => undefined)
+    return () => { live = false }
+  }, [])
+  const pickStyle = (cardStyle: CardStyle): void => {
+    if (cardStyle === 'nova' && !custom.cardFree) setStudio({ draft: fromClassic(custom), tab: 'modelos' })
+    else set({ cardStyle })
+  }
+  const knight = scenes.some((s) => s.key === KNIGHT_SCENE) || usesKnight(custom.cardFree)
   const mine: FriendPage | null = page && {
     name: data.name, avatarUrl, emblem, tags, titleEffect: data.titleEffect, xpIntoLevel: data.xpIntoLevel, xpForNext: data.xpForNext,
-    banner: data.banner, backgroundUrl: null, custom, linked: [], page
+    banner: data.banner, backgroundUrl: null, custom, linked: [], page, images: data.cardImages,
+    ...(choices && custom.cardFree ? { card: cardFacts(choices, custom.cardFree) } : {})
   }
   /** a cena só passa com o cartão à vista */
   const show = (): void => card.current?.scrollIntoView?.({ block: 'nearest' })
@@ -240,6 +260,18 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
   return (
     <>
       <style>{COSMETICS_CSS}</style>
+      <Block title="Versão do cartão" hint="Cada uma guarda as suas escolhas: podes trocar sem perder nada.">
+        <Choices label="Versão do cartão" value={custom.cardStyle} options={CARD_STYLES} onPick={pickStyle} />
+      </Block>
+      {studio && (
+        <CardStudio start={studio.draft} startTab={studio.tab} choices={choices} banner={art} versions={data.cardImages} knight={knight}
+          data={{
+            name: data.name ?? 'Jogador', title: data.title, titleEffect: data.titleEffect, level: data.level, status: 'Online', dot: t.green, avatarUrl, emblem, tags, custom,
+            stats: { games: data.stats.games, hours: data.stats.hoursPlayed, achievements: data.stats.achievements }
+          }}
+          onSave={(d, images) => saveCard(images, { ...custom, cardStyle: 'nova', cardFree: d })} onClose={() => setStudio(null)} />
+      )}
+
       <Block title="O teu cartão" hint="É o que os amigos veem ao parar o rato no teu nome. Passa o rato por cima.">
         {/* com moldura, encolhe até ela caber no painel */}
         <div ref={card} style={{ zoom: room ? 0.7 : 0.98, display: 'flex', justifyContent: 'center', scrollMargin: 60, ...(room ? { padding: `${room.top}px 0 ${room.bottom}px` } : {}) }}>
@@ -247,13 +279,17 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
             who={{ name: data.name ?? 'Jogador', avatarUrl, status: 'Online', dot: 'online', hasOurox: true }}
             profile={{ level: data.level, title: data.title, titleEffect: data.titleEffect, discordAvatarUrl: null, stats: { games: data.stats.games, hours: data.stats.hoursPlayed, achievements: data.stats.achievements, legendary: data.stats.legendary } }} />
         </div>
+        {nova && custom.cardFree && (
+          <button type="button" onClick={() => setStudio({ draft: custom.cardFree as CardFree, tab: 'pecas' })}
+            style={{ height: 40, border: 0, borderRadius: rad(12), background: t.accentBtn, color: t.onAccent, font: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Editar o cartão</button>
+        )}
       </Block>
 
-      <Block title="Frase" hint={`Até ${MAX_CARD_PHRASE} caracteres, por baixo do nome.`}>
+      {!nova && <Block title="Frase" hint={`Até ${MAX_CARD_PHRASE} caracteres, por baixo do nome.`}>
         <input type="text" aria-label="Frase do cartão" maxLength={MAX_CARD_PHRASE} value={phrase} placeholder="A noite ainda é uma criança" onChange={(e) => setPhrase(e.target.value)} onBlur={savePhrase}
           onKeyDown={(e) => { if (e.key === 'Enter') savePhrase() }}
           style={{ height: 38, boxSizing: 'border-box', padding: '0 12px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 14 }} />
-      </Block>
+      </Block>}
 
       <Block title="Efeitos do cartão" hint="Passa uma vez quando o cartão abre e depois acalma. Carrega outra vez para repetir.">
         <div role="radiogroup" aria-label="Efeitos do cartão" style={grid(3)}>
@@ -265,17 +301,17 @@ export function CardTab({ data, custom, onCustom, emblem, tags, page }: EditorPr
         </div>
       </Block>
 
-      <Block title="Moldura do cartão" hint="Mexe-se e sai um pouco para fora do cartão.">
+      <Block title="Moldura do cartão" hint="Mexe-se e sai um pouco para fora do cartão. Cada versão tem a sua.">
         <div role="radiogroup" aria-label="Moldura do cartão" style={grid(3)}>
           {CARD_FRAMES.map((f) => (
-            <Sample key={f.key} name={f.name} on={custom.cardFrame === f.key} height={92} onClick={() => { set({ cardFrame: f.key }); show() }}>
+            <Sample key={f.key} name={f.name} on={cardFrameOf(custom) === f.key} height={92} onClick={() => { set(withCardFrame(custom, f.key)); show() }}>
               {f.key !== 'nenhuma' && <FrameSample kind="cartao" frame={f.key} height={84} />}
             </Sample>
           ))}
         </div>
       </Block>
 
-      <Block title="Partículas" hint="Vivem no cartão e no cabeçalho do perfil, e fogem do rato.">
+      <Block title="Partículas" hint={nova ? 'Vivem no cabeçalho do perfil. As do cartão Novo escolhem-se no editor dele, em Fundo.' : 'Vivem no cartão e no cabeçalho do perfil, e fogem do rato.'}>
         <div role="radiogroup" aria-label="Partículas" style={grid(3)}>
           {PARTICLES.map((f, i) => (
             <Sample key={f.key} name={f.name} on={custom.particles === f.key} height={66} onClick={() => set({ particles: f.key })}>

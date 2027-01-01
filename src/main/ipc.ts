@@ -57,6 +57,9 @@ import { BANNER_PRESETS, EMBLEMS, MAX_CUSTOM_TITLE, MAX_TAGS, TAGS, TITLE_EFFECT
 import { isOpen } from '../shared/profileTags'
 import { earnedTags, markTagsSeen } from './xp/tags'
 import { secretKey, secretSet } from '../shared/cosmetics'
+import { CARD_IMAGES, KNIGHT_SCENE, cardImagesOf, isCardImage, isKnight, usesKnight } from '../shared/cardFree'
+import { isImageVersion } from '../shared/imageType'
+import { cardChoices } from './cardChoices'
 import { checkProfileCustom, cleanSong, parseProfileCustom, secretSetsOf, type ProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, loadOwnPhoto, mediaStamp, saveMedia, saveOwnPhoto } from './profileMedia'
 import { PROVIDERS } from './accounts'
@@ -566,6 +569,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
       backgroundUrl: dir ? loadMedia(dir, 'fundo') : null,
       plateUrl: dir ? loadMedia(dir, 'placa') : null,
       hasStrip: !!dir && mediaStamp(dir, 'faixa') !== '',
+      cardImages: dir ? Object.fromEntries(CARD_IMAGES.flatMap((k) => { const v = mediaStamp(dir, k); return v ? [[k, v]] : [] })) : {},
       // um título antigo de distintivo deixa de aparecer (os escritos pelo jogador ficam)
       title: p.title && !p.titleCustom && !titlesNow().includes(p.title) ? null : p.title,
       availableTitles: [...new Set(titlesNow())],
@@ -1438,6 +1442,13 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async getFriendPage(friendId) {
       return deps.discord && typeof friendId === 'string' ? deps.discord.friendPage(friendId) : null
     },
+    async getCardImage(kind, owner, version) {
+      if (!isCardImage(kind)) return null
+      if (typeof owner !== 'string') return deps.mediaDir ? loadMedia(deps.mediaDir, kind) : null
+      return deps.discord && isImageVersion(version) ? deps.discord.friendCardImage(owner, kind, version) : null
+    },
+    getCardFigure: async (pose, owner) => (isKnight(pose) ? deps.discord?.cardFigure(pose, typeof owner === 'string' ? owner : null) ?? null : null),
+    getCardChoices: async () => cardChoices(db),
     async getFriendPlate(friendId) {
       return deps.discord && typeof friendId === 'string' ? deps.discord.friendPlate(friendId) : null
     },
@@ -2091,8 +2102,12 @@ export function createHandlers(deps: IpcDeps): Handlers {
       // o que já lá estava pode ter vindo de outro aparelho, com o código usado lá: não impede de mudar o resto
       const before = parseProfileCustom(repo.getSyncState(db, 'profile_custom'))
       const sets = [...(deps.discord?.openSets() ?? []), ...secretSetsOf(before)]
-      const scenes = [...(deps.discord?.openScenes() ?? []), before.cardScene]
-      repo.setSyncState(db, 'profile_custom', JSON.stringify(checkProfileCustom(c, level(), earnedTags(db), sets, scenes)))
+      const scenes = [...(deps.discord?.openScenes() ?? []), before.cardScene, ...(usesKnight(before.cardFree) ? [KNIGHT_SCENE] : [])]
+      const next = checkProfileCustom(c, level(), earnedTags(db), sets, scenes)
+      repo.setSyncState(db, 'profile_custom', JSON.stringify(next))
+      // as imagens que saíram do cartão Novo deixam de ocupar lugar
+      const used = cardImagesOf(next.cardFree)
+      if (deps.mediaDir) for (const k of cardImagesOf(before.cardFree)) if (!used.includes(k)) saveMedia(deps.mediaDir, k, null)
       deps.onChanged?.()
     },
 
