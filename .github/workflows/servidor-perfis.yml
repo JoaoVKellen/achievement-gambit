@@ -14,6 +14,7 @@ on:
       - 'src/shared/imageType.ts'
       - 'src/shared/pet/**'
       - 'src/shared/petTrade.ts'
+      - 'src/shared/profileBlocks.ts'
       - 'src/shared/profileCustom.ts'
       - 'src/shared/reactions.ts'
       - 'src/shared/profileLook.ts'
