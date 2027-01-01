@@ -133,7 +133,7 @@ export function useBpSettings(onOpenSettings: () => void, devices: { view: Devic
     const bigText = !cur.bigPicture.bigText
     return { next: { ...cur, bigPicture: { ...cur.bigPicture, bigText } }, send: () => api().setBigPictureSettings({ bigText }) }
   })
-  rows.push(choice({ id: 'letra', title: 'Tamanho da letra', value: s.bigPicture.bigText ? 'Grande' : 'Normal' }, flipText))
+  rows.push(choice({ id: 'letra', title: 'Tamanho da letra', help: look === 'bolso' && !deck ? 'Com a letra grande, o menu enche o ecrã.' : undefined, value: s.bigPicture.bigText ? 'Grande' : 'Normal' }, flipText))
   // as que precisam de atenção primeiro; as por ligar ficam em "Todas as lojas"
   const linked = storeStates(s).filter((x) => x.linked)
   linked.sort((a, b) => Number(b.bad) - Number(a.bad)).forEach((x, i) => rows.push(button({ id: `loja-${x.id}`, group: i === 0 ? 'Lojas e contas' : undefined, title: storeName(x.id), value: x.text }, () => onStore(x.bad ? x.id : 'todas'))))

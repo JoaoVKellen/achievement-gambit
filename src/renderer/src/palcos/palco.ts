@@ -29,6 +29,13 @@ export function rowPlaces(kind: PalcoKey, app: boolean, n: number, sel: number, 
   })
 }
 
+/** Se o cartão i, ao ser escolhido, continua por baixo de onde está agora: senão, passar o rato por cima dele fazia-o fugir. */
+export function staysPut(kind: PalcoKey, n: number, sel: number, i: number, width: number): boolean {
+  const now = rowPlaces(kind, false, n, sel, width)[i]
+  const then = rowPlaces(kind, false, n, i, width)[i]
+  return !!now && then.x <= now.x && then.x + then.w >= Math.min(now.x + now.w, width)
+}
+
 /** O teclado da pesquisa, para o comando: dez teclas por fila e duas largas no fim. */
 export const KEYS: { id: string; label: string; wide?: boolean }[] = [
   ...[..."1234567890qwertyuiopasdfghjklçzxcvbnm&-'"].map((k) => ({ id: k, label: k.toUpperCase() })),

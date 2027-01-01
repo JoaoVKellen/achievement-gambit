@@ -256,6 +256,27 @@ describe('Big Picture', () => {
     expect(onExit).toHaveBeenCalledTimes(1)
   })
 
+  it('sem comando, anda-se com as setas, Enter abre e Backspace volta', async () => {
+    const { api, onExit } = setup({}, 'xbox', false)
+    await screen.findByRole('button', { name: 'Hades' })
+    const key = (...all: string[]): void => { for (const k of all) fireEvent.keyDown(document.activeElement ?? window, { key: k }) }
+    key('ArrowRight')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hades')
+    key('ArrowLeft', 'Enter')
+    await screen.findByRole('button', { name: /Jogar/ })
+    key('Enter')
+    await waitFor(() => expect(api.play).toHaveBeenCalledTimes(1))
+    key('Backspace')
+    expect(screen.queryByRole('button', { name: /Jogar/ })).toBeNull()
+    // para cima ficam os separadores; na procura, as teclas escrevem
+    key('ArrowUp', 'ArrowRight')
+    const search = await screen.findByRole('textbox', { name: 'Procurar na biblioteca' })
+    search.focus()
+    key('ArrowLeft', 'Backspace', 'Enter')
+    expect(screen.getByRole('textbox', { name: 'Procurar na biblioteca' })).toBeTruthy()
+    expect(onExit).not.toHaveBeenCalled()
+  })
+
   it('com o rato, clicar em Voltar na página do jogo volta (não lança o jogo)', async () => {
     const { api, press } = setup()
     await screen.findByRole('button', { name: 'Hades' })

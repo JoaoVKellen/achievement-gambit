@@ -3,6 +3,9 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.41.1',
     items: [
+      'Big Picture com o rato e com o dedo: no Cinema e no Convés, carregar num jogo não fazia nada. Já o abre, e um cartão cortado pela borda já não foge do rato.',
+      'Sem comando, o Big Picture anda também com as setas do teclado: Enter abre e Backspace volta atrás.',
+      'O tema Bolso vê-se de mais longe num monitor; com a letra Grande volta a encher o ecrã. O tema Cristal saiu do Big Picture por agora, e quem o tinha fica com o Ourox.',
       'Perfil por blocos: os modelos usam agora as cores do teu tema e mudam com ele. Se já tinhas escolhido um, também passa a usá-las; as cores que puseste à mão num bloco ficam, e "Usar as cores do tema" muda todos de uma vez.',
       'O modelo Inverno passa a chamar-se Painel.',
       'Já podes arrastar e esticar os blocos com a janela em qualquer largura. Antes, numa janela estreita, ficavam empilhados e presos.',
