@@ -1,4 +1,7 @@
-/** Tons que se escolhem em Definições › Aparência, um para o tema escuro e outro para o claro. */
+/**
+ * Tons do tema Ourox (Definições › Aparência › À tua medida), um para o escuro e outro para o claro.
+ * O primeiro de cada lista é o de origem; os outros têm de se distinguir dele e entre si mesmo através do vidro (há um teste).
+ */
 export interface Tone {
   key: string
   name: string
@@ -14,20 +17,20 @@ export interface Tone {
 
 export const DARK_TONES: readonly Tone[] = [
   { key: 'grafite', name: 'Grafite', bg: '#1A1C22', side: '#16181D', surface: '#22252C', field: '#2A2D35' },
-  { key: 'ardosia', name: 'Ardósia', bg: '#1B2029', side: '#161A22', surface: '#232A35', field: '#2B3340' },
-  { key: 'carvao', name: 'Carvão', bg: '#1C1C1E', side: '#171718', surface: '#252527', field: '#2E2E31' },
-  { key: 'ameixa', name: 'Ameixa', bg: '#1E1B24', side: '#19161E', surface: '#27232F', field: '#302B39' },
-  { key: 'floresta', name: 'Floresta', bg: '#19201E', side: '#151A19', surface: '#212A27', field: '#29332F' },
-  { key: 'dourado', name: 'Dourado', bg: '#191713', side: '#121110', surface: '#262320', field: '#312D28' }
+  { key: 'ardosia', name: 'Ardósia', bg: '#13233C', side: '#0E1B2F', surface: '#1B3050', field: '#253E63' },
+  { key: 'carvao', name: 'Carvão', bg: '#0E0E0F', side: '#080809', surface: '#19191B', field: '#242427' },
+  { key: 'ameixa', name: 'Ameixa', bg: '#2A1738', side: '#1F102A', surface: '#38214A', field: '#472C5C' },
+  { key: 'floresta', name: 'Floresta', bg: '#10291F', side: '#0A1E16', surface: '#193829', field: '#21432F' },
+  { key: 'dourado', name: 'Dourado', bg: '#2A2010', side: '#1E160A', surface: '#3A2D18', field: '#4A3A20' }
 ]
 
-/** Claros abafados: nenhum passa de #DDE0E5, para não cansar a vista. */
+/** Claros abafados: nenhum fundo chega perto do branco, para não cansar a vista. */
 export const LIGHT_TONES: readonly Tone[] = [
   { key: 'nevoa', name: 'Névoa', bg: '#CDD2DA', side: '#C3C8D1', surface: '#D8DCE2', field: '#E0E3E8' },
-  { key: 'pedra', name: 'Pedra', bg: '#D1CCC4', side: '#C7C1B8', surface: '#DBD7D0', field: '#E3DFD9' },
-  { key: 'salvia', name: 'Sálvia', bg: '#C8D0CA', side: '#BEC7C0', surface: '#D4DAD5', field: '#DCE1DD' },
-  { key: 'lavanda', name: 'Lavanda', bg: '#CECCD8', side: '#C4C2D0', surface: '#D9D7E1', field: '#E1DFE7' },
-  { key: 'aco', name: 'Aço', bg: '#BFC5CE', side: '#B5BBC5', surface: '#CBD0D7', field: '#D4D8DE' }
+  { key: 'pedra', name: 'Pedra', bg: '#DCCDB2', side: '#D0BF9F', surface: '#E6DAC4', field: '#EEE5D3' },
+  { key: 'salvia', name: 'Sálvia', bg: '#B9D2BE', side: '#A9C5AF', surface: '#C9DECD', field: '#D6E7D9' },
+  { key: 'lavanda', name: 'Lavanda', bg: '#D0C6EC', side: '#C4B9E4', surface: '#DDD6F3', field: '#E7E2F8' },
+  { key: 'aco', name: 'Aço', bg: '#B2C6E0', side: '#A8BEDB', surface: '#C7D7EB', field: '#D1DDEE' }
 ]
 
 export const DEFAULT_DARK_TONE = 'grafite'

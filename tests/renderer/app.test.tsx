@@ -62,33 +62,37 @@ describe('aparência', () => {
     const root = await screen.findByTestId('app-root')
     fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
     fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
-    const dark = await screen.findByRole('radiogroup', { name: 'Tons do escuro' })
+    expect(screen.queryByRole('radiogroup', { name: 'Tom' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mudar as peças' }))
+    const dark = await screen.findByRole('radiogroup', { name: 'Tom' })
     expect(dark.querySelectorAll('[role=radio]').length).toBe(6)
-    expect(screen.getByRole('radio', { name: 'Tons do escuro: Grafite' }).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(screen.getByRole('radio', { name: 'Tons do escuro: Ardósia' }))
+    expect(screen.getByRole('radio', { name: 'Tom: Grafite' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('radio', { name: 'Tom: Ardósia' }))
     expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'escuro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'nevoa', platformLabels: 'nome' })
-    fireEvent.click(screen.getByRole('radio', { name: 'Tons do claro: Pedra' }))
+    // o mesmo botão mostra os tons do claro e passa a app para ele
+    expect(screen.queryByRole('radio', { name: 'Tom: Pedra' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Claro' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Claro' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tom: Pedra' }))
     expect(api.setAppearance).toHaveBeenLastCalledWith({ mode: 'claro', colors: 'jogo', look: 'vidro', layout: 'blocos', darkTone: 'ardosia', lightTone: 'pedra', platformLabels: 'nome' })
     expect(root.getAttribute('data-theme')).toBe('light')
   })
-  it('com um tema completo posto, escolher um tom traz a app de sempre nesse tom', async () => {
+  it('os tons só aparecem no tema Ourox, e o escolhido fica guardado ao passar por outro tema', async () => {
     const { applyTheme } = await import('../../src/shared/appStyle')
-    const api = installFakeApi({ getSettings: async () => ({ ...settings, appearance: applyTheme({ ...settings.appearance, darkTone: 'ardosia' }, 'neon') }) })
+    installFakeApi({ getSettings: async () => ({ ...settings, appearance: applyTheme({ ...settings.appearance, darkTone: 'ardosia' }, 'neon') }) })
     render(<App />)
     // o tema muda o menu quando as definições chegam: só depois se carrega nele
     await waitFor(() => expect(screen.getByTestId('app-root').getAttribute('data-palette')).toBe('neon'))
     fireEvent.click(await screen.findByRole('button', { name: 'Definições' }))
     fireEvent.click(await screen.findByRole('tab', { name: 'Aparência' }))
-    // o tom escolhido antes do tema continua guardado, mas não está em uso
-    expect((await screen.findByRole('radio', { name: 'Tons do escuro: Ardósia' })).getAttribute('aria-checked')).toBe('false')
-    fireEvent.click(screen.getByRole('radio', { name: 'Tema Ourox' }))
-    expect(screen.getByRole('radio', { name: 'Tons do escuro: Ardósia' }).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(screen.getByRole('radio', { name: 'Tema Néon' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Tons do escuro: Ameixa' }))
-    expect(api.setAppearance).toHaveBeenLastCalledWith(expect.objectContaining({
-      mode: 'escuro', darkTone: 'ameixa', colors: 'jogo', look: 'vidro',
-      custom: expect.objectContaining({ palette: 'sempre', accent: 'sempre', backdrop: 'nenhum', font: 'atual', corners: 'suaves', menu: 'lado' })
-    }))
+    // a Aparência abre na última parte usada
+    fireEvent.click(await screen.findByRole('button', { name: 'À tua medida' }))
+    await screen.findByRole('radiogroup', { name: 'Cor da app' })
+    expect(screen.queryByRole('radiogroup', { name: 'Tom' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Temas' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Tema Ourox' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar as peças' }))
+    expect((await screen.findByRole('radio', { name: 'Tom: Ardósia' })).getAttribute('aria-checked')).toBe('true')
   })
   it('a barra de cima já não tem pesquisa e os Distintivos saíram da barra lateral', async () => {
     installFakeApi()
