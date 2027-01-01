@@ -37,7 +37,7 @@ const vars = (v: Record<`--${string}`, string | number>): CSSProperties => v as 
 const None = ({ children }: { children: ReactNode }): JSX.Element => <p className="none">{children}</p>
 const Num = ({ v, children }: { v: string; children: ReactNode }): JSX.Element => <div className="num" style={vars({ '--n': Math.max(3, v.length) })}><b>{v}</b><span>{children}</span></div>
 /** n: quantas letras tem a frase, para ela encher o bloco sem transbordar */
-const Say = ({ text, children }: { text: string; children: ReactNode }): JSX.Element => <p className="say" style={vars({ '--n': Math.max(24, text.length) })}>{children}</p>
+const Say = ({ text, children }: { text: string; children: ReactNode }): JSX.Element => <p className={text.length > 78 ? 'say long' : 'say'} style={vars({ '--n': Math.max(24, text.length) })}>{children}</p>
 /** uma frase com um número em destaque entre * */
 function Phrase({ text }: { text: string }): JSX.Element {
   const [before, strong, ...after] = text.split('*')
@@ -97,7 +97,7 @@ function Time(d: Draw): JSX.Element {
     return (
       <>
         <div className="cal" aria-hidden="true" style={vars({ '--q': `${q}px` })}>{cells.map((v, i) => <i key={i} style={vars({ '--p': `${v > 0 ? Math.min(100, 30 + v * (hours ? 20 : 30)) : 0}%` })} />)}</div>
-        <p className="leg">{n} {plural(n, 'dia', 'dias')} {hours ? 'a jogar' : 'com conquistas'} em {cols} {plural(cols, 'semana', 'semanas')}</p>
+        <p className="leg">{n} {plural(n, 'dia', 'dias')}{px.w < 300 ? '' : hours ? ' a jogar' : ' com conquistas'} em {cols} {plural(cols, 'semana', 'semanas')}</p>
       </>
     )
   }
@@ -362,7 +362,7 @@ function View({ b, facts, px, card, still, onOpenGame }: BlockViewProps): JSX.El
       <div className={`bk-box${b.material === 'nu' && !back ? ' bare' : ''}${isDrawnFrame(b.frame) ? ' wide' : ''}${back ? ' over' : ''}`}>
         {back && (art === 'alta' ? <div role="img" aria-label={back.name}><Cover g={back} sharp style={{ position: 'absolute', inset: 0, aspectRatio: 'auto' }} /></div> : <><WideThumb g={back} style={{ position: 'absolute', inset: 0 }} /><div className="bk-veil" /></>)}
         <div className="bk-in">
-          {b.title && <h2 className="bk-tit">{titleOf(b, f)}</h2>}
+          {b.title && b.form !== 'cartaz' && <h2 className="bk-tit">{titleOf(b, f)}</h2>}
           <div className="bk-body">{facts && <Body b={b} f={f} px={px} t={t} card={card} />}</div>
         </div>
       </div>

@@ -177,7 +177,7 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   const ghost = hold && spots.get(hold.id)
   const grid = { height: Math.max(height, edit ? 200 : 0), '--bk-mark': t.ring, '--bk-r': rad(18) } as CSSProperties
   return (
-    <div ref={root} className="bk-grid" data-edit={edit ? '' : undefined} data-narrow={narrow ? '' : undefined} data-still={still ? '' : undefined} style={grid}
+    <div ref={root} className="bk-grid" data-edit={edit ? '' : undefined} data-guide={hold || (edit && blocks.length === 0) ? '' : undefined} data-narrow={narrow ? '' : undefined} data-still={still ? '' : undefined} style={grid}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd}>
       <style>{BLOCK_CSS}</style>
       {ghost && <div className="bk-shadow" style={{ ...ghost }} />}

@@ -3,8 +3,9 @@ export const BLOCK_CSS = `
 .bk-grid{position:relative;transition:height .22s}
 .bk-grid *{box-sizing:border-box;min-width:0}
 .bk-grid :is(h2,h3,p,figure){margin:0}
-.bk-grid[data-edit]{min-height:200px}
-.bk-grid[data-edit]:not([data-narrow]){background-image:radial-gradient(color-mix(in srgb,var(--bk-mark) 45%,transparent) 1.5px,transparent 1.6px);background-size:calc((100% + 14px)/6) 98px;background-position:-7px -7px;margin-bottom:40px}
+.bk-grid[data-edit]{min-height:200px;user-select:none}
+.bk-grid[data-edit]{margin-bottom:40px}
+.bk-grid[data-guide]:not([data-narrow]){background-image:radial-gradient(circle at 0 0,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px),radial-gradient(circle at 100% 0,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px),radial-gradient(circle at 0 100%,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px),radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--bk-mark) 60%,transparent) 2px,transparent 2.5px);background-size:calc((100% + 14px)/6) 98px;background-position:-7px -7px}
 .bk{position:absolute;border-radius:var(--bk-r);color:var(--tx);outline-offset:5px;transition:left .22s cubic-bezier(.2,.8,.3,1),top .22s cubic-bezier(.2,.8,.3,1),width .22s cubic-bezier(.2,.8,.3,1),height .22s cubic-bezier(.2,.8,.3,1)}
 .bk-grid[data-still] .bk{transition:none}
 .bk[data-held]{transition:none;z-index:30;filter:drop-shadow(0 20px 30px rgba(0,0,0,.65));cursor:grabbing!important}
@@ -13,6 +14,7 @@ export const BLOCK_CSS = `
 .bk-box.bare{overflow:visible;box-shadow:none;border-color:transparent;background:none}
 .bk-in{position:absolute;inset:0;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
 .wide>.bk-in{padding:min(34px,15cqh) min(44px,9cqw)}
+.bk-box>span>[data-testid=thumb-initial]{display:none}
 .bk-tit{font:600 12px/1.3 Inter,system-ui,sans-serif;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .bk-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;position:relative}
 .bk-hit{position:absolute;inset:0;z-index:2;border:0;padding:0;background:transparent;border-radius:inherit;cursor:pointer}
@@ -99,4 +101,5 @@ export const BLOCK_CSS = `
 .bk .player{flex:1;min-height:0}
 @container (max-height:100px){.bk-in{padding:10px 16px;gap:2px}.bk .num{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:12px}.bk .num b{font-size:min(30px,calc(70cqw/var(--n)))}.bk .num span{margin:0;font-size:12px;line-height:1.2}.bk .num.song{flex-direction:column;gap:0;justify-content:center}.bk .num.song b{font-size:18px;max-width:100%}.bk .say{font-size:clamp(13px,calc(150cqw/var(--n)),24px)}.bk-tit+.bk-body .say{font-size:clamp(13px,calc(112cqw/var(--n)),22px);line-height:1.15}}
 @media (prefers-reduced-motion:reduce){.bk,.bk-grid,.bk-shadow{transition:none}.bk .disc svg{animation:none}}
+@container (max-height:100px) and (max-width:400px){.bk-tit:has(+.bk-body .say.long){display:none}.bk .say.long{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}}
 `
