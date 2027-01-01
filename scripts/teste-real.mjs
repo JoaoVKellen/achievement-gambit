@@ -53,17 +53,19 @@ if (only !== 'lento') {
   await attempt('normal', 300); await attempt('normal', 40)
   combo(); await sleep(3000); console.log('overlay aberto', await over())
   await attempt('overlay aberto', 400); console.log('overlay aberto', await over())
-  go(40, 400); await sleep(100); ev(2, 0, 0, 0, 0); await sleep(40); ev(4, 0, 0, 0, 0); await sleep(700); console.log('depois do clique, overlay aberto', await over())
+  const ov = app.windows().find((p) => p.url().includes('overlay=1'))
+  const at = await ov.evaluate(() => { const b = [...document.querySelectorAll('button')].map((x) => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect()]).find(([, r]) => r.width > 10 && r.top > 0 && r.top < 500); return b && [b[0], b[1].x - 8, b[1].y + b[1].height / 2] })
+  console.log('carrego em', JSON.stringify(at)); if (at) { go(at[1], at[2]); await sleep(150); ev(2, 0, 0, 0, 0); await sleep(40); ev(4, 0, 0, 0, 0); await sleep(700) } console.log('depois do clique, overlay aberto', await over())
   await attempt('overlay aberto, já se carregou nele', 400); await attempt('overlay aberto, já se carregou nele', 60)
   console.log('overlay aberto', await over()); if (await over()) combo(); await sleep(1500)
   await attempt('overlay fechado outra vez', 300)
 }
 if (only !== 'overlay') {
   await page.evaluate(() => { window.__i = setInterval(() => { const e = performance.now() + 220; while (performance.now() < e); }, 240) })
-  for (const h of [800, 300, 120, 40]) await attempt('página do pet lenta', h)
+  for (const h of [300, 120, 60, 40, 40, 40]) await attempt('página do pet lenta', h)
   await page.evaluate(() => clearInterval(window.__i)); await sleep(500)
   await app.evaluate(() => { globalThis.__i = setInterval(() => { const e = Date.now() + 180; while (Date.now() < e); }, 200) })
-  for (const h of [800, 300, 120, 40]) await attempt('app lenta', h)
+  for (const h of [300, 120, 60, 40, 40]) await attempt('app lenta', h)
   await app.evaluate(() => clearInterval(globalThis.__i))
 }
 console.log('falhas', bad); await Promise.race([app.close(), sleep(5000)]); process.exit(0)
