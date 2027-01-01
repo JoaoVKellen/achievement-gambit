@@ -1,5 +1,5 @@
 import type { CodeError, CodeResult, OwnerPanel, Reaction, ReactionKind, ReactionResult, SceneItem, SecretInfo, SecretListItem } from '../../shared/api'
-import { cleanSecretSet, SECRET_ART, type ScenePart } from '../../shared/cosmetics'
+import { cleanSecretSet, SECRET_ART } from '../../shared/cosmetics'
 import { REACTION_KINDS } from '../../shared/reactions'
 import type { ProfileFetch } from './profileServer'
 
@@ -12,8 +12,10 @@ export interface ExtrasServer {
   useCode(token: string, code: string): Promise<CodeResult>
   /** as cenas do cartão abertas por mim (owner null) ou por um amigo; null se o servidor não respondeu */
   scenes(token: string, owner: string | null): Promise<SceneItem[] | null>
-  /** um ficheiro de uma cena. owner: de quem é o cartão que se está a ver; null = meu */
-  scene(token: string, key: string, part: ScenePart, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
+  /** os temas da app que são só meus; null se o servidor não respondeu */
+  themes(token: string): Promise<string[] | null>
+  /** um ficheiro de uma cena ou de um tema. owner: de quem é o cartão que se está a ver; null = meu */
+  scene(token: string, key: string, part: string, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
   react(token: string, to: string, kind: ReactionKind): Promise<ReactionResult>
   /** leva as reações por mostrar (o servidor apaga-as); null se não respondeu */
   reactions(token: string): Promise<Reaction[] | null>
@@ -67,6 +69,10 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
       const list = (await read(token, `cenas${owner ? `?dono=${encodeURIComponent(owner)}` : ''}`))?.cenas
       if (!Array.isArray(list)) return null
       return (list as Partial<SceneItem>[]).flatMap((x) => (typeof x?.key === 'string' && typeof x.name === 'string' ? [{ key: x.key, name: x.name }] : []))
+    },
+    async themes(token) {
+      const body = await read(token, 'cenas')
+      return body && (Array.isArray(body.temas) ? body.temas.filter((k): k is string => typeof k === 'string') : [])
     },
     async scene(token, key, part, owner) {
       try {

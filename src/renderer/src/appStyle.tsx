@@ -40,6 +40,7 @@ import '@fontsource/figtree/700.css'
 import '@fontsource/outfit/400.css'
 import '@fontsource/outfit/600.css'
 import '@fontsource/outfit/700.css'
+import '@fontsource/jersey-20/400.css'
 import '@fontsource/instrument-sans/400.css'
 import '@fontsource/instrument-sans/600.css'
 import '@fontsource/instrument-sans/700.css'
@@ -76,6 +77,7 @@ export const FONT_STACKS: Record<FontKey, { body: string; title: string }> = {
   onda: { body: `"Titillium Web", ${INTER}`, title: `"Titillium Web", ${INTER}` },
   encaixe: { body: `Figtree, ${INTER}`, title: `Figtree, ${INTER}` },
   prisma: { body: `Outfit, ${INTER}`, title: `Outfit, ${INTER}` },
+  urso: { body: `Nunito, ${INTER}`, title: `"Jersey 20", ${INTER}` },
   conves: { body: `"Instrument Sans", ${INTER}`, title: `"Instrument Sans", ${INTER}` }
 }
 /** Letras de olho pequeno: crescem até a altura das minúsculas ficar perto da de sempre, para o texto pequeno se ler. */

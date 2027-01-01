@@ -119,8 +119,10 @@ jobs:
       - name: Confirmar que o servidor abre as cenas
         if: steps.cfg.outputs.ok == '1'
         run: |
-          # uma cena por vídeo
-          WANT=$(find server/cenas -name '*.webm.cifra' 2>/dev/null | wc -l)
+          # uma cena por vídeo, e uma por cada tema da app (tema-<chave>-<parte>)
+          SCENES=$(find server/cenas -name '*.webm.cifra' ! -name 'tema-*' 2>/dev/null | wc -l)
+          THEMES=$(find server/cenas -name 'tema-*.cifra' 2>/dev/null | sed -E 's#.*/tema-([a-z]+)-.*#\1#' | sort -u | wc -l)
+          WANT=$((SCENES + THEMES))
           for i in $(seq 10); do
             R=$(curl -sS -m 20 https://ourox.jgvkrs.workers.dev/v1/cenas/chave || true); echo "$R"
             N=$(echo "$R" | jq -r '.cenas // empty' 2>/dev/null || true)

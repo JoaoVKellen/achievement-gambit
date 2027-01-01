@@ -5,7 +5,7 @@ import type { InStartMenu, WindowsSettings } from './windows'
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
 import type { SoundChoice } from './sounds'
-import type { AppStyle, ConsoleKey, MyTheme } from './appStyle'
+import type { AppStyle, ConsoleKey, MyTheme, OwnThemeKey } from './appStyle'
 import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
@@ -1411,6 +1411,10 @@ export interface OuroxApi {
   listCardScenes(): Promise<SceneItem[]>
   /** os ficheiros de uma cena: minha (owner null) ou do amigo cujo cartão se vê */
   getCardScene(key: string, owner: string | null): Promise<SceneFiles | null>
+  /** os temas da app que são só desta conta */
+  listOwnThemes(): Promise<OwnThemeKey[]>
+  /** a arte de um desses temas; null para quem não o tem ou enquanto não desceu */
+  getOwnTheme(key: OwnThemeKey): Promise<ThemeFiles | null>
   /** fotografia (PNG) de uma parte da janela, em píxeis da página; não sai deste PC */
   capturePart(area: WindowArea): Promise<Uint8Array | null>
   useCode(code: string): Promise<CodeResult>
@@ -1583,6 +1587,8 @@ export interface SecretListItem { key: string; name: string; blur: string | null
 export interface SceneItem { key: string; name: string }
 /** uma parte da janela, em píxeis da página */
 export interface WindowArea { x: number; y: number; width: number; height: number }
+/** os ficheiros de um tema só de uma conta, pelo nome de cada parte (OWN_THEMES) */
+export type ThemeFiles = Record<string, Uint8Array<ArrayBuffer>>
 export type SceneFiles = Partial<Record<ScenePart, Uint8Array<ArrayBuffer>>>
 export type CodeError = 'invalido' | 'gasto' | 'espera' | 'sem-sessao' | 'falhou'
 /** `scene`: o código abriu uma cena do cartão, e não um conjunto */
@@ -1804,6 +1810,8 @@ export const INVOKE_METHODS = [
   'listSecretSets',
   'listCardScenes',
   'getCardScene',
+  'listOwnThemes',
+  'getOwnTheme',
   'capturePart',
   'useCode',
   'sendReaction',

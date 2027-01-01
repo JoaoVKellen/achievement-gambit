@@ -11,6 +11,7 @@ import { Chips, Empty, PageTitle, Panel, Screen, SearchBox, Segmented } from '..
 import { GENERAL_ONLY, api, libraryKey, nativeExeMessage, useData } from '../data'
 import { ConsoleLibrary } from '../consolas/ConsoleLibrary'
 import { PalcoLibrary } from '../palcos/PalcoLibrary'
+import { UrsoLibrary } from '../urso/UrsoScreens'
 import { useLauncher } from '../launch'
 import { readLibraryView } from '../libraryViewPref'
 import { PLATFORM_SHORT, useTheme } from '../theme'
@@ -101,6 +102,8 @@ export function Library({
         </Panel>
       ) : isConsole(skin) ? (
         <ConsoleLibrary kind={skin} games={data} count={count} end={end} onOpen={onOpenGame} onPlay={(game) => void launch.start(game)} />
+      ) : skin === 'urso' ? (
+        <UrsoLibrary games={data} count={count} end={end} onOpen={onOpenGame} />
       ) : isPalco(skin) ? (
         <PalcoLibrary kind={skin} games={data} count={count} end={end} onOpen={onOpenGame} />
       ) : (<>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AmbientPalette, Appearance } from '../../shared/api'
-import { activePalette, activeSkin, applyThemeCode, isWallpaper, optsOf, styleOf, type AppStyle, type SkinKey } from '../../shared/appStyle'
+import { activePalette, activeSkin, applyThemeCode, isWallpaper, litAppearance, optsOf, riverLight, styleOf, type AppStyle, type SkinKey } from '../../shared/appStyle'
 import { DEFAULT_DARK_TONE, DEFAULT_LIGHT_TONE } from '../../shared/tones'
 import { AmbientArtContext, ProfileSceneContext, type ProfileScene } from './ambient'
 import { AppStyleContext, SkinContext, rootStyle } from './appStyle'
@@ -9,6 +9,9 @@ import { Backdrop } from './components/Backdrop'
 import { Wallpaper, useWallpaper } from './components/Wallpaper'
 import { api } from './data'
 import { useWallInfo } from './photo'
+import { useArte } from './urso/arte'
+import { useHora } from './urso/luz'
+import { Rio } from './urso/Rio'
 import { borderVars } from './skins'
 import { DEFAULT_APPEARANCE, ThemeContext, makeTheme, withAccent, type Theme } from './theme'
 
@@ -40,7 +43,10 @@ const nearer = (a: string, b: string): string => {
 }
 
 /** Uma aparência já resolvida: tema, cores do jogo e o que o perfil aberto muda (scene). */
-export function useLook(appearance: Appearance, scene: ProfileScene | null): Look {
+export function useLook(chosen: Appearance, scene: ProfileScene | null): Look {
+  // no tema do urso, claro ou escuro é a luz do rio que manda
+  const hour = useHora(styleOf(chosen).palette === 'urso')
+  const appearance = useMemo(() => litAppearance(chosen, hour), [chosen, hour])
   const [art, setArt] = useState<string | null>(null)
   const [palette, setPalette] = useState<AmbientPalette | null>(null)
   const style = styleOf(appearance)
@@ -90,9 +96,13 @@ const TONE_PULL = 0.6
 const ownTone = (a: Appearance): boolean => activePalette(a) === null && (a.mode === 'claro' ? a.lightTone !== DEFAULT_LIGHT_TONE : a.darkTone !== DEFAULT_DARK_TONE)
 
 /** A arte do jogo desfocada, com um véu do tom escolhido por cima, e o fundo vivo. */
-export function LookLayers({ look }: { look: Look }): JSX.Element {
+export function LookLayers({ look, screen = 'home' }: { look: Look; screen?: string }): JSX.Element | null {
   const { theme, art, blur, style, skin } = look
+  const river = style.backdrop === 'urso'
+  const arte = useArte(river)
+  const hour = useHora(river)
   const wall = useWallpaper(style.backdrop)
+  if (river) return arte ? <Rio arte={arte} luz={riverLight(skin === 'urso' ? optsOf(style)[2] : 'pc', hour)} longe={screen !== 'home'} /> : null
   if (wall) return <Wallpaper url={wall} dim={style.dim} soft={style.soft} />
   // no tema Ourox escolhe-se quanto a cor do jogo enche a janela
   const tint = TINT[style.palette === 'sempre' ? optsOf(style)[2] : 'media'] ?? TINT.media

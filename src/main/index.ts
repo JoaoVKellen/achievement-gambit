@@ -39,7 +39,7 @@ import { playerFile, type ProgressStep } from './steam/progress'
 import { detectSteam, readSteamManifest, steamLibraries, steamPath } from './platform/steam'
 import { ActivityTracker } from './activities'
 import { readNotificationSettings, takeNewUnlocks, testToast, toastsFor } from './notify/feed'
-import { activePalette, bootQuery, iconFile, styleOf, themeCode, toastLook } from '../shared/appStyle'
+import { activePalette, bootQuery, iconFile, litAppearance, styleOf, themeCode, toastLook } from '../shared/appStyle'
 import { createToaster, toastStyleFor } from './notify/toaster'
 import { mergeDuplicateGames } from './library/duplicates'
 import { refreshLibrary } from './library/refresh'
@@ -369,7 +369,7 @@ function appIcon(a: Appearance): string {
 }
 
 function createWindow(): BrowserWindow {
-  const look = readAppearance(db)
+  const look = litAppearance(readAppearance(db))
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -906,7 +906,7 @@ function windowsLookChanged(): void {
 
 let shownIcon: string | null = null
 function applyAppearance(chosen: Appearance): void {
-  const a = readWindowsLook(chosen) ? readAppearance(db) : chosen
+  const a = litAppearance(readWindowsLook(chosen) ? readAppearance(db) : chosen)
   nativeTheme.themeSource = followsWindows(a) ? 'system' : a.mode === 'claro' ? 'light' : 'dark'
   for (const w of BrowserWindow.getAllWindows()) {
     if (w.isDestroyed()) continue

@@ -5,6 +5,7 @@ import { AchievementRow } from '../components/AchievementRow'
 import { isConsole } from '../../../shared/appStyle'
 import { useSkin } from '../appStyle'
 import { ConsoleAchievements } from '../consolas/ConsoleAchievements'
+import { UrsoBalde } from '../urso/UrsoScreens'
 import { Backlog } from '../components/Backlog'
 import { useGrowing } from '../components/growing'
 import { IconTrophy } from '../components/Icons'
@@ -106,6 +107,7 @@ export function Achievements({ initialTab = 'todas', onOpenGame, onTabChange }: 
 
       {tab === 'backlog' ? <Backlog onOpenGame={onOpenGame ?? (() => undefined)} /> : (<>
 
+      {skin === 'urso' && <UrsoBalde list={official} />}
       {isConsole(skin) && <ConsoleAchievements kind={skin} list={official} profile={p} onOpenGame={onOpenGame ?? (() => undefined)} />}
 
       <section className="ag-pane" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '22px 26px', borderRadius: rad(20), ...pane(t) }}>

@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import { OWN_THEMES } from '../../src/shared/appStyle'
 import { openDatabase, type Db } from '../../src/main/db/database'
 import { DiscordService, FRIENDS_EVERY_MS, LOOK_DELAY_MS, PUSH_EVERY_MS, REACTIONS_EVERY_MS } from '../../src/main/discord/service'
 import { unavailableSocial, type DiscordSocial, type SocialActivity, type SocialFriend } from '../../src/main/discord/social'
@@ -572,7 +573,7 @@ describe('conjuntos com código e reações', () => {
       sets: async () => (online ? [{ key: 'veu', name: 'O véu', blur: null, open: open.has('veu') }] : null),
       set: async (_t, key, owner) => (online && (owner || open.has(key)) ? VEU : null),
       useCode: async (_t, code) => { if (code !== 'CERTO') return { ok: false, error: 'invalido' }; open.add('veu'); return { ok: true, key: 'veu', name: 'O véu' } },
-      scenes: async () => null, scene: async () => null,
+      scenes: async () => null, scene: async () => null, themes: async () => null,
       react: async () => 'ok',
       reactions: async () => waiting.splice(0),
       owner: async () => null, createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined
@@ -639,16 +640,19 @@ describe('cenas do cartão com código', () => {
   let asked: string[]
   let saved: Map<string, Uint8Array<ArrayBuffer>>
   let d: DiscordService
+  let themes: string[]
   const NAMES: Record<string, string> = { tempestade: 'Tempestade', pesca: 'Dia de pesca' }
   beforeEach(async () => {
-    mine = []; theirs = []; asked = []; online = true; saved = new Map()
+    mine = []; theirs = []; themes = []; asked = []; online = true; saved = new Map()
     const extras = {
       sets: async () => [], set: async () => null, react: async () => 'ok', reactions: async () => [], owner: async () => null,
       createCode: async () => '', cancelCode: async () => undefined, uploadSet: async () => undefined,
       useCode: async (_t: string, code: string) => { if (code !== 'CENA') return { ok: true, key: 'veu', name: 'O véu' }; mine.push('pesca'); return { ok: true, key: 'pesca', name: NAMES.pesca, scene: true } },
       scenes: async (_t: string, owner: string | null) => (online ? (owner ? theirs : mine).map((key) => ({ key, name: NAMES[key] })) : null),
+      themes: async () => (online ? themes : null),
       scene: async (_t: string, key: string, part: string, owner: string | null) => {
         asked.push(`${key}-${part}`)
+        if (themes.includes(key)) return online ? VIDEO : null
         return online && (owner ? theirs : mine).includes(key) ? (part === 'canto' ? CANTO : VIDEO) : null
       }
     } as unknown as ExtrasServer
@@ -692,6 +696,30 @@ describe('cenas do cartão com código', () => {
     theirs = ['pesca']
     expect(await d.cardScene('pesca', FRIEND)).toEqual({ video: VIDEO, canto: CANTO })
     expect(await d.cardScene('pesca', '999999999999')).toBeNull()
+  })
+
+  it('o tema só meu desce uma vez e fica no PC, também sem rede', async () => {
+    themes = ['urso']
+    expect(await d.ownThemes()).toEqual(['urso'])
+    const files = await d.ownTheme('urso')
+    expect(Object.keys(files!).sort()).toEqual([...OWN_THEMES[0].parts].sort())
+    asked = []; online = false
+    expect(await d.ownThemes()).toEqual(['urso'])
+    expect(await d.ownTheme('urso')).toEqual(files)
+    expect(asked).toEqual([])
+    // não aparece entre as cenas do cartão
+    expect(d.openScenes()).toEqual([])
+  })
+
+  it('quem não é dono do tema não o tem nem o pede, e perde-o se o servidor o tirar', async () => {
+    expect(await d.ownThemes()).toEqual([])
+    expect(await d.ownTheme('urso')).toBeNull()
+    expect(asked).toEqual([])
+    themes = ['urso']
+    expect(await d.ownTheme('urso')).not.toBeNull()
+    themes = []
+    expect(await d.ownThemes()).toEqual([])
+    expect(await d.ownTheme('urso')).toBeNull()
   })
 
   it('uma chave que a app não conhece não vai ao servidor', async () => {

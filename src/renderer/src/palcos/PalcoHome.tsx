@@ -16,7 +16,7 @@ const DESIGN_H: Record<PalcoKey, number> = { prisma: 764, cinema: 660, conves: 6
 const SMALLEST = 0.78
 
 /** O texto da loja, só quando se fica um bocado no mesmo jogo: vem da internet. */
-function useAbout(id: number): string | null {
+export function useAbout(id: number): string | null {
   const [at, setAt] = useState<number | null>(null)
   useEffect(() => {
     const h = window.setTimeout(() => setAt(id), 700)

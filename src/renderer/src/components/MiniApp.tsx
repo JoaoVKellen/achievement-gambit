@@ -5,7 +5,7 @@ import { rad } from '../glass'
 import { Home } from '../screens/Home'
 import { LookLayers, LookProvider, rootProps, useLook } from '../themeArea'
 import { DOCK_SPACE, Dock, Sidebar } from './Sidebar'
-import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu } from './SkinMenu'
+import { SKIN_MENU_WIDTH, SkinMenu, TASKBAR, Taskbar, isLowMenu, isRightMenu, isTopMenu, placedMenu } from './SkinMenu'
 
 /** o tamanho a que o Início se desenha antes de encolher */
 const W = 1360
@@ -29,7 +29,7 @@ export function MiniApp({ appearance }: { appearance: Appearance }): JSX.Element
   }, [])
   const { menu } = look.style
   const skin = menu === 'lado' || menu === 'icones' || menu === 'baixo' ? null : menu
-  const side = menu !== 'baixo' && !isTopMenu(menu) && !isLowMenu(menu)
+  const side = menu !== 'baixo' && !isTopMenu(placedMenu(look.style)) && !isLowMenu(menu)
   const root = rootProps(look, 'home', 'Início')
   const room: CSSProperties = menu === 'baixo' ? { boxSizing: 'border-box', padding: `0 0 ${DOCK_SPACE}px 12px` } : menu === 'ambiente' ? { boxSizing: 'border-box', paddingBottom: TASKBAR } : {}
   return (
@@ -39,7 +39,7 @@ export function MiniApp({ appearance }: { appearance: Appearance }): JSX.Element
           <LookLayers look={look} />
           {/* o lugar da barra de título */}
           <div style={{ flex: '0 0 36px' }} />
-          {skin && isTopMenu(skin) && <SkinMenu kind={skin} active="home" onNavigate={nowhere} />}
+          {skin && isTopMenu(placedMenu(look.style)) && <SkinMenu kind={skin} active="home" onNavigate={nowhere} />}
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: isRightMenu(menu) ? 'row-reverse' : 'row' }}>
             {side && (
               <div style={{ flex: `0 0 ${menu === 'icones' ? 76 : SKIN_MENU_WIDTH[menu] ?? 248}px`, display: 'flex', overflow: 'hidden' }}>

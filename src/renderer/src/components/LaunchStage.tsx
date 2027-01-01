@@ -10,6 +10,8 @@ import { rgb } from '../cenas/cor'
 import { towers } from '../cenas/torres'
 import { STAGE_CSS } from '../consolas/cssPartida'
 import { useSkin } from '../appStyle'
+import { useArte } from '../urso/arte'
+import { UrsoStage } from '../urso/UrsoStage'
 import { NoteLine } from './GameNote'
 import { Sharper } from './Sharper'
 
@@ -36,6 +38,7 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
   const art = list[bad] ?? null
   // nos temas de consola o jogo abre à maneira de cada um; na Onda é a imagem a crescer, como sempre
   const skin = useSkin()
+  const arte = useArte(skin === 'urso')
   const kind = isConsole(skin) && skin !== 'onda' ? skin : null
   // a cidade do fundo, a passar mais depressa enquanto o jogo não abre
   const { duo } = useTheme()
@@ -73,6 +76,13 @@ export function LaunchStage({ activity, title, origin, leaving, onClose }: {
     return () => { stagePad.current = null }
   }, [leaving])
 
+  if (skin === 'urso' && arte) {
+    return (
+      <div role="dialog" aria-modal="true" aria-label={`${title} ${activity.gameName}`} data-testid="launch-stage" onClick={onClose} className={`ag-stage ag-stage-fade${leaving ? ' ag-stage-out' : ''}`} style={{ position: 'fixed', inset: 0, zIndex: 90, overflow: 'hidden', isolation: 'isolate', cursor: 'default' }}>
+        <UrsoStage arte={arte} activity={activity} title={title} />
+      </div>
+    )
+  }
   return (
     <div
       ref={box} role="dialog" aria-modal="true" aria-label={`${title} ${activity.gameName}`} data-testid="launch-stage" onClick={onClose}

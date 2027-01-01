@@ -2,10 +2,11 @@ import type { Db } from '../db/database'
 import * as repo from '../db/repo'
 import type {
   ChatMessage, CodeResult, DiscordSettings, DiscordStatus, DiscordView, FriendProfile, FriendView, MediaKind, OwnerPanel, Reaction, ReactionKind, ReactionResult,
-  SecretInfo, SecretListItem, SendMessageResult, SceneFiles, SceneItem
+  SecretInfo, SecretListItem, SendMessageResult, SceneFiles, SceneItem, ThemeFiles
 } from '../../shared/api'
 import type { DiscordSocial } from './social'
 import type { ExtrasServer } from './extrasServer'
+import { OWN_THEMES, type OwnThemeKey } from '../../shared/appStyle'
 import { CARD_SCENES, cleanSecretSet } from '../../shared/cosmetics'
 import type { SceneFileStore } from '../sceneFiles'
 import { REACTION_KINDS } from '../../shared/reactions'
@@ -43,6 +44,8 @@ export const REACTIONS_EVERY_MS = 3 * 60_000
 /** conjuntos com código que já abri: { [ID do Discord]: chaves } */
 const SETS_KEY = 'secret_sets'
 const SCENES_KEY = 'card_scenes'
+/** temas da app que são só meus: { [ID do Discord]: chaves } */
+const THEMES_KEY = 'own_themes'
 /** o conjunto e as imagens dele, para o meu perfil não depender da rede */
 const setKey = (key: string): string => `secret_set:${key}`
 export const MAX_MESSAGE = 2000
@@ -581,6 +584,46 @@ export class DiscordService {
       out[part] = bytes
     }
     return out
+  }
+
+  private savedThemes(): Record<string, string[]> {
+    try {
+      const v = JSON.parse(repo.getSyncState(this.deps.db, THEMES_KEY) ?? '{}') as unknown
+      return v && typeof v === 'object' ? (v as Record<string, string[]>) : {}
+    } catch {
+      return {}
+    }
+  }
+
+  /** os temas só meus; sem rede ou sem o Discord ligado valem os da última vez */
+  async ownThemes(): Promise<OwnThemeKey[]> {
+    const x = this.extrasAccess()
+    const list = x ? await x.server.themes(x.token) : null
+    if (x && list) repo.setSyncState(this.deps.db, THEMES_KEY, JSON.stringify({ ...this.savedThemes(), [x.meId]: list }))
+    return this.knownThemes()
+  }
+
+  private knownThemes(): OwnThemeKey[] {
+    const all = this.savedThemes()
+    const meId = this.deps.social.me()?.id
+    const keys = meId ? all[meId] ?? [] : Object.values(all).flat()
+    return OWN_THEMES.map((o) => o.key).filter((k) => keys.includes(k))
+  }
+
+  /** a arte de um tema só meu. Desce uma vez e fica no PC, para a app abrir logo com ele; null para quem não o tem. */
+  async ownTheme(key: string): Promise<ThemeFiles | null> {
+    const theme = OWN_THEMES.find((o) => o.key === key)
+    if (!theme || (!this.knownThemes().includes(theme.key) && !(await this.ownThemes()).includes(theme.key))) return null
+    const x = this.extrasAccess()
+    const files = await Promise.all(theme.parts.map(async (part) => {
+      const name = `tema-${key}-${theme.version}-${part}`
+      const kept = this.deps.sceneFiles?.read(name) ?? null
+      if (kept || !x) return [part, kept] as const
+      const bytes = await x.server.scene(x.token, key, part, null)
+      if (bytes) this.deps.sceneFiles?.write(name, bytes)
+      return [part, bytes] as const
+    }))
+    return files.every(([, bytes]) => bytes) ? (Object.fromEntries(files) as ThemeFiles) : null
   }
 
   async ownerPanel(): Promise<OwnerPanel | null> {
