@@ -3,7 +3,9 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
   {
     version: '0.41.1',
     items: [
-      'Perfil por blocos: já podes arrastar e esticar os blocos com a janela em qualquer largura. Antes, numa janela estreita, ficavam empilhados e presos.',
+      'Perfil por blocos: os modelos usam agora as cores do teu tema e mudam com ele. Se já tinhas escolhido um, também passa a usá-las; as cores que puseste à mão num bloco ficam, e "Usar as cores do tema" muda todos de uma vez.',
+      'O modelo Inverno passa a chamar-se Painel.',
+      'Já podes arrastar e esticar os blocos com a janela em qualquer largura. Antes, numa janela estreita, ficavam empilhados e presos.',
       'Quando escolhes um modelo, a página vai até aos blocos e o modelo fica assinalado.',
       'Escolher um bloco na lista já não empurra a janela toda para cima.'
     ]

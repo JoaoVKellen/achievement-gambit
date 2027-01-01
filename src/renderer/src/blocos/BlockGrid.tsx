@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BLOCKS, BLOCK_COLS, BLOCK_GAP, BLOCK_ROW, MAX_BLOCK_ROWS, bottomOf, factKey, formOf, inReadingOrder, nudge, place, type BlockFacts, type ProfileBlock } from '../../../shared/profileBlocks'
+import { usePageTheme } from '../components/ProfileHead'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
 import { BlockView, blockVars } from './BlockBody'
@@ -62,6 +63,7 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   onOpenGame?: (id: number) => void
 }): JSX.Element {
   const t = useTheme()
+  const page = usePageTheme()
   const space = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -209,7 +211,7 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
             {...(edit
               ? { tabIndex: 0, role: 'button', 'aria-pressed': selected === b.id, 'aria-label': `${info.name}, ${formOf(b).name}, ${b.w} por ${b.h}`, onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => onKey(e, b) }
               : { role: 'region', 'aria-label': info.name })}
-            style={{ ...blockVars(t, b), ...(held?.at ?? spot) }}>
+            style={{ ...blockVars(t, b, page), ...(held?.at ?? spot) }}>
             <BlockView b={held?.pull ? old : b} facts={facts?.[factKey(b)]} px={held ? { w: Math.round((grab.current?.start ?? spot).width), h: Math.round((grab.current?.start ?? spot).height) } : { w: Math.round(spot.width), h: Math.round(spot.height) }}
               card={b.kind === 'cartao' ? card : undefined} cardKey={b.kind === 'cartao' ? cardKey : undefined} still={!!edit} onOpenGame={onOpenGame} />
             {edit && selected === b.id && <span className="bk-pull" aria-hidden="true"><i /></span>}

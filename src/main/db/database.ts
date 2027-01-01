@@ -1,3 +1,4 @@
+import { cleanBlocks, recolorOldTemplate } from '../../shared/profileBlocks'
 import Database from 'better-sqlite3'
 import schema from './schema.sql?raw'
 
@@ -94,8 +95,26 @@ export function openDatabase(path: string): Db {
   db.exec("UPDATE profile SET title = 'Ourox Supremo' WHERE title = 'Gambit Supremo'")
   // migração: as capas escolhidas à mão usavam um endereço com o nome antigo da app
   db.exec("UPDATE games SET cover_url = 'ourox-capa://' || substr(cover_url, 15) WHERE cover_url LIKE 'gambit-capa://%'")
+  recolorBlocks(db)
   cacheStatements(db)
   return db
+}
+
+/** migração (0.41.1): os modelos de blocos traziam cores próprias; quem já escolheu um passa às cores do perfil. Só uma vez. */
+function recolorBlocks(db: Db): void {
+  const DONE = 'blocks_recolored'
+  if (db.prepare('SELECT 1 FROM sync_state WHERE key = ?').get(DONE)) return
+  const row = db.prepare("SELECT value FROM sync_state WHERE key = 'profile_custom'").get() as { value: string } | undefined
+  db.transaction(() => {
+    try {
+      const custom = JSON.parse(row?.value ?? 'null') as Record<string, unknown> | null
+      const blocks = cleanBlocks(custom?.blocks)
+      if (blocks) db.prepare("UPDATE sync_state SET value = ? WHERE key = 'profile_custom'").run(JSON.stringify({ ...custom, blocks: recolorOldTemplate(blocks) }))
+    } catch {
+      // personalização estragada: fica para quem a lê
+    }
+    db.prepare('INSERT INTO sync_state (key, value) VALUES (?, ?)').run(DONE, '1')
+  })()
 }
 
 /** quantas frases SQL diferentes ficam preparadas (as construídas com listas variáveis não enchem a memória) */

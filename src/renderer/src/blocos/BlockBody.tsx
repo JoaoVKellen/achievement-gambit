@@ -4,7 +4,7 @@ import { BLOCKS, BLOCK_PERIODS, formOf, isDrawnFrame, sourceStore, type BlockFac
 import { ACCENT_SWATCHES, accentPalette } from '../../../shared/profileCustom'
 import { Cover, WideThumb } from '../components/GameArt'
 import { IconTrophy } from '../components/Icons'
-import { NAME_STYLE, materialTheme } from '../components/ProfileHead'
+import { NAME_STYLE, materialTheme, usePageTheme } from '../components/ProfileHead'
 import { lifeText } from '../components/ProfileExtras'
 import { softSrc } from '../cosmeticArt'
 import { api } from '../data'
@@ -301,17 +301,18 @@ function titleOf(b: ProfileBlock, f: BlockFacts): string {
 /* ───────────── estilo ───────────── */
 
 /** As cores de um bloco: o material por cima das do perfil e, se tiver, a cor dele. */
-export function blockTheme(t: Theme, b: Pick<ProfileBlock, 'material' | 'color'>): Theme {
+export function blockTheme(panel: Theme, b: Pick<ProfileBlock, 'material' | 'color'>, page = panel): Theme {
+  // sem fundo, o que está por trás é a página e não um painel
+  const t = b.material === 'nu' ? page : panel
   const palette = b.color ? accentPalette(b.color) : null
   const base = palette ? withAccent(t, palette) : t
   if (b.material === 'arte') return { ...materialTheme(base, 'obsidiana'), glass: '#14141A', edge: 'rgba(255,255,255,.2)', sub: '#DED9CF' }
-  if (b.material === 'nu') return base
-  const m = materialTheme(base, b.material)
-  // o papel e o mármore têm acento próprio: com uma cor escolhida usam a versão escura dela
-  return palette && !m.dark ? { ...m, accentText: palette.accentLight } : m
+  // o papel e o mármore têm um castanho próprio: nos blocos vale a cor do perfil, ou a do bloco, na versão que se lê em claro
+  const m = b.material === 'nu' ? base : materialTheme(base, b.material)
+  return m.dark ? m : { ...m, accentText: palette?.accentLight ?? m.accentBtn }
 }
-export function blockVars(t: Theme, b: Pick<ProfileBlock, 'material' | 'color' | 'font'>): CSSProperties {
-  const m = blockTheme(t, b)
+export function blockVars(t: Theme, b: Pick<ProfileBlock, 'material' | 'color' | 'font'>, page = t): CSSProperties {
+  const m = blockTheme(t, b, page)
   const font = NAME_STYLE[b.font]
   // sem desfoque: o fundo do perfil já vem desfocado e cada bloco seria mais uma camada para a placa gráfica
   const box = b.material === 'atual' ? glass(m, false, false) : { background: m.glass, boxShadow: m.hi }
@@ -342,8 +343,7 @@ export interface BlockViewProps {
   onOpenGame?: (id: number) => void
 }
 function View({ b, facts, px, card, still, onOpenGame }: BlockViewProps): JSX.Element {
-  const page = useTheme()
-  const t = blockTheme(page, b)
+  const t = blockTheme(useTheme(), b, usePageTheme())
   const [note, setNote] = useState<string | null>(null)
   const f = facts ?? {}
   const art = formOf(b).art

@@ -75,6 +75,8 @@ const DARK_MATERIALS: Record<Exclude<CardMaterial, 'atual' | 'papel' | 'marmore'
 
 /** As cores da página, antes do material: o cabeçalho Cinema não tem caixa e usa estas. */
 const PageTheme = createContext<Theme | null>(null)
+/** O tema da página por trás dos painéis, para o que não tem fundo. */
+export const usePageTheme = (): Theme => { const t = useTheme(); return useContext(PageTheme) ?? t }
 const CORNER_SCALE: Partial<Record<CardCorner, string>> = { redondo: '1.5', reto: '0' }
 
 /** Tudo o que está dentro usa o material e os cantos escolhidos para os cartões do perfil. */

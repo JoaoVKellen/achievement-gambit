@@ -340,38 +340,70 @@ export function blocksFromSections(order: SectionKey[], hidden: SectionKey[]): P
   return cleanBlocks(out) ?? []
 }
 
-const RELIC: Partial<ProfileBlock> = { material: 'obsidiana', font: 'brasao' }
-const PAPER: Partial<ProfileBlock> = { material: 'papel' }
-const ARCADE: Partial<ProfileBlock> = { material: 'neon', font: 'pixel' }
-const WINTER: Partial<ProfileBlock> = { material: 'aurora', color: 'ciano', font: 'tecnica' }
-/** Montagens já feitas; todas usam o jogo favorito de quem as escolhe. */
+const RELIC: Partial<ProfileBlock> = { font: 'brasao', frame: 'cantos' }
+const ARCADE: Partial<ProfileBlock> = { font: 'pixel', frame: 'brilho' }
+const TECH: Partial<ProfileBlock> = { font: 'tecnica', frame: 'linha' }
+const BARE: Partial<ProfileBlock> = { material: 'nu', frame: 'nenhuma' }
+/**
+ * Montagens já feitas; todas usam o jogo favorito de quem as escolhe. Mudam a disposição, as formas e a letra:
+ * as cores são sempre as do perfil, por isso só levam materiais e molduras que as seguem (THEMED).
+ */
 export const BLOCK_TEMPLATES: { key: string; name: string; blocks: ProfileBlock[] }[] = [
   {
     key: 'reliquia', name: 'Relíquia', blocks: build([
-      ['jogo', 'cartaz', 0, 0, 4, 4, { font: 'brasao', frame: 'ouro', title: false }], ['horas', 'numero', 4, 0, 2, 2, RELIC], ['rara', 'cartao', 4, 2, 2, 2, RELIC],
-      ['completos', 'estante', 0, 4, 6, 3, { ...RELIC, material: 'madeira' }], ['conquistas', 'frase', 0, 7, 6, 1, { ...RELIC, material: 'nu', title: false }],
+      ['jogo', 'cartaz', 0, 0, 4, 4, { font: 'brasao', frame: 'dupla', title: false }], ['horas', 'numero', 4, 0, 2, 2, RELIC], ['rara', 'cartao', 4, 2, 2, 2, RELIC],
+      ['completos', 'estante', 0, 4, 6, 3, RELIC], ['conquistas', 'frase', 0, 7, 6, 1, { ...RELIC, ...BARE, title: false }],
       ['horas', 'calendario', 0, 8, 4, 2, { ...RELIC, period: 'ano' }], ['adn', 'teia', 4, 8, 2, 3, RELIC], ['linha', 'linha', 0, 10, 4, 2, RELIC]
     ])
   },
   {
     key: 'revista', name: 'Revista', blocks: build([
-      ['horas', 'frase', 0, 0, 4, 2, { ...PAPER, title: false }], ['jogo', 'capa', 4, 0, 2, 4, { title: false }], ['vitrine', 'mosaico', 0, 2, 4, 3, { material: 'nu', title: false }],
-      ['cinco', 'lista', 4, 4, 2, 3, PAPER], ['rara', 'frase', 0, 5, 4, 2, { ...PAPER, color: 'coral', title: false }], ['horas', 'grafico', 0, 7, 3, 2, { ...PAPER, period: 'ano' }],
-      ['som', 'disco', 3, 7, 3, 2, { material: 'madeira' }]
+      ['horas', 'frase', 0, 0, 4, 2, { title: false }], ['jogo', 'capa', 4, 0, 2, 4, { title: false }], ['vitrine', 'mosaico', 0, 2, 4, 3, { ...BARE, title: false }],
+      ['cinco', 'lista', 4, 4, 2, 3], ['rara', 'frase', 0, 5, 4, 2, { title: false }], ['horas', 'grafico', 0, 7, 3, 2, { period: 'ano' }],
+      ['som', 'disco', 3, 7, 3, 2]
     ])
   },
   {
     key: 'arcada', name: 'Arcada', blocks: build([
-      ['conquistas', 'numero', 0, 0, 4, 2, { ...ARCADE, color: 'rosa' }], ['dias', 'numero', 4, 0, 2, 2, { ...ARCADE, color: 'ciano' }],
-      ['jogo', 'cartaz', 0, 2, 3, 3, { font: 'pixel', frame: 'brilho', color: 'violeta', title: false }], ['lojas', 'anel', 3, 2, 3, 3, { ...ARCADE, color: 'violeta' }],
-      ['conquistas', 'grafico', 0, 5, 4, 2, { ...ARCADE, period: 'ano', color: 'ciano' }], ['cinco', 'podio', 4, 5, 2, 2, { ...ARCADE, color: 'rosa' }]
+      ['conquistas', 'numero', 0, 0, 4, 2, ARCADE], ['dias', 'numero', 4, 0, 2, 2, ARCADE],
+      ['jogo', 'cartaz', 0, 2, 3, 3, { ...ARCADE, title: false }], ['lojas', 'anel', 3, 2, 3, 3, ARCADE],
+      ['conquistas', 'grafico', 0, 5, 4, 2, { ...ARCADE, period: 'ano' }], ['cinco', 'podio', 4, 5, 2, 2, ARCADE]
     ])
   },
   {
-    key: 'inverno', name: 'Inverno', blocks: build([
-      ['jogo', 'cartaz', 0, 0, 6, 3, { frame: 'geada', font: 'tecnica', title: false }], ['jogo', 'anel', 0, 3, 2, 3, WINTER], ['horas', 'numero', 2, 3, 4, 1, { ...WINTER, period: 'mes', title: false }],
-      ['horas', 'grafico', 2, 4, 4, 2, { ...WINTER, period: 'mes' }], ['atividade', 'lista', 0, 6, 3, 3, WINTER], ['vitrine', 'leque', 3, 6, 3, 3, { ...WINTER, material: 'nu' }]
+    key: 'inverno', name: 'Painel', blocks: build([
+      ['jogo', 'cartaz', 0, 0, 6, 3, { ...TECH, title: false }], ['jogo', 'anel', 0, 3, 2, 3, TECH], ['horas', 'numero', 2, 3, 4, 1, { ...TECH, period: 'mes', title: false }],
+      ['horas', 'grafico', 2, 4, 4, 2, { ...TECH, period: 'mes' }], ['atividade', 'lista', 0, 6, 3, 3, TECH], ['vitrine', 'leque', 3, 6, 3, 3, { ...TECH, ...BARE }]
     ])
   },
   { key: 'vazio', name: 'Vazio', blocks: [] }
 ]
+
+const THEMED: readonly string[] = ['atual', 'nu', 'arte']
+/** O bloco só usa as cores do perfil? */
+export const isThemed = (b: ProfileBlock): boolean => b.color === '' && THEMED.includes(b.material) && !isDrawnFrame(b.frame)
+/** O mesmo bloco com as cores do perfil: a letra e as molduras simples ficam. */
+export const themed = (b: ProfileBlock): ProfileBlock =>
+  isThemed(b) ? b : { ...b, color: '', material: THEMED.includes(b.material) ? b.material : 'atual', frame: isDrawnFrame(b.frame) ? 'nenhuma' : b.frame }
+
+/** O estilo que os modelos traziam até à 0.41.0, bloco a bloco: material, cor e moldura. */
+const OLD_STYLES: Record<string, [BlockMaterial, string, string][]> = {
+  reliquia: [['atual', '', 'ouro'], ['obsidiana', '', 'nenhuma'], ['obsidiana', '', 'nenhuma'], ['madeira', '', 'nenhuma'], ['nu', '', 'nenhuma'], ['obsidiana', '', 'nenhuma'], ['obsidiana', '', 'nenhuma'], ['obsidiana', '', 'nenhuma']],
+  revista: [['papel', '', 'nenhuma'], ['atual', '', 'nenhuma'], ['nu', '', 'nenhuma'], ['papel', '', 'nenhuma'], ['papel', 'coral', 'nenhuma'], ['papel', '', 'nenhuma'], ['madeira', '', 'nenhuma']],
+  arcada: [['neon', 'rosa', 'nenhuma'], ['neon', 'ciano', 'nenhuma'], ['atual', 'violeta', 'brilho'], ['neon', 'violeta', 'nenhuma'], ['neon', 'ciano', 'nenhuma'], ['neon', 'rosa', 'nenhuma']],
+  inverno: [['atual', '', 'geada'], ['aurora', 'ciano', 'nenhuma'], ['aurora', 'ciano', 'nenhuma'], ['aurora', 'ciano', 'nenhuma'], ['aurora', 'ciano', 'nenhuma'], ['nu', 'ciano', 'nenhuma']]
+}
+/** menos do que isto podia ser um estilo escolhido à mão */
+const SURE = 3
+/** Passa às cores do perfil o que veio de um modelo antigo; o que a pessoa mudou à mão fica. Corre uma vez (main/db/database.ts). */
+export function recolorOldTemplate(l: readonly ProfileBlock[]): ProfileBlock[] {
+  for (const t of BLOCK_TEMPLATES) {
+    const from = l.map((b) => t.blocks.find((n, i) => {
+      const [material, color, frame] = OLD_STYLES[t.key][i]
+      return n.kind === b.kind && n.font === b.font && material === b.material && color === b.color && frame === b.frame
+    }))
+    if (from.filter((n) => n).length < SURE || !l.some((b, i) => from[i] && !isThemed(b))) continue
+    return l.map((b, i) => { const n = from[i]; return n ? { ...b, material: n.material, color: n.color, frame: n.frame } : b })
+  }
+  return [...l]
+}
