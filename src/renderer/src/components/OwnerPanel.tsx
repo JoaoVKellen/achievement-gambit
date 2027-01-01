@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { OwnerCode, OwnerPanel as Panel } from '../../../shared/api'
+import { PET_IDS, PETS } from '../../../shared/pet/settings'
+import { ITEMS, petKey } from '../../../shared/pet/unlocks'
 import { api } from '../data'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
 import { Dropdown, Row, Rows, rowButton } from './SettingRows'
 import { SectionTitle } from './ui'
 
+const GIFTS = PET_IDS.filter((id) => ITEMS[petKey(id)].by !== 'livre').map((id) => ({ key: petKey(id) as string, name: `Pet ${PETS[id].name}`, max: null as number | null, people: 0 }))
 const people = (n: number): string => (n === 1 ? '1 pessoa' : `${n} pessoas`)
 const errorText = (e: unknown, other: string): string => (e instanceof Error && e.message ? e.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') : other)
 
@@ -41,8 +44,10 @@ export function OwnerPanel({ connected }: { connected: boolean }): JSX.Element |
   const load = (): Promise<void> => api().getOwnerPanel().then(setPanel, () => undefined)
   useEffect(() => { if (connected) void load(); else setPanel(null) }, [connected])
   if (!panel) return null
-  const set = panel.sets.find((s) => s.key === chosen) ?? panel.sets[0]
-  const limit = set?.max ?? 1000
+  // os pets também se dão com código; não têm ficheiro nem limite de pessoas
+  const sets = [...panel.sets, ...GIFTS]
+  const set = sets.find((s) => s.key === chosen) ?? sets[0]
+  const limit = set.max ?? 1000
   const run = async (work: () => Promise<void>, failed: string): Promise<void> => {
     setBusy(true)
     setNote(null)
@@ -63,8 +68,8 @@ export function OwnerPanel({ connected }: { connected: boolean }): JSX.Element |
           <button type="button" className="ag-btn" disabled={busy} style={rowButton(t)} onClick={() => file.current?.click()}>Carregar tema</button>
         </Row>
         {set && (
-          <Row title="Criar um código" help={set.max === null ? 'Escolhe o tema e quantas pessoas podem usar este código.' : `${set.name} só aceita ${people(set.max)} ao todo, seja qual for o código.`}>
-            <Dropdown label="Tema" value={set.key} options={panel.sets.map((s) => ({ value: s.key, label: s.name }))} onChange={setChosen} width={170} />
+          <Row title="Criar um código" help={set.max === null ? 'Escolhe o tema ou o pet, e quantas pessoas podem usar este código.' : `${set.name} só aceita ${people(set.max)} ao todo, seja qual for o código.`}>
+            <Dropdown label="O que abre" value={set.key} options={sets.map((s) => ({ value: s.key, label: s.name }))} onChange={setChosen} width={170} />
             <input type="number" aria-label="Quantas pessoas" min={1} max={limit} value={Math.min(max, limit)} disabled={limit === 1} onChange={(e) => setMax(Math.max(1, Math.min(limit, Math.floor(Number(e.target.value)) || 1)))}
               style={{ width: 64, height: 34, boxSizing: 'border-box', padding: '0 8px', borderRadius: rad(10), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 }} />
             <button type="button" className="ag-btn" disabled={busy} style={rowButton(t, 'principal')} onClick={() => void create()}>Criar</button>
@@ -76,7 +81,7 @@ export function OwnerPanel({ connected }: { connected: boolean }): JSX.Element |
           </Row>
         )}
         {[...panel.codes].reverse().map((c) => (
-          <CodeRow key={c.id} code={c} name={panel.sets.find((s) => s.key === c.set)?.name ?? c.set} onCancel={() => run(() => api().cancelCode(c.id), 'O código não foi cancelado.')} />
+          <CodeRow key={c.id} code={c} name={sets.find((s) => s.key === c.set)?.name ?? c.set} onCancel={() => run(() => api().cancelCode(c.id), 'O código não foi cancelado.')} />
         ))}
       </Rows>
       {note && <p role={note.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 13, color: note.ok ? t.green : t.warn }}>{note.text}</p>}

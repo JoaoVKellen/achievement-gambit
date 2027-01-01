@@ -15,6 +15,7 @@
  *   GET    /v1/cenas/chave              a chave pública com que se cifram as cenas (sem sessão)
  *   GET    /v1/cenas?dono=              as cenas do cartão que já abri, ou as do amigo cujo cartão estou a ver
  *   GET    /v1/cena?chave=&parte=&dono= um ficheiro da cena: é minha, ou é do amigo cujo cartão estou a ver
+ *   GET    /v1/abertos                o que abri com código e não é tema nem cena: os pets
  *   PUT    /v1/reacao?para=&tipo=       manda uma reação a um amigo
  *   GET    /v1/reacoes                  leva as que me mandaram (e apaga-as)
  *   GET    /v1/dono                     painel: conjuntos e códigos
@@ -30,6 +31,7 @@ import { sha256Hex } from '../src/shared/mobile/crypto'
 import { cleanSecretSet, SECRET_ART, type SecretArtKind, type SecretSet } from '../src/shared/cosmetics'
 import { REACTION_KINDS, type ReactionKind } from '../src/shared/reactions'
 import { KEY_FILE, newSceneKeys, openScene, sceneFileKey, sealedName, type SceneKeys } from './cifra'
+import { canGive, ITEM_CODES, itemName } from './itens'
 import type { MobileNamespace, ObjectStorage } from './mobile'
 
 export const REACTION_TTL_MS = 7 * 86_400_000
@@ -114,6 +116,7 @@ export class ExtrasStore {
       case 'GET /v1/reacoes': return this.takeReactions()
       case 'POST /v1/codigo': return this.useCode(me, plainCode(body.codigo), (body.cenas ?? []) as SceneFile[])
       case 'GET /v1/cenas': return json(200, { cenas: Object.entries(await this.scenes()).flatMap(([k, people]) => (people.includes(me) ? [k] : [])) })
+      case 'GET /v1/abertos': return json(200, { abertos: Object.entries(await this.items()).flatMap(([k, people]) => (people.includes(me) ? [k] : [])) })
       case 'GET /v1/cenas/chave': return json(200, { chave: (await this.sceneKeys()).publica })
       // só o Worker pede isto: de fora, o endereço não existe
       case 'POST /interno/cenas': return json(200, { chave: await sceneFileKey(await this.sceneKeys(), String(body.uma)) })
@@ -141,6 +144,8 @@ export class ExtrasStore {
         c.cancelled = true
         const s = v.sets.find((x) => x.set.key === c.set)
         if (s) s.people = s.people.filter((p) => !c.people.includes(p))
+        const items = await this.items()
+        if (items[c.set]) await this.storage.put('abertos', { ...items, [c.set]: items[c.set].filter((p) => !c.people.includes(p)) })
         c.people = []
         await this.storage.put('cofre', v)
         return json(200, { ok: true })
@@ -172,6 +177,16 @@ export class ExtrasStore {
     return (await this.storage.get<Record<string, string[]>>('cenas')) ?? {}
   }
 
+  /** quem abriu cada pet com um código */
+  private async items(): Promise<Record<string, string[]>> {
+    return (await this.storage.get<Record<string, string[]>>('abertos')) ?? {}
+  }
+
+  private async openItem(item: string, me: string): Promise<void> {
+    const all = await this.items()
+    if (!all[item]?.includes(me)) await this.storage.put('abertos', { ...all, [item]: [...(all[item] ?? []), me] })
+  }
+
   /** `scenes`: as cenas que esta pessoa pode abrir, postas pelo Worker */
   private async useCode(me: string, code: string, scenes: SceneFile[]): Promise<Response> {
     const hash = await sha256Hex(code)
@@ -189,8 +204,26 @@ export class ExtrasStore {
       }
       return json(200, { key: scene.key, name: scene.name, [scene.tema ? 'tema' : 'cena']: true })
     }
+    const fixed = ITEM_CODES.find((x) => x.hash === hash)
+    if (fixed) {
+      if (!(await this.items())[fixed.item]?.includes(me)) {
+        await this.openItem(fixed.item, me)
+        await this.storage.delete(key)
+      }
+      return json(200, { key: fixed.item, name: itemName(fixed.item), item: true })
+    }
     const v = await this.vault()
     const c = v.codes.find((x) => x.hash === hash && !x.cancelled)
+    if (c && canGive(c.set)) {
+      if (!c.people.includes(me)) {
+        if (c.people.length >= c.max) return fail(410, 'gasto')
+        c.people.push(me)
+        await this.storage.put('cofre', v)
+        await this.openItem(c.set, me)
+        await this.storage.delete(key)
+      }
+      return json(200, { key: c.set, name: itemName(c.set), item: true })
+    }
     const s = c && v.sets.find((x) => x.set.key === c.set)
     if (!c || !s) {
       await this.storage.put(key, { n: tries.n + 1, until: now + HOUR } satisfies Tries)
@@ -255,9 +288,9 @@ export class ExtrasStore {
     const hash = await sha256Hex(code)
     const v = await this.vault()
     const s = v.sets.find((x) => x.set.key === body.conjunto)
-    const max = body.max
-    if (!s || !Number.isInteger(max) || (max as number) < 1 || (max as number) > MAX_CODE_PEOPLE) return fail(400, 'codigo')
-    if (!this.addCode(v, hash, s.set.key, Math.min(max as number, s.max ?? MAX_CODE_PEOPLE))) return fail(409, 'cheio')
+    const max = body.max, item = canGive(body.conjunto) ? body.conjunto : null
+    if ((!s && !item) || !Number.isInteger(max) || (max as number) < 1 || (max as number) > MAX_CODE_PEOPLE) return fail(400, 'codigo')
+    if (!this.addCode(v, hash, s?.set.key ?? (item as string), Math.min(max as number, s?.max ?? MAX_CODE_PEOPLE))) return fail(409, 'cheio')
     await this.storage.put('cofre', v)
     return json(200, { codigo: code.replace(/(.{4})(?=.)/g, '$1-') })
   }
@@ -301,7 +334,7 @@ export class ExtrasStore {
 }
 
 const PATHS: Record<string, string[]> = {
-  '/v1/conjuntos': ['GET'], '/v1/conjunto': ['GET'], '/v1/codigo': ['POST'], '/v1/cenas': ['GET'], '/v1/cena': ['GET'], '/v1/reacao': ['PUT'], '/v1/reacoes': ['GET'],
+  '/v1/conjuntos': ['GET'], '/v1/conjunto': ['GET'], '/v1/codigo': ['POST'], '/v1/cenas': ['GET'], '/v1/cena': ['GET'], '/v1/abertos': ['GET'], '/v1/reacao': ['PUT'], '/v1/reacoes': ['GET'],
   '/v1/dono': ['GET'], '/v1/dono/conjunto': ['PUT'], '/v1/dono/codigo': ['POST', 'DELETE']
 }
 

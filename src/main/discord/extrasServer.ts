@@ -14,6 +14,8 @@ export interface ExtrasServer {
   scenes(token: string, owner: string | null): Promise<SceneItem[] | null>
   /** os temas da app que são só meus; null se o servidor não respondeu */
   themes(token: string): Promise<string[] | null>
+  /** os pets que abri com código; null se o servidor não respondeu */
+  items(token: string): Promise<string[] | null>
   /** um ficheiro de uma cena ou de um tema. owner: de quem é o cartão que se está a ver; null = meu */
   scene(token: string, key: string, part: string, owner: string | null): Promise<Uint8Array<ArrayBuffer> | null>
   react(token: string, to: string, kind: ReactionKind): Promise<ReactionResult>
@@ -59,8 +61,8 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
       try {
         const r = await call(token, 'codigo', 'POST', JSON.stringify({ codigo: code }))
         if (!r.ok) return { ok: false, error: CODE_ERRORS[r.status] ?? 'falhou' }
-        const { key, name, cena, tema } = (await r.json()) as { key: string; name: string; cena?: boolean; tema?: boolean }
-        return { ok: true, key, name, ...(cena === true ? { scene: true as const } : {}), ...(tema === true ? { theme: true as const } : {}) }
+        const { key, name, cena, tema, item } = (await r.json()) as { key: string; name: string; cena?: boolean; tema?: boolean; item?: boolean }
+        return { ok: true, key, name, ...(cena === true ? { scene: true as const } : {}), ...(tema === true ? { theme: true as const } : {}), ...(item === true ? { item: true as const } : {}) }
       } catch {
         return { ok: false, error: 'falhou' }
       }
@@ -81,6 +83,10 @@ export function createExtrasServer(baseUrl: string, http: ProfileFetch): ExtrasS
       } catch {
         return null
       }
+    },
+    async items(token) {
+      const list = (await read(token, 'abertos'))?.abertos
+      return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : null
     },
     async react(token, to, kind) {
       try {
