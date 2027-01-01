@@ -19,7 +19,9 @@ import { SceneArt, useBannerArt } from '../components/Cosmetics'
 import { NO_SCENE } from '../../../shared/cosmetics'
 import { useAmbientArt, useProfileScene } from '../ambient'
 import { MAX_MEDIA_BYTES, MAX_TAGS } from '../../../shared/profileLook'
-import { accentPalette, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
+import type { PetId } from '../../../shared/pet/settings'
+import { PAGE_PET_ROOM, PagePet } from '../pet/ProfilePet'
+import { accentPalette, petIn, sectionLayout, type ProfileCustom, type SectionKey } from '../../../shared/profileCustom'
 import { sheetOf } from '../../../shared/profileSheet'
 import { pane, rad } from '../glass'
 import { Tag, bannerImage } from '../look'
@@ -237,7 +239,8 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       </TouchParts>
 
       {page.data && (
-        <div className="pf-wrap">
+        <div className="pf-wrap" style={petIn(c, 'pagina') ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
+          {petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} />}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
             {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (
               <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}` }}>{section(key)}</div>

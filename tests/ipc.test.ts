@@ -940,8 +940,10 @@ describe('Pet do ecrã', () => {
     await expect(h.setPet({ pet: 'ouro' })).rejects.toThrow()
     const calls: unknown[] = []
     const hh = createHandlers({ ...deps, pet: { changed: () => void calls.push('mudou'), apps: () => [], pointer: (k) => void calls.push(k), over: (on) => void calls.push(on) } })
-    await hh.setPet({ pet: 'ouro' })
-    expect((await hh.getSettings()).pet).toMatchObject({ pet: 'ouro', allowed: [] })
+    await expect(hh.setPet({ pet: 'ouro' })).rejects.toThrow('ainda não está aberto')
+    await hh.setPet({ pet: 'kitsu' })
+    expect((await hh.getSettings()).pet).toMatchObject({ pet: 'kitsu', allowed: [] })
+    expect((await hh.getSettings()).petUnlocks?.filter((u) => u.open).map((u) => u.pet)).toEqual(['kitsu'])
     await hh.petPointer('gelo')
     await expect(hh.petPointer('fechar' as never)).rejects.toThrow()
     await hh.petOver(true)

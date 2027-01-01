@@ -14,6 +14,7 @@ import {
   AccentGroup, BackgroundGroup, BannerEdgeGroup, BannerGroup, EDITOR_CSS, EarnedTagsGroup, EmblemGroup, HeaderGroup, LevelTagsGroup, NameFontGroup, NameGroup, PanelsGroup, PhotoFrameGroup, PhotoGroup,
   SectionsGroup, StickersGroup, TagFxGroup, TagsCount, TitleEffectGroup, TitleGroup, TitleIdeasGroup, type EditorProps
 } from '../ProfileEditor'
+import { PetPicker, PetPicture } from '../PetPicker'
 import { NAME_STYLE } from '../ProfileHead'
 import { calm } from '../motion'
 import { TITLE_BAR_HEIGHT } from '../TitleBar'
@@ -32,7 +33,8 @@ const BODY: Record<MenuKey, (p: EditorProps) => JSX.Element> = {
   efeitos: (p) => <><OutlineGroup {...p} /><ParticlesGroup {...p} /><OpeningGroup {...p} /></>,
   disposicao: (p) => <SectionsGroup {...p} />,
   cartao: (p) => <CardGroups {...p} />,
-  lista: (p) => <PlateBlock {...p} />
+  lista: (p) => <PlateBlock {...p} />,
+  pet: ({ data, custom, onCustom }) => <PetPicker pets={data.pets} custom={custom} onCustom={onCustom} />
 }
 /** mexem no cabeçalho: ao entrar, o perfil volta ao cimo para se ver o que muda */
 const ON_HEAD = new Set<MenuKey>(['temas', 'foto', 'nome', 'etiquetas', 'banner', 'cores', 'efeitos'])
@@ -219,5 +221,7 @@ function MenuSample({ menu, p }: { menu: MenuKey; p: EditorProps }): JSX.Element
     case 'disposicao': return show(<svg width="24" height="20" viewBox="0 0 24 20" fill="currentColor" opacity=".75"><rect width="24" height="5" rx="1.5" /><rect y="7" width="11" height="6" rx="1.5" /><rect x="13" y="7" width="11" height="13" rx="1.5" /><rect y="15" width="11" height="5" rx="1.5" /></svg>)
     case 'cartao': return show(<svg width="18" height="24" viewBox="0 0 18 24" {...line}><rect x="1" y="1" width="16" height="22" rx="3" /><circle cx="9" cy="8.5" r="3" /><path d="M5 16h8M6.5 19h5" /></svg>)
     case 'lista': return show(<svg width="26" height="18" viewBox="0 0 26 18" {...line}><circle cx="4" cy="4" r="2.4" /><path d="M10 4h14M10 14h14" /><circle cx="4" cy="14" r="2.4" /></svg>)
+    case 'pet': return show(c.pet ? <PetPicture pet={c.pet} open size={30} />
+      : <svg width="20" height="20" viewBox="0 0 24 24" {...line}><path d="M12 12c-3 0-5.5 2.8-5.5 5.2 0 1.7 1.3 2.5 2.8 2.3 1-.1 1.8-.5 2.7-.5s1.7.4 2.7.5c1.5.2 2.8-.6 2.8-2.3C17.5 14.8 15 12 12 12z" /><ellipse cx="5" cy="10.5" rx="1.7" ry="2.2" /><ellipse cx="9.3" cy="6" rx="1.7" ry="2.3" /><ellipse cx="14.7" cy="6" rx="1.7" ry="2.3" /><ellipse cx="19" cy="10.5" rx="1.7" ry="2.2" /></svg>)
   }
 }

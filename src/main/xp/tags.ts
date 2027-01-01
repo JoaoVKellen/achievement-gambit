@@ -11,7 +11,8 @@ import { CONFIRMED, unlockDates } from './dates'
  * As horas e os dias seguem o relógio do PC.
  */
 
-export type TagMetrics = Record<TagMetric, number>
+/** hora-zero (00:00 a 00:59) não é de nenhuma etiqueta: abre um pet */
+export type TagMetrics = Record<TagMetric | 'hora-zero', number>
 
 const DAY = 86400
 /** jogos com muito poucas conquistas não contam para "De Rajada" nem "Por um Fio" */
@@ -40,7 +41,7 @@ export function measureTags(db: Db): TagMetrics {
   const m: TagMetrics = {
     completos: 0, rajada: 0, 'falta-uma': 0, raras: 0, lendarias: 0, 'completo-lendario': 0, 'melhor-dia': 0, madrugada: 0, manha: 0,
     'fim-de-semana': 0, 'horas-jogo': 0, 'dias-seguidos': 0, regresso: 0, jogos: 0, lojas: 0, conquistas: rows.length, hardcore: 0,
-    'semana-limpa': 0, meses: 0, 'meia-noite': 0, 'ano-novo': 0
+    'semana-limpa': 0, meses: 0, 'meia-noite': 0, 'ano-novo': 0, 'hora-zero': 0
   }
   const stores = new Set<string>()
   const perDay = new Map<string, number>()
@@ -69,6 +70,7 @@ export function measureTags(db: Db): TagMetrics {
     const h = d.getHours()
     if (h < 5) m.madrugada++
     else if (h < 8) m.manha++
+    if (h === 0) m['hora-zero']++
     if (h === 0 && d.getMinutes() === 0) m['meia-noite']++
     if (d.getDay() === 0 || d.getDay() === 6) m['fim-de-semana']++
     if (d.getMonth() === 0 && d.getDate() === 1) m['ano-novo']++

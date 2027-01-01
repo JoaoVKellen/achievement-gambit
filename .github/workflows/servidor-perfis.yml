@@ -12,6 +12,7 @@ on:
       - 'src/shared/cosmetics.ts'
       - 'src/shared/friendPage.ts'
       - 'src/shared/imageType.ts'
+      - 'src/shared/pet/**'
       - 'src/shared/petTrade.ts'
       - 'src/shared/profileCustom.ts'
       - 'src/shared/reactions.ts'

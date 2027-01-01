@@ -1,17 +1,18 @@
 import {
   ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EDGES, CARD_CORNERS, CARD_MATERIALS, DEFAULT_PROFILE_CUSTOM, ENTRANCES, HEADER_LAYOUTS, NAME_FONTS, OPT_IN_SECTIONS, PAGE_BACKGROUNDS,
-  PROFILE_SECTIONS, cardFrameOf, type ProfileCustom
+  PET_SPOTS, PROFILE_SECTIONS, cardFrameOf, type ProfileCustom
 } from '../../../../shared/profileCustom'
 import { CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, sceneOf, secretSet } from '../../../../shared/cosmetics'
 import { CARD_STYLES } from '../../../../shared/cardFree'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, TITLE_EFFECTS, TITLE_IDEAS } from '../../../../shared/profileLook'
 import { EARNED_TAGS, TAG_FX, TAG_GROUPS, type TagGroup } from '../../../../shared/profileTags'
+import { PET_IDS, PETS } from '../../../../shared/pet/settings'
 import { tagName } from '../../look'
 import type { EditorProps } from '../ProfileEditor'
 
 /** A lista de menus de Editar perfil: nomes, grupos, resumos, pesquisa e o que o Repor limpa. */
 
-export type MenuKey = 'temas' | 'foto' | 'nome' | 'etiquetas' | 'banner' | 'cores' | 'efeitos' | 'disposicao' | 'cartao' | 'lista'
+export type MenuKey = 'temas' | 'foto' | 'nome' | 'etiquetas' | 'banner' | 'cores' | 'efeitos' | 'disposicao' | 'cartao' | 'lista' | 'pet'
 export type GroupId =
   | 'temas' | 'codigo'
   | 'foto' | 'forma-foto' | 'moldura-foto' | 'emblema'
@@ -22,7 +23,7 @@ export type GroupId =
   | 'moldura' | 'particulas' | 'abertura'
   | 'seccoes'
   | 'cartao-versao' | 'cartao-frase' | 'cartao-efeito' | 'cartao-moldura' | 'cartao-brilho' | 'cartao-entrada'
-  | 'lista'
+  | 'lista' | 'pet'
 
 /** um sítio do editor: o menu e o grupo aberto */
 export interface Place { menu: MenuKey; group: GroupId | null }
@@ -77,7 +78,8 @@ export const GROUPS: Record<GroupId, Group> = {
   'cartao-moldura': { name: 'Moldura', full: 'Moldura do cartão', options: names(CARD_FRAMES) },
   'cartao-brilho': { name: 'Brilho', full: 'Brilho do cartão', options: names(CARD_SHINES) },
   'cartao-entrada': { name: 'Como aparece', full: 'Como o cartão aparece', options: names(CARD_ENTRANCES) },
-  lista: { name: 'Na lista de amigos', flat: true, options: PLATES.map((x) => x.name.split(' (')[0]) }
+  lista: { name: 'Na lista de amigos', flat: true, options: PLATES.map((x) => x.name.split(' (')[0]) },
+  pet: { name: 'Pet do perfil', flat: true, options: PET_IDS.map((id) => PETS[id].name) }
 }
 
 export interface EditorMenu {
@@ -113,7 +115,8 @@ export const MENUS: EditorMenu[] = [
     key: 'cartao', name: 'Cartão', part: 'O que os amigos veem', groups: ['cartao-versao', 'cartao-frase', 'cartao-efeito', 'cartao-moldura', 'cartao-brilho', 'cartao-entrada'],
     fields: ['cardStyle', 'cardPhrase', 'cardScene', 'cardFrame', 'cardShine', 'cardEntrance'], keeps: 'O cartão Novo fica guardado para quando o voltares a escolher.'
   },
-  { key: 'lista', name: 'Lista de amigos', part: 'O que os amigos veem', groups: ['lista'], fields: ['plate'], also: 'placa banner gif' }
+  { key: 'lista', name: 'Lista de amigos', part: 'O que os amigos veem', groups: ['lista'], fields: ['plate'], also: 'placa banner gif' },
+  { key: 'pet', name: 'Pet', part: 'O que os amigos veem', groups: ['pet'], fields: ['pet', 'petAt'], also: 'pets shimeji companheiro' }
 ]
 /** o que se muda na própria secção, e o cartão Novo, que tem editor próprio: nenhum Repor lhes mexe */
 export const ELSEWHERE: (keyof ProfileCustom)[] = ['song', 'topFive', 'shelf', 'cardFree']
@@ -170,6 +173,7 @@ export function groupValue({ data, custom: c, emblem }: EditorLook, id: GroupId)
     case 'cartao-brilho': return nameIn(CARD_SHINES, c.cardShine)
     case 'cartao-entrada': return nameIn(CARD_ENTRANCES, c.cardEntrance)
     case 'lista': return nameIn(PLATES, c.plate).split(' (')[0]
+    case 'pet': return c.pet ? `${PETS[c.pet].name}, ${nameIn(PET_SPOTS, c.petAt).toLowerCase()}` : 'Nenhum'
     default: return ''
   }
 }

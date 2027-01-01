@@ -177,6 +177,8 @@ describe('profileView', () => {
       try { profileView(db) } finally { db.prepare = prepare as typeof db.prepare }
       return n
     }
+    // a primeira vez depois de atualizar faz as contas dos pets; daí em diante estão guardadas
+    reads()
     const few = reads()
     for (let i = 0; i < 40; i++) repo.upsertGame(db, { name: `Jogo ${i}`, coverUrl: null, preferredPlatform: 'steam', exePath: null, installed: false })
     expect(reads()).toBe(few)

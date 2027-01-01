@@ -7,7 +7,7 @@ import {
 } from '../../../shared/cosmetics'
 import type { FriendPage } from '../../../shared/friendPage'
 import {
-  DEFAULT_PROFILE_CUSTOM, ENTRANCES, PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, themePatch, type Entrance, type ProfileCustom, cardFrameOf, withCardFrame
+  DEFAULT_PROFILE_CUSTOM, ENTRANCES, PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, petIn, themePatch, type Entrance, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
 import { CARD_H, CARD_STYLES, KNIGHT_SCENE, cardFacts, usesKnight, type CardChoices, type CardFree, type CardStyle } from '../../../shared/cardFree'
 import { CardStudio } from '../cartao/livre/CardStudio'
@@ -27,6 +27,7 @@ import { IconLock } from './Icons'
 import { NameText, colorVars, useArtColors, useBannerArt } from './Cosmetics'
 import { CARD_WIDTH, ProfileCard } from './ProfileCard'
 import { Block } from './editor/Block'
+import { withPet } from './FriendCard'
 import { StageCtx, stageZoom } from './editor/Stage'
 import { Choices, Slider, selected, type EditorProps } from './ProfileEditor'
 import { EntranceFx, NAME_STYLE } from './ProfileHead'
@@ -247,8 +248,8 @@ export function CardGroups({ data, custom, onCustom, emblem, tags, page, saveCar
   const art = useBannerArt(data.banner, custom)
   const scenes = useCardScenes()
   const [turn, setTurn] = useState(0)
-  /** a moldura sai para fora do cartão */
-  const room = custom.cardStyle === 'nova' && custom.cardFree ? freeRoom(custom.cardFree) : custom.cardFrame === 'nenhuma' ? { x: 0, top: 0, bottom: 0 } : frameRoom(custom.cardFrame, CARD_WIDTH, 400)
+  /** a moldura sai para fora do cartão, e o pet senta-se em cima dele */
+  const room = withPet(petIn(custom, 'cartao'), custom.cardStyle === 'nova' && custom.cardFree ? freeRoom(custom.cardFree) : custom.cardFrame === 'nenhuma' ? { x: 0, top: 0, bottom: 0 } : frameRoom(custom.cardFrame, CARD_WIDTH, 400))
   const card = useRef<HTMLDivElement>(null)
   const [tall, setTall] = useState(CARD_H)
   useLayoutEffect(() => {

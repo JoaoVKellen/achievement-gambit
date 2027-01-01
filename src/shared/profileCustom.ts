@@ -6,6 +6,8 @@ import { KNIGHT_SCENE, cleanCardFree, usesKnight, type CardFree, type CardStyle 
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, type LookItem } from './profileLook'
+import { PET_IDS, PETS, type PetId } from './pet/settings'
+import { petKey } from './pet/unlocks'
 import { EARNED_TAGS, TAG_FX, isOpen, needText, type TagFxKey } from './profileTags'
 import {
   ART_FRAMES, CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, needsCode, secretSet,
@@ -27,6 +29,12 @@ export const ACCENT_SWATCHES: AccentSwatch[] = [
   { key: 'ciano', name: 'Ciano', text: '#7FD8E8', button: '#2D7584' },
   { key: 'neutro', name: 'Neutro', text: '#D5D9E2', button: '#565B67' }
 ]
+
+/** Onde o pet vive no perfil. */
+export type PetAt = 'pagina' | 'cartao' | 'ambos'
+export const PET_SPOTS: { key: PetAt; name: string }[] = [{ key: 'pagina', name: 'Na página' }, { key: 'cartao', name: 'No cartão' }, { key: 'ambos', name: 'Nos dois' }]
+/** o pet, se também se mostrar neste sítio */
+export const petIn = (c: Pick<ProfileCustom, 'pet' | 'petAt'>, at: 'pagina' | 'cartao'): PetId | null => (c.petAt === at || c.petAt === 'ambos' ? c.pet : null)
 
 export type PageBackground = 'jogo' | 'banner' | 'liso' | 'imagem'
 export const PAGE_BACKGROUNDS: { key: PageBackground; name: string }[] = [
@@ -243,6 +251,9 @@ export interface ProfileCustom {
   /** qual dos dois cartões os amigos veem; cada um guarda as suas escolhas */
   cardStyle: CardStyle
   cardFree: CardFree | null
+  /** pet que vive no perfil, e onde; pode não ser o do ecrã */
+  pet: PetId | null
+  petAt: PetAt
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
@@ -250,7 +261,7 @@ export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   header: 'classico', medals: true, nameFont: 'atual', material: 'atual', corner: 'normal', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
   scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', outlineForce: 100, plate: 'nenhuma',
   particles: 'nenhuma', particlesAt: 'ambos', particlesTint: 'propria', particlesAmount: 100, particlesSpeed: 100, tagFx: {},
-  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica'
+  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica', pet: null, petAt: 'pagina'
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -413,7 +424,9 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
     cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE),
     cardStyle: o.cardStyle === 'nova' && cardFree ? 'nova' : 'classica',
-    cardFree
+    cardFree,
+    pet: PET_IDS.find((id) => id === o.pet) ?? d.pet,
+    petAt: keyOr(PET_SPOTS, o.petAt, d.petAt)
   }
 }
 
@@ -450,7 +463,7 @@ export const secretSetsOf = (c: Pick<ProfileCustom, 'scene' | 'outline' | 'parti
   [...new Set([c.scene, c.outline, c.particles].flatMap((k) => secretSet(k) ?? []))]
 
 /** Valida o que vem do ecrã antes de guardar; recusa molduras e efeitos ainda bloqueados. `sets` e `scenes`: temas e cenas do cartão abertos com código. */
-export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = [], sets: readonly string[] = [], scenes: readonly string[] = []): ProfileCustom {
+export function checkProfileCustom(c: unknown, level: number, earned: readonly string[] = [], sets: readonly string[] = [], scenes: readonly string[] = [], items: readonly string[] = ['pet:kitsu']): ProfileCustom {
   if (!c || typeof c !== 'object') throw new Error('Personalização inválida')
   const o = c as Record<string, unknown>
   if (!isAccent(o.accent)) throw new Error('Cor inválida')
@@ -468,6 +481,7 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   const out = parseProfileCustom(JSON.stringify({ ...o, optIn: OPT_IN_SECTIONS.filter((k) => !hidden.includes(k)) }))
   if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este tema só abre com um código')
   if (needsCode(out.cardScene) && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
+  if (out.pet && !items.includes(petKey(out.pet))) throw new Error(`${PETS[out.pet].name} ainda não está aberto`)
   if (usesKnight(out.cardFree) && !scenes.includes(KNIGHT_SCENE)) throw new Error('O cavaleiro só abre com um código')
   return out
 }

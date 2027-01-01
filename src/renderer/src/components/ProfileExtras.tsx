@@ -12,7 +12,7 @@ import { Cover } from './GameArt'
 import { ProgressBar } from './ProgressBar'
 import { SectionHead, box } from './ProfileSections'
 
-/** Secções do perfil que o jogador liga em Editar perfil › Secções. onChange só existe a editar. */
+/** Secções do perfil que o jogador liga em Editar perfil › Disposição. onChange só existe a editar. */
 
 const field = (t: Theme): CSSProperties => ({ height: 34, boxSizing: 'border-box', minWidth: 0, padding: '0 10px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: t.fill, color: t.text, font: 'inherit', fontSize: 13 })
 const button = (t: Theme, strong = false): CSSProperties => ({ height: 34, padding: '0 14px', borderRadius: rad(12), border: strong ? 0 : `1px solid ${t.sep}`, background: strong ? t.accentBtn : 'transparent', color: strong ? t.onAccent : t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' })
