@@ -3,6 +3,7 @@
  * do banner, nome a mostrar e ordem das secções. Guardado no PC (sync_state profile_custom).
  */
 import { KNIGHT_SCENE, cleanCardFree, usesKnight, type CardFree, type CardStyle } from './cardFree'
+import { cleanBlocks, type ProfileBlock, type ProfileLayout } from './profileBlocks'
 import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, type LookItem } from './profileLook'
@@ -243,6 +244,10 @@ export interface ProfileCustom {
   /** qual dos dois cartões os amigos veem; cada um guarda as suas escolhas */
   cardStyle: CardStyle
   cardFree: CardFree | null
+  /** as secções de sempre ou a grelha de blocos; cada maneira guarda as suas escolhas */
+  layout: ProfileLayout
+  /** null: ainda não montou nenhum */
+  blocks: ProfileBlock[] | null
 }
 
 export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
@@ -250,7 +255,9 @@ export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   header: 'classico', medals: true, nameFont: 'atual', material: 'atual', corner: 'normal', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
   scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', outlineForce: 100, plate: 'nenhuma',
   particles: 'nenhuma', particlesAt: 'ambos', particlesTint: 'propria', particlesAmount: 100, particlesSpeed: 100, tagFx: {},
-  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica'
+  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica',
+  // os blocos antes da escolha: nos aparelhos ligados cada campo chega por esta ordem, e sem blocos a escolha não fica
+  blocks: null, layout: 'agora'
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
@@ -369,6 +376,7 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     : OPT_IN_SECTIONS.filter((k) => had[k] === true && !(Array.isArray(o.hidden) && o.hidden.includes(k)))
   const header = keyOr(HEADER_LAYOUTS, o.header, d.header)
   const cardFree = cleanCardFree(o.cardFree)
+  const blocks = cleanBlocks(o.blocks)
   const hiddenSaved = Array.isArray(o.hidden) ? o.hidden.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey) && !isOptIn(k as SectionKey)) : []
   return {
     accent: isAccent(o.accent) ? (HEX.test(o.accent) ? o.accent.toUpperCase() : o.accent) : d.accent,
@@ -413,7 +421,9 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     cardEntrance: keyOr(CARD_ENTRANCES, o.cardEntrance, d.cardEntrance),
     cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE),
     cardStyle: o.cardStyle === 'nova' && cardFree ? 'nova' : 'classica',
-    cardFree
+    cardFree,
+    layout: o.layout === 'blocos' && blocks ? 'blocos' : 'agora',
+    blocks
   }
 }
 

@@ -20,6 +20,8 @@ import { FrameSample } from './ArtFrame'
 import { IconImage, IconLock } from './Icons'
 import { Slider as SlidingPill } from './motion'
 import { EFFECTS_CSS, FrameRing } from './ProfileEffects'
+import type { BlockEditing } from '../blocos/editing'
+import { LayoutMenu } from './editor/LayoutMenu'
 import { ArtTab, CardTab, Sample, Toggle } from './ProfileArtEditor'
 import { NAME_STYLE, materialTheme } from './ProfileHead'
 import { TITLE_BAR_HEIGHT } from './TitleBar'
@@ -171,7 +173,7 @@ const TABS = [
   { key: 'aspeto', name: 'Aspeto' },
   { key: 'titulo', name: 'Título' },
   { key: 'etiquetas', name: 'Etiquetas' },
-  { key: 'seccoes', name: 'Secções' }
+  { key: 'seccoes', name: 'Disposição' }
 ] as const
 export type EditorTab = (typeof TABS)[number]['key']
 
@@ -198,6 +200,8 @@ export interface EditorProps {
   /** o autocolante escolhido, aqui ou no cabeçalho */
   sticker: string | null
   onSticker: (key: string | null) => void
+  /** a montagem do perfil por blocos */
+  blocks: BlockEditing
   onDone: () => void
 }
 
@@ -205,6 +209,9 @@ export interface EditorProps {
 export function ProfileEditor(p: EditorProps): JSX.Element {
   const t = useTheme()
   const [tab, setTab] = useState<EditorTab>(p.startTab ?? 'arte')
+  // tocar num bloco do perfil abre o painel dele
+  const block = p.blocks.selected
+  useEffect(() => { if (block !== null) setTab('seccoes') }, [block])
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const onTabKey = (e: React.KeyboardEvent, i: number): void => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
@@ -247,11 +254,11 @@ export function ProfileEditor(p: EditorProps): JSX.Element {
           {tab === 'aspeto' && <LookTab {...p} />}
           {tab === 'titulo' && <TitleTab {...p} />}
           {tab === 'etiquetas' && <TagsTab {...p} />}
-          {tab === 'seccoes' && <SectionsTab {...p} />}
+          {tab === 'seccoes' && <LayoutMenu {...p} sections={<SectionsTab {...p} />} />}
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${t.sep}` }}>
-          <button type="button" onClick={() => p.onCustom({ ...DEFAULT_PROFILE_CUSTOM, cardFree: p.custom.cardFree, song: p.custom.song, topFive: p.custom.topFive, shelf: p.custom.shelf })}
-            title="Volta tudo o que está neste painel, menos o título e as etiquetas, ao de origem. A música, os meus cinco, a ordem da estante e o cartão Novo (para quando o voltares a escolher) ficam"
+          <button type="button" onClick={() => p.onCustom({ ...DEFAULT_PROFILE_CUSTOM, cardFree: p.custom.cardFree, song: p.custom.song, topFive: p.custom.topFive, shelf: p.custom.shelf, blocks: p.custom.blocks })}
+            title="Volta tudo o que está neste painel, menos o título e as etiquetas, ao de origem. A música, os meus cinco, a ordem da estante, o cartão Novo e os teus blocos (para quando os voltares a escolher) ficam"
             style={{ height: 36, padding: '0 14px', borderRadius: rad(12), border: `1px solid ${t.sep}`, background: 'transparent', color: t.text, font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Repor tudo
           </button>

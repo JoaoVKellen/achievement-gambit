@@ -10,6 +10,7 @@ import type { OverlayLayout } from './overlayLayout'
 import type { SceneLight } from './sceneLight'
 import type { ProfileCustom, ProfileSong } from './profileCustom'
 import type { ScenePart, SecretArtKind, SecretSet } from './cosmetics'
+import type { BlockFacts, ProfileBlock } from './profileBlocks'
 import type { CardChoices, CardImageKind, KnightPose } from './cardFree'
 import type { ShortLook } from './profileCustom'
 import type { ReactionKind } from './reactions'
@@ -1328,6 +1329,8 @@ export interface OuroxApi {
   disconnectSteamFamily(): Promise<void>
   getProfile(): Promise<ProfileView>
   getProfilePage(): Promise<ProfilePageView>
+  /** o que cada bloco do perfil mostra, por factKey (profileBlocks.ts) */
+  getProfileBlocks(blocks: ProfileBlock[]): Promise<Record<string, BlockFacts>>
   setProfileBio(bio: string): Promise<void>
   setProfileStatus(status: ProfileStatus): Promise<void>
   /** null volta ao automático (o mais jogado) */
@@ -1763,6 +1766,7 @@ export const INVOKE_METHODS = [
   'disconnectSteamFamily',
   'getProfile',
   'getProfilePage',
+  'getProfileBlocks',
   'setProfileBio',
   'setProfileStatus',
   'setFavoriteGame',

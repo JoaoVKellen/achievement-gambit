@@ -3,12 +3,14 @@ import { profileView } from '../views'
 import { profilePageView } from '../profilePage'
 import type { ProfilePayload } from './profileServer'
 import * as repo from '../db/repo'
-import type { AchievementView, GameCard, MediaKind, PageMediaKind } from '../../shared/api'
+import type { AchievementView, GameCard, MediaKind, PageMediaKind, RecentActivity, ShowcaseEntry } from '../../shared/api'
 import { FRIEND_PAGE_LIMITS, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
 import { parseProfileCustom, plateImageOf, shelfOrder, shortLook, type ProfileCustom, type ShortLook } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
 import { cardFacts, cardImagesOf, shareCardFree, type CardFacts, type CardFree, type PieceKind } from '../../shared/cardFree'
+import type { BlockFacts } from '../../shared/profileBlocks'
 import { cardChoices } from '../cardChoices'
+import { blockFacts } from '../profileBlocks'
 
 /** a imagem da linha na lista de amigos; a faixa só conta com um ficheiro no banner */
 const plateImage = (custom: ProfileCustom, banner: string | null): 'placa' | 'faixa' | null => {
@@ -69,6 +71,8 @@ export type ProfileImageVersion = (kind: MediaKind) => string | null
 const httpsOnly = (u: string | null | undefined): string | null => (u && /^https:\/\//.test(u) ? u : null)
 const shareGame = ({ genre: _, ...g }: GameCard): GameCard => ({ ...g, coverUrl: httpsOnly(g.coverUrl), installedPlatforms: [], installed: false, chosenPlatform: null, emulation: null })
 const shareAch = (a: AchievementView): AchievementView => ({ ...a, iconUrl: httpsOnly(a.iconUrl) })
+const shareEntry = (e: ShowcaseEntry): ShowcaseEntry => (e.kind === 'game' ? { kind: 'game', game: shareGame(e.game) } : { kind: 'achievement', achievement: shareAch(e.achievement) })
+const shareRecent = (r: RecentActivity): RecentActivity => (r.kind === 'unlock' ? { ...r, achievement: shareAch(r.achievement) } : r)
 
 /** só segue o que uma peça mostra */
 function shareFacts(f: CardFacts, free: CardFree): CardFacts {
@@ -78,6 +82,17 @@ function shareFacts(f: CardFacts, free: CardFree): CardFacts {
     game: f.game && shows('jogo') ? { ...f.game, id: 0, cover: httpsOnly(f.game.cover) } : null
   }
 }
+
+/** O que os blocos mostram, sem nada do PC. */
+const shareFactsOf = (facts: Record<string, BlockFacts>): Record<string, BlockFacts> => Object.fromEntries(Object.entries(facts).map(([k, f]) => [k, {
+  ...f,
+  ...(f.game ? { game: shareGame(f.game) } : {}),
+  ...(f.art ? { art: shareGame(f.art) } : {}),
+  ...(f.games ? { games: f.games.map(shareGame) } : {}),
+  ...(f.achievement ? { achievement: shareAch(f.achievement) } : {}),
+  ...(f.showcase ? { showcase: f.showcase.map(shareEntry) } : {}),
+  ...(f.recent ? { recent: f.recent.map(shareRecent) } : {})
+}]))
 
 /**
  * A página do perfil para os amigos (0.16.2): o que o ecrã do Perfil mostra, sem nada do PC
@@ -105,6 +120,8 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   // o cartão que não está a ser usado não sai do PC
   const free = custom.cardStyle === 'nova' && custom.cardFree ? shareCardFree(custom.cardFree, custom.hidden) : null
   for (const kind of cardImagesOf(free)) apart(kind)
+  // os blocos só saem do PC se forem o que se vê, e já calculados
+  const blocks = custom.layout === 'blocos' ? custom.blocks : null
   const L = FRIEND_PAGE_LIMITS
   // secções escondidas no editor não saem do PC (nem os dados delas)
   const hidden = new Set(custom.hidden)
@@ -129,12 +146,13 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
       playing: null,
       favorite: page.favorite ? shareGame(page.favorite) : null,
       rarest: page.rarest ? shareAch(page.rarest) : null,
-      showcase: page.showcase.slice(0, L.showcase).map((e) => (e.kind === 'game' ? { kind: 'game', game: shareGame(e.game) } : { kind: 'achievement', achievement: shareAch(e.achievement) })),
+      showcase: page.showcase.slice(0, L.showcase).map(shareEntry),
       activity: { today: page.activity.today, days: page.activity.days.slice(-L.days) },
-      recent: page.recent.slice(0, L.recent).map((r) => (r.kind === 'unlock' ? { ...r, achievement: shareAch(r.achievement) } : r)),
+      recent: page.recent.slice(0, L.recent).map(shareRecent),
       completed: shelfOrder(page.completed, hidden.has('estante') ? [] : custom.shelf).slice(0, L.completed).map((c) => ({ ...c, game: shareGame(c.game) })),
       nearComplete: page.nearComplete.slice(0, L.near).map((c) => ({ ...c, game: shareGame(c.game) }))
-    }
+    },
+    ...(blocks ? { blocks: shareFactsOf(blockFacts(db, blocks, Math.floor(nowMs / 1000), page)) } : {})
   }
   const pg = out.page
   if (hidden.has('destaque')) pg.favorite = null
@@ -153,6 +171,7 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   out.custom = {
     ...custom,
     cardFree: free,
+    blocks,
     song: hidden.has('som') ? null : custom.song,
     topFive: hidden.has('cinco') ? { title: '', items: [] } : custom.topFive,
     shelf: hidden.has('estante') ? [] : custom.shelf

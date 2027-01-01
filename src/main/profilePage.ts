@@ -17,7 +17,7 @@ export function dayKey(sec: number): string {
 
 const DAY = 86_400
 /** uma sessão sem fim (a app fechou a meio) conta no máximo um dia */
-const MAX_SESSION = DAY
+export const MAX_SESSION = DAY
 
 export function readBio(db: Db): string {
   return repo.getSyncState(db, 'profile_bio') ?? ''
@@ -66,7 +66,7 @@ export function checkShowcase(db: Db, items: unknown): ShowcaseRef[] {
 }
 
 /** Loja a que se somam as horas de um jogo: a das horas oficiais, senão a escolhida, a preferida ou a primeira. */
-function hoursPlatform(g: GameCard): Platform | null {
+export function hoursPlatform(g: GameCard): Platform | null {
   if (g.hoursSource !== 'app') return g.hoursSource
   return g.chosenPlatform ?? g.preferredPlatform ?? g.platforms[0] ?? null
 }

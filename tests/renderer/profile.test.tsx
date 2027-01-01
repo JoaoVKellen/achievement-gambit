@@ -7,7 +7,7 @@ import { OPT_IN_SECTIONS } from '../../src/shared/profileCustom'
 import { installFakeApi, profile } from './fakeApi'
 
 /** A personalização só aparece depois de carregar em "Editar perfil". */
-async function openEditor(tab?: 'Aspeto' | 'Título' | 'Etiquetas' | 'Secções'): Promise<void> {
+async function openEditor(tab?: 'Aspeto' | 'Título' | 'Etiquetas' | 'Disposição'): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: 'Editar perfil' }))
   fireEvent.click(screen.getByRole('tab', { name: 'Aspeto' }))
   if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }))
@@ -298,7 +298,7 @@ describe('Perfil à medida (v14)', () => {
     await screen.findByRole('region', { name: 'Vitrine' })
     const order = (): (string | null)[] => Array.from(container.querySelectorAll('[data-section]')).map((e) => e.getAttribute('data-section'))
     expect(order()).toEqual(['numeros', 'destaque', 'vitrine', 'mapa', 'rara', 'lojas', 'atividade', 'completos'])
-    await openEditor('Secções')
+    await openEditor('Disposição')
     // o Companheiro (pet) saiu na 0.19.4
     expect(screen.queryByRole('button', { name: 'Mostrar Companheiro' })).toBeNull()
     expect(screen.queryByText(/Companheiro/)).toBeNull()

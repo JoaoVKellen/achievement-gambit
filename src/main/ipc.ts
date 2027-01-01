@@ -59,6 +59,8 @@ import { earnedTags, markTagsSeen } from './xp/tags'
 import { secretKey, secretSet } from '../shared/cosmetics'
 import { CARD_IMAGES, KNIGHT_SCENE, cardImagesOf, isCardImage, isKnight, usesKnight } from '../shared/cardFree'
 import { isImageVersion } from '../shared/imageType'
+import { blockFacts } from './profileBlocks'
+import { cleanBlocks } from '../shared/profileBlocks'
 import { cardChoices } from './cardChoices'
 import { checkProfileCustom, cleanSong, parseProfileCustom, secretSetsOf, type ProfileCustom } from '../shared/profileCustom'
 import { MediaError, loadMedia, loadOwnPhoto, mediaStamp, saveMedia, saveOwnPhoto } from './profileMedia'
@@ -1212,6 +1214,11 @@ export function createHandlers(deps: IpcDeps): Handlers {
       const running = ov?.running && ov.game && ov.sessionStartedAt !== null ? { gameId: ov.game.id, startedAt: ov.sessionStartedAt } : null
       if (!profileCustomOf(db).hidden.includes('adn')) loadGenres()
       return profilePageView(db, { now: Math.floor(deps.now() / 1000), running })
+    },
+    async getProfileBlocks(blocks) {
+      const mine = cleanBlocks(blocks) ?? []
+      if (mine.some((b) => b.kind === 'adn')) loadGenres()
+      return blockFacts(db, mine, Math.floor(deps.now() / 1000))
     },
     async setProfileBio(bio) {
       repo.setSyncState(db, 'profile_bio', cleanBio(bio))
