@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Appearance, ColorsChoice, LayoutChoice, LookChoice, ModeChoice, PlatformLabelChoice } from '../../../shared/api'
+import { BP_THEMES, type Appearance, type ColorsChoice, type LayoutChoice, type LookChoice, type ModeChoice, type PlatformLabelChoice } from '../../../shared/api'
 import {
   ALL_THEMES, ACCENTS, ACCENT_NAMES, APP_ICONS, BACKDROPS, BORDERS, COMPLETE_STYLES, CORNERS, DIMS, FONTS, HOME_PIECES, MENUS, MY_THEMES_MAX, MY_THEME_NAME_MAX, OPTIONS, OWN_THEMES, PALETTE_NAMES, SOFTS, WALLPAPERS,
   activePalette, applyTheme, applyThemeCode, bootLook, isConsole, isOwnTheme, isPalco, isScene, isWallpaper, optsOf, styleOf, themeCode, type AppStyle, type HomePiece, type MenuKey, type MyTheme, type PaletteKey, type PalcoKey
@@ -174,7 +174,7 @@ function Themes({ appearance, change, onCustomize }: Props & { onCustomize: () =
   return (
     <>
       <Stage appearance={appearance} current={current} peek={peek} onCustomize={onCustomize} />
-      {isPalco(current) && <BigPictureToo key={current} kind={current} color={optsOf(s)[0]} />}
+      {isPalco(current) && BP_THEMES.includes(current) && <BigPictureToo key={current} kind={current} color={optsOf(s)[0]} />}
       <MyThemes appearance={appearance} change={change} onPeek={setPeek} />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px 16px', flexWrap: 'wrap' }}>
         <Chips label="Tipo de tema" value={group} onChange={setGroup} options={GROUPS} />

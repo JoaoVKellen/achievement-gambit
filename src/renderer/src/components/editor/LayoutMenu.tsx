@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Platform, ProfilePageView } from '../../../../shared/api'
 import {
-  BLOCKS, BLOCK_COLS, BLOCK_FRAMES, BLOCK_KINDS, BLOCK_PERIODS, BLOCK_TEMPLATES, MAX_BLOCKS, PROFILE_LAYOUTS, blockMaterials, bottomOf, formOf, place, sourceGame, sourceStore,
+  BLOCKS, BLOCK_COLS, BLOCK_FRAMES, BLOCK_KINDS, BLOCK_PERIODS, BLOCK_TEMPLATES, MAX_BLOCKS, PROFILE_LAYOUTS, blockMaterials, bottomOf, formOf, place, isThemed, sourceGame, sourceStore, themed,
   type BlockSource, type ProfileBlock
 } from '../../../../shared/profileBlocks'
 import { ACCENT_SWATCHES, NAME_FONTS, type ProfileCustom } from '../../../../shared/profileCustom'
@@ -70,6 +70,10 @@ function Mini({ blocks }: { blocks: readonly ProfileBlock[] }): JSX.Element {
   )
 }
 
+/** a ordem dos blocos e dos campos muda ao guardar */
+const plain = (l: readonly ProfileBlock[]): string => l.map((b) => JSON.stringify(Object.entries(b).sort(([x], [y]) => x.localeCompare(y)))).sort().join()
+const same = (a: readonly ProfileBlock[], b: readonly ProfileBlock[]): boolean => plain(a) === plain(b)
+
 function GridMenu({ edit, onAdd }: { edit: BlockEditing; onAdd: () => void }): JSX.Element {
   const t = useTheme()
   const full = edit.blocks.length >= MAX_BLOCKS
@@ -78,6 +82,7 @@ function GridMenu({ edit, onAdd }: { edit: BlockEditing; onAdd: () => void }): J
       <Part title="Blocos" hint="Toca num bloco do perfil para o mudares. Arrasta-o para outro sítio, ou puxa o canto para o esticar.">
         <div style={row}>
           <Button strong onClick={onAdd} disabled={full}>Juntar um bloco</Button>
+          {edit.blocks.some((b) => !isThemed(b)) && <Button onClick={() => edit.change(edit.blocks.map(themed))}>Usar as cores do tema</Button>}
         </div>
         <span style={{ fontSize: 12, color: t.sub }}>{full ? `Chegaste aos ${MAX_BLOCKS} blocos. Tira um para juntares outro.` : `${edit.blocks.length} de ${MAX_BLOCKS} blocos.`}</span>
         {edit.blocks.length > 0 && (
@@ -88,11 +93,11 @@ function GridMenu({ edit, onAdd }: { edit: BlockEditing; onAdd: () => void }): J
           </ul>
         )}
       </Part>
-      <Part title="Começar de um modelo" hint="Troca os blocos que tens agora. Podes anular.">
+      <Part title="Começar de um modelo" hint="Troca os blocos que tens agora, com as cores do teu tema. Podes anular.">
         <div style={cells(3)}>
           {BLOCK_TEMPLATES.map((m) => (
-            <button key={m.key} type="button" aria-label={`Modelo ${m.name}`} onClick={() => edit.change(m.blocks)}
-              style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6, borderRadius: rad(12), ...selected(t, false), color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}>
+            <button key={m.key} type="button" aria-label={`Modelo ${m.name}`} aria-pressed={same(m.blocks, edit.blocks)} onClick={() => edit.start(m.blocks)}
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6, borderRadius: rad(12), ...selected(t, same(m.blocks, edit.blocks)), color: t.text, font: 'inherit', fontSize: 12, cursor: 'pointer' }}>
               <span aria-hidden="true" style={{ display: 'block', width: '100%', height: 84, padding: 4, boxSizing: 'border-box', borderRadius: rad(8), background: t.dark ? 'rgba(0,0,0,.28)' : 'rgba(20,26,40,.10)' }}><Mini blocks={m.blocks} /></span>
               {m.name}
             </button>

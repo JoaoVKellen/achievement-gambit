@@ -708,12 +708,13 @@ export interface BigPictureSettings {
   color: number
   /** Bolso: sons do menu */
   sounds: boolean
-  /** letras maiores, para se lerem no ecrã da Steam Deck ou de longe; na Deck começa ligado */
+  /** letras maiores, para se lerem no ecrã da Steam Deck ou de longe; na Deck começa ligado. No Bolso cresce o menu todo */
   bigText: boolean
 }
 
-export const BP_THEMES = ['ourox', 'bolso', 'prisma', 'cinema', 'conves'] as const
-export type BpTheme = (typeof BP_THEMES)[number]
+export type BpTheme = 'ourox' | 'bolso' | 'prisma' | 'cinema' | 'conves'
+/** Os que se podem escolher. O Cristal (prisma) saiu na 0.41.1, a pedido: continua feito, e volta pondo-o aqui. */
+export const BP_THEMES: readonly BpTheme[] = ['ourox', 'bolso', 'cinema', 'conves']
 
 export const TOAST_POSITIONS = [
   'superior-esquerdo', 'superior-centro', 'superior-direito',

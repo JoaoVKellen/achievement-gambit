@@ -1310,6 +1310,12 @@ describe('Big Picture (ipc)', () => {
     expect(await h.setBigPictureSettings({ theme: 'conves' })).toMatchObject({ color: 2 })
     for (const bad of [{ color: 9 }, { color: -1 }, { color: 0.5 }, { color: '1' }]) await expect(h.setBigPictureSettings(bad as never)).rejects.toThrow()
     await h.setBigPictureSettings({ theme: 'bolso' })
+    // o Cristal saiu da escolha: quem o tinha fica com o do Ourox, e nada do que guardou se apaga
+    await expect(h.setBigPictureSettings({ theme: 'prisma' })).rejects.toThrow()
+    repo.setSyncState(db, 'bp_theme', 'prisma')
+    expect((await h.getSettings()).bigPicture.theme).toBe('ourox')
+    expect(repo.getSyncState(db, 'bp_theme')).toBe('prisma')
+    await h.setBigPictureSettings({ theme: 'bolso' })
     for (const bad of [{ theme: 'outro' }, { tint: 12 }, { tint: 1.5 }, { sounds: 'sim' }]) await expect(h.setBigPictureSettings(bad as never)).rejects.toThrow()
   })
 

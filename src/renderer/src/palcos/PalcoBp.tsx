@@ -10,13 +10,13 @@ import { hour, useNow } from '../consolas/ConsoleMenu'
 import { GENERAL_ONLY, gameKey, useData } from '../data'
 import { fmtAgo, fmtHours, fmtLongDate, fmtPct } from '../format'
 import { actionLabel } from '../launch'
-import { KEYS, PALCO_H } from './palco'
+import { KEYS, PALCO_H, staysPut } from './palco'
 import { coverLabel } from './PalcoLibrary'
 import { Logo, Numbers, Row, useGameView, type BigIconKey, type RowItem } from './parts'
 
 /** O Big Picture nos temas Cristal, Cinema e Convés: a barra de cima, o Início, a Biblioteca e a página do jogo. O resto é o do Ourox. */
 
-/** O palco de 800 de altura ampliado até encher o do Big Picture (1920 de largura). */
+/** O palco de 800 de altura ampliado até encher o do Big Picture (1920 de largura). Há vários uns por cima dos outros: só o que têm dentro recebe o rato (css.ts). */
 export function PalcoStage({ kind, h, z, children }: { kind: PalcoKey; h: number; z?: number; children: ReactNode }): JSX.Element {
   const k = h / PALCO_H
   return <div className={`pc pc-bp pc-${kind}`} style={{ width: 1920 / k, zoom: k, zIndex: z }}>{children}</div>
@@ -113,6 +113,8 @@ export function PalcoBpHome({ kind, h, items, at, on, item, elsewhere, empty }: 
               const where = `${e.screenX},${e.screenY}`
               if (where === mouse.current) return
               mouse.current = where
+              // um cartão cortado pela borda escolhe-se com um clique, e só então é que a fila anda
+              if (!staysPut(kind, items.length, at, i, stageWidth(h))) return
               onMouseEnter()
             } }
           }} />

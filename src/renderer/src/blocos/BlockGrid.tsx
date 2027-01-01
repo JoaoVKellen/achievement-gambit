@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BLOCKS, BLOCK_COLS, BLOCK_GAP, BLOCK_ROW, MAX_BLOCK_ROWS, bottomOf, factKey, formOf, inReadingOrder, nudge, place, type BlockFacts, type ProfileBlock } from '../../../shared/profileBlocks'
+import { usePageTheme } from '../components/ProfileHead'
 import { rad } from '../glass'
 import { useTheme } from '../theme'
 import { BlockView, blockVars } from './BlockBody'
@@ -8,6 +9,8 @@ import type { BlockEditing } from './editing'
 
 /** abaixo desta largura os blocos empilham-se */
 const NARROW = 560
+/** a montar ao lado do editor nunca se empilha, senão não se arrastava nada: a grelha desenha-se com esta largura e encolhe inteira */
+const EDIT_MIN = 720
 /** sem medidas (fora de um browser) conta-se com esta largura */
 const GUESS = 980
 
@@ -47,6 +50,8 @@ const scroller = (el: HTMLElement | null): HTMLElement | null => {
   return null
 }
 const EDGE = 70
+/** a barra de cima da janela tapa o princípio da página */
+const HEAD = 60
 
 export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   blocks: ProfileBlock[]
@@ -58,13 +63,15 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   onOpenGame?: (id: number) => void
 }): JSX.Element {
   const t = useTheme()
+  const page = usePageTheme()
+  const space = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [hold, setHold] = useState<Hold | null>(null)
   const grab = useRef<Grab | null>(null)
   const roll = useRef(0)
   useLayoutEffect(() => {
-    const el = root.current
+    const el = space.current
     if (!el) return
     const measure = (): void => setWidth(el.clientWidth)
     measure()
@@ -83,31 +90,43 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   }, [width])
 
   const shown = hold?.blocks ?? blocks
-  const { spots, height, narrow, col } = spotsOf(shown, width || GUESS)
+  const room = width || GUESS
+  const scale = edit ? Math.min(1, room / EDIT_MIN) : 1
+  const { spots, height, narrow, col } = spotsOf(shown, room / scale)
   const selected = edit?.selected ?? null
   const reveal = edit?.reveal ?? 0
   useEffect(() => {
-    if (!reveal || selected === null) return
+    if (!reveal) return
     const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-    root.current?.querySelector(`[data-block="${selected}"]`)?.scrollIntoView?.({ block: 'center', behavior: calm ? 'auto' : 'smooth' })
+    const el = selected === null ? root.current : root.current?.querySelector(`[data-block="${selected}"]`)
+    const page = scroller(root.current)
+    if (!el || !page) return
+    // só anda a página do perfil: o scrollIntoView empurrava também a janela por trás
+    const a = el.getBoundingClientRect()
+    const b = page.getBoundingClientRect()
+    page.scrollTo?.({ top: page.scrollTop + a.top - b.top - (selected === null ? HEAD : Math.max(HEAD, (b.height - a.height) / 2)), behavior: calm ? 'auto' : 'smooth' })
   }, [reveal]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** o rato em px da grelha, que pode estar encolhida */
+  const inGrid = (p: { x: number; y: number }): { x: number; y: number } => {
+    const box = (root.current as HTMLElement).getBoundingClientRect()
+    return { x: (p.x - box.left) / scale, y: (p.y - box.top) / scale }
+  }
   const follow = (): void => {
     const g = grab.current
-    const el = root.current
-    if (!g?.last || !el) return
-    const box = el.getBoundingClientRect()
+    if (!g?.last || !root.current) return
+    const at = inGrid(g.last)
     const step = g.col + BLOCK_GAP
     const line = BLOCK_ROW + BLOCK_GAP
     if (g.pull) {
-      const w = Math.max(90, g.start.width + g.last.x - box.left - g.x)
-      const h = Math.max(60, g.start.height + g.last.y - box.top - g.y)
+      const w = Math.max(90, g.start.width + at.x - g.x)
+      const h = Math.max(60, g.start.height + at.y - g.y)
       const [minW, minH] = formOf(g.b).min
       g.blocks = place(blocks, g.b.id, { w: Math.max(minW, Math.min(BLOCK_COLS - g.b.x, Math.round((w + BLOCK_GAP) / step))), h: Math.max(minH, Math.min(MAX_BLOCK_ROWS, Math.round((h + BLOCK_GAP) / line))) })
       setHold({ id: g.b.id, blocks: g.blocks, pull: true, at: { ...g.start, width: w, height: h } })
     } else {
-      const left = g.last.x - box.left - g.dx
-      const top = g.last.y - box.top - g.dy
+      const left = at.x - g.dx
+      const top = at.y - g.dy
       g.blocks = place(blocks, g.b.id, { x: Math.round(left / step), y: Math.max(0, Math.round(top / line)) }, true)
       setHold({ id: g.b.id, blocks: g.blocks, pull: false, at: { ...g.start, left, top } })
     }
@@ -130,9 +149,7 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
     const b = el && blocks.find((x) => x.id === Number(el.dataset.block))
     if (!b) { edit.select(null); return }
     const at = spots.get(b.id) as Spot
-    const box = (root.current as HTMLElement).getBoundingClientRect()
-    const x = e.clientX - box.left
-    const y = e.clientY - box.top
+    const { x, y } = inGrid({ x: e.clientX, y: e.clientY })
     grab.current = {
       b, pointer: e.pointerId, x, y, dx: x - at.left, dy: y - at.top, pull: !!target.closest('.bk-pull'), start: at, col, moved: false, last: null, blocks,
       // com o dedo, o primeiro toque só escolhe: senão a página não deslizava
@@ -142,9 +159,9 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   const onMove = (e: PointerEvent<HTMLDivElement>): void => {
     const g = grab.current
     if (!g || g.pointer !== e.pointerId || !g.free) return
-    const box = (root.current as HTMLElement).getBoundingClientRect()
     if (!g.moved) {
-      if (Math.hypot(e.clientX - box.left - g.x, e.clientY - box.top - g.y) < 6) return
+      const at = inGrid({ x: e.clientX, y: e.clientY })
+      if (Math.hypot(at.x - g.x, at.y - g.y) * scale < 6) return
       g.moved = true
       root.current?.setPointerCapture?.(e.pointerId)
       edit?.select(g.b.id)
@@ -175,8 +192,10 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
   }
 
   const ghost = hold && spots.get(hold.id)
-  const grid = { height: Math.max(height, edit ? 200 : 0), '--bk-mark': t.ring, '--bk-r': rad(18) } as CSSProperties
+  const tallest = Math.max(height, edit ? 200 : 0)
+  const grid = { height: tallest, ...(scale < 1 && { width: EDIT_MIN, transform: `scale(${scale})`, transformOrigin: '0 0' }), '--bk-mark': t.ring, '--bk-r': rad(18) } as CSSProperties
   return (
+    <div ref={space} className="bk-space" style={{ height: tallest * scale, marginBottom: edit ? 40 : undefined }}>
     <div ref={root} className="bk-grid" data-edit={edit ? '' : undefined} data-guide={hold || (edit && blocks.length === 0) ? '' : undefined} data-narrow={narrow ? '' : undefined} data-still={still ? '' : undefined} style={grid}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd}>
       <style>{BLOCK_CSS}</style>
@@ -192,13 +211,14 @@ export function BlockGrid({ blocks, facts, card, cardKey, edit, onOpenGame }: {
             {...(edit
               ? { tabIndex: 0, role: 'button', 'aria-pressed': selected === b.id, 'aria-label': `${info.name}, ${formOf(b).name}, ${b.w} por ${b.h}`, onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => onKey(e, b) }
               : { role: 'region', 'aria-label': info.name })}
-            style={{ ...blockVars(t, b), ...(held?.at ?? spot) }}>
+            style={{ ...blockVars(t, b, page), ...(held?.at ?? spot) }}>
             <BlockView b={held?.pull ? old : b} facts={facts?.[factKey(b)]} px={held ? { w: Math.round((grab.current?.start ?? spot).width), h: Math.round((grab.current?.start ?? spot).height) } : { w: Math.round(spot.width), h: Math.round(spot.height) }}
               card={b.kind === 'cartao' ? card : undefined} cardKey={b.kind === 'cartao' ? cardKey : undefined} still={!!edit} onOpenGame={onOpenGame} />
             {edit && selected === b.id && <span className="bk-pull" aria-hidden="true"><i /></span>}
           </div>
         )
       })}
+    </div>
     </div>
   )
 }

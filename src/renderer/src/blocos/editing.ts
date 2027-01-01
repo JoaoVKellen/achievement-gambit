@@ -7,10 +7,12 @@ import { GENERAL_ONLY, useData } from '../data'
 export interface BlockEditing {
   blocks: ProfileBlock[]
   selected: number | null
-  /** muda quando o bloco escolhido tem de ficar à vista */
+  /** muda quando o bloco escolhido, ou a grelha se não houver nenhum, tem de ficar à vista */
   reveal: number
   select(id: number | null): void
   setLayout(l: ProfileLayout): void
+  /** troca a montagem toda por um modelo */
+  start(blocks: readonly ProfileBlock[]): void
   change(next: ProfileBlock[]): void
   patch(id: number, p: Partial<ProfileBlock>): void
   add(kind: BlockKind): void
@@ -37,7 +39,8 @@ export function useBlockEditing(custom: ProfileCustom | null, save: (c: ProfileC
   // anular pode levar o bloco escolhido
   const selected = blocks.some((b) => b.id === chosen) ? chosen : null
   const change = (next: ProfileBlock[]): void => { if (custom && !equal(next, blocks)) save({ ...custom, blocks: next }) }
-  const show = (id: number): void => { setSelected(id); setReveal((n) => n + 1) }
+  const look = (): void => setReveal((n) => n + 1)
+  const show = (id: number): void => { setSelected(id); look() }
 
   const now = useRef(selected)
   now.current = selected
@@ -57,6 +60,7 @@ export function useBlockEditing(custom: ProfileCustom | null, save: (c: ProfileC
     blocks, selected, reveal, change,
     select: setSelected,
     // da primeira vez começa com o perfil que já tinha; depois cada maneira guarda a sua
+    start: (l) => { setSelected(null); change([...l]); look() },
     setLayout: (layout) => save({ ...custom, layout, blocks: custom.blocks ?? (layout === 'blocos' ? blocksFromSections(custom.order, custom.hidden) : null) }),
     // outra forma pode precisar de mais espaço
     patch: (id, p) => { const l = blocks.map((b) => (b.id === id ? { ...b, ...p } : b)); change(p.form ? place(l, id, {}) : l) },

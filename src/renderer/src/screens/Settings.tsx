@@ -435,7 +435,7 @@ export function BigPictureSection({ value, onOpen }: { value: BigPictureSettings
     <section id="big-picture" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SectionTitle>Big Picture</SectionTitle>
       <p style={{ margin: 0, fontSize: 13, color: t.sub, lineHeight: 1.5 }}>
-        Ecrã inteiro para a TV, tudo pelo comando (Xbox, PlayStation ou Switch). No comando, View + Menu juntos abrem o Big Picture.
+        Ecrã inteiro para a TV, tudo pelo comando (Xbox, PlayStation ou Switch) ou pelas setas do teclado. No comando, View + Menu juntos abrem o Big Picture.
       </p>
       <Rows>
         <Row title="Tema do Big Picture" help={`${BP_THEME_HELP[v.theme]}${v.theme === 'bolso' ? ' A cor e os sons escolhem-se lá dentro.' : v.theme === 'ourox' ? '' : ' A cor escolhe-se lá dentro.'}`}>
