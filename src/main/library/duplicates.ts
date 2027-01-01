@@ -219,7 +219,15 @@ function rewriteReferences(db: Db, keep: number, drop: number, achievements: Map
   const swapList = (v: unknown): unknown => (Array.isArray(v) ? [...new Set(v.map(swap))] : v)
   if (repo.getSyncState(db, 'profile_favorite') === String(drop)) repo.setSyncState(db, 'profile_favorite', String(keep))
   rewriteJson(db, 'backlog_hidden', swapList)
-  rewriteJson(db, 'profile_custom', (v) => (v && typeof v === 'object' && 'shelf' in v ? { ...v, shelf: swapList(v.shelf) } : v))
+  rewriteJson(db, 'profile_custom', (v) => {
+    if (!v || typeof v !== 'object') return v
+    const c = v as { shelf?: unknown; cardFree?: { platinum?: unknown; game?: unknown } | null }
+    return {
+      ...c,
+      ...('shelf' in c ? { shelf: swapList(c.shelf) } : {}),
+      ...(c.cardFree ? { cardFree: { ...c.cardFree, platinum: swap(c.cardFree.platinum), game: swap(c.cardFree.game) } } : {})
+    }
+  })
   rewriteJson(db, 'ra_map', (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, id]) => [k, swap(id)])) : v))
   rewriteJson(db, 'profile_showcase', (v) => {
     if (!Array.isArray(v)) return v

@@ -1,3 +1,4 @@
+import { cleanCardFree } from '../../src/shared/cardFree'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -127,7 +128,7 @@ describe('perfil e aparência entre aparelhos', () => {
     repo.unlock(pc.db, a, 1_700_000_000)
     await pc.api.setFavoriteGame(hades)
     await pc.api.setShowcase([{ kind: 'achievement', id: a }, { kind: 'game', id: celeste }])
-    await setCustom(pc, { shelf: [celeste, hades] })
+    await setCustom(pc, { shelf: [celeste, hades], cardStyle: 'nova', cardFree: cleanCardFree({ platinum: hades, game: celeste, front: { pieces: [{ t: 'nome' }] } }) })
     setBacklogHidden(pc.db, celeste, true)
     await link()
     await trade()
@@ -137,6 +138,7 @@ describe('perfil e aparência entre aparelhos', () => {
     const page = await deck.api.getProfilePage()
     expect(page.showcase.map((s) => (s.kind === 'game' ? s.game.name : s.achievement.name))).toEqual(['Fim', 'Celeste'])
     expect(custom(deck).shelf).toEqual([id('2'), id('1')])
+    expect(custom(deck)).toMatchObject({ cardStyle: 'nova', cardFree: { platinum: id('1'), game: id('2'), front: { pieces: [{ t: 'nome' }] } } })
     expect([...backlogHidden(deck.db)]).toEqual([id('2')])
     // e continuam a ser as do PC
     expect(repo.getSyncState(pc.db, 'profile_favorite')).toBe(String(hades))

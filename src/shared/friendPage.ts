@@ -10,6 +10,7 @@ import { GENRE_NAMES } from './api'
 import type {
   AchievementView, BannerView, GameCard, GenreKey, MediaKind, Origin, PageMediaKind, Platform, ProfilePageView, ProfileStatus, RarityTier, RecentActivity, ShowcaseEntry, LifeMark
 } from './api'
+import { CARD_IMAGES, type CardFacts } from './cardFree'
 import { parseProfileCustom, type ProfileCustom } from './profileCustom'
 import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, MAX_MEDIA_BYTES, MAX_PLATE_BYTES, isTag } from './profileLook'
@@ -18,8 +19,8 @@ export { isImageVersion }
 /** As que aparecem na página do perfil. */
 export const PAGE_MEDIA: readonly PageMediaKind[] = ['banner', 'avatar', 'fundo']
 /** Imagens do perfil que se podem guardar inteiras no servidor (/v1/imagem). */
-export const PAGE_IMAGES: readonly MediaKind[] = [...PAGE_MEDIA, 'placa', 'faixa']
-export const maxImageBytes = (kind: MediaKind): number => (kind === 'placa' || kind === 'faixa' ? MAX_PLATE_BYTES : MAX_MEDIA_BYTES)
+export const PAGE_IMAGES: readonly MediaKind[] = [...PAGE_MEDIA, 'placa', 'faixa', ...CARD_IMAGES]
+export const maxImageBytes = (kind: MediaKind): number => ((PAGE_MEDIA as readonly MediaKind[]).includes(kind) ? MAX_MEDIA_BYTES : MAX_PLATE_BYTES)
 
 /** OUROX, dez ou onze grupos e, se houver, os algarismos das opções; quais existem só a app de quem vê o sabe (applyThemeCode) */
 const THEME_CODE = /^OUROX(?:-[A-Z0-9]{2,3}){10,11}(?:-\d{2,5})?$/
@@ -47,6 +48,8 @@ export interface FriendPage {
   theme?: string
   /** lojas ligadas à conta (para os símbolos ao lado do nome) */
   linked: string[]
+  /** a platina e o jogo do cartão Novo, se ele os mostrar */
+  card?: CardFacts
   page: ProfilePageView
 }
 
@@ -238,6 +241,18 @@ export function cleanProfilePage(v: unknown): ProfilePageView {
   }
 }
 
+function cleanCardFacts(v: unknown): CardFacts {
+  const o = obj(v)
+  const p = obj(o.platinum)
+  const g = obj(o.game)
+  const platinum = str(p.name, 120)
+  const game = str(g.name, 120)
+  return {
+    platinum: platinum ? { id: 0, name: platinum, cover: httpsUrl(p.cover), achievement: str(p.achievement, 160) ?? '', rarityPct: numOrNull(p.rarityPct, 100) } : null,
+    game: game ? { id: 0, name: game, cover: httpsUrl(g.cover), hours: num(g.hours, 1e6) } : null
+  }
+}
+
 /** A página do perfil de outra pessoa, já limpa; null se não for um objeto. */
 export function cleanFriendPage(v: unknown): FriendPage | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
@@ -265,6 +280,7 @@ export function cleanFriendPage(v: unknown): FriendPage | null {
     custom: parseProfileCustom(JSON.stringify(obj(o.custom))),
     ...(typeof o.theme === 'string' && THEME_CODE.test(o.theme) ? { theme: o.theme } : {}),
     linked: [...new Set(arr(o.linked, 12).filter((x): x is string => typeof x === 'string' && LINKABLE.includes(x)))],
+    ...(o.card ? { card: cleanCardFacts(o.card) } : {}),
     page: cleanProfilePage(o.page)
   }
 }

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { CARD_STYLES } from '../../../shared/cardFree'
 import { PROFILE_STATUSES, type SecretInfo, type ProfilePageView, type ProfileStatus, type ProfileView } from '../../../shared/api'
 import {
   ACCENT_SWATCHES, AVATAR_FRAMES, BANNER_EDGES, CARD_CORNERS, CARD_MATERIALS, ENTRANCES, HEADER_LAYOUTS, MAX_BANNER_HEIGHT, MAX_PAGE_BLUR, MIN_BANNER_HEIGHT, NAME_FONTS, PAGE_BACKGROUNDS,
   PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, PROFILE_SECTIONS,
-  accentPalette, sectionLayout, type ProfileCustom
+  accentPalette, sectionLayout, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
 import {
   CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, secretKey, secretSet, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
@@ -134,7 +135,7 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   const open = (x: Unlockable): boolean => isOpen(x, profile.level, profile.earnedTags)
   const row = (id: string, title: string, value: string, step: (dir: -1 | 1) => void, more: Partial<BpRow> = {}): BpRow => ({ id, title, value, step, press: () => step(1), ...more })
   /** uma lista de chaves de ProfileCustom; as ainda fechadas não aparecem */
-  const pick = <K extends 'background' | 'frame' | 'bannerEdge' | 'corner' | 'particles' | 'particlesAt' | 'particlesTint' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardFrame' | 'cardScene' | 'cardShine' | 'cardEntrance'>(
+  const pick = <K extends 'background' | 'frame' | 'bannerEdge' | 'corner' | 'particles' | 'particlesAt' | 'particlesTint' | 'header' | 'nameFont' | 'material' | 'entrance' | 'tint' | 'shape' | 'nameFx' | 'outline' | 'plate' | 'cardScene' | 'cardShine' | 'cardEntrance'>(
     k: K, title: string, list: readonly { key: ProfileCustom[K]; name: string }[], more: Partial<BpRow> = {}
   ): BpRow => row(k, title, nameOf(list, c[k]), (dir) => custom((v) => ({ [k]: cycle(keys(list), v[k], dir) })), more)
   const slide = (k: 'blur' | 'bannerY' | 'bannerDark' | 'bannerHeight' | 'outlineForce' | 'particlesAmount' | 'particlesSpeed', title: string, max: number, unit: string, min = 0): BpRow =>
@@ -233,8 +234,10 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     ]),
 
     // as que abrem com código só aparecem a quem já as abriu
-    pick('cardScene', 'Efeito', CARD_SCENES.filter((s) => !s.code || mine.includes(s.key)), { group: 'Cartão', help: 'O cartão que os amigos veem ao passar o rato por ti.' }),
-    pick('cardFrame', 'Moldura', CARD_FRAMES),
+    row('cardStyle', 'Versão', nameOf(CARD_STYLES, c.cardStyle), () => { if (c.cardFree) custom((v) => ({ cardStyle: v.cardStyle === 'nova' ? 'classica' : 'nova' })) },
+      { group: 'Cartão', help: c.cardFree ? 'O cartão que os amigos veem ao passar o rato por ti. A Nova edita-se no modo normal.' : 'O cartão que os amigos veem ao passar o rato por ti. Faz primeiro a Nova no modo normal, em Editar perfil, Cartão.' }),
+    pick('cardScene', 'Efeito', CARD_SCENES.filter((s) => !s.code || mine.includes(s.key))),
+    row('cardFrame', 'Moldura', nameOf(CARD_FRAMES, cardFrameOf(c)), (dir) => custom((v) => withCardFrame(v, cycle(keys(CARD_FRAMES), cardFrameOf(v), dir)))),
     pick('cardShine', 'Brilho', CARD_SHINES),
     pick('cardEntrance', 'Como aparece', CARD_ENTRANCES),
 
