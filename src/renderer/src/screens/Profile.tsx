@@ -135,6 +135,13 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     flushCustom().then(() => api().setProfileMedia(kind, null)).catch(fail(mediaWhat(kind)))
   }
 
+  const saveCard = async (images: { kind: MediaKind; base64: string }[], next: ProfileCustom): Promise<void> => {
+    await flushCustom()
+    for (const { kind, base64 } of images) await api().setProfileMedia(kind, { base64 })
+    await api().setProfileCustom(next)
+    setCustom(next)
+  }
+
   const name = data.name ?? 'Jogador'
   const avatarUrl = data.customAvatarUrl ?? data.avatarUrl
   const shownTitle = data.title ?? ''
@@ -206,7 +213,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
     {editing && (
       <ProfileEditor
         data={data} custom={c} onCustom={saveCustom} emblem={emblem} tags={tags} onLook={saveLook}
-        run={run} upload={upload} removeMedia={removeMedia} page={page.data} gameArt={gameArt} startTab={startTab} sticker={sticker} onSticker={setSticker} onDone={() => { setEditing(false); setMessage(null) }}
+        run={run} upload={upload} removeMedia={removeMedia} saveCard={saveCard} page={page.data} gameArt={gameArt} startTab={startTab} sticker={sticker} onSticker={setSticker} onDone={() => { setEditing(false); setMessage(null) }}
       />
     )}
     </>

@@ -7,6 +7,8 @@ import type { AchievementView, GameCard, MediaKind, PageMediaKind } from '../../
 import { FRIEND_PAGE_LIMITS, PAGE_IMAGES, type FriendPage } from '../../shared/friendPage'
 import { parseProfileCustom, plateImageOf, shelfOrder, shortLook, type ProfileCustom, type ShortLook } from '../../shared/profileCustom'
 import { BANNER_PRESETS } from '../../shared/profileLook'
+import { cardFacts, cardImagesOf, shareCardFree, type CardFacts, type CardFree, type PieceKind } from '../../shared/cardFree'
+import { cardChoices } from '../cardChoices'
 
 /** a imagem da linha na lista de amigos; a faixa só conta com um ficheiro no banner */
 const plateImage = (custom: ProfileCustom, banner: string | null): 'placa' | 'faixa' | null => {
@@ -68,6 +70,15 @@ const httpsOnly = (u: string | null | undefined): string | null => (u && /^https
 const shareGame = ({ genre: _, ...g }: GameCard): GameCard => ({ ...g, coverUrl: httpsOnly(g.coverUrl), installedPlatforms: [], installed: false, chosenPlatform: null, emulation: null })
 const shareAch = (a: AchievementView): AchievementView => ({ ...a, iconUrl: httpsOnly(a.iconUrl) })
 
+/** só segue o que uma peça mostra */
+function shareFacts(f: CardFacts, free: CardFree): CardFacts {
+  const shows = (t: PieceKind): boolean => [free.front, free.back].some((x) => x.pieces.some((p) => p.t === t))
+  return {
+    platinum: f.platinum && shows('platina') ? { ...f.platinum, id: 0, cover: httpsOnly(f.platinum.cover) } : null,
+    game: f.game && shows('jogo') ? { ...f.game, id: 0, cover: httpsOnly(f.game.cover) } : null
+  }
+}
+
 /**
  * A página do perfil para os amigos (0.16.2): o que o ecrã do Perfil mostra, sem nada do PC
  * (caminhos, capas locais, instalação). As imagens carregadas seguem em miniatura; as que não dá
@@ -91,6 +102,9 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   if (custom.background === 'imagem' && !backgroundFile) apart('fundo')
   const plate = plateImage(custom, preset)
   if (plate) apart(plate)
+  // o cartão que não está a ser usado não sai do PC
+  const free = custom.cardStyle === 'nova' && custom.cardFree ? shareCardFree(custom.cardFree, custom.hidden) : null
+  for (const kind of cardImagesOf(free)) apart(kind)
   const L = FRIEND_PAGE_LIMITS
   // secções escondidas no editor não saem do PC (nem os dados delas)
   const hidden = new Set(custom.hidden)
@@ -107,6 +121,7 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
     custom,
     ...(theme ? { theme } : {}),
     linked,
+    ...(free && custom.cardFree ? { card: shareFacts(cardFacts(cardChoices(db), custom.cardFree), free) } : {}),
     page: {
       ...page,
       // invisível também não mostra o estado aos amigos
@@ -137,6 +152,7 @@ export function buildFriendPage(db: Db, nowMs: number, thumbs: ProfileThumbs, li
   if (hidden.has('linha')) pg.timeline = []
   out.custom = {
     ...custom,
+    cardFree: free,
     song: hidden.has('som') ? null : custom.song,
     topFive: hidden.has('cinco') ? { title: '', items: [] } : custom.topFive,
     shelf: hidden.has('estante') ? [] : custom.shelf

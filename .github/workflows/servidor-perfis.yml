@@ -8,6 +8,7 @@ on:
       - main
     paths:
       - 'server/**'
+      - 'src/shared/cardFree.ts'
       - 'src/shared/cosmetics.ts'
       - 'src/shared/friendPage.ts'
       - 'src/shared/imageType.ts'

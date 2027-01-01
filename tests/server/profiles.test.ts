@@ -109,6 +109,25 @@ describe('perfis sem a espera do KV', () => {
     expect((await read(primo)).status).toBe(404)
   })
 
+  it('as imagens do cartão Novo guardam-se como as outras e saem quando deixam de se usar', async () => {
+    await share(1)
+    expect((await call('PUT', `/v1/imagem?tipo=carta7&v=${V1}`, joao, gif(1))).status).toBeGreaterThanOrEqual(400)
+    expect((await call('PUT', `/v1/imagem?tipo=carta6&v=${V1}`, joao, gif(1))).status).toBe(200)
+    const read = (token: string): Promise<Response> => call('GET', `/v1/imagem?id=${JOAO}&tipo=carta6`, token)
+    const pagina = (images: object): Promise<Response> => call('PUT', '/v1/pagina', joao, { page: { bio: '' }, images })
+    await pagina({ carta6: V1 })
+    expect((await read(primo)).status).toBe(200)
+    expect((await read(outro)).status).toBe(404)
+    // um aparelho que ainda não a tem não a apaga enquanto o cartão a usar
+    now += 6_000
+    const cardFree = { front: { pieces: [{ t: 'st', img: 'carta6' }] } }
+    await call('PUT', '/v1/pagina', joao, { page: { bio: '' }, custom: { cardStyle: 'nova', cardFree } })
+    expect((await read(primo)).status).toBe(200)
+    now += 6_000
+    await pagina({})
+    expect((await read(primo)).status).toBe(404)
+  })
+
   it('outro aparelho que ainda não tem a imagem da linha não a apaga do servidor', async () => {
     await share(1)
     await call('PUT', `/v1/imagem?tipo=placa&v=${V1}`, joao, gif(1))
