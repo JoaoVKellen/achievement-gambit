@@ -52,6 +52,14 @@ describe('Definições › No jogo › Pet', () => {
     fireEvent.click(screen.getByRole('option', { name: 'spotify.exe' }))
     await waitFor(() => expect(api.setPet).toHaveBeenLastCalledWith({ safeApps: ['spotify.exe'] }))
   })
+  it('vestir um pet guarda a peça sem mexer nos outros', async () => {
+    const api = setup({ pet: 'kitsu', wear: { kitsu: { hat: 'coroa' }, sombra: { hat: 'oculos' } } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Vestir o pet' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Samurai' }))
+    await waitFor(() => expect(api.setPet).toHaveBeenLastCalledWith({ wear: { kitsu: { hat: 'coroa', outfit: 'kitsu-samurai' }, sombra: { hat: 'oculos' } } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nada' }))
+    await waitFor(() => expect(api.setPet).toHaveBeenLastCalledWith({ wear: { kitsu: { hat: null, outfit: 'kitsu-samurai' }, sombra: { hat: 'oculos' } } }))
+  })
   it('o menu do pet abre as opções dele', async () => {
     let tell: (e: OverlayEvent) => void = () => undefined
     installFakeApi({ getSettings: vi.fn(async () => ({ ...settings, pet: DEFAULT_PET })), onOverlayEvent: vi.fn((cb: (e: OverlayEvent) => void) => { tell = cb; return () => undefined }) })

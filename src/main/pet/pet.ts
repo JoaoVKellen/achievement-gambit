@@ -352,7 +352,7 @@ export function createPet(opts: {
     body = inside && mine && brain.touches(cur.x, cur.y)
     if (!inside || !mine) paint = false
     if (!held) setOver(body || paint)
-    send(win, { k: 'quadro', frame: f, ox, oy, cursor: inside && mine ? { x: cur.x - ox, y: cur.y - oy } : null })
+    send(win, { k: 'quadro', frame: f, wear: s.wear[s.pet], ox, oy, cursor: inside && mine ? { x: cur.x - ox, y: cur.y - oy } : null })
     nap(now + (inside ? 1 / 60 : brain.wait) * 1000, inside, { x: ox, y: oy, width: b.w, height: b.h })
   }
   /** espera pelo quadro seguinte, mas acorda logo que o rato chega ao pé do pet */

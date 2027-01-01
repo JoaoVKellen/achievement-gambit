@@ -5,6 +5,7 @@ import { SectionTitle } from '../components/ui'
 import { api } from '../data'
 import { pane, rad } from '../glass'
 import { PET_ICON } from '../pet/art'
+import { PetCloset } from '../pet/PetCloset'
 import { useTheme } from '../theme'
 
 const PLACES: { value: PetPlace; label: string }[] = [
@@ -75,6 +76,7 @@ export function PetsSection({ value }: { value: PetSettings }): JSX.Element {
           <SwitchRow title="Pet sossegado" help="Vai para um canto e dorme, sem passear nem fazer traquinices." checked={v.quiet} onChange={(quiet) => save({ quiet })} />
         </Rows>
       )}
+      {v.pet && <PetCloset key={v.pet} pet={v.pet} wear={v.wear[v.pet] ?? {}} onChange={(w) => save({ wear: { ...v.wear, [v.pet!]: w } })} />}
       <Fold id="pet-permissoes" title="Permissões dos pets" summary={v.allowed.length === 0 ? 'Nenhuma' : `${v.allowed.length} de ${MISCHIEFS.length} dadas`}>
         {MISCHIEFS.map((m) => <SwitchRow key={m} title={MISCHIEF_TEXT[m].title} help={`${PETS[OWNER[m]].name}. ${MISCHIEF_TEXT[m].help}`} checked={v.allowed.includes(m)} onChange={(on) => allow(m, on)} />)}
         <Row title="Frequência das traquinices" help={v.pace === 'raro' ? 'No máximo uma a cada 15 minutos.' : 'No máximo uma a cada 3 minutos.'}>
