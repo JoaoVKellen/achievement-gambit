@@ -149,7 +149,7 @@ describe('buildFriendPage', () => {
       song: { title: 'A', artist: 'B', cover: null, uri: null }, topFive: { title: 'finais', items: ['Celeste'] }, shelf: [3, 1],
       scene: 'trono', sceneMoves: false, tint: 'roxo', shape: 'escudo', nameFx: 'cromado', outline: 'galaxia', outlineForce: 60, plate: 'cena',
       particles: 'x:segredo', particlesAt: 'cartao', particlesTint: 'tema', particlesAmount: 140, particlesSpeed: 50, tagFx: { 'bronze-folha': 'neon' },
-      cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca', cardFrame: 'dragao', cardStyle: 'nova', pet: 'geada', petAt: 'ambos',
+      cardShine: 'holo', cardEntrance: 'queda', cardPhrase: 'Só mais uma', cardScene: 'pesca', cardFrame: 'dragao', cardStyle: 'nova', pet: 'geada', petAt: 'ambos', petWear: {},
       cardFree: cleanCardFree({ frame: 'gelo', flip: 'cima', front: { scene: 'vulcao', pieces: [{ t: 'nome', id: 'a', x: 40, y: 90, r: 12 }] }, back: {} }),
       layout: 'blocos', blocks: BLOCK_TEMPLATES[0].blocks
     }

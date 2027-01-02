@@ -250,7 +250,7 @@ export function Profile({ onOpenGame, onNavigate }: { onOpenGame?: (id: number) 
       {page.data && (
         <div className="pf-wrap" style={petIn(c, 'pagina') ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
           {/* na montagem dos blocos o pet sai, para não tapar o que se arrasta */}
-          {!(blockEdit && c.layout === 'blocos') && petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} />}
+          {!(blockEdit && c.layout === 'blocos') && petIn(c, 'pagina') && <PagePet pet={petIn(c, 'pagina') as PetId} wear={c.petWear} />}
           {c.layout === 'blocos' ? (
             <BlockGrid blocks={c.blocks ?? []} facts={blockFacts} edit={blockEdit ?? undefined} onOpenGame={onOpenGame} pet={petIn(c, 'pagina')}
               card={<PlayerCardBlock {...playerCard(page.data)} />} cardKey={JSON.stringify(playerCard(page.data))} />

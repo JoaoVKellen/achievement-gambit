@@ -8,7 +8,8 @@ import { contrast, hsvToHex, type AmbientPalette } from './ambient'
 import { isImageVersion } from './imageType'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, type LookItem } from './profileLook'
 import { PET_IDS, PETS, type PetId } from './pet/settings'
-import { petKey } from './pet/unlocks'
+import { piecesOf, validWear, type PetWear } from './pet/outfits'
+import { petKey, pieceKey } from './pet/unlocks'
 import { EARNED_TAGS, TAG_FX, isOpen, needText, type TagFxKey } from './profileTags'
 import {
   ART_FRAMES, CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, MAX_CARD_PHRASE, NAME_FX, NO_SCENE, OPENINGS, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, needsCode, secretSet,
@@ -255,6 +256,8 @@ export interface ProfileCustom {
   /** pet que vive no perfil, e onde; pode não ser o do ecrã */
   pet: PetId | null
   petAt: PetAt
+  /** o que ele tem vestido no perfil */
+  petWear: PetWear
   /** as secções de sempre ou a grelha de blocos; cada maneira guarda as suas escolhas */
   layout: ProfileLayout
   /** null: ainda não montou nenhum */
@@ -266,7 +269,7 @@ export const DEFAULT_PROFILE_CUSTOM: ProfileCustom = {
   header: 'classico', medals: true, nameFont: 'atual', material: 'atual', corner: 'normal', stickers: [], entrance: 'nenhuma', song: null, topFive: { title: '', items: [] }, shelf: [],
   scene: NO_SCENE, sceneMoves: true, tint: 'original', shape: 'circulo', nameFx: 'simples', outline: 'nenhuma', outlineForce: 100, plate: 'nenhuma',
   particles: 'nenhuma', particlesAt: 'ambos', particlesTint: 'propria', particlesAmount: 100, particlesSpeed: 100, tagFx: {},
-  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica', pet: null, petAt: 'pagina',
+  cardShine: 'nenhum', cardEntrance: 'simples', cardPhrase: '', cardScene: 'nenhuma', cardFrame: 'nenhuma', cardFree: null, cardStyle: 'classica', pet: null, petAt: 'pagina', petWear: {},
   // os blocos antes da escolha: nos aparelhos ligados cada campo chega por esta ordem, e sem blocos a escolha não fica
   blocks: null, layout: 'agora'
 }
@@ -388,6 +391,7 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
   const header = keyOr(HEADER_LAYOUTS, o.header, d.header)
   const cardFree = cleanCardFree(o.cardFree)
   const blocks = cleanBlocks(o.blocks)
+  const pet = PET_IDS.find((id) => id === o.pet) ?? null
   const hiddenSaved = Array.isArray(o.hidden) ? o.hidden.filter((k): k is SectionKey => SECTION_KEYS.includes(k as SectionKey) && !isOptIn(k as SectionKey)) : []
   return {
     accent: isAccent(o.accent) ? (HEX.test(o.accent) ? o.accent.toUpperCase() : o.accent) : d.accent,
@@ -433,8 +437,9 @@ export function parseProfileCustom(raw: string | null | undefined, had: Partial<
     cardPhrase: line(o.cardPhrase, MAX_CARD_PHRASE),
     cardStyle: o.cardStyle === 'nova' && cardFree ? 'nova' : 'classica',
     cardFree,
-    pet: PET_IDS.find((id) => id === o.pet) ?? d.pet,
+    pet,
     petAt: keyOr(PET_SPOTS, o.petAt, d.petAt),
+    petWear: pet && validWear(pet, o.petWear) ? o.petWear : {},
     layout: o.layout === 'blocos' && blocks ? 'blocos' : 'agora',
     blocks
   }
@@ -492,6 +497,7 @@ export function checkProfileCustom(c: unknown, level: number, earned: readonly s
   if (secretSetsOf(out).some((k) => !sets.includes(k))) throw new Error('Este tema só abre com um código')
   if (needsCode(out.cardScene) && !scenes.includes(out.cardScene)) throw new Error('Esta cena só abre com um código')
   if (out.pet && !items.includes(petKey(out.pet))) throw new Error(`${PETS[out.pet].name} ainda não está aberto`)
+  if (piecesOf(out.petWear).some((p) => !items.includes(pieceKey(p)))) throw new Error('Esta peça ainda não está aberta')
   if (usesKnight(out.cardFree) && !scenes.includes(KNIGHT_SCENE)) throw new Error('O cavaleiro só abre com um código')
   return out
 }

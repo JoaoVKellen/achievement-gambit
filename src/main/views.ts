@@ -9,7 +9,7 @@ import { parseProfileCustom } from '../shared/profileCustom'
 import * as repo from './db/repo'
 import { buildAllGameStats, buildGameStats, type GameStatsBundle } from './steam/sync'
 import { evaluateAppAchievements } from './xp/appAchievements'
-import { petUnlocks } from './pet/unlocks'
+import { petUnlocks, pieceUnlocks } from './pet/unlocks'
 import { earnedTags, tagProgress, unseenTags } from './xp/tags'
 import { evaluateBadges, titlesFor, type BadgeInput, type BadgeState } from './xp/badges'
 import { levelFromXp, rarityTier } from './xp/rules'
@@ -324,6 +324,7 @@ export function profileView(db: Db): ProfileView {
     tagProgress: tagProgress(db),
     newTags: unseenTags(db),
     pets: petUnlocks(db),
+    pieces: pieceUnlocks(db),
     titleCustom: repo.getSyncState(db, 'title_custom') === '1',
     titleEffect: repo.getSyncState(db, 'title_effect') || 'liso',
     banner: { kind: 'preset', key: 'montanhas' },

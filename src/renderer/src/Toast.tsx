@@ -49,7 +49,8 @@ export function toastLines(p: Exclude<ToastPayload, { kind: 'price' }>): { title
     case 'unlock': return { title: p.name, line: p.test ? 'notificação de teste' : `conquista desbloqueada · ${p.gameName}`, xp: p.xp }
     case 'summary': return { title: `Mais ${fmtNum(p.count)} ${p.count === 1 ? 'conquista' : 'conquistas'}`, line: 'conquistas desbloqueadas', xp: p.xp }
     case 'challenge': return { title: p.title, line: 'desafio cumprido', xp: p.xp }
-    case 'tag': if (p.what === 'pet') return { title: p.names.join(', '), line: p.names.length === 1 ? 'pet novo' : 'pets novos', xp: null }
+    case 'tag': if (p.what === 'roupa') return { title: p.names.join(', '), line: p.names.length === 1 ? 'roupa nova para os pets' : 'roupas novas para os pets', xp: null }
+      if (p.what === 'pet') return { title: p.names.join(', '), line: p.names.length === 1 ? 'pet novo' : 'pets novos', xp: null }
       return { title: tagToastTitle(p.names), line: p.names.length === 1 ? 'etiqueta nova' : 'etiquetas novas', xp: null }
   }
 }
@@ -173,9 +174,9 @@ export function ToastView({ toast, look }: { toast: ToastPayload; look?: ToastSt
         <style>{TOAST_CSS}</style>
         <Badge t={t} bg={t.accentSoft} fg={t.accentText} icon={<IconTag size={26} />} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>{toast.what === 'pet' ? (toast.names.length === 1 ? 'Abriste um pet' : 'Abriste pets novos') : toast.names.length === 1 ? 'Etiqueta nova' : 'Etiquetas novas'}</div>
-          <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{toast.what === 'pet' ? toast.names.join(', ') : tagToastTitle(toast.names)}</div>
-          <div style={{ fontSize: 12, color: t.sub }}>{toast.what === 'pet' ? 'Escolhe-o nas Definições ou no perfil.' : `Abre o Perfil para a${toast.names.length === 1 ? '' : 's'} mostrares.`}</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: t.accentText }}>{toast.what === 'roupa' ? 'Roupa nova para os pets' : toast.what === 'pet' ? (toast.names.length === 1 ? 'Abriste um pet' : 'Abriste pets novos') : toast.names.length === 1 ? 'Etiqueta nova' : 'Etiquetas novas'}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{toast.what ? toast.names.join(', ') : tagToastTitle(toast.names)}</div>
+          <div style={{ fontSize: 12, color: t.sub }}>{toast.what === 'roupa' ? 'Veste-a nas Definições ou no perfil.' : toast.what === 'pet' ? 'Escolhe-o nas Definições ou no perfil.' : `Abre o Perfil para a${toast.names.length === 1 ? '' : 's'} mostrares.`}</div>
         </div>
       </div>
     )

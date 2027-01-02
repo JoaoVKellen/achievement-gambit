@@ -31,7 +31,8 @@ import { sha256Hex } from '../src/shared/mobile/crypto'
 import { cleanSecretSet, SECRET_ART, type SecretArtKind, type SecretSet } from '../src/shared/cosmetics'
 import { REACTION_KINDS, type ReactionKind } from '../src/shared/reactions'
 import { KEY_FILE, newSceneKeys, openScene, sceneFileKey, sealedName, type SceneKeys } from './cifra'
-import { canGive, ITEM_CODES, itemName } from './itens'
+import { itemName } from '../src/shared/pet/unlocks'
+import { canGive, ITEM_CODES } from './itens'
 import type { MobileNamespace, ObjectStorage } from './mobile'
 
 export const REACTION_TTL_MS = 7 * 86_400_000

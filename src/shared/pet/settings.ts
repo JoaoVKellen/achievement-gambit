@@ -1,3 +1,5 @@
+import { validWear, type PetWardrobe } from './outfits'
+
 /** Os pets do ecrã: quem são, o que podem fazer e as opções de quem os tem. */
 export const PET_IDS = ['kitsu', 'ouro', 'fenix', 'gelatina', 'sombra', 'geada', 'grifo'] as const
 export type PetId = (typeof PET_IDS)[number]
@@ -60,8 +62,10 @@ export interface PetSettings {
   asked: Mischief[]
   /** apps em que nenhum pet mexe (nome do executável, em minúsculas) */
   safeApps: string[]
+  /** o que cada pet tem vestido */
+  wear: PetWardrobe
 }
-export const DEFAULT_PET: PetSettings = { pet: null, place: 'sempre', size: 110, quiet: false, pace: 'raro', allowed: [], asked: [], safeApps: [] }
+export const DEFAULT_PET: PetSettings = { pet: null, place: 'sempre', size: 110, quiet: false, pace: 'raro', allowed: [], asked: [], safeApps: [], wear: {} }
 
 const listOf = <T extends string>(all: readonly T[], v: unknown): v is T[] => Array.isArray(v) && v.every((x) => all.includes(x as T)) && new Set(v).size === v.length
 const EXE = /^[^\\/:*?"<>|]{1,80}\.exe$/
@@ -73,7 +77,8 @@ const CHECK: { [K in keyof PetSettings]: (v: unknown) => boolean } = {
   pace: (v) => PET_PACES.includes(v as PetPace),
   allowed: (v) => listOf(MISCHIEFS, v),
   asked: (v) => listOf(MISCHIEFS, v),
-  safeApps: (v) => Array.isArray(v) && v.length <= 60 && v.every((x) => typeof x === 'string' && x === x.toLowerCase() && EXE.test(x))
+  safeApps: (v) => Array.isArray(v) && v.length <= 60 && v.every((x) => typeof x === 'string' && x === x.toLowerCase() && EXE.test(x)),
+  wear: (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([id, w]) => PET_IDS.includes(id as PetId) && validWear(id as PetId, w))
 }
 export const validPet = (k: string, v: unknown): boolean => Object.hasOwn(CHECK, k) && CHECK[k as keyof PetSettings](v)
 

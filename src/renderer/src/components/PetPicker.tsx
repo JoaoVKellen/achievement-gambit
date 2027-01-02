@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
+import { hatsOf, outfitsOf, pieceName, type PieceId } from '../../../shared/pet/outfits'
 import { PET_IDS, PETS } from '../../../shared/pet/settings'
-import { unlockText, type PetUnlock } from '../../../shared/pet/unlocks'
+import { unlockText, type PetUnlock, type PieceUnlock } from '../../../shared/pet/unlocks'
 import { PET_SPOTS, type ProfileCustom } from '../../../shared/profileCustom'
 import { api } from '../data'
 import { rad } from '../glass'
@@ -18,14 +19,14 @@ export function PetPicture({ pet, open, size }: { pet: PetUnlock['pet']; open: b
 }
 
 /** Editor do perfil › Pet: o pet que os amigos veem no perfil e no cartão. */
-export function PetPicker({ pets, custom, onCustom, blocks }: { pets: PetUnlock[]; custom: ProfileCustom; onCustom: (c: ProfileCustom) => void; blocks: BlockEditing }): JSX.Element {
+export function PetPicker({ pets, pieces, custom, onCustom, blocks }: { pets: PetUnlock[]; pieces: PieceUnlock[]; custom: ProfileCustom; onCustom: (c: ProfileCustom) => void; blocks: BlockEditing }): JSX.Element {
   const t = useTheme()
   // os que se abriram com código noutro aparelho
   useEffect(() => { void api().refreshItems().catch(() => undefined) }, [])
   const closed = pets.filter((p) => !p.open)
   const grid = custom.layout === 'blocos', house = grid && only(blocks.blocks, 'casa'), full = !house && blocks.blocks.length >= MAX_BLOCKS
   const tile = (id: ProfileCustom['pet'], name: string, open: boolean, help?: string): JSX.Element => (
-    <button key={id ?? 'nenhum'} type="button" role="radio" aria-checked={custom.pet === id} disabled={!open} title={help} aria-label={open ? name : `${name}: ${help}`} onClick={() => onCustom({ ...custom, pet: id })}
+    <button key={id ?? 'nenhum'} type="button" role="radio" aria-checked={custom.pet === id} disabled={!open} title={help} aria-label={open ? name : `${name}: ${help}`} onClick={() => onCustom({ ...custom, pet: id, petWear: {} })}
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 4, minHeight: 84, padding: 6, borderRadius: rad(12), ...selected(t, custom.pet === id), color: t.text, font: 'inherit', fontSize: 12, cursor: open ? 'pointer' : 'not-allowed' }}>
       {id && <PetPicture pet={id} open={open} size={48} />}
       {name}
@@ -39,6 +40,13 @@ export function PetPicker({ pets, custom, onCustom, blocks }: { pets: PetUnlock[
         {PET_IDS.map((id) => { const u = pets.find((p) => p.pet === id); return tile(id, PETS[id].name, !!u?.open, u && !u.open ? unlockText(u) : undefined) })}
       </div>
       {custom.pet && <Choices label="Onde vive o pet" caption="Onde" value={custom.petAt} options={PET_SPOTS} onPick={(petAt) => onCustom({ ...custom, petAt })} />}
+      {custom.pet && ([['outfit', 'Roupa', 'Original', outfitsOf(custom.pet)], ['hat', 'Na cabeça', 'Nada', hatsOf(custom.pet)]] as const).map(([slot, caption, none, all]) => {
+        const open = (all as PieceId[]).filter((id) => pieces.some((p) => p.piece === id && p.open))
+        return open.length > 0 && (
+          <Choices key={slot} label={`${caption} do pet`} caption={caption} value={custom.petWear[slot] ?? ''} options={[{ key: '', name: none }, ...open.map((id) => ({ key: id as string, name: pieceName(id) }))]}
+            onPick={(k) => onCustom({ ...custom, petWear: { ...custom.petWear, [slot]: k || null } })} />
+        )
+      })}
       {closed.length > 0 && (
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, lineHeight: 1.45, color: t.sub }}>
           {closed.map((u) => <li key={u.pet}><b style={{ color: t.text }}>{PETS[u.pet].name}.</b> {unlockText(u)}</li>)}

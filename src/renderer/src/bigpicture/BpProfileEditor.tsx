@@ -6,7 +6,8 @@ import {
   PARTICLES_AT, PARTICLES_MAX, PARTICLES_MIN, PARTICLES_TINTS, PET_SPOTS, PROFILE_SECTIONS,
   accentPalette, sectionLayout, type ProfileCustom, cardFrameOf, withCardFrame
 } from '../../../shared/profileCustom'
-import { PETS } from '../../../shared/pet/settings'
+import { PETS, type PetId } from '../../../shared/pet/settings'
+import { hatsOf, outfitsOf, pieceName, type PieceId } from '../../../shared/pet/outfits'
 import { openPets } from '../../../shared/pet/unlocks'
 import {
   CARD_ENTRANCES, CARD_FRAMES, CARD_SCENES, CARD_SHINES, NAME_FX, NO_SCENE, OUTLINES, PARTICLES, PLATES, SCENES, SHAPES, TINTS, secretKey, secretSet, tintOf, type ArtColors, type SetLook, type CardSceneKey } from '../../../shared/cosmetics'
@@ -190,6 +191,10 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
   /** as linhas de um menu, com os nomes e a ordem do modo normal (menus.ts) */
   const menu = (key: MenuKey, list: BpRow[]): BpRow[] => list.map((r, i) => (i === 0 ? { ...r, group: menuName(key) } : r))
   const named = (id: GroupId): string => GROUPS[id].name
+  const wearRows = (pet: PetId): BpRow[] => ([['outfit', 'Roupa do pet', 'Original', outfitsOf(pet)], ['hat', 'Na cabeça do pet', 'Nada', hatsOf(pet)]] as const).flatMap(([slot, title, none, all]) => {
+    const open = (all as PieceId[]).filter((id) => profile.pieces.some((p) => p.piece === id && p.open)), now = c.petWear[slot]
+    return open.length === 0 ? [] : [row(slot, title, now ? pieceName(now) : none, (dir) => custom((v) => ({ petWear: { ...v.petWear, [slot]: cycle([null, ...open], v.petWear[slot] ?? null, dir) } })))]
+  })
   const menus: Record<MenuKey, BpRow[]> = {
     temas: [
       row('scene', 'Tema', setName, stepSet, { help: 'Muda o perfil todo de uma vez.' }),
@@ -265,9 +270,10 @@ export function BpProfileEditor({ profile, page, actionRef, groupHint, onClose, 
     ],
     lista: [pick('plate', named('lista'), PLATES.filter((x) => x.key !== 'minha' || profile.plateUrl !== null))],
     pet: [
-      row('pet', named('pet'), c.pet ? PETS[c.pet].name : 'Nenhum', (dir) => custom((v) => ({ pet: cycle([null, ...openPets(profile.pets)], v.pet, dir) })),
+      row('pet', named('pet'), c.pet ? PETS[c.pet].name : 'Nenhum', (dir) => custom((v) => ({ pet: cycle([null, ...openPets(profile.pets)], v.pet, dir), petWear: {} })),
         { help: profile.pets.some((p) => !p.open) ? 'Vive no teu perfil. Os outros abrem com conquistas ou com um código.' : 'Vive no teu perfil.' }),
-      ...(c.pet ? [row('petAt', 'Onde vive o pet', nameOf(PET_SPOTS, c.petAt), (dir) => custom((v) => ({ petAt: cycle(keys(PET_SPOTS), v.petAt, dir) })))] : [])
+      ...(c.pet ? [row('petAt', 'Onde vive o pet', nameOf(PET_SPOTS, c.petAt), (dir) => custom((v) => ({ petAt: cycle(keys(PET_SPOTS), v.petAt, dir) })))] : []),
+      ...(c.pet ? wearRows(c.pet) : [])
     ]
   }
   const rows: BpRow[] = [

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { MAX_PET_SIZE, MIN_PET_SIZE, MISCHIEFS, MISCHIEF_TEXT, PETS, PET_IDS, petAsks, petNamed, type Mischief, type PetApp, type PetId, type PetPace, type PetPlace, type PetSettings } from '../../../shared/pet/settings'
 import { Dropdown, Fold, Row, Rows, SwitchRow, rowButton } from '../components/SettingRows'
 import { SectionTitle } from '../components/ui'
-import type { PetUnlock } from '../../../shared/pet/unlocks'
+import type { PetUnlock, PieceUnlock } from '../../../shared/pet/unlocks'
 import { PetPicture } from '../components/PetPicker'
 import { api } from '../data'
 import { pane, rad } from '../glass'
 import { PET_ICON } from '../pet/art'
+import { PetCloset } from '../pet/PetCloset'
 import { useTheme } from '../theme'
 
 const PLACES: { value: PetPlace; label: string }[] = [
@@ -17,7 +18,7 @@ const OWNER = Object.fromEntries(PET_IDS.flatMap((id) => (PETS[id].mischief ? [[
 const upper = (s: string): string => s[0].toUpperCase() + s.slice(1)
 
 /** Os pets no ecrã: qual, onde, e o que os traquinas podem fazer às janelas do PC. */
-export function PetsSection({ value, unlocks }: { value: PetSettings; unlocks: PetUnlock[] }): JSX.Element {
+export function PetsSection({ value, unlocks, pieces }: { value: PetSettings; unlocks: PetUnlock[]; pieces: PieceUnlock[] }): JSX.Element {
   const t = useTheme()
   const [v, setV] = useState(value)
   const [apps, setApps] = useState<PetApp[]>([])
@@ -96,6 +97,7 @@ export function PetsSection({ value, unlocks }: { value: PetSettings; unlocks: P
           <SwitchRow title="Pet sossegado" help="Vai para um canto e dorme, sem passear nem fazer traquinices." checked={v.quiet} onChange={(quiet) => save({ quiet })} />
         </Rows>
       )}
+      {v.pet && <PetCloset key={v.pet} pet={v.pet} wear={v.wear[v.pet] ?? {}} unlocks={pieces} onChange={(w) => save({ wear: { ...v.wear, [v.pet!]: w } })} />}
       <Fold id="pet-permissoes" title="Permissões dos pets" summary={v.allowed.length === 0 ? 'Nenhuma' : `${v.allowed.length} de ${MISCHIEFS.length} dadas`}>
         {MISCHIEFS.map((m) => <SwitchRow key={m} title={MISCHIEF_TEXT[m].title} help={`${PETS[OWNER[m]].name}. ${MISCHIEF_TEXT[m].help}`} checked={v.allowed.includes(m)} onChange={(on) => allow(m, on)} />)}
         <Row title="Frequência das traquinices" help={v.pace === 'raro' ? 'No máximo uma a cada 15 minutos.' : 'No máximo uma a cada 3 minutos.'}>

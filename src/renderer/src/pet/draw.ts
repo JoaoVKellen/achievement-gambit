@@ -1,6 +1,7 @@
 import type { Particle, PetFrame } from '../../../shared/pet/brain'
 
-const FW = 400, FH = 360, TAU = Math.PI * 2
+export const FW = 400, FH = 360
+const TAU = Math.PI * 2
 
 function particle(g: CanvasRenderingContext2D, p: Particle): void {
   g.globalAlpha = Math.max(0, Math.min(1, (p.d - p.t) * 2.5)) * (p.k === 'po' ? 0.5 : 1)
@@ -37,8 +38,11 @@ function particle(g: CanvasRenderingContext2D, p: Particle): void {
   g.restore()
 }
 
+/** A folha pronta a desenhar; `top` é o espaço a mais por cima de cada quadro, para os chapéus. */
+export interface Sheet { img: HTMLImageElement | HTMLCanvasElement; top: number }
+
 /** Desenha o pet numa tela cujo canto está em (ox, oy) do ecrã. */
-export function drawPet(g: CanvasRenderingContext2D, img: HTMLImageElement, f: PetFrame, ox: number, oy: number): void {
+export function drawPet(g: CanvasRenderingContext2D, { img, top }: Sheet, f: PetFrame, ox: number, oy: number): void {
   const k = f.scale
   g.save()
   g.translate(-ox, -oy)
@@ -56,7 +60,7 @@ export function drawPet(g: CanvasRenderingContext2D, img: HTMLImageElement, f: P
     g.scale(f.sx, f.sy)
   } else g.rotate(f.rot)
   g.scale(f.dir * k, k)
-  g.drawImage(img, f.col * FW, f.row * FH, FW, FH, (-FW / 2) * f.fit, (f.hang === null ? 6 - FH : -f.hang) * f.fit, FW * f.fit, FH * f.fit)
+  g.drawImage(img, f.col * FW, f.row * (FH + top), FW, FH + top, (-FW / 2) * f.fit, ((f.hang === null ? 6 - FH : -f.hang) - top) * f.fit, FW * f.fit, (FH + top) * f.fit)
   if (f.snack !== null) {
     const x = 62 - f.snack * 18, y = -330 + f.snack * f.snack * 215, r = 24 * (1 - f.snack * 0.35)
     g.fillStyle = '#d9954a'; g.strokeStyle = '#6b3b16'; g.lineWidth = 5

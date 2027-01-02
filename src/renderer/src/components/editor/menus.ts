@@ -7,6 +7,7 @@ import { CARD_STYLES } from '../../../../shared/cardFree'
 import { BANNER_PRESETS, EMBLEMS, STICKER_ART, TAGS, TITLE_EFFECTS, TITLE_IDEAS } from '../../../../shared/profileLook'
 import { EARNED_TAGS, TAG_FX, TAG_GROUPS, type TagGroup } from '../../../../shared/profileTags'
 import { PROFILE_LAYOUTS } from '../../../../shared/profileBlocks'
+import { pieceName, piecesOf } from '../../../../shared/pet/outfits'
 import { PET_IDS, PETS } from '../../../../shared/pet/settings'
 import { tagName } from '../../look'
 import type { EditorProps } from '../ProfileEditor'
@@ -118,7 +119,7 @@ export const MENUS: EditorMenu[] = [
     fields: ['cardStyle', 'cardPhrase', 'cardScene', 'cardFrame', 'cardShine', 'cardEntrance'], keeps: 'O cartão Novo fica guardado para quando o voltares a escolher.'
   },
   { key: 'lista', name: 'Lista de amigos', part: 'O que os amigos veem', groups: ['lista'], fields: ['plate'], also: 'placa banner gif' },
-  { key: 'pet', name: 'Pet', part: 'O que os amigos veem', groups: ['pet'], fields: ['pet', 'petAt'], also: 'pets shimeji companheiro casa' }
+  { key: 'pet', name: 'Pet', part: 'O que os amigos veem', groups: ['pet'], fields: ['pet', 'petAt', 'petWear'], also: 'pets shimeji companheiro roupa vestir coroa óculos casa' }
 ]
 /** o que se muda na própria secção, e o que se monta à mão (o cartão Novo e os blocos): nenhum Repor lhes mexe */
 export const ELSEWHERE: (keyof ProfileCustom)[] = ['song', 'topFive', 'shelf', 'cardFree', 'blocks']
@@ -176,7 +177,7 @@ export function groupValue({ data, custom: c, emblem }: EditorLook, id: GroupId)
     case 'cartao-brilho': return nameIn(CARD_SHINES, c.cardShine)
     case 'cartao-entrada': return nameIn(CARD_ENTRANCES, c.cardEntrance)
     case 'lista': return nameIn(PLATES, c.plate).split(' (')[0]
-    case 'pet': return c.pet ? `${PETS[c.pet].name}, ${nameIn(PET_SPOTS, c.petAt).toLowerCase()}` : 'Nenhum'
+    case 'pet': return c.pet ? `${PETS[c.pet].name}, ${nameIn(PET_SPOTS, c.petAt).toLowerCase()}${piecesOf(c.petWear).map((p) => `, ${pieceName(p).toLowerCase()}`).join('')}` : 'Nenhum'
     default: return ''
   }
 }

@@ -175,7 +175,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
         <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS + FREE_CARD_CSS}</style>
         <CardImagesContext.Provider value={images ?? { versions: page.images ?? {} }}>
           <div className={entering && c.cardEntrance !== 'simples' ? `fc fc-in-${c.cardEntrance}` : 'fc'} data-entrance={c.cardEntrance} style={{ width: CARD_WIDTH, ...colorVars(colors, '#FFFFFF') }}>
-            {pet && <CardPet pet={pet} width={CARD_WIDTH} />}
+            {pet && <CardPet pet={pet} wear={c.petWear} width={CARD_WIDTH} />}
             <FreeCard free={free} banner={art} side={back ? 'back' : 'front'}
               data={{
                 name, title: profile?.title ?? null, titleEffect: page.titleEffect ?? profile?.titleEffect ?? '', level: profile ? level : null, status: who.status, dot,
@@ -198,7 +198,7 @@ export function ProfileCard({ who, page, profile, statsKnown, entering = false, 
     <ThemeContext.Provider value={t}>
       <style>{EDITOR_CSS + COSMETICS_CSS + PROFILE_CARD_CSS + CARD_SCENE_CSS}</style>
       <div className="fc" data-lively={lively ? '1' : undefined} {...(lively ? followMouse : {})} style={{ width: CARD_WIDTH, ...colorVars(colors, t.text, t.dark) }}>
-        {pet && <CardPet pet={pet} width={CARD_WIDTH} />}
+        {pet && <CardPet pet={pet} wear={c.petWear} width={CARD_WIDTH} />}
         <div className={entering && c.cardEntrance !== 'simples' ? `fc-in-${c.cardEntrance}` : undefined} data-entrance={c.cardEntrance}>
           <div className="fc-tilt">
             <div className="fc-flip" data-back={turned ? '1' : undefined}>

@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { PetEvent } from '../../../shared/pet/events'
-import type { PetId } from '../../../shared/pet/settings'
 import { api } from '../data'
 import { loadSheet } from './art'
-import { drawPet } from './draw'
+import { drawPet, type Sheet } from './draw'
 
 export type PetPage = 'pet' | 'efeitos'
 export function petPage(search: string): PetPage | null {
@@ -26,18 +25,19 @@ const FILL = { position: 'fixed', inset: 0, width: '100vw', height: '100vh', dis
 export function PetView(): JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    let sheet: { id: PetId; img: HTMLImageElement } | null = null
-    let wanted: PetId | null = null
+    let sheet: Sheet | null = null
+    let wanted = ''
     let over = false
     return api().onPetEvent((e) => {
       if (e.k !== 'quadro' || !ref.current) return
-      if (e.frame.pet !== wanted) {
-        const id = (wanted = e.frame.pet)
-        loadSheet(id).then((img) => { if (wanted === id) sheet = { id, img } }).catch(() => { if (wanted === id) wanted = null })
+      const look = [e.frame.pet, e.wear?.outfit, e.wear?.hat].join()
+      if (look !== wanted) {
+        wanted = look
+        loadSheet(e.frame.pet, e.wear).then((s) => { if (wanted === look) sheet = s }).catch(() => { if (wanted === look) wanted = '' })
       }
       const g = prepare(ref.current, true)
       if (!g || !sheet) return
-      drawPet(g, sheet.img, e.frame, e.ox, e.oy)
+      drawPet(g, sheet, e.frame, e.ox, e.oy)
       const r = window.devicePixelRatio || 1
       const now = !!e.cursor && g.getImageData(Math.floor(e.cursor.x * r), Math.floor(e.cursor.y * r), 1, 1).data[3] > 60
       // só muda quando o rato entra ou sai do desenho

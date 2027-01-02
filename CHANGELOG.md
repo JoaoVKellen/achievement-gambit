@@ -2,6 +2,13 @@
 
 As novidades de cada versão do Ourox, as mesmas que a app mostra depois de atualizar. Instaladores em [Releases](https://github.com/JoaoVKellen/ourox/releases).
 
+## 0.43.0
+
+- Os pets já têm roupa: uma para cada um, desenhada em todas as poses. Kitsu samurai, Sombra cavaleiro negro, Ouro feiticeiro, Gelatina pirata, Geada viking, Fénix astronauta e Grifo detetive. Escolhe-se em Definições › No jogo › Vestir o pet.
+- Cada roupa abre com uma conquista tua, como jogar 7 dias seguidos ou ter 25 jogos a 100%. As que ainda estão fechadas mostram o que falta. Se já cumpriste uma, abre logo.
+- O Kitsu e a Sombra também levam uma coroa ou uns óculos. Os óculos são livres; a coroa abre com um jogo a 100%.
+- O pet do teu perfil tem a sua própria roupa, em Editar perfil › Pet. Os teus amigos veem-na se tiverem esta versão.
+
 ## 0.42.0
 
 - Casa do pet: um bloco novo para o teu perfil, em pixel art, onde ele dorme, come, toma banho e brinca. Põe-se em Editar perfil › Pet; se o perfil ainda não for por blocos, passa a ser, e podes anular.

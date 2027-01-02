@@ -35,7 +35,7 @@ const BODY: Record<MenuKey, (p: EditorProps) => JSX.Element> = {
   disposicao: (p) => <LayoutMenu {...p} sections={<SectionsGroup {...p} />} />,
   cartao: (p) => <CardGroups {...p} />,
   lista: (p) => <PlateBlock {...p} />,
-  pet: ({ data, custom, onCustom, blocks }) => <PetPicker pets={data.pets} custom={custom} onCustom={onCustom} blocks={blocks} />
+  pet: ({ data, custom, onCustom, blocks }) => <PetPicker pets={data.pets} pieces={data.pieces} custom={custom} onCustom={onCustom} blocks={blocks} />
 }
 /** mexem no cabeçalho: ao entrar, o perfil volta ao cimo para se ver o que muda */
 const ON_HEAD = new Set<MenuKey>(['temas', 'foto', 'nome', 'etiquetas', 'banner', 'cores', 'efeitos'])

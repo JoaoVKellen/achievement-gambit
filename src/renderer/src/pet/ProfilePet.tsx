@@ -1,10 +1,11 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { PetBrain, SIT, type PetHands, type PetHome, type PetOptions, type PetWorld, type Platform } from '../../../shared/pet/brain'
 import { CHORES, type Chore } from '../../../shared/pet/house'
+import type { PetWear } from '../../../shared/pet/outfits'
 import type { PetId } from '../../../shared/pet/settings'
 import { calm } from '../components/motion'
 import { loadSheet } from './art'
-import { drawPet } from './draw'
+import { drawPet, type Sheet } from './draw'
 import { CALL_PET, PET_DOES, type HouseMap, type PetDoing } from './House'
 
 /** altura do pet no perfil, em pontos */
@@ -44,9 +45,9 @@ interface Spot {
  * Um pet dentro de uma página da app: o mesmo comportamento e o mesmo desenho do do ecrã, sem janelas nem traquinices.
  * A tela deixa passar o rato; só o corpo do pet o apanha. Arrastar leva o pet; um clique vai para o botão que estiver por baixo.
  */
-function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLCanvasElement>, body: RefObject<HTMLDivElement>, spot: RefObject<Spot>): void {
+function usePet(pet: PetId, { outfit, hat }: PetWear, box: RefObject<HTMLElement>, canvas: RefObject<HTMLCanvasElement>, body: RefObject<HTMLDivElement>, spot: RefObject<Spot>): void {
   useEffect(() => {
-    let live = true, raf = 0, brain: PetBrain | null = null, img: HTMLImageElement | null = null
+    let live = true, raf = 0, brain: PetBrain | null = null, sheet: Sheet | null = null
     let last = 0, due = 0, lost = 0, held = false, over = false
     /** carregou-se no pet e ainda não se sabe se é para arrastar */
     let press: { x: number; y: number } | null = null
@@ -54,7 +55,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
     let told = '', toldTo: Element | null = null
     const mouse = { x: -9999, y: -9999 }
     const options = (): PetOptions => ({ pet, size: PROFILE_PET, quiet: false, may: null, every: 1e9, calm: calm() || !!spot.current?.still })
-    loadSheet(pet).then((i) => { img = i }).catch(() => undefined)
+    loadSheet(pet, { outfit, hat }).then((s) => { if (live) sheet = s }).catch(() => undefined)
 
     const local = (): { x: number; y: number } | null => {
       const r = box.current?.getBoundingClientRect()
@@ -120,7 +121,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
     const step = (at: number): void => {
       raf = requestAnimationFrame(step)
       const c = canvas.current, s = spot.current
-      if (!live || !c || !s || !img || at < due) return
+      if (!live || !c || !s || !sheet || at < due) return
       const world = s.world()
       if (!world) return
       if (!brain) { brain = new PetBrain(options(), world, NO_HANDS); last = at }
@@ -146,7 +147,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       if (!g) return
       g.setTransform(r, 0, 0, r, 0, 0)
       g.clearRect(0, 0, W, H)
-      drawPet(g, img, f, ox, oy)
+      drawPet(g, sheet, f, ox, oy)
       tell(s, f.chore, f.home, f.tub)
       c.style.transform = `translate(${ox}px,${oy}px)`
       const b = body.current
@@ -175,7 +176,7 @@ function usePet(pet: PetId, box: RefObject<HTMLElement>, canvas: RefObject<HTMLC
       window.removeEventListener('blur', release)
       b?.removeEventListener('pointerdown', down)
     }
-  }, [pet, box, canvas, body, spot])
+  }, [pet, outfit, hat, box, canvas, body, spot])
 }
 
 const LAYER = { position: 'absolute', left: 0, top: 0, pointerEvents: 'none' } as const
@@ -202,7 +203,7 @@ function homeOf(h: { el: HTMLElement; map: HouseMap; x: number; y: number } | nu
 
 /** O pet que passeia por cima das secções do perfil. Vai dentro da caixa das secções, que tem de ter espaço no fundo para ele (PAGE_PET_ROOM). */
 export const PAGE_PET_ROOM = PROFILE_PET + 24
-export function PagePet({ pet }: { pet: PetId }): JSX.Element {
+export function PagePet({ pet, wear = {} }: { pet: PetId; wear?: PetWear }): JSX.Element {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null), tub = useRef<HTMLImageElement>(null)
   const read = useRef<{ text: string; map: HouseMap } | null>(null)
   const house = useRef((): ReturnType<NonNullable<Spot['house']>> => {
@@ -231,7 +232,7 @@ export function PagePet({ pet }: { pet: PetId }): JSX.Element {
       return { area: { left: 0, right: r.width, top: -PROFILE_PET * 2, bottom: r.height - 6 }, platforms, targets: [], game: false, home: homeOf(house.current(), r.top) }
     }
   })
-  usePet(pet, box, canvas, body, spot)
+  usePet(pet, wear, box, canvas, body, spot)
   return (
     <div ref={box} aria-hidden="true" data-testid="pet-pagina" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6 }}>
       <img ref={tub} alt="" style={{ ...LAYER, display: 'none', maxWidth: 'none', imageRendering: 'pixelated', userSelect: 'none', zIndex: 1 }} />
@@ -241,12 +242,12 @@ export function PagePet({ pet }: { pet: PetId }): JSX.Element {
 }
 
 /** O pet sentado na borda de cima do cartão. A caixa não tem altura: o chão dele é a borda. */
-export function CardPet({ pet, width }: { pet: PetId; width: number }): JSX.Element {
+export function CardPet({ pet, wear = {}, width }: { pet: PetId; wear?: PetWear; width: number }): JSX.Element {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), body = useRef<HTMLDivElement>(null)
   const spot = useRef<Spot>({
     still: true,
     world: () => ({ area: { left: width * 0.5, right: width, top: -4, bottom: 4 }, platforms: [], targets: [], game: false })
   })
-  usePet(pet, box, canvas, body, spot)
+  usePet(pet, wear, box, canvas, body, spot)
   return <div ref={box} aria-hidden="true" data-testid="pet-cartao" style={{ position: 'absolute', left: 0, top: 0, width, height: 0, pointerEvents: 'none', zIndex: 7 }}><Stage canvas={canvas} body={body} /></div>
 }

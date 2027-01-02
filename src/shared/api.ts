@@ -1,7 +1,7 @@
 /** Tipos partilhados entre o núcleo (processo principal) e a interface. Sem dependências de Electron. */
 import type { PetEvent } from './pet/events'
 import type { PetApp, PetPointer, PetSettings } from './pet/settings'
-import type { PetUnlock } from './pet/unlocks'
+import type { PetUnlock, PieceUnlock } from './pet/unlocks'
 import type { InStartMenu, WindowsSettings } from './windows'
 import type { PadCombo } from './padCombo'
 import type { AmbientPalette } from './ambient'
@@ -289,6 +289,8 @@ export interface ProfileView {
   newTags: string[]
   /** os pets, os que já se abriram e o que falta para os outros */
   pets: PetUnlock[]
+  /** e as peças de roupa deles */
+  pieces: PieceUnlock[]
   /** true se o título foi escrito pelo jogador */
   titleCustom: boolean
   /** efeito aplicado ao título */
@@ -677,6 +679,7 @@ export interface SettingsView {
   /** o pet do ecrã; não existe na Steam Deck */
   pet?: PetSettings
   petUnlocks?: PetUnlock[]
+  pieceUnlocks?: PieceUnlock[]
   /** outra app já usa as teclas da procura rápida */
   quickTaken?: boolean
 }
@@ -765,7 +768,7 @@ export type ToastPayload =
   | { kind: 'price'; title: string; price: number; currency: string; shop: string; target: number; imageUrl: string | null; dark: boolean }
   | { kind: 'challenge'; title: string; xp: number; rewardTitle: string | null; dark: boolean }
   /** etiquetas do perfil ganhas (várias de uma vez juntam-se num só aviso) */
-  | { kind: 'tag'; /** em vez de etiquetas, pets que se abriram */ what?: 'pet'; names: string[]; dark: boolean }
+  | { kind: 'tag'; /** em vez de etiquetas, pets ou peças de roupa que se abriram */ what?: 'pet' | 'roupa'; names: string[]; dark: boolean }
 
 export type LaunchResult = {
   ok: boolean

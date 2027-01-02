@@ -135,9 +135,9 @@ import type { DeviceService } from './devices/service'
 import type { SaveCopies } from './copies/service'
 import { aksSearchUrl } from './store/allkeyshop'
 import { readPet, savePet } from './pet/settings'
-import { isPetOpen, openItems, petUnlocks } from './pet/unlocks'
+import { isPetOpen, isWearOpen, openItems, petUnlocks, pieceUnlocks } from './pet/unlocks'
 import { petKey } from '../shared/pet/unlocks'
-import { PET_IDS, PET_POINTERS, type PetApp, type PetPointer } from '../shared/pet/settings'
+import { PET_IDS, PET_POINTERS, validPet, type PetApp, type PetPointer } from '../shared/pet/settings'
 import { readStartGames, readSystemLook, readWindows, saveStartGame, saveWindows } from './windows/settings'
 import { backlogView, setBacklogHidden } from './backlog'
 import { challengesView, earnedTitles, refreshChallenges, swapChallenge } from './challenges'
@@ -1583,7 +1583,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
         closeToTray: readCloseToTray(db),
         askNote: readAskNote(db),
         openAtLogin: deps.loginItem ? deps.loginItem.get() : null,
-        ...(deps.pet ? { pet: readPet(db), petUnlocks: petUnlocks(db) } : {}),
+        ...(deps.pet ? { pet: readPet(db), petUnlocks: petUnlocks(db), pieceUnlocks: pieceUnlocks(db) } : {}),
         ...(deps.windows ? { windows: readWindows(db), quickTaken: deps.windows.quickTaken?.() ?? false } : {})
       }
     },
@@ -1836,6 +1836,7 @@ export function createHandlers(deps: IpcDeps): Handlers {
     async setPet(patch) {
       if (!deps.pet) throw new Error('Indisponível')
       if (patch?.pet && PET_IDS.includes(patch.pet) && !isPetOpen(db, patch.pet)) throw new Error('Este pet ainda não está aberto')
+      if (patch?.wear && validPet('wear', patch.wear) && !isWearOpen(db, patch.wear)) throw new Error('Esta peça ainda não está aberta')
       savePet(db, patch)
       deps.pet.changed()
       deps.onChanged?.()

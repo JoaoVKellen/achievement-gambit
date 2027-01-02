@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type Db } from '../../src/main/db/database'
 import * as repo from '../../src/main/db/repo'
-import { isPetOpen, openItems, openWithCode, petUnlocks, refreshItems, takeNewItems } from '../../src/main/pet/unlocks'
+import { isPetOpen, isWearOpen, openItems, pieceUnlocks, openWithCode, petUnlocks, refreshItems, takeNewItems } from '../../src/main/pet/unlocks'
 import { savePet } from '../../src/main/pet/settings'
 import { refreshTags } from '../../src/main/xp/tags'
 import { checkProfileCustom, DEFAULT_PROFILE_CUSTOM, petIn } from '../../src/shared/profileCustom'
-import { goalsOf, ITEM_KEYS, ITEMS } from '../../src/shared/pet/unlocks'
+import { goalsOf, itemName, ITEM_KEYS, ITEMS } from '../../src/shared/pet/unlocks'
 
 let db: Db, n = 0
 beforeEach(() => { db = openDatabase(':memory:'); n = 0; repo.setSyncState(db, 'notif_primed', '1') })
@@ -19,7 +19,7 @@ const refresh = (): void => { refreshTags(db); refreshItems(db) }
 
 describe('pets que se abrem', () => {
   it('no princípio só o Kitsu; todos os outros dizem o que falta, ou pedem código', () => {
-    expect(openItems(db)).toEqual(['pet:kitsu'])
+    expect(openItems(db)).toEqual(['pet:kitsu', 'roupa:oculos'])
     for (const k of ITEM_KEYS) expect(goalsOf(k).length > 0).toBe(ITEMS[k].by === 'etiqueta' || ITEMS[k].by === 'metas')
     expect(petUnlocks(db).find((u) => u.pet === 'sombra')?.goals.map((g) => [g.now, g.target])).toEqual([[0, 10], [0, 1]])
   })
@@ -32,7 +32,7 @@ describe('pets que se abrem', () => {
     ach(g, at(20, 0, 59))
     refresh()
     expect(isPetOpen(db, 'sombra')).toBe(true)
-    expect(takeNewItems(db)).toEqual(['pet:sombra'])
+    expect(takeNewItems(db).filter((k) => k.startsWith('pet:'))).toEqual(['pet:sombra'])
     expect(takeNewItems(db)).toEqual([])
   })
   it('dez num dia abrem a Gelatina, e não volta a fechar', () => {
@@ -46,7 +46,7 @@ describe('pets que se abrem', () => {
   })
   it('quem já usava um pet fica com ele, e só com esse', () => {
     savePet(db, { pet: 'grifo' })
-    expect(openItems(db)).toEqual(['pet:kitsu', 'pet:grifo'])
+    expect(openItems(db)).toEqual(['pet:kitsu', 'pet:grifo', 'roupa:oculos'])
     savePet(db, { pet: 'kitsu' })
     expect(isPetOpen(db, 'grifo')).toBe(true)
   })
@@ -54,6 +54,18 @@ describe('pets que se abrem', () => {
     expect(openWithCode(db, ['pet:grifo', 'roupa:futura'])).toBe(true)
     expect(openWithCode(db, ['pet:grifo'])).toBe(false)
     expect(isPetOpen(db, 'grifo')).toBe(true)
+  })
+  it('uma roupa abre com a etiqueta dela ou com um código, e até lá não se veste nem entra no perfil', () => {
+    const wear = { outfit: 'kitsu-samurai' as const, hat: 'oculos' as const }, c = { ...DEFAULT_PROFILE_CUSTOM, pet: 'kitsu' as const, petWear: wear }
+    expect(isWearOpen(db, { kitsu: wear })).toBe(false)
+    expect(pieceUnlocks(db).find((u) => u.piece === 'kitsu-samurai')).toMatchObject({ open: false, goals: [{ now: 0, target: 7 }] })
+    expect(() => checkProfileCustom(c, 1, [], [], [], openItems(db))).toThrow('ainda não está aberta')
+    expect(openWithCode(db, ['roupa:kitsu-samurai'])).toBe(true)
+    expect(isWearOpen(db, { kitsu: wear })).toBe(true)
+    expect(checkProfileCustom(c, 1, [], [], [], openItems(db)).petWear).toEqual(wear)
+    // a roupa de um pet não passa para outro
+    expect(checkProfileCustom({ ...c, pet: 'sombra' as const }, 1, [], [], [], ['pet:sombra']).petWear).toEqual({})
+    expect(itemName('roupa:kitsu-samurai')).toBe('Samurai (Kitsu)')
   })
   it('no perfil só entra um pet aberto', () => {
     const c = { ...DEFAULT_PROFILE_CUSTOM, pet: 'grifo' as const, petAt: 'ambos' as const }

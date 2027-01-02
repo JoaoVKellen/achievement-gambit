@@ -216,7 +216,7 @@ function FullProfile({ friend, profile, fp, onBack, onChat }: { friend: FriendVi
       </ProfileHead>
 
       <div className="pf-wrap" style={pet ? { position: 'relative', paddingBottom: PAGE_PET_ROOM } : undefined}>
-        {pet && <PagePet pet={pet} />}
+        {pet && <PagePet pet={pet} wear={c.petWear} />}
         {c.layout === 'blocos' && fp.blocks ? <BlockGrid blocks={c.blocks ?? []} facts={fp.blocks} pet={pet} card={<PlayerCardBlock {...playerCard} />} cardKey={JSON.stringify(playerCard)} /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap }}>
           {sectionLayout(c.order, c.hidden).map(({ key, span, rows }) => (
             <div key={key} className="pf-cell" data-section={key} style={{ gridColumn: `span ${span}`, gridRow: rows && `span ${rows}` }}>{section(key)}</div>
